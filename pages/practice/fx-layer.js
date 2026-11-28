@@ -84,6 +84,7 @@ function createFxLayer(opts) {
   let lastMineFxKey = 0;
   let lastLineKey = 0;
   let lastLinkKey = 0;
+  let lastPopKey = 0;
   let lastTones = [];
   const timers = {};
 
@@ -301,20 +302,51 @@ function createFxLayer(opts) {
       linkPathList = linkSegs(vm.linkPath, (lk && lk.cols) || vm.cols, (lk && lk.rows) || 4);
       scheduleClear('link', 'linkPathList', 340);
     }
-    // 落石垒基：刚化的行闪一下，460ms 后撤。
+    // 落石垒基：刚化的行闪一下，460ms 后撤。三秀的直行 / 直列符走同一条：横的给 top / height，
+    // 竖的给 left / width。行数按盘面几何取：三秀报 vm.match.rows，落石报 vm.blocks.rows，其余按格数反推。
     let lineFlashList = cur.lineFlashList;
     if (vm.linesClear && vm.linesClear.key !== lastLineKey) {
       lastLineKey = vm.linesClear.key;
-      const rowsN = vm.blocks && vm.blocks.rows ? vm.blocks.rows : 8;
+      const cellsN = vm.cells ? vm.cells.length : 0;
+      const colsN = vm.cols || 6;
+      const rowsN = (vm.match && vm.match.rows) || (vm.blocks && vm.blocks.rows)
+        || (vm.link && vm.link.rows) || Math.max(1, Math.round(cellsN / colsN));
       const key = vm.linesClear.key;
-      lineFlashList = vm.linesClear.rows.map(function (r) {
-        return {
-          id: key + '-' + r,
+      lineFlashList = [];
+      (vm.linesClear.rows || []).forEach(function (r) {
+        lineFlashList.push({
+          id: key + '-r' + r,
+          dir: 'h',
+          left: '0.00', width: '100.00',
           top: (r / rowsN * 100).toFixed(2),
           height: (100 / rowsN).toFixed(2),
-        };
+        });
       });
-      scheduleClear('line', 'lineFlashList', 460);
+      (vm.linesClear.cols || []).forEach(function (c) {
+        lineFlashList.push({
+          id: key + '-c' + c,
+          dir: 'v',
+          top: '0.00', height: '100.00',
+          left: (c / colsN * 100).toFixed(2),
+          width: (100 / colsN).toFixed(2),
+        });
+      });
+      if (lineFlashList.length) scheduleClear('line', 'lineFlashList', 460);
+    }
+
+    // 盘面飘分：玩法交「收在哪儿、值多少」，这里只定位置与撤场。一次只飘一个——
+    // 连锁每层都飘会叠成一摞，后一句盖前一句；新的来了旧的就让位。
+    let popList = cur.popList;
+    if (vm.pop && vm.pop.key !== lastPopKey) {
+      lastPopKey = vm.pop.key;
+      popList = [{
+        id: vm.pop.key,
+        x: Number(vm.pop.x).toFixed(2),
+        y: Number(vm.pop.y).toFixed(2),
+        text: vm.pop.text,
+        tone: vm.pop.tone || 'good',
+      }];
+      scheduleClear('pop', 'popList', 720);
     }
 
     // 留一份「这一帧每格是第几号纹」给下一帧取色。vm.cells 是同一个对象，
@@ -342,6 +374,7 @@ function createFxLayer(opts) {
       holdCells: holdCells,
       lineFlashList: lineFlashList,
       linkPathList: linkPathList,
+      popList: popList || cur.popList || [],
     };
   }
 
@@ -356,6 +389,7 @@ function createFxLayer(opts) {
     lastMineFxKey = 0;
     lastLineKey = 0;
     lastLinkKey = 0;
+    lastPopKey = 0;
   }
 
   function fxKey() { return lastFxKey; }

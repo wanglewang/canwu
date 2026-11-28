@@ -2433,7 +2433,10 @@ check('三连互换按剪影族取图、按段换一整副纹样', function () {
   assert.ok(/CREST\.matchCrestOf\(board\[i\], stage\)/.test(src),
     '教学盘没走族序映射，或没摆本段那一套');
   // 迸溅色按 tone 查二十六格色表，所以 crest 与 tone 必须是同一个数。
-  assert.ok(/cell\.tone = crest;/.test(src), 'crest 与 tone 不同源，收牌会溅出错色');
+  // 收走那一拍 crest 回落到上一帧纹样（lastCrest）演「爆」，tone 跟着 crest 走即可，不另算。
+  assert.ok(/cell\.tone = (crest|cell\.crest);/.test(src), 'crest 与 tone 不同源，收牌会溅出错色');
+  assert.ok(/cell\.crest = crest \|\| \(gone \? lastCrest\[i\] : 0\);/.test(src),
+    '收走那一拍牌撤早了：该留上一帧纹样演「爆」，凹坑里没东西可看');
   // chip 牌面自己铺瓷白底，tone 变成 9–26 也不会被 cell--tN 的主题色染掉。
   assert.ok(/\.cell--lit\.cell--chip \{[\s\S]*?background-color:/.test(read('pages/practice/practice.wxss')),
     '灵纹牌没铺自己的底色，换主题后 cell--tN 会染掉牌面');

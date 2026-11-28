@@ -3027,20 +3027,35 @@ check('三连互换：一手分成「留空」与「落下」两个拍子，中�
     }
     advance(1200);
 
-    // 有效互换：第一拍是「收走、留空」，牌和 label 都得从这几格撤掉。
+    // 有效互换：第零拍是「换位」——两株先滑进对方格子（110ms），这一拍盘面是满的，不许提前空。
     const move = mod.findMove(vm.match.board.slice(), cols, rows);
     assert.ok(move, '开局没有可行换位，这一门不该发出这种盘');
     ctrl.tap(move[0]);
     ctrl.tap(move[1]);
+    const swapped = vm.cells.filter(function (c) { return /cell--swap-f[rldu]\d/.test(c.cls); });
+    assert.strictEqual(swapped.length, 2, '换位那一拍该有两株在滑，实际 ' + swapped.length + ' 格');
+    assert.ok(swapped.every(function (c) { return c.crest > 0; }), '换位那一拍牌没跟着走');
+    const dirA = /cell--swap-f([rldu])/.exec(swapped[0].cls);
+    const dirB = /cell--swap-f([rldu])/.exec(swapped[1].cls);
+    assert.ok(dirA && dirB && dirA[1] !== dirB[1], '两株的滑入方向该相反（一个从左来、一个从右来）');
+    assert.strictEqual(vm.cells.filter(function (c) { return c.cls.indexOf('cell--clear') >= 0; }).length, 0,
+      '换位还没滑到位就空格了：玩家看不到自己换的是哪两株');
+    // 演出中不收输入：牌还在飞的时候点下一手，点到的是「即将被换掉」的位置。
+    // 点的那一下不丢，进缓冲；但不会把任何一格选中。
+    ctrl.tap(move[0]);
+    assert.strictEqual(vm.match.first, -1, '演出中还能选中下一格');
+
+    // 第一拍：收走、留空。牌留在原位演「闪白放大再缩没」，但字符不许上屏。
+    advance(110);
     const gone = vm.cells.filter(function (c) { return c.cls.indexOf('cell--clear') >= 0; });
     assert.ok(gone.length >= 3, '收走之后盘面上没有空格帧（空了 ' + gone.length + ' 格）');
-    assert.ok(gone.every(function (c) { return c.crest === 0; }), '空格子上还挂着牌');
+    assert.ok(gone.every(function (c) { return c.crest > 0; }), '收走那一拍牌撤早了：只剩凹坑，没有「爆」可看');
     // 空格的 label 会漏到屏幕上：paint 原来写 GLYPHS[v-1] || GLYPHS[0]，
     // v 为 0 时回落到第一张牌，wxml 在 crest / emblem 都为 0 时把 label 当文字画出来。
     assert.ok(gone.every(function (c) { return c.label === ''; }), '空格子上屏了字符');
-    // 演出中不收输入：牌还在飞的时候点下一手，点到的是「即将被换掉」的位置。
-    ctrl.tap(move[0]);
-    assert.strictEqual(vm.match.first, -1, '演出中还能选中下一格');
+    // 盘面飘分：收在哪儿就在哪儿飘一个纯数字，不带汉字。
+    assert.ok(vm.pop && /^\+\d+$/.test(vm.pop.text), '收走那一拍没交飘分，或飘的不是纯数字');
+    assert.ok(vm.pop.x > 0 && vm.pop.x < 100 && vm.pop.y > 0 && vm.pop.y < 100, '飘分坐标不在盘面里');
 
     // 空格帧必须真的占住一段时间，不然等于没演。
     advance(120);
@@ -3090,6 +3105,62 @@ check('三连互换：一手分成「留空」与「落下」两个拍子，中�
     assert.strictEqual(nf.length, nr, '整列清空该补 ' + nr + ' 株');
     assert.strictEqual(nm[0], 1, '顶行的新苗该按「从盘外掉 1 格」报距离');
     assert.strictEqual(nm[(nr - 1) * nc], nr, '最底行的新苗该按「从盘外掉 ' + nr + ' 格」报距离');
+    ctrl.destroy();
+  } finally { restoreClock(); }
+});
+
+check('三连互换：滑动换位与点两下等价；演出期间点的那一手进缓冲——演完就走，不成就不声不响丢掉', function () {
+  // 三消的「母语」是滑，不是点两下。页面只认 vm.extras.swipeSwap 这一个声明，把起点格与方向算成 (a, b)。
+  // 连锁滚到一半玩家已经想好下一手：原来直接丢掉（busy 直接 return），现在记一对，演完替他走；
+  // 但连锁把盘改了，所以走之前要重验——不成立不算失误，那不是他在这一盘上犯的错。
+  const mod = require('../minigames/match.js');
+  installClock();
+  try {
+    let vm = null;
+    const ctrl = mod.create({
+      params: data.buildParamsAt(sanxiu(), 1),
+      difficulty: 1, perks: { tier: 0 }, tip: 't', theme: {},
+      render: function (v) { vm = v; }, finish: function () {},
+    });
+    ctrl.start();
+    const cols = vm.cols;
+    const rows = vm.match.rows;
+    assert.strictEqual(vm.extras.swipeSwap, true, '没声明 swipeSwap，页面不会给这一门挂滑动');
+
+    const move = mod.findMove(vm.match.board.slice(), cols, rows);
+    ctrl.swipe(move[0], move[1]);
+    const swapped = vm.cells.filter(function (c) { return /cell--swap-f[rldu]\d/.test(c.cls); });
+    assert.strictEqual(swapped.length, 2, '滑动没走换位那一拍（在滑的格数 ' + swapped.length + '）');
+
+    // 演出期间再滑相邻两格：进缓冲，两格挂回执框；不选中、不扣手。
+    ctrl.swipe(0, 1);
+    assert.ok(vm.cells[0].cls.indexOf('cell--queued') >= 0 && vm.cells[1].cls.indexOf('cell--queued') >= 0,
+      '演出期间滑的那一手没进缓冲：玩家以为没点上');
+    assert.strictEqual(vm.match.first, -1, '缓冲把格子选中了');
+
+    // 非相邻 / 越界的滑动一律不理：既不缓冲，也不改盘。
+    const snapshot = vm.match.board.slice();
+    ctrl.swipe(0, 2);
+    ctrl.swipe(-1, 0);
+    ctrl.swipe(0, 99999);
+    assert.deepStrictEqual(vm.match.board, snapshot, '非法滑动改了盘');
+    assert.ok(vm.cells[2].cls.indexOf('cell--queued') < 0, '非相邻滑动进了缓冲');
+
+    // 一路演完：盘面满、回执框与滑入类名都不许残留；缓冲那一手不论成没成，都不记失误。
+    advance(12000);
+    assert.ok(vm.cells.every(function (c) { return c.crest > 0 && c.label !== ''; }), '演完盘面没满');
+    assert.ok(vm.cells.every(function (c) { return c.cls.indexOf('cell--queued') < 0 && c.cls.indexOf('cell--swap') < 0; }),
+      '演完还挂着缓冲框或滑入类名');
+    const miss = /无效互换 (\d+)/.exec(vm.hint);
+    assert.ok(miss && Number(miss[1]) === 0, '缓冲里不成立的那一手被记成了失误：' + (miss && miss[1]));
+
+    // 盘面稳了之后滑动照常：点两下与滑动是同一条路。
+    const again = mod.findMove(vm.match.board.slice(), cols, rows);
+    assert.ok(again, '演完的盘面没有可行换位（死局该已被重排）');
+    ctrl.swipe(again[0], again[1]);
+    assert.strictEqual(vm.cells.filter(function (c) { return /cell--swap-f[rldu]\d/.test(c.cls); }).length, 2,
+      '盘面稳了之后滑动没反应');
+    assert.strictEqual(rows > 0, true);
     ctrl.destroy();
   } finally { restoreClock(); }
 });

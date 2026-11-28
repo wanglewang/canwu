@@ -2574,10 +2574,11 @@
 }
 
 /* 化行：整行一道暖光扫过。这是浮层，不是格子状态——
-   盘面在化层那一刻已经变空，格子自己没有「我刚被消掉」的痕迹可演。 */.grid__line {
+   盘面在化层那一刻已经变空，格子自己没有「我刚被消掉」的痕迹可演。
+   四边都由内联 style 给（left / top / width / height）：横线是落石化行，竖线是三秀的直列符。 */.grid__line {
   position: absolute;
-  left: 0;
-  right: 0;
+  right: auto;
+  bottom: auto;
   pointer-events: none;
   z-index: 3;
   border-radius: 6rpx;
@@ -2590,11 +2591,57 @@
   animation: lineSweep 440ms ease-out forwards;
 }
 
+/* 竖的那一条：渐变方向掉个个儿，动效改缩宽不缩高。 */
+.grid__line--v {
+  background: linear-gradient(180deg,
+    rgba(255, 240, 200, 0) 0%,
+    rgba(255, 248, 220, 0.94) 16%,
+    rgba(255, 252, 236, 0.98) 50%,
+    rgba(255, 248, 220, 0.94) 84%,
+    rgba(255, 240, 200, 0) 100%);
+  animation: lineSweepV 440ms ease-out forwards;
+}
+
 @keyframes lineSweep {
     0% { transform: scaleY(0.55); opacity: 0; }
     22% { opacity: 0.96; }
     62% { transform: scaleY(1.06); opacity: 0.7; }
     100% { transform: scaleY(1.2); opacity: 0; }
+}
+
+@keyframes lineSweepV {
+    0% { transform: scaleX(0.55); opacity: 0; }
+    22% { opacity: 0.96; }
+    62% { transform: scaleX(1.06); opacity: 0.7; }
+    100% { transform: scaleX(1.2); opacity: 0; }
+}
+
+/* 盘面飘分：收在哪儿就在哪儿飘一个「+N」。只放数字——盘面不写汉字，判定文字归 HUD。
+   从格子里往上飘、先大后小、淡出；金色那一档给连锁。数字用等宽数字字体特性，多位数不抖。 */
+.grid__pop {
+  position: absolute;
+  z-index: 4;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+  font-size: 30rpx;
+  font-weight: 700;
+  letter-spacing: 1rpx;
+  font-variant-numeric: tabular-nums;
+  color: #f4e9c8;
+  text-shadow: 0 2rpx 6rpx rgba(40, 30, 14, 0.65), 0 0 10rpx rgba(255, 236, 170, 0.45);
+  animation: gridPop 720ms cubic-bezier(0.2, 0.7, 0.3, 1) forwards;
+}
+.grid__pop--gold {
+  font-size: 38rpx;
+  color: #f7d77e;
+  text-shadow: 0 2rpx 8rpx rgba(60, 36, 6, 0.7), 0 0 14rpx rgba(255, 214, 110, 0.6);
+}
+
+@keyframes gridPop {
+    0% { transform: translate(-50%, -30%) scale(0.6); opacity: 0; }
+    18% { transform: translate(-50%, -70%) scale(1.12); opacity: 1; }
+    60% { transform: translate(-50%, -130%) scale(1); opacity: 1; }
+    100% { transform: translate(-50%, -190%) scale(0.92); opacity: 0; }
 }
 
 .pad__key {
@@ -2879,16 +2926,59 @@
    都由玩法按距离算好送来——掉一格和掉十格用同一个时长会读成瞬移。
    translateY 的百分比基准是牌自己（60rpx）而不是格距（76rpx），所以乘 1.35 折算；
    各档的比例落在 1.27–1.46 之间，差的那几个百分点在盘面上看不出来。
+   曲线改成加速（cubic-bezier(.55,0,.85,.4)）+ 落地回弹：原来两头软中间匀，读成「飘下来」；
+   真实的掉落是越掉越快、砸到底再弹一下。回弹只多走牌高的 8%，不越格。
    只动 .cell__crest：格子的 transform 归按压反馈所有。 */
 .cell--fall0 .cell__crest,
 .cell--fall1 .cell__crest {
-    animation: crestFall var(--fd, 240ms) cubic-bezier(0.35, 0, 0.55, 1);
+    animation: crestFall var(--fd, 240ms) cubic-bezier(0.55, 0, 0.85, 0.4);
 }
 
 @keyframes crestFall {
-    from { transform: translateY(calc(var(--fall, 1) * -135%)); }
-    to { transform: translateY(0); }
+    0% { transform: translateY(calc(var(--fall, 1) * -135%)); }
+    80% { transform: translateY(0); }
+    90% { transform: translateY(8%); }
+    100% { transform: translateY(0); }
 }
+
+/* 换位（三秀滑动 / 点两下都走这条）：两株先滑进对方格子，再爆。类名按「新内容从哪边来」：
+   fr 从右来、fl 从左来、fu 从上来、fd 从下来；0/1 交替让相邻两手各自重播。
+   只动牌不动格子；时长与玩法层 BEAT.swap（110ms）同值，玩法等它演完才收走。 */
+.cell--swap-fr0 .cell__crest, .cell--swap-fr1 .cell__crest { animation: crestSwapFr 110ms cubic-bezier(0.2, 0.7, 0.3, 1) both; }
+.cell--swap-fl0 .cell__crest, .cell--swap-fl1 .cell__crest { animation: crestSwapFl 110ms cubic-bezier(0.2, 0.7, 0.3, 1) both; }
+.cell--swap-fu0 .cell__crest, .cell--swap-fu1 .cell__crest { animation: crestSwapFu 110ms cubic-bezier(0.2, 0.7, 0.3, 1) both; }
+.cell--swap-fd0 .cell__crest, .cell--swap-fd1 .cell__crest { animation: crestSwapFd 110ms cubic-bezier(0.2, 0.7, 0.3, 1) both; }
+
+@keyframes crestSwapFr { from { transform: translateX(135%); } to { transform: translateX(0); } }
+@keyframes crestSwapFl { from { transform: translateX(-135%); } to { transform: translateX(0); } }
+@keyframes crestSwapFu { from { transform: translateY(-135%); } to { transform: translateY(0); } }
+@keyframes crestSwapFd { from { transform: translateY(135%); } to { transform: translateY(0); } }
+
+/* 收走：牌在原位先闪白、放大，再缩没；凹槽（.cell--clear 的静态样式）照旧留着。
+   这 150ms 是整手唯一「看得见少了东西」的窗口，原来牌是直接撤掉的，只剩一个凹坑。
+   forwards：演完停在 opacity 0，下一拍落下时类名换掉、新牌重新进来。 */
+.cell--lit.cell--chip.cell--clear .cell__crest {
+    animation: crestPop 150ms ease-out forwards;
+}
+
+@keyframes crestPop {
+    0% { transform: scale(1); filter: brightness(1); opacity: 1; }
+    40% { transform: scale(1.3); filter: brightness(2.6) saturate(0.4); opacity: 1; }
+    100% { transform: scale(0.15); filter: brightness(3); opacity: 0; }
+}
+
+/* 凝出的符：从半大弹到整格，不然符是「凭空出现」的。 */
+.cell--spawn0 .cell__crest, .cell--spawn1 .cell__crest { animation: crestSpawn 240ms ease-out; }
+
+@keyframes crestSpawn {
+    0% { transform: scale(0.25); }
+    58% { transform: scale(1.18); }
+    100% { transform: scale(1); }
+}
+
+/* 演出期间记下的那一手：两格挂一圈淡金框，告诉玩家「点到了，演完就走」。
+   不抖不闪——它不是判定，只是回执。 */
+.cell--queued { box-shadow: inset 0 0 0 3rpx rgba(207, 174, 109, 0.75); }
 
 @keyframes cellShake {
     0%, 100% { transform: translateX(0); }

@@ -367,7 +367,7 @@
         <view wx:for="{{slashList}}" wx:key="key" class="grid__slash" style="transform:translate(-50%,-50%) rotate({{item.angle}}deg)">
           <view class="grid__slash-beam"></view>
         </view>
-        <view wx:for="{{vm.cells}}" wx:key="key" class="{{item.cls}} cell--t{{item.tone}}" style="{{item.fd ? '--fall:' + item.fall + ';--fd:' + item.fd + 'ms' : ''}}" data-index="{{index}}" bindtap="onCellTap" bindlongpress="onCellLongPress" hover-class="cell--press" hover-stay-time="60">
+        <view wx:for="{{vm.cells}}" wx:key="key" class="{{item.cls}} cell--t{{item.tone}}" style="{{item.fd ? '--fall:' + item.fall + ';--fd:' + item.fd + 'ms' : ''}}" data-index="{{index}}" bindtap="onCellTap" bindlongpress="onCellLongPress" bindtouchstart="onCellTouchStart" bindtouchmove="onCellTouchMove" bindtouchend="onCellTouchEnd" bindtouchcancel="onCellTouchEnd" hover-class="cell--press" hover-stay-time="60">
           <view wx:if="{{item.life}}" class="cell__life" style="animation-duration:{{item.life}}ms;animation-delay:{{item.lifeDelay}}ms"></view>
           <!-- 刀路用形状指方向：每桩一个箭头指向下一桩，收势桩是靶心。盘面不放汉字。 -->
           <view wx:if="{{item.arrow >= 0}}" class="cell__arrow" style="transform:translate(-50%,-50%) rotate({{item.arrow}}deg)">
@@ -386,9 +386,11 @@
         <view wx:for="{{linkPathList}}" wx:key="id"
           class="grid__link grid__link--{{item.dir}}"
           style="left:{{item.left}}%;top:{{item.top}}%;{{item.dir === 'h' ? 'width:' + item.len + '%' : 'height:' + item.len + '%'}}"></view>
-        <!-- 化的那几行整行亮一下：盘面已经清空，光看格子分不出是哪几行消的，
-             而「我一次化了两层」正是这一门最值得被看见的一刻。 -->
-        <view wx:for="{{lineFlashList}}" wx:key="id" class="grid__line" style="top:{{item.top}}%;height:{{item.height}}%"></view>
+        <!-- 化的那几行 / 清的那几列整线亮一下：盘面已经清空，光看格子分不出是哪几行消的，
+             而「我一次化了两层」「清行符扫了一整行」正是最值得被看见的一刻。 -->
+        <view wx:for="{{lineFlashList}}" wx:key="id" class="grid__line grid__line--{{item.dir}}" style="left:{{item.left}}%;top:{{item.top}}%;width:{{item.width}}%;height:{{item.height}}%"></view>
+        <!-- 盘面飘分：收在哪儿就在哪儿飘一个纯数字。只放数字不放汉字——判定文字归 HUD 浮字。 -->
+        <view wx:for="{{popList}}" wx:key="id" class="grid__pop grid__pop--{{item.tone}}" style="left:{{item.x}}%;top:{{item.y}}%">{{item.text}}</view>
         <!-- 收牌迸溅：收走的那一格在原位炸开一小把，颜色跟着那张牌的纹样走。
              做成盘面上的独立浮层而不是格子自己的伪元素：消消乐收完立刻掉落重排，
              格子当场换了内容，没法自己演「我被收走了」。 -->

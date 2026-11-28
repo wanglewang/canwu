@@ -1304,8 +1304,11 @@ for (const f of files) {
   } else checked += 1;
   // 只查「源码里有映射调用」会漏掉最常见的回归：调用还在，cell.crest 却改回 raw，
   // 那一行就成了没接上的死代码。必须同时钉住「crest 真的写进格子」。
+  // 2026-11 起收走那一拍牌要留着演「爆」：写进格子的是 crest，收走格回落到上一帧纹样（lastCrest），
+  // 绝不回落到 raw。
   if (!/p\.theme/.test(mtSrc) || !/CREST\.matchCrestOf\(raw, crestTheme\)/.test(mtSrc)
-      || /cell\.crest = raw\b/.test(mtSrc) || !/cell\.crest = crest;/.test(mtSrc)) {
+      || /cell\.crest = raw\b/.test(mtSrc)
+      || !/cell\.crest = crest( \|\| \(gone \? lastCrest\[i\] : 0\))?;/.test(mtSrc)) {
     errors.push('minigames/match.js 没消费 p.theme，或 paint 又按花色序号取图了');
   } else checked += 1;
   if (!/CREST\.matchCrestOf\(board\[i\], stage\)/.test(mtSrc)) {

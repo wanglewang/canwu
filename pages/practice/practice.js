@@ -150,6 +150,8 @@ Page({
     holdCells: [],
     lineFlashList: [],
     linkPathList: [],
+    // 盘面飘分：收在哪儿就在哪儿飘一个纯数字。只有玩法交 vm.pop 的门才会出现。
+    popList: [],
     settlePhase: 0,
     settleFull: false,
     settleGain: '+0',
@@ -691,6 +693,7 @@ Page({
       burstList: [],
       sparkList: [],
       mineFxList: [],
+      popList: [],
       settlePhase: 0,
     });
     this.syncBar();
@@ -856,7 +859,7 @@ Page({
     const stage = typeof this.teachStageIdx === 'number' ? this.teachStageIdx : 0;
     this.stopTeach();
     store.commitCritical(function (s) { return engine.markTaught(s, self.skillId, stage); });
-    this.setData({ tutorial: false, started: false, vm: null, burstList: [], sparkList: [], mineFxList: [] });
+    this.setData({ tutorial: false, started: false, vm: null, burstList: [], sparkList: [], mineFxList: [], popList: [] });
     this.buildGame();
     if (skipped) sfx.play('tap');
     this.onStart();
@@ -1073,6 +1076,8 @@ Page({
     if (!this.controller) return;
     // 划刀玩法由透明触摸层接管，静态格子的 tap 一律不判，避免划完抬手又补一次点击。
     if (this.data.vm && this.data.vm.extras.showSwipe) return;
+    // 这一下触摸已经被判成「滑动换位」了：抬手补来的 tap 不再当点击，否则会多选中一格。
+    if (this.swipeFired) { this.swipeFired = null; return; }
     const before = this.fx.fxKey();
     this.controller.tap(index);
     // 玩法没给浮字（点空、翻已开的格子）就补一声轻响，让每次触碰都有回应。
@@ -1090,9 +1095,51 @@ Page({
     }
     if (!this.controller) return;
     if (this.data.vm && this.data.vm.extras.showSwipe) return;
+    if (this.swipeFired) { this.swipeFired = null; return; }
     const before = this.fx.fxKey();
     this.controller.longpress(Number(event.currentTarget.dataset.index));
     if (this.fx.fxKey() === before) sfx.play('tap');
+  },
+
+  // 滑动换位（玩法用 vm.extras.swipeSwap 声明）：按住一格往方向一滑，起点格与方向由页面算成
+  // 「起点格 + 那一边的邻格」交给 controller.swipe(a, b)。页面不知道盘面几何之外的任何玩法规则。
+  // 事件挂在每一格上而不是盖一层透明层：这一门要「既能点两下、也能滑」，透明层会把点击挡掉。
+  onCellTouchStart: function (event) {
+    this.swipeFired = null;
+    if (!this.data.vm || !this.data.vm.extras.swipeSwap) return;
+    if (this.data.tutorial || !this.controller || !this.data.started || this.data.showResult || this.data.boardHeld) return;
+    const pt = this.touchPoint(event);
+    if (!pt) return;
+    this.swapFrom = { x: pt.x, y: pt.y, index: Number(event.currentTarget.dataset.index || 0) };
+  },
+
+  // 超过阈值就按主轴方向定邻格，当次触摸只判一次。16px 比「手指微抖」大一截、比半格小。
+  onCellTouchMove: function (event) {
+    const from = this.swapFrom;
+    if (!from || this.swipeFired) return;
+    const pt = this.touchPoint(event);
+    if (!pt) return;
+    const dx = pt.x - from.x;
+    const dy = pt.y - from.y;
+    const ax = Math.abs(dx);
+    const ay = Math.abs(dy);
+    if (Math.max(ax, ay) < 16) return;
+    const cols = this.data.vm.cols || 6;
+    const total = this.data.vm.cells.length;
+    const i = from.index;
+    let j = -1;
+    if (ax > ay) j = dx > 0 ? i + 1 : i - 1;
+    else j = dy > 0 ? i + cols : i - cols;
+    // 不许跨行：从一行的最右格往右滑，不是「换到下一行开头」。
+    if (j < 0 || j >= total || (Math.floor(j / cols) !== Math.floor(i / cols) && ax > ay)) j = -1;
+    this.swapFrom = null;
+    if (j < 0) return;
+    this.swipeFired = [i, j];
+    if (this.controller && this.controller.swipe) this.controller.swipe(i, j);
+  },
+
+  onCellTouchEnd: function () {
+    this.swapFrom = null;
   },
 
   // 华容道的块不在 cells 里：整块按百分比定位渲染，点一下就把这一块选中。

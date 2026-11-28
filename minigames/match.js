@@ -381,6 +381,9 @@ function sealCells(board, cols, rows, count, sealed) {
 // 演出期间不收输入；每步 30 秒的思考限时在演出期间暂停——演出不是玩家在「想」，
 // 拿动画时间去扣他的手，等于惩罚手快的人。
 const BEAT = {
+  // 换位：两株先真的滑到对方格子里，再爆。原来成立后直接改盘、直接空格，
+  // 玩家看到的是「两株瞬移 + 三格消失」，不知道自己换的是哪两株。
+  swap: 110,
   clear: 170,
   fallBase: 120,
   fallPer: 26,
@@ -440,6 +443,9 @@ function create(ctx) {
   // 目标进度条必须真上屏：WXML 用 showMeter 门控 meter，少这一行目标就只在
   // syncHud 里算出来、玩家一列都看不到——「达标即收工」变成了一个隐藏规则。
   vm.extras.showMeter = true;
+  // 滑动换位：按住一株往方向一滑就换，不必点两下。页面只认这个通用开关，
+  // 起点格与方向由页面算成 controller.swipe(a, b)，玩法层不碰坐标。
+  vm.extras.swipeSwap = true;
 
   // 一格三连 12 分，连锁每层 ×(1 + 0.5×(层数-1))；一局打得顺能收十几次。
   // S 线的基数与每档增量由 data/practice.js 的 params 同源送入，准备页照同一份数写给玩家看。
@@ -500,6 +506,18 @@ function create(ctx) {
   let shakeAt = [];
   let goneAt = [];
   let fallAt = [];
+  // 换位动画：这一手交换的两格各带「从哪边来」（fr / fl / fu / fd），样式据此让牌从邻格滑进来。
+  let swapAt = [];
+  // 刚凝出的符落在哪一格：样式给它一个弹入，不然符是「凭空出现」的。
+  let spawnAt = -1;
+  // 连锁演出期间玩家点的那一手：只记一对，演完立刻走。盘面在连锁里会变，
+  // 所以走的时候要重新验能不能成——不成就不声不响丢掉，不记失误（那不是他在这一盘上犯的错）。
+  let queued = null;
+  let bufFirst = -1;
+  // 正在走的是缓冲里那一手：不成立时静默丢弃，不记失误（见 settle）。
+  let fromBuffer = false;
+  // 上一帧每格画的什么纹：收走那一拍牌要留着演「闪白放大再缩没」，得知道它原来长什么样。
+  let lastCrest = new Array(n).fill(0);
   // 演出中：这一手还没演完，先不收输入。玩家在牌飞的时候点下一手，
   // 会点到一格「即将被换掉」的位置，他看到的和规则里的不是同一个盘面。
   // 思考限时也在演出期间暂停：演出是他们看结果的几百毫秒，不该从「想下一手」里扣。
@@ -522,20 +540,27 @@ function create(ctx) {
       const c = i % cols;
       if (d > colFar[c]) colFar[c] = d;
     }
+    // 换位 / 排队 / 弹入三组状态先摊成按下标查的表，paint 的逐格循环里只做字符串拼接。
+    const swapOf = {};
+    for (let k = 0; k < swapAt.length; k += 1) swapOf[swapAt[k].i] = swapAt[k].dir;
     for (let i = 0; i < n; i += 1) {
       const cell = vm.cells[i];
       const gone = goneAt.indexOf(i) >= 0;
       const fall = gone ? 0 : (fallAt[i] || 0);
       const raw = gone ? 0 : board[i];
+      const queuedHit = !!queued && (queued[0] === i || queued[1] === i);
       cell.arrow = -1;
       cell.end = false;
       cell.cls = 'cell cell--lit cell--chip'
-        + (i === selected ? ' cell--sel' : '')
+        + (i === selected || i === bufFirst ? ' cell--sel' : '')
+        + (queuedHit ? ' cell--queued' : '')
         + (hintPair && (hintPair[0] === i || hintPair[1] === i) ? ' cell--hintpair' : '')
         + (gone ? ' cell--clear' : '')
         + (sealed[i] && !gone ? ' cell--sealed' : '')
         + (isSeed(raw) && !gone ? ' cell--seed' : '')
         + (isFx(raw) ? ' cell--fx cell--fx-' + FX_CLS[raw] : '')
+        + (swapOf[i] ? ' cell--swap-f' + swapOf[i] + alt : '')
+        + (spawnAt === i && !gone ? ' cell--spawn' + alt : '')
         + (fall ? ' cell--fall' + alt : '')
         + (shakeAt.indexOf(i) >= 0 ? ' cell--shake' + alt : '');
       // 空格子不许回落到第一张牌：v 为 0 时原来写 GLYPHS[v-1] || GLYPHS[0]，
@@ -546,8 +571,11 @@ function create(ctx) {
       // 只能跟着那张图走；跟着花色序号走会把果器的颜色溅到甜点 / 海洋上。
       // cell--tN 那套主题色不作用于灵纹牌（.cell--lit.cell--chip 自己铺瓷白底）。
       const crest = raw > 0 ? CREST.matchCrestOf(raw, crestTheme) : 0;
-      cell.crest = crest;
-      cell.tone = crest;
+      // 收走那一拍牌**不走**：格子凹下去、牌在原位演「闪白放大再缩没」（.cell--clear .cell__crest）。
+      // 纹取上一帧的，因为 board 里这一格已经是 0。label 仍为空——上屏的只是图，不是字符。
+      cell.crest = crest || (gone ? lastCrest[i] : 0);
+      lastCrest[i] = crest || lastCrest[i];
+      cell.tone = cell.crest;
       // 下落距离与这一格该花多久都交给样式：一格和十格同一个时长会读成瞬移。
       cell.fall = fall;
       cell.fd = fall
@@ -622,6 +650,9 @@ function create(ctx) {
     if (done) return;
     done = true;
     bag.clear();
+    queued = null;
+    bufFirst = -1;
+    swapAt = [];
     // 演出中途收场（时间到 / 中途结束）：先把留在半空的牌补回去再定格。
     // 结算卡底下压着一个缺了几格的盘面，看起来像卡住了。
     if (busy) {
@@ -690,6 +721,9 @@ function create(ctx) {
     // 跟着洗有两个坏结果——洗到底行等于目标白给，洗到顶行等于白多走一截；
     // 两个都不会报错，只会让同一段的同一目标时而太难、时而过关即送。
     const orig = board.slice();
+    // 盘要洗了，演出期间记下的那一手是对着旧盘点的：留着会走成一次莫名其妙的无效互换。
+    queued = null;
+    bufFirst = -1;
     const vals = orig.filter(function (v) { return v !== FX.seed; });
     for (let t = 0; t < 40; t += 1) {
       C.shuffle(vals);
@@ -775,9 +809,22 @@ function create(ctx) {
     }
     // 交出去的是「哪几格」：页面据此在原位迸一小把，颜色取上一帧那张牌的纹样。
     C.markCleared(vm, hits);
+    // 盘面重心飘一个纯数字：HUD 那句「三株齐收 +36」在盘外，眼睛在盘上时根本不看它。
+    // 只放数字，判定文字仍归 HUD——盘面不写汉字的规矩不破。
+    let cx = 0;
+    let cy = 0;
+    for (let i = 0; i < hits.length; i += 1) {
+      cx += (hits[i] % cols + 0.5) / cols * 100;
+      cy += (Math.floor(hits[i] / cols) + 0.5) / rows * 100;
+    }
+    C.markPop(vm, Math.round(cx / hits.length * 10) / 10, Math.round(cy / hits.length * 10) / 10,
+      '+' + gain, chain > 1 ? 'gold' : 'good');
     goneAt = hits.slice();
     fallAt = [];
     shakeAt = [];
+    // 换位那两格已经滑到位了；凝出的符这一拍落到盘上，下一拍跟着一起掉。
+    swapAt = [];
+    spawnAt = spawn && spawn.fx && spawn.at >= 0 ? spawn.at : -1;
     fxSeq += 1;
     // 递进反馈只分三档：普通三连淡光、一次收四株以上提亮、连锁逐层再提亮。
     // 浮字只落在 HUD 那一层，不往盘面里塞汉字。
@@ -795,6 +842,7 @@ function create(ctx) {
   // 落下来、补上去。每一格掉几格由 collapse 算好，一格和十格给不同的时长。
   function stageFall(chain) {
     goneAt = [];
+    spawnAt = -1;
     const fills = [];
     const moves = [];
     // 灵种要「本列塌一格就沉一格」，所以先数这一列空了几格，再塌。
@@ -860,6 +908,18 @@ function create(ctx) {
     if (harvestLanded()) return;
     if (!findMove(board, cols, rows, sealed)) reshuffle();
     busy = false;
+    // 演出期间记下的那一手：现在盘面稳了，替玩家走。重新验能不能成——连锁把盘改了，
+    // 不成就丢掉，不记失误。成了就接上一整条演出链（换位 → 收走 → 落下 → 再查）。
+    if (queued && !goalDone && stepsLeft > 0 && vm.phase === 'playing') {
+      const q = queued;
+      queued = null;
+      bufFirst = -1;
+      fromBuffer = true;
+      trySwap(q[0], q[1]);
+      fromBuffer = false;
+      if (busy) return;
+    }
+    queued = null;
     // 做成目标了：这一手彻底演完就收工。
     // 报账与结算不能挤在同一帧——那句「目标达成」会被结算卡直接盖掉，
     // 玩家只看到评级，不知道自己是因为做成了才结束的。所以先报一句，停一拍再结算。
@@ -898,9 +958,144 @@ function create(ctx) {
     render();
   }
 
+  // 石皮 / 灵种点了的说辞。单独抽出来给滑动换位复用：滑到石皮上和点石皮是同一件事。
+  function denySealed(i) {
+    selected = -1;
+    fxSeq += 1;
+    shakeAt = [i];
+    goneAt = [];
+    fallAt = [];
+    swapAt = [];
+    C.flash(vm, '石皮封住 · 这一株换不动', 'bad');
+    paint();
+    render();
+  }
+  function denySeed(i) {
+    selected = -1;
+    fxSeq += 1;
+    shakeAt = [i];
+    goneAt = [];
+    fallAt = [];
+    swapAt = [];
+    C.flash(vm, '灵种换不动 · 清掉它下面的牌，它自己会落下', 'bad');
+    paint();
+    render();
+  }
+
+  // 演出期间点的那一下：不丢，记成一对，演完替玩家走。
+  // 为什么只记一对：连锁越深盘变得越多，记两手就是在替玩家乱下。一对是「我已经想好了」的最小单位。
+  function bufferTap(index) {
+    if (bufFirst < 0) { bufFirst = index; paint(); render(); return; }
+    if (bufFirst === index) { bufFirst = -1; paint(); render(); return; }
+    if (adjacent(bufFirst, index, cols)) { queued = [bufFirst, index]; bufFirst = -1; }
+    else bufFirst = index;
+    paint();
+    render();
+  }
+
+  // 这一格的新内容从哪边来：邻格在它右边就是「从右来」(r)，以此类推。样式据此定滑入方向。
+  function sideOf(target, source) {
+    if (source === target + 1) return 'r';
+    if (source === target - 1) return 'l';
+    if (source === target + cols) return 'd';
+    return 'u';
+  }
+
+  // 符触发的扫光 / 冲击环：直行扫一横、直列扫一竖、四邻一圈冲击、同色符一枚金圈。
+  // 盘上只是「几格变空」的话，清整行和凑三连长得一样——符的价值得被看见。
+  function markFxLines(type, at, other, otherAt) {
+    const rowsHit = [];
+    const colsHit = [];
+    const pair = [[type, at], [other, otherAt]];
+    for (let k = 0; k < 2; k += 1) {
+      const t = pair[k][0];
+      const pos = pair[k][1];
+      if (t === FX.row) rowsHit.push(Math.floor(pos / cols));
+      else if (t === FX.col) colsHit.push(pos % cols);
+      else if (t === FX.bomb || t === FX.rainbow) {
+        vm.mineSeq = (vm.mineSeq || 0) + 1;
+        vm.mineFx = { key: vm.mineSeq, type: t === FX.bomb ? 'strike' : 'win', index: pos };
+      }
+    }
+    if (rowsHit.length || colsHit.length) C.markLines(vm, rowsHit, colsHit);
+  }
+
+  // 两株对调。成立：扣一手、演「换位 → 收走 → 落下 → 再查」；不成立：弹回、记降档。
+  // 返回是否成立。fromBuffer 时「不成立」静默丢弃——那是连锁里对着旧盘点的一手，不是失误。
+  function trySwap(a, index) {
+    if (sealed[a] || sealed[index]) { if (!fromBuffer) denySealed(sealed[a] ? a : index); return false; }
+    if (isSeed(board[a]) || isSeed(board[index])) { if (!fromBuffer) denySeed(isSeed(board[a]) ? a : index); return false; }
+    const va = board[a];
+    const vb = board[index];
+    const fxA = isFx(va);
+    const fxB = isFx(vb);
+    board[a] = vb;
+    board[index] = va;
+    let hits = matchesOf(board, cols, rows);
+    if (!hits.length && !fxA && !fxB) {
+      board[a] = va;
+      board[index] = vb;
+      if (fromBuffer) return false;
+      mistakes += 1;
+      // 失误不扣手：只把等效手数记进评级账，预算一分不少。这是步数制与旧时辰制的分水岭。
+      penalty += missCost;
+      // 换出去又弹回来，光靠浮字说「不行」是看不见的：
+      // 两格自己抖一下，玩家才知道是「这一步不成立」而不是「没点上」。
+      fxSeq += 1;
+      shakeAt = [a, index];
+      goneAt = [];
+      fallAt = [];
+      swapAt = [];
+      C.flash(vm, '换不出三连 · 评级降 ' + missCost + ' 手当量', 'bad');
+      paint();
+      syncHud();
+      render();
+      return false;
+    }
+    // 成立了：扣一手、重置本步思考限时，接下来是演出，一拍一拍演完才交还输入。
+    // 连锁的后续层不在这里——stageClear 只认「这一手打出几层」，不按层重复扣手。
+    stepsLeft = Math.max(0, stepsLeft - 1);
+    moveLeft = moveSec;
+    busy = true;
+    // 换位那一拍：a 的新内容来自 index 那边，index 的来自 a 那边。
+    swapAt = [{ i: a, dir: sideOf(a, index) }, { i: index, dir: sideOf(index, a) }];
+    shakeAt = [];
+    goneAt = [];
+    fallAt = [];
+    let spawn = null;
+    if (fxA || fxB) {
+      // 两张符相撞就是组合：清行 + 清列 = 十字；同色符会把那一色整片带走。
+      // 注意 va 现在在 index、vb 现在在 a（盘已经对调）。
+      const all = {};
+      hits.forEach(function (i) { all[i] = true; });
+      if (fxA) triggerFx(board, cols, rows, index, kinds, vb).forEach(function (i) { all[i] = true; });
+      if (fxB) triggerFx(board, cols, rows, a, kinds, va).forEach(function (i) { all[i] = true; });
+      markFxLines(fxA ? va : 0, index, fxB ? vb : 0, a);
+      hits = Object.keys(all).map(Number);
+    } else if (fxTier > 0) {
+      // 特效生成：四连直行/直列、五连同色、横竖交叉四邻。等级不够就不生成——
+      // 前两段还没有这套规则，盘上突然冒出一张符会让玩家以为进错了门。
+      const shape = matchShape(board, cols, rows, index);
+      let fx = shape.fx;
+      if (fx === FX.rainbow && fxTier < 2) fx = 0;
+      if (fx === FX.bomb && fxTier < 3) fx = shape.runs.some(function (r) { return r.len === 4; })
+        ? (shape.runs.find(function (r) { return r.len === 4; }).dir === 'row' ? FX.row : FX.col) : 0;
+      if (fx && shape.spawn >= 0) spawn = { at: shape.spawn, fx: fx };
+    }
+    paint();
+    syncHud();
+    render();
+    // 先滑后爆：两株滑进对方格（BEAT.swap），滑到位再收走。
+    bag.after(function () { stageClear(hits, 1, spawn); }, BEAT.swap);
+    return true;
+  }
+
   function tap(index) {
     // 演出中不收输入：牌还在飞的时候点下一手，点到的是「即将被换掉」的位置。
-    if (done || busy || vm.phase !== 'playing' || index < 0 || index >= n) return;
+    // 但不丢：记成一对，演完替玩家走（见 bufferTap / settle）。
+    if (done || vm.phase !== 'playing' || index < 0 || index >= n) return;
+    if (busy) { bufferTap(index); return; }
+    bufFirst = -1;
     clearHint();
     if (activeMode) {
       if (sealed[index]) {
@@ -947,8 +1142,17 @@ function create(ctx) {
       hits.forEach(function (i) { all[i] = true; });
       if (fxA) triggerFx(board, cols, rows, index, kinds, vb).forEach(function (i) { all[i] = true; });
       if (fxB) triggerFx(board, cols, rows, a, kinds, va).forEach(function (i) { all[i] = true; });
+      markFxLines(fxA ? va : 0, index, fxB ? vb : 0, a);
       busy = true;
-      stageClear(Object.keys(all).map(Number), 1);
+      swapAt = [{ i: a, dir: sideOf(a, index) }, { i: index, dir: sideOf(index, a) }];
+      shakeAt = [];
+      goneAt = [];
+      fallAt = [];
+      paint();
+      syncHud();
+      render();
+      const allHits = Object.keys(all).map(Number);
+      bag.after(function () { stageClear(allHits, 1); }, BEAT.swap);
       // 不在这里 finish()：和普通落子同一条路——让 stageFall → settle 把连锁、
       // 灵种落底演完，收场统一由 settle 末尾按 stepsLeft 兜底。
       // 曾在这里提前收场，bag.clear() 会取消已排好的演出，最后一手挪苗能成的目标被判成没成。
@@ -956,85 +1160,29 @@ function create(ctx) {
     }
     // 灵种比石皮还硬：它不能换，也不能被别人换走，只能靠下方清空后自己往下掉。
     // 点它不降档，但必须说清「怎么让它动」——不说，玩家会以为点错了，一直点。
-    if (isSeed(board[index])) {
-      selected = -1;
-      fxSeq += 1;
-      shakeAt = [index];
-      goneAt = [];
-      fallAt = [];
-      C.flash(vm, '灵种换不动 · 清掉它下面的牌，它自己会落下', 'bad');
-      paint();
-      render();
-      return;
-    }
+    if (isSeed(board[index])) { denySeed(index); return; }
     // 石皮封住的牌不能换：不降档（玩家没做错事，是规则不让换），但必须当场说清是哪一格。
-    if (sealed[index]) {
-      selected = -1;
-      fxSeq += 1;
-      shakeAt = [index];
-      goneAt = [];
-      fallAt = [];
-      C.flash(vm, '石皮封住 · 这一株换不动', 'bad');
-      paint();
-      render();
-      return;
-    }
+    if (sealed[index]) { denySealed(index); return; }
     if (selected < 0) { selected = index; shakeAt = []; goneAt = []; fallAt = []; paint(); render(); return; }
     if (selected === index) { selected = -1; shakeAt = []; goneAt = []; fallAt = []; paint(); render(); return; }
     const a = selected;
-    if (!adjacent(a, index, cols)) { selected = index; paint(); render(); return; }
     selected = -1;
-    const va = board[a];
-    const vb = board[index];
-    const fxA = isFx(va);
-    const fxB = isFx(vb);
-    board[a] = vb;
-    board[index] = va;
-    let hits = matchesOf(board, cols, rows);
-    if (!hits.length && !fxA && !fxB) {
-      board[a] = va;
-      board[index] = vb;
-      mistakes += 1;
-      // 失误不扣手：只把等效手数记进评级账，预算一分不少。这是步数制与旧时辰制的分水岭。
-      penalty += missCost;
-      // 换出去又弹回来，光靠浮字说「不行」是看不见的：
-      // 两格自己抖一下，玩家才知道是「这一步不成立」而不是「没点上」。
-      fxSeq += 1;
-      shakeAt = [a, index];
-      goneAt = [];
-      fallAt = [];
-      C.flash(vm, '换不出三连 · 评级降 ' + missCost + ' 手当量', 'bad');
-      paint();
-      syncHud();
-      render();
-      return;
-    }
-    // 成立了：扣一手、重置本步思考限时，接下来是演出，一拍一拍演完才交还输入。
-    // 连锁的后续层不在这里——stageClear 只认「这一手打出几层」，不按层重复扣手。
-    stepsLeft = Math.max(0, stepsLeft - 1);
-    moveLeft = moveSec;
-    busy = true;
-    if (fxA || fxB) {
-      // 两张符相撞就是组合：清行 + 清列 = 十字；同色符会把那一色整片带走。
-      const all = {};
-      hits.forEach(function (i) { all[i] = true; });
-      if (fxA) triggerFx(board, cols, rows, index, kinds, vb).forEach(function (i) { all[i] = true; });
-      if (fxB) triggerFx(board, cols, rows, a, kinds, va).forEach(function (i) { all[i] = true; });
-      stageClear(Object.keys(all).map(Number), 1);
-      return;
-    }
-    // 特效生成：四连直行/直列、五连同色、横竖交叉四邻。等级不够就不生成——
-    // 前两段还没有这套规则，盘上突然冒出一张符会让玩家以为进错了门。
-    let spawn = null;
-    if (fxTier > 0) {
-      const shape = matchShape(board, cols, rows, index);
-      let fx = shape.fx;
-      if (fx === FX.rainbow && fxTier < 2) fx = 0;
-      if (fx === FX.bomb && fxTier < 3) fx = shape.runs.some(function (r) { return r.len === 4; })
-        ? (shape.runs.find(function (r) { return r.len === 4; }).dir === 'row' ? FX.row : FX.col) : 0;
-      if (fx && shape.spawn >= 0) spawn = { at: shape.spawn, fx: fx };
-    }
-    stageClear(hits, 1, spawn);
+    if (!adjacent(a, index, cols)) { selected = index; paint(); render(); return; }
+    trySwap(a, index);
+  }
+
+  // 滑动换位：按住 a 往 b 的方向一滑。页面把起点格与方向算成相邻的 (a, b) 送来，
+  // 玩法层只认「换这两株」。演出中滑的那一下同样进缓冲。
+  function swipe(a, b) {
+    if (done || vm.phase !== 'playing' || a < 0 || b < 0 || a >= n || b >= n) return;
+    if (!adjacent(a, b, cols)) return;
+    if (busy) { queued = [a, b]; bufFirst = -1; paint(); render(); return; }
+    bufFirst = -1;
+    clearHint();
+    selected = -1;
+    // 挪苗模式下两下滑等价于任意两株换位：滑动就按同一规则走两下。
+    if (activeMode) { tap(a); tap(b); return; }
+    trySwap(a, b);
   }
 
   function hint() {
@@ -1131,6 +1279,7 @@ function create(ctx) {
   return C.fillController({
     start: start,
     tap: tap,
+    swipe: swipe,
     hint: hint,
     active: active,
     pickTwist: pickTwist,

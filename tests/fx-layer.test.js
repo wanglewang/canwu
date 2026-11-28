@@ -341,6 +341,59 @@ const NO_SCENE = { sceneOn: false, haptic: {} };
     ok('教学盘：只出声、不写 setData、同 key 不重播');
   }
 
+  // ---- 盘面飘分：玩法交 vm.pop，这里只定位置与撤场；同一个 key 不重播 ----
+  {
+    const L = makeLayer();
+    const cur = { burstList: [], sparkList: [], mineFxList: [], linkPathList: [], lineFlashList: [], popList: [] };
+    let vm = bareVm();
+    vm.pop = { key: 1, x: 37.5, y: 62.5, text: '+36', tone: 'good' };
+    let p = L.fx.frame(vm, cur, NO_SCENE);
+    assert.strictEqual(p.popList.length, 1, '没把飘分摆出来');
+    assert.strictEqual(p.popList[0].text, '+36');
+    assert.strictEqual(p.popList[0].x, '37.50');
+    assert.strictEqual(p.popList[0].tone, 'good');
+    p = L.fx.frame(vm, Object.assign({}, cur, { popList: ['keep'] }), NO_SCENE);
+    assert.deepStrictEqual(p.popList, ['keep'], '同一个 pop.key 重播了飘分');
+    vm = bareVm();
+    vm.pop = { key: 2, x: 10, y: 10, text: '+72', tone: 'gold' };
+    p = L.fx.frame(vm, Object.assign({}, cur, { popList: ['keep'] }), NO_SCENE);
+    assert.strictEqual(p.popList[0].tone, 'gold', '连锁那一档该是金色');
+    await new Promise(function (r) { setTimeout(r, 760); });
+    assert.deepStrictEqual(L.patches[L.patches.length - 1], { popList: [] }, '飘分走完没撤节点');
+    ok('盘面飘分：按玩法交的重心摆、连锁金色、同 key 不重播、到点撤');
+  }
+
+  // ---- 整行 / 整列扫光：横的给 top/height，竖的给 left/width，四边都齐 ----
+  {
+    const L = makeLayer();
+    const cur = { burstList: [], sparkList: [], mineFxList: [], linkPathList: [], lineFlashList: [], popList: [] };
+    let vm = bareVm();
+    vm.cells = new Array(100).fill(0); vm.cols = 10;
+    vm.match = { rows: 10 };
+    vm.linesClear = { key: 1, rows: [3], cols: [2] };
+    let p = L.fx.frame(vm, cur, NO_SCENE);
+    assert.strictEqual(p.lineFlashList.length, 2, '一横一竖该出两条扫光');
+    assert.deepStrictEqual(p.lineFlashList.map(function (l) { return l.dir; }), ['h', 'v']);
+    assert.strictEqual(p.lineFlashList[0].top, '30.00');
+    assert.strictEqual(p.lineFlashList[0].height, '10.00');
+    assert.strictEqual(p.lineFlashList[0].left, '0.00');
+    assert.strictEqual(p.lineFlashList[0].width, '100.00');
+    assert.strictEqual(p.lineFlashList[1].left, '20.00');
+    assert.strictEqual(p.lineFlashList[1].width, '10.00');
+    assert.strictEqual(p.lineFlashList[1].top, '0.00');
+    assert.strictEqual(p.lineFlashList[1].height, '100.00');
+    // 落石垒基只报 rows、没有 vm.match：行数按老路取 vm.blocks.rows，老断言不能被这次改动带偏。
+    const L2 = makeLayer();
+    vm = bareVm();
+    vm.blocks = { rows: 10 };
+    vm.linesClear = { key: 2, rows: [3] };
+    p = L2.fx.frame(vm, cur, NO_SCENE);
+    assert.strictEqual(p.lineFlashList.length, 1);
+    assert.strictEqual(p.lineFlashList[0].dir, 'h');
+    assert.strictEqual(p.lineFlashList[0].top, '30.00');
+    ok('整行 / 整列扫光：四边都给，落石只报行的老路不受影响');
+  }
+
   console.log('\nfx-layer.test: ' + passed + ' assertions passed');
   process.exit(0);
 })().catch(function (e) {

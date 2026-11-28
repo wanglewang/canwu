@@ -93,6 +93,21 @@ function markCleared(vm, cells) {
   vm.cleared = { key: vm.clearSeq, cells: cells.slice() };
 }
 
+// 盘面飘分：玩法把「收在哪儿、值多少」交上来，页面在盘面重心处飘一个纯数字（如 +36）。
+// 只放数字不放汉字——「盘面不写汉字」是全门规矩，数字不在其列；判定文字仍归 HUD 浮字。
+// x / y 是盘面百分比（0–100），由玩法按自己的列数算；页面不再知道盘面几何。
+function markPop(vm, x, y, text, tone) {
+  vm.popSeq = (vm.popSeq || 0) + 1;
+  vm.pop = { key: vm.popSeq, x: x, y: y, text: String(text), tone: tone || 'good' };
+}
+
+// 整行 / 整列扫光：清行符、化行这类「一线全没了」的效果，光看格子分不出是哪一线消的。
+// rows / cols 是行号 / 列号数组（任一可为空）。带自增 key，同一条线连清两次也会重播。
+function markLines(vm, rows, cols) {
+  vm.lineSeq = (vm.lineSeq || 0) + 1;
+  vm.linesClear = { key: vm.lineSeq, rows: (rows || []).slice(), cols: (cols || []).slice() };
+}
+
 // 目标句只讲「这一局还差什么」。「圆满」是段位名（未入门→入门→小成→大成→圆满），
 // 拿它来形容已经拿到 S，玩家会当场以为自己晋了段；这里一律只说评级。
 function goalFor(grade, remain, unit) {
@@ -252,6 +267,8 @@ module.exports = {
   pct: pct,
   flash: flash,
   markCleared: markCleared,
+  markPop: markPop,
+  markLines: markLines,
   goalFor: goalFor,
   paceGoal: paceGoal,
   TimerBag: TimerBag,
