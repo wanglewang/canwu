@@ -23,6 +23,18 @@ const COUNTS = [9, 11, 13, 15, 16];
 // 一局几轮：轮数越多越考耐力，档越高轮数越多。
 const ROUNDS = [8, 10, 12, 14, 16];
 
+// 阶段新法（真源 data/practice.js 的 STAGE_RULES.zeda）。两条都改规则、都可在大成 / 大圆满于准备页关掉。
+//   两仪（大成）：每轮先点最大，再在同一批里点最小；两下都对才换下一批。
+//     旧版一批只看一眼「谁最大」，比的是单向扫视；加一步「谁最小」，同一批得看全两遍、方向相反。
+//   叠数（大圆满）：约四分之一的格写成「9×3」这种形式，按乘积比大小；最大的那个永远写成普通数。
+//     「先看位数」是这一门的捷径（两位一定比一位大）；带乘号的格要算一步才位数，捷径失效，
+//     而最大的那个仍是普通写法——答案是找得到的，难在别被 9×3 骗过去。
+const YINYANG_TIER = 3;
+const STACK_TIER = 5;
+const YINYANG_NAME = '两仪';
+const STACK_NAME = '叠数';
+const STACK_RATE = 4;
+
 function linesOf(p) {
   const depth = Math.max(0, Math.min(4, (p && p.depth) || 0));
   const rounds = Math.max(4, p && p.rounds ? p.rounds : ROUNDS[depth]);
@@ -43,13 +55,22 @@ function create(ctx) {
   // 由 data/levels.js 的 tweakParams 按全书关号给出，不按章回卷；玩法层真的拿它造盘。
   const nearGap = Math.max(1, Math.round(typeof p.nearGap === 'number' ? p.nearGap : 12));
   const costText = ctx.tip || '点错不换轮，罚 ' + WRONG_PENALTY + ' 秒';
+  // 阶段新法按段位开（perks.tier 是段位下标），关掉的按名字跳过。
+  const perks = ctx.perks || {};
+  const tier = typeof perks.tier === 'number' ? perks.tier : 0;
+  const offTwists = Array.isArray(perks.offTwists) ? perks.offTwists : [];
+  const yinYangOn = tier >= YINYANG_TIER && offTwists.indexOf(YINYANG_NAME) < 0;
+  const stackOn = tier >= STACK_TIER && offTwists.indexOf(STACK_NAME) < 0;
 
   const bag = C.TimerBag();
   const vm = C.makeVm(COLS, CELLS, '点出盘上最大的那个数', costText);
   vm.extras.compact = true;
 
   let order = new Array(CELLS).fill(0);
+  let mult = new Array(CELLS).fill(0);   // 叠数：这一格写成的乘数（0 = 普通写法）
   let maxVal = 0;
+  let minVal = 0;
+  let phase = 'max';                     // 两仪：这一轮先 max 后 min
   let round = 1;
   let wrong = 0;
   let elapsed = 0;
@@ -79,11 +100,23 @@ function create(ctx) {
     const gap = Math.max(1, nearGap + Math.max(0, Math.round((rounds - round) * 0.25)));
     maxVal = near + gap;
     pool.push(maxVal);
+    minVal = Math.min.apply(null, pool);
     const slots = [];
     for (let i = 0; i < CELLS; i += 1) slots.push(i);
     C.shuffle(slots);
     order = new Array(CELLS).fill(0);
-    for (let i = 0; i < count; i += 1) order[slots[i]] = pool[i];
+    mult = new Array(CELLS).fill(0);
+    for (let i = 0; i < count; i += 1) {
+      const v = pool[i];
+      const slot = slots[i];
+      order[slot] = v;
+      // 叠数：最大值不写乘号（答案得是找得到的）；其余格里每四个抽一个，能整除 3 写 ×3、
+      // 否则能整除 2 写 ×2——只许整除，否则「7.5×2」这种半数会让玩家以为盘面坏了。
+      if (stackOn && v !== maxVal && C.randInt(STACK_RATE) === 0) {
+        mult[slot] = v % 3 === 0 ? 3 : (v % 2 === 0 ? 2 : 0);
+      }
+    }
+    phase = 'max';
   }
 
   function paint() {
@@ -92,13 +125,17 @@ function create(ctx) {
       const v = order[i];
       cell.arrow = -1;
       cell.end = false;
-      cell.label = v ? String(v) : '';
+      const shown = v && mult[i] ? v / mult[i] : v;
+      // 盘面不写汉字：乘号是符号，不是字；「9×3」读出来还是数字
+      cell.label = v ? String(shown) + (mult[i] ? '×' + mult[i] : '') : '';
       // 分色按「这一批的数位」整批给一个色，不按单个数：数距收到 2 时最大值与次大值
       // 只差末位，若按绝对数值分档，颜色会在临界处（9 / 10、49 / 50）把答案直接标出来。
       cell.tone = v ? (maxVal >= 50 ? 3 : maxVal >= 10 ? 2 : 1) : 0;
+      // 两仪：最大那一下点对后，那一格退场，剩下的留给你找最小
       cell.cls = v ? 'cell cell--num' : 'cell cell--void';
+      if (yinYangOn && phase === 'min' && v === maxVal) { cell.cls = 'cell cell--gone'; cell.label = ''; }
     }
-    vm.biggest = { cols: COLS, values: order.slice(), max: maxVal };
+    vm.biggest = { cols: COLS, values: order.slice(), max: maxVal, min: minVal, phase: phase, mult: mult.slice() };
   }
 
   function syncHud() {
@@ -106,7 +143,9 @@ function create(ctx) {
     vm.progress = C.pct(round - 1, rounds);
     vm.progressText = '第 ' + round + ' / ' + rounds + ' 轮';
     vm.scoreText = '用时 ' + used() + ' 秒';
-    vm.goal = '第 ' + round + ' / ' + rounds + ' 轮' + (wrong ? ' · 点错 ' + wrong + ' 次' : '');
+    vm.goal = '第 ' + round + ' / ' + rounds + ' 轮'
+      + (yinYangOn ? (phase === 'min' ? ' · 再点最小的' : ' · 先点最大的') : '')
+      + (wrong ? ' · 点错 ' + wrong + ' 次' : '');
     vm.gradeNow = used() <= lim[0] ? 'S' : used() <= lim[1] ? 'A' : used() <= lim[2] ? 'B' : 'C';
     vm.hint = costText + ' · 本段 ' + rounds + ' 轮 · ' + lim[0] + ' 秒内 S';
   }
@@ -140,7 +179,8 @@ function create(ctx) {
     const g = gradeOf();
     if (g === 'S') notes.push('用时 ' + used() + ' 秒，进了 S 线（' + lim[0] + ' 秒）。');
     else notes.push('用时 ' + used() + ' 秒 · S 线 ' + lim[0] + ' 秒、A 线 ' + lim[1] + ' 秒。');
-    if (wrong) notes.push('点错 ' + wrong + ' 次，罚了 ' + penalty + ' 秒：先看位数，两位一定比一位大。');
+    if (wrong) notes.push('点错 ' + wrong + ' 次，罚了 ' + penalty + ' 秒：先看位数，位数相同再比大小。'
+      + (stackOn ? '带 × 的格先算乘积再比。' : ''));
     return notes;
   }
 
@@ -179,10 +219,20 @@ function create(ctx) {
       if (done || vm.phase !== 'playing') return;
       if (index < 0 || index >= CELLS) return;
       if (!order[index]) return;
-      if (order[index] !== maxVal) {
+      const wantMin = yinYangOn && phase === 'min';
+      if (order[index] !== (wantMin ? minVal : maxVal)) {
         wrong += 1;
         penalty += WRONG_PENALTY;
-        C.flash(vm, '这个不是最大 · 罚 ' + WRONG_PENALTY + ' 秒', 'bad');
+        C.flash(vm, '这个不是' + (wantMin ? '最小' : '最大') + ' · 罚 ' + WRONG_PENALTY + ' 秒', 'bad', index);
+        render();
+        return;
+      }
+      // 两仪：最大点对了先不换批，同一批里再点最小；两下都对才算走完这一轮
+      if (wantMin === false && yinYangOn) {
+        phase = 'min';
+        paint();
+        syncHud();
+        C.flash(vm, '最大对了 · 再点最小的', 'good', index);
         render();
         return;
       }
@@ -288,4 +338,8 @@ module.exports = {
   teach: teach,
   COUNTS: COUNTS,
   ROUNDS: ROUNDS,
+  YINYANG_TIER: YINYANG_TIER,
+  STACK_TIER: STACK_TIER,
+  YINYANG_NAME: YINYANG_NAME,
+  STACK_NAME: STACK_NAME,
 };

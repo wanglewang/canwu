@@ -49,6 +49,44 @@ const SIZES = LEVELS.map(function (l) { return l.size; });
 const PENALTIES = LEVELS.map(function (l) { return l.penalty; });
 const FADE = LEVELS.map(function (l) { return l.fade; });
 
+// 阶段新法（真源 data/practice.js 的 STAGE_RULES.shumu）。两条都改规则、都可在大成 / 大圆满于准备页关掉。
+//   流转（大成）：每点 5 个数，整盘的行往下挪一行（末行绕回首行）。
+//     旧版到高档只是「格不退场」，熟练后仍是「提前瞄好后三个、手指按预定路线走」——练的是路线记忆，不是扫视。
+//     挪一行之后所有位置作废，每次都得重新找，这一门才回到「目光按序扫过整盘」上。
+//   双序（大圆满）：顺序改成两头往中间——1、N、2、N−1…
+//     单序时视线只朝一个方向推进；双序要在大数区与小数区之间来回切换，余光覆盖的是整盘。
+const FLOW_TIER = 3;
+const DUAL_TIER = 5;
+const FLOW_EVERY = 5;
+const FLOW_NAME = '流转';
+const DUAL_NAME = '双序';
+
+// 点的顺序：单序 1..N；双序两头往中间。
+function sequenceOf(n, dual) {
+  const seq = [];
+  if (!dual) {
+    for (let v = 1; v <= n; v += 1) seq.push(v);
+    return seq;
+  }
+  let lo = 1;
+  let hi = n;
+  while (lo <= hi) {
+    seq.push(lo);
+    lo += 1;
+    if (lo <= hi) { seq.push(hi); hi -= 1; }
+  }
+  return seq;
+}
+
+// 整盘的行往下挪一行：第 r 行的内容到第 r+1 行，末行绕回首行。列不动。
+function shiftRows(order, size) {
+  const out = new Array(order.length);
+  for (let r = 0; r < size; r += 1) {
+    for (let c = 0; c < size; c += 1) out[((r + 1) % size) * size + c] = order[r * size + c];
+  }
+  return out;
+}
+
 // 时辰与 B 线之间至少留这么多秒：章内时辰按 30% 收紧，收到底之后如果压到 B 线以下，
 // 「点完了但慢」这一档就整个消失——玩家会看到「明明过了 B 线却是失败」。
 const C_WINDOW = 8;
@@ -147,18 +185,30 @@ function create(ctx) {
   // 章内时辰会被 lineScale 收紧，linesOf 已经把它压在 B 线之上，这里再兜一层。
   const timeLimit = Math.max(lim.b + C_WINDOW, p.timeLimit || lim.limit);
   const costText = ctx.tip ? ctx.tip + ' · 本段 ' + penaltySec + ' 秒' : '点错不换格，罚 ' + penaltySec + ' 秒';
+  // 阶段新法按段位开（perks.tier 是段位下标），关掉的按名字跳过。
+  const perks = ctx.perks || {};
+  const tier = typeof perks.tier === 'number' ? perks.tier : 0;
+  const offTwists = Array.isArray(perks.offTwists) ? perks.offTwists : [];
+  const flowOn = tier >= FLOW_TIER && offTwists.indexOf(FLOW_NAME) < 0;
+  const dualOn = tier >= DUAL_TIER && offTwists.indexOf(DUAL_NAME) < 0;
+  const seq = sequenceOf(n, dualOn);
+  // 每个数在顺序里的位次：点过的判据从「v < next」换成「位次 < 已点个数」（双序下两者不等）。
+  const seqPos = new Array(n + 1);
+  for (let i = 0; i < n; i += 1) seqPos[seq[i]] = i;
 
   const bag = C.TimerBag();
   const vm = C.makeVm(size, n, '按 1 到 ' + n + ' 的顺序点过去', costText);
   vm.extras.compact = size >= 6;
 
   let order = [];
-  let next = 1;
+  let stepIdx = 0;        // 已点几个 = 下一个该点的数在 seq 里的下标
   let wrong = 0;
   let elapsed = 0;
   let penalty = 0;
   let done = false;
   let started = false;
+  let flowSeq = 0;        // 流流动画的交替序号：同名类连挂两帧不重播
+  let flowTick = false;   // 这一手刚挪过行：paint 给全盘挂滑入动画
 
   function render() { ctx.render(vm); }
 
@@ -173,20 +223,23 @@ function create(ctx) {
       cell.end = false;
       cell.label = typeof v === 'number' ? String(v) : '';
       cell.tone = 0;
+      cell.cls = 'cell cell--num';
       // 不标「下一个在哪」：没点的与待找的一视同仁。
       // 点过的那一格：低档退成空位（玉牌被取走），高档留在盘上、和没点的一模一样。
-      if (fade && typeof v === 'number' && v < next) cell.cls = 'cell cell--gone';
-      else cell.cls = 'cell cell--num';
+      if (fade && typeof v === 'number' && seqPos[v] < stepIdx) cell.cls = 'cell cell--gone';
+      // 流转：这一盘刚挪过一行，每一格从上一行滑进来
+      if (flowTick) cell.cls += ' cell--flow' + flowSeq;
     }
-    vm.schulte = { size: size, order: order.slice(), next: next, fade: fade };
+    flowTick = false;
+    vm.schulte = { size: size, order: order.slice(), next: seq[stepIdx] || 0, fade: fade, flow: flowOn, dual: dualOn };
   }
 
   function syncHud() {
     vm.timeText = C.mmss(Math.max(0, timeLimit - elapsed));
-    vm.progress = C.pct(next - 1, n);
-    vm.progressText = '已点 ' + (next - 1) + ' / ' + n;
+    vm.progress = C.pct(stepIdx, n);
+    vm.progressText = '已点 ' + stepIdx + ' / ' + n;
     vm.scoreText = '用时 ' + used() + ' 秒';
-    vm.goal = next > n ? '已点完' : '下一个 ' + next + (wrong ? ' · 点错 ' + wrong + ' 次' : '');
+    vm.goal = stepIdx >= n ? '已点完' : '下一个 ' + seq[stepIdx] + (wrong ? ' · 点错 ' + wrong + ' 次' : '');
     vm.gradeNow = used() <= lim.s ? 'S' : used() <= lim.a ? 'A' : used() <= lim.b ? 'B' : 'C';
     vm.hint = costText + ' · ' + size + '×' + size + ' · ' + lim.s + ' 秒内 S';
   }
@@ -231,7 +284,8 @@ function create(ctx) {
     vm.banner = theme.banner || '';
     vm.status = '从 1 开始，按顺序点';
     order = deal(size);
-    next = 1;
+    stepIdx = 0;
+    vm.status = dualOn ? '两头往中间：1、' + n + '、2、' + (n - 1) + ' …' : '从 1 开始，按顺序点';
     paint();
     syncHud();
     render();
@@ -243,8 +297,8 @@ function create(ctx) {
       // 与「点错只是纪录变差」的说法正好相反，也和「本门只奖不罚」的调性相反。
       if (elapsed >= timeLimit) {
         syncHud();
-        C.flash(vm, '时辰到 · 还差 ' + (n - next + 1) + ' 个', 'bad');
-        finishOnce('F', '时辰到，还差 ' + (n - next + 1) + ' 个没点');
+        C.flash(vm, '时辰到 · 还差 ' + (n - stepIdx) + ' 个', 'bad');
+        finishOnce('F', '时辰到，还差 ' + (n - stepIdx) + ' 个没点');
         return;
       }
       syncHud();
@@ -261,26 +315,35 @@ function create(ctx) {
     tap: function (index) {
       if (done || vm.phase !== 'playing') return;
       if (index < 0 || index >= n) return;
-      if (order[index] !== next) {
+      if (order[index] !== seq[stepIdx]) {
         wrong += 1;
         penalty += penaltySec;
-        C.flash(vm, '该点 ' + next + ' · 罚 ' + penaltySec + ' 秒', 'bad');
+        C.flash(vm, '该点 ' + seq[stepIdx] + ' · 罚 ' + penaltySec + ' 秒', 'bad', index);
         paint();
         syncHud();
         render();
         return;
       }
-      next += 1;
-      if (next > n) {
+      stepIdx += 1;
+      if (stepIdx >= n) {
         paint();
         syncHud();
         C.flash(vm, '点完 · 用 ' + used() + ' 秒', 'gold');
         finishOnce(gradeOf(), '点完 ' + n + ' 格 · 用 ' + used() + ' 秒');
         return;
       }
+      // 流转：每点 5 个挪一行。刚好点完那一下不挪（盘都要收了）。
+      const shifted = flowOn && stepIdx % FLOW_EVERY === 0;
+      if (shifted) {
+        order = shiftRows(order, size);
+        flowSeq ^= 1;
+        flowTick = true;
+      }
       paint();
       syncHud();
-      C.flash(vm, String(next - 1) + ' 点过了', 'good');
+      // 挪行是金招：盘心绽一团星爆（特效层按 tone 走），玩家抬头就知道盘变了。
+      // 交格号：点对 / 点错的斩光落在点的那一格，不在盘面中上另起一团。
+      C.flash(vm, shifted ? FLOW_NAME + ' · 盘挪了一行' : String(seq[stepIdx - 1]) + ' 点过了', shifted ? 'gold' : 'good', index);
       render();
     },
     abandon: function () { finishOnce('F', '中途结束'); },
@@ -389,6 +452,13 @@ module.exports = {
   PENALTIES: PENALTIES,
   FADE: FADE,
   C_WINDOW: C_WINDOW,
+  FLOW_TIER: FLOW_TIER,
+  DUAL_TIER: DUAL_TIER,
+  FLOW_EVERY: FLOW_EVERY,
+  FLOW_NAME: FLOW_NAME,
+  DUAL_NAME: DUAL_NAME,
+  sequenceOf: sequenceOf,
+  shiftRows: shiftRows,
   deal: deal,
   pathMean: pathMean,
   idealStep: idealStep,

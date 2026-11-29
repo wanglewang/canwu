@@ -3056,6 +3056,9 @@ check('三连互换：一手分成「留空」与「落下」两个拍子，中�
     // 盘面飘分：收在哪儿就在哪儿飘一个纯数字，不带汉字。
     assert.ok(vm.pop && /^\+\d+$/.test(vm.pop.text), '收走那一拍没交飘分，或飘的不是纯数字');
     assert.ok(vm.pop.x > 0 && vm.pop.x < 100 && vm.pop.y > 0 && vm.pop.y < 100, '飘分坐标不在盘面里');
+    // 连锁层数要交给特效层（金招力度按它递增、三层起震屏）：第一层是 1。
+    // 不交的话特效层只能当 1 层演到底，连锁再深盘面上也是同一团大小。
+    assert.strictEqual(vm.chain, 1, '收牌那一拍没把连锁层数交给特效层（vm.chain 应为 1）');
 
     // 空格帧必须真的占住一段时间，不然等于没演。
     advance(120);
@@ -4483,6 +4486,7 @@ check('三连互换：九类方向真的生效，不是参数表里的摆设', f
     // 那一段的玩家会学成「等表走完」，而不是这一门的节奏。段一是「收灵草」，不指定色。
     const s1 = mk(1);
     s1.ctrl.start();
+    assert.strictEqual(s1.vm.chain, 0, '开局没把连锁层数归零：带着上一局的层数，第一手就会按深层演');
     // 算出来不等于上屏：WXML 用 showMeter 门控 meter，缺这一行玩家根本看不到目标。
     assert.strictEqual(s1.vm.extras.showMeter, true, '首段目标进度算了却不显示');
     assert.ok(/目标/.test(s1.vm.meter.label), '首段没有本局目标：这一档没有终点条件');
@@ -4561,6 +4565,233 @@ check('三连互换：九类方向真的生效，不是参数表里的摆设', f
     assert.deepStrictEqual(again502, first502, '同一关候选随重开变了');
     assert.notDeepStrictEqual(other, first502, '不同关候选一样：关号没进候选算法');
     c5.destroy();
+  } finally { restoreClock(); }
+});
+
+// ---- 神识两门的阶段新法（2026-11，玩家反馈「规则太朴素」）----
+// 四条都改规则、都带 hard。这里守两件事：规则真的落到判定上（不是只写在说明页），
+// 以及关掉后真的不触发（开关一路通到底）。STAGE_RULES 的通用检查在 layout.test.js。
+
+check('遍观毫厘：流转每点 5 个挪一行、双序两头往中间，关了真的不触发', function () {
+  // 纯函数先钉死
+  assert.deepStrictEqual(schulteMod.sequenceOf(5, false), [1, 2, 3, 4, 5], '单序应是 1..N');
+  assert.deepStrictEqual(schulteMod.sequenceOf(6, true), [1, 6, 2, 5, 3, 4], '双序（偶数）应是 1,N,2,N-1…');
+  assert.deepStrictEqual(schulteMod.sequenceOf(5, true), [1, 5, 2, 4, 3], '双序（奇数）中间那个收尾');
+  for (const n of [4, 5, 6, 7]) {
+    const seq = schulteMod.sequenceOf(n, true);
+    assert.deepStrictEqual(seq.slice().sort(function (a, b) { return a - b; }),
+      Array.from({ length: n }, function (_, i) { return i + 1; }), '双序 ' + n + ' 没把 1..N 各点一次');
+  }
+  const before = [1, 2, 3, 4, 5, 6, 7, 8, 9];
+  const shifted = schulteMod.shiftRows(before, 3);
+  assert.deepStrictEqual(shifted, [7, 8, 9, 1, 2, 3, 4, 5, 6], '整盘行应往下挪一行、末行绕回首行');
+  assert.deepStrictEqual(schulteMod.shiftRows(shifted, 3), [4, 5, 6, 7, 8, 9, 1, 2, 3], '第二次挪应从挪过的盘再挪');
+  assert.strictEqual(schulteMod.shiftRows(before, 3).length, before.length, '挪行丢了格');
+  assert.strictEqual(schulteMod.FLOW_EVERY, 5, '流转的节拍应是每点 5 个');
+  assert.strictEqual(schulteMod.FLOW_TIER, 3, '流转应大成起');
+  assert.strictEqual(schulteMod.DUAL_TIER, 5, '双序应大圆满起');
+
+  const method = data.getMethod('shumu');
+  const params = data.buildParams(method, data.STAGES[4].key);
+  installClock();
+  try {
+    // 流转：每点 5 个，整盘挪一行，位置全作废；挪完再点「下一个」要点挪过之后的位置
+    const flow = makeCtx(method, { tier: 3 }, params);
+    flow.c.start();
+    let vm = flow.st.vm;
+    const size = vm.schulte.size;
+    assert.strictEqual(vm.schulte.flow, true, '大成起 vm.schulte.flow 应为真');
+    assert.strictEqual(vm.schulte.dual, false, '大成还没到双序');
+    let order = vm.schulte.order.slice();
+    for (let v = 1; v <= 5; v += 1) {
+      order = vm.schulte.order.slice();
+      flow.c.tap(order.indexOf(v));
+    }
+    // 第 5 下点完，盘挪了一行
+    const after = vm.schulte.order;
+    assert.deepStrictEqual(after, schulteMod.shiftRows(order, size), '点满 5 个没有挪一行');
+    assert.strictEqual(vm.fx.cell, order.indexOf(5), '点对那一下的斩光没落在点的那一格（flash 没交格号）');
+    assert.ok(flow.st.vm.fx && flow.st.vm.fx.text.indexOf('流转') === 0, '挪行没报「流转」');
+    assert.strictEqual(flow.st.vm.fx.tone, 'gold', '挪行是金招（盘变了），不是普通正判');
+    assert.ok(vm.cells.some(function (c) { return /cell--flow[01]/.test(c.cls); }),
+      '挪行后全盘没挂滑入动画类');
+    // 动画类交替：第二次挪换一个后缀，同名类连挂两帧不重播
+    const cls1 = vm.cells[0].cls;
+    for (let v = 6; v <= 10; v += 1) flow.c.tap(vm.schulte.order.indexOf(v));
+    assert.ok(/cell--flow[01]/.test(vm.cells[0].cls), '第二次挪行没挂动画类');
+    assert.notStrictEqual(vm.cells[0].cls, cls1, '两次挪行挂了同一个动画类，第二次不会重播');
+    // 没点满 5 个不挪
+    const o1 = vm.schulte.order.slice();
+    flow.c.tap(vm.schulte.order.indexOf(11));
+    assert.deepStrictEqual(vm.schulte.order, o1, '第 11 下（不是 5 的倍数）也挪了行');
+    flow.c.destroy();
+
+    // 关掉流转：点满 5 个也不挪
+    const offFlow = makeCtx(method, { tier: 3, offTwists: ['流转'] }, params);
+    offFlow.c.start();
+    vm = offFlow.st.vm;
+    assert.strictEqual(vm.schulte.flow, false, '关掉后 vm.schulte.flow 还是真');
+    const keep = vm.schulte.order.slice();
+    for (let v = 1; v <= 5; v += 1) offFlow.c.tap(vm.schulte.order.indexOf(v));
+    assert.deepStrictEqual(vm.schulte.order, keep, '关掉流转还是挪了行');
+    offFlow.c.destroy();
+
+    // 大成以下不开
+    const low = makeCtx(method, { tier: 2 }, params);
+    low.c.start();
+    assert.strictEqual(low.st.vm.schulte.flow, false, '大成之前就开了流转');
+    low.c.destroy();
+
+    // 双序：1、N、2、N−1…；点 2 该被罚（下一个是 N）
+    const dual = makeCtx(method, { tier: 5 }, params);
+    dual.c.start();
+    vm = dual.st.vm;
+    const n = vm.cells.length;
+    assert.strictEqual(vm.schulte.dual, true, '大圆满起 vm.schulte.dual 应为真');
+    assert.ok(/两头往中间/.test(vm.status), '双序开局没告诉玩家顺序变了');
+    const t0 = vm.scoreText;
+    dual.c.tap(vm.schulte.order.indexOf(1));
+    assert.strictEqual(vm.schulte.next, n, '双序点完 1，下一个应是 N');
+    assert.strictEqual(vm.progressText, '已点 1 / ' + n);
+    dual.c.tap(vm.schulte.order.indexOf(2));
+    assert.strictEqual(vm.scoreText, '用时 ' + schulteMod.PENALTIES[4] + ' 秒', '双序下点 2 应按点错罚时');
+    assert.notStrictEqual(t0, undefined);
+    assert.strictEqual(vm.progressText, '已点 1 / ' + n, '点错不该前进');
+    dual.c.tap(vm.schulte.order.indexOf(n));
+    assert.strictEqual(vm.schulte.next, 2, '双序点完 N，下一个应是 2');
+    // 已点过的判据是「位次 < 已点个数」，不是「数值 < 下一个」：1 和 N 都点过了都该退场（极难档 fade）
+    if (params.fade) {
+      assert.ok(/cell--gone/.test(vm.cells[vm.schulte.order.indexOf(1)].cls), '双序下点过的 1 没退场');
+    }
+    // 按双序整盘点完能结算
+    const seq = schulteMod.sequenceOf(n, true);
+    for (let i = 2; i < seq.length; i += 1) dual.c.tap(vm.schulte.order.indexOf(seq[i]));
+    assert.ok(dual.st.finished, '双序点完整盘没有结算');
+    dual.c.destroy();
+
+    // 关掉双序：回到单序，点完 1 下一个是 2
+    const offDual = makeCtx(method, { tier: 5, offTwists: ['双序'] }, params);
+    offDual.c.start();
+    vm = offDual.st.vm;
+    assert.strictEqual(vm.schulte.dual, false, '关掉后 vm.schulte.dual 还是真');
+    offDual.c.tap(vm.schulte.order.indexOf(1));
+    assert.strictEqual(vm.schulte.next, 2, '关掉双序还是双序');
+    offDual.c.destroy();
+  } finally { restoreClock(); }
+});
+
+check('摘星辨魁：两仪先点最大再点最小、叠数带乘号且最大不写乘号，关了真的不触发', function () {
+  const mod = require('../minigames/biggest.js');
+  assert.strictEqual(mod.YINYANG_TIER, 3, '两仪应大成起');
+  assert.strictEqual(mod.STACK_TIER, 5, '叠数应大圆满起');
+  const method = data.getMethod('zeda');
+  installClock();
+  try {
+    // 两仪：最大点对了先不换批，同一批里再点最小；两下都对才走完一轮
+    const yy = makeCtx(method, { tier: 3 }, data.buildParams(method, data.STAGES[3].key));
+    yy.c.start();
+    let vm = yy.st.vm;
+    assert.strictEqual(vm.biggest.phase, 'max', '开局应先找最大');
+    assert.ok(/先点最大的/.test(vm.goal), '两仪没在 HUD 里说「先点最大的」');
+    const maxIdx = vm.biggest.values.indexOf(vm.biggest.max);
+    const minIdx = vm.biggest.values.indexOf(vm.biggest.min);
+    assert.notStrictEqual(maxIdx, minIdx, '最大与最小落在同一格');
+    const prog0 = vm.progress;
+    yy.c.tap(maxIdx);
+    assert.strictEqual(vm.biggest.phase, 'min', '点对最大没切到「再点最小」');
+    assert.strictEqual(vm.progress, prog0, '点对最大就换批了，这一轮还没走完');
+    assert.ok(/再点最小的/.test(vm.goal), '切到最小后 HUD 没改口');
+    assert.strictEqual(vm.cells[maxIdx].cls, 'cell cell--gone', '最大那一格点对后应退场');
+    assert.strictEqual(vm.cells[maxIdx].label, '', '退场格的数被抹掉了');
+    // 这一批里点一个「不是最小」的：罚时，不换批
+    let midIdx = -1;
+    for (let i = 0; i < vm.biggest.values.length; i += 1) {
+      if (vm.biggest.values[i] > 0 && i !== maxIdx && i !== minIdx) { midIdx = i; break; }
+    }
+    assert.ok(midIdx >= 0, '这一批除了最大最小没有别的数，测不了点错');
+    yy.c.tap(midIdx);
+    assert.ok(/不是最小/.test(vm.fx.text), '找最小时点错应说「不是最小」，不是「不是最大」');
+    assert.strictEqual(vm.biggest.phase, 'min', '点错就换批了');
+    assert.strictEqual(vm.progress, prog0);
+    yy.c.tap(minIdx);
+    assert.strictEqual(vm.biggest.phase, 'max', '点对最小后应换下一批、回到找最大');
+    assert.ok(vm.progress > prog0, '两下都点对才走完一轮，进度没动');
+    // 整局按两仪走完能结算
+    let guard = 0;
+    while (!yy.st.finished && guard < 400) {
+      guard += 1;
+      vm = yy.st.vm;
+      const want = vm.biggest.phase === 'min' ? vm.biggest.min : vm.biggest.max;
+      const idx = vm.biggest.values.indexOf(want);
+      if (idx < 0) break;
+      yy.c.tap(idx);
+    }
+    assert.ok(yy.st.finished, '两仪下走完整局没有结算');
+    yy.c.destroy();
+
+    // 关掉两仪：点对最大直接换批
+    const off = makeCtx(method, { tier: 3, offTwists: ['两仪'] }, data.buildParams(method, data.STAGES[3].key));
+    off.c.start();
+    vm = off.st.vm;
+    off.c.tap(vm.biggest.values.indexOf(vm.biggest.max));
+    assert.strictEqual(vm.biggest.phase, 'max', '关掉两仪还是两步');
+    assert.ok(/^第 2 \/ \d+ 轮$/.test(vm.progressText), '关掉两仪点对最大没直接进下一轮：' + vm.progressText);
+    off.c.destroy();
+
+    // 大成以下不开
+    const low = makeCtx(method, { tier: 2 }, data.buildParams(method, data.STAGES[2].key));
+    low.c.start();
+    low.c.tap(low.st.vm.biggest.values.indexOf(low.st.vm.biggest.max));
+    assert.strictEqual(low.st.vm.biggest.phase, 'max', '大成之前就开了两仪');
+    assert.strictEqual(low.st.vm.progressText.slice(0, 4), '第 2 ', '大成之前点对最大没进下一轮');
+    low.c.destroy();
+
+    // 叠数：约四分之一的格写成「9×3」，按乘积比；最大值永远是普通写法；只写整除的乘数
+    const st = makeCtx(method, { tier: 5 }, data.buildParams(method, data.STAGES[4].key));
+    st.c.start();
+    vm = st.st.vm;
+    let sawMult = 0;
+    let rounds = 0;
+    guard = 0;
+    while (!st.st.finished && guard < 400) {
+      guard += 1;
+      vm = st.st.vm;
+      if (vm.biggest.phase === 'max') rounds += 1;
+      for (let i = 0; i < vm.cells.length; i += 1) {
+        const label = vm.cells[i].label;
+        const v = vm.biggest.values[i];
+        if (!v || !label) continue;   // 空格、以及两仪里已退场的最大格（标签抹掉了）
+        if (label.indexOf('×') >= 0) {
+          sawMult += 1;
+          const parts = label.split('×');
+          assert.strictEqual(Number(parts[0]) * Number(parts[1]), v, '「' + label + '」的乘积不等于这一格的值 ' + v);
+          assert.notStrictEqual(v, vm.biggest.max, '最大值 ' + v + ' 写成了「' + label + '」：答案得是找得到的');
+        } else {
+          assert.strictEqual(Number(label), v, '普通写法的格标签与值对不上');
+        }
+      }
+      const want = vm.biggest.phase === 'min' ? vm.biggest.min : vm.biggest.max;
+      const idx = vm.biggest.values.indexOf(want);
+      if (idx < 0) break;
+      st.c.tap(idx);
+    }
+    assert.ok(rounds >= 6, '叠数那局没走够轮数，测不出乘号：' + rounds);
+    assert.ok(sawMult > 0, '走完整局一个「×」都没出：叠数没生效');
+    assert.ok(sawMult <= Math.round(rounds * 16 / 4) * 2, '带乘号的格太多了，不是「约四分之一」：' + sawMult);
+    assert.ok(st.st.finished, '叠数下走完整局没有结算');
+    st.c.destroy();
+
+    // 关掉叠数：全盘普通写法
+    const offSt = makeCtx(method, { tier: 5, offTwists: ['叠数'] }, data.buildParams(method, data.STAGES[4].key));
+    offSt.c.start();
+    vm = offSt.st.vm;
+    assert.ok(vm.cells.every(function (c) { return c.label.indexOf('×') < 0; }), '关掉叠数还有「×」');
+    offSt.c.destroy();
+    // 大圆满以下不开
+    const lowSt = makeCtx(method, { tier: 4 }, data.buildParams(method, data.STAGES[3].key));
+    lowSt.c.start();
+    assert.ok(lowSt.st.vm.cells.every(function (c) { return c.label.indexOf('×') < 0; }), '大圆满之前就开了叠数');
+    lowSt.c.destroy();
   } finally { restoreClock(); }
 });
 
