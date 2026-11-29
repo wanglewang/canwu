@@ -6,6 +6,9 @@
 // 用法：
 //   sfx.play('hit')            // 直接点名
 //   sfx.tone('gold')           // good / bad / gold 三种浮字语气 → hit / miss / gold
+//   sfx.chainSound(3)          // 连锁层数 → chain2 / chain3 / chain5（一层不响）
+//   sfx.milestoneSound(20)     // 5 / 10 / 20 连击 → 对应的里程碑音
+//   sfx.gradeSound('S')        // 评级 → settleS / clear / settle / fail
 //   sfx.setLevel('off')        // 轻 / 中 / 关，落本地存储
 //   sfx.stopAll()              // 页面隐藏时收声
 
@@ -23,6 +26,16 @@ const ASSETS = {
   hit: { file: 'hit.wav', volume: 0.34, pool: 1, gap: 95 },
   miss: { file: 'miss.wav', volume: 0.3, pool: 1, gap: 170 },
   gold: { file: 'gold.wav', volume: 0.36, pool: 1, gap: 150 },
+  // 连锁 / 里程碑 / S 结算：音色分层，不叠音量。
+  // 三层连锁音各自只在对应层数响一次，里程碑音只在 5 / 10 / 20 响一次；
+  // 它们走同一条声道，谁后来谁把前一个掐掉——听感是「更进一步」，不是和弦。
+  chain2: { file: 'chain2.wav', volume: 0.3, pool: 1, gap: 180 },
+  chain3: { file: 'chain3.wav', volume: 0.3, pool: 1, gap: 180 },
+  chain5: { file: 'chain5.wav', volume: 0.29, pool: 1, gap: 180 },
+  combo5: { file: 'combo5.wav', volume: 0.3, pool: 1, gap: 360 },
+  combo10: { file: 'combo10.wav', volume: 0.29, pool: 1, gap: 400 },
+  combo20: { file: 'combo20.wav', volume: 0.28, pool: 1, gap: 500 },
+  settleS: { file: 'settleS.wav', volume: 0.3, pool: 1, gap: 400 },
   tick: { file: 'tick.wav', volume: 0.26, pool: 1, gap: 120 },
   // 节拍：节律判定每一格一下。
   // 音量不能按「比 tick 更轻」来给：tick.wav 峰值只有 0.52，再乘 0.15 再乘「轻」档 0.75
@@ -41,7 +54,8 @@ const ASSETS = {
 };
 
 // 判定 / 结算音共用一路声道：任何时刻最多一个在响，绝不叠成和弦。
-const VOICE = ['hit', 'miss', 'gold', 'go', 'clear', 'settle', 'fail', 'tick'];
+const VOICE = ['hit', 'miss', 'gold', 'chain2', 'chain3', 'chain5', 'combo5', 'combo10', 'combo20',
+  'go', 'clear', 'settle', 'settleS', 'fail', 'tick'];
 // 两声之间的全局最小间隔（tap 跟手，单独放宽）。
 const GLOBAL_GAP = 60;
 const TAP_GAP = 28;
@@ -50,9 +64,28 @@ const TAP_GAP = 28;
 // beat / beataccent 必须在这里：它们是「开局第一拍就要响」的音，而新建 InnerAudioContext
 // 后立刻 play，在真机上首声经常直接丢掉（src 还没加载完）。节律这一门要是首拍就哑，
 // 玩家根本进不去节奏——这不是「偶尔少一声」，是整门玩法失效。
-const WARM = ['tap', 'hit', 'miss', 'gold', 'tick', 'go', 'beat', 'beataccent'];
+// 连锁 2 / 3 与 5 连击会在一局很早出现，必须预热；10 / 20 与 S 结算出现得晚，
+// 新建上下文的首次 play 丢声不影响玩家理解，留给按需创建，省得每局多挂四条音频上下文。
+const WARM = ['tap', 'hit', 'miss', 'gold', 'chain2', 'chain3', 'combo5', 'tick', 'go', 'beat', 'beataccent'];
 
 const TONE = { good: 'hit', bad: 'miss', gold: 'gold' };
+// 层级 → 音效的唯一映射。特效层只报层数 / 连击数 / 评级，不自己拼文件名。
+const CHAIN_SOUND = [null, null, 'chain2', 'chain3', 'chain5', 'chain5'];
+const COMBO_SOUND = { 5: 'combo5', 10: 'combo10', 20: 'combo20' };
+const GRADE_SOUND = { S: 'settleS', A: 'clear', B: 'settle', C: 'settle', F: 'fail' };
+
+function chainSound(n) {
+  const k = Math.max(0, Math.min(5, Math.round(Number(n) || 0)));
+  return CHAIN_SOUND[k] || null;
+}
+
+function milestoneSound(n) {
+  return COMBO_SOUND[Number(n)] || null;
+}
+
+function gradeSound(grade) {
+  return GRADE_SOUND[String(grade || '').toUpperCase()] || 'settle';
+}
 
 let levelCache = null;
 const pools = {};
@@ -197,5 +230,8 @@ module.exports = {
   warm: warm,
   play: play,
   tone: tone,
+  chainSound: chainSound,
+  milestoneSound: milestoneSound,
+  gradeSound: gradeSound,
   stopAll: stopAll,
 };

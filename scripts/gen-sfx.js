@@ -102,6 +102,18 @@ function normalize(buf, peak) {
   return buf;
 }
 
+// 上行音阶：连锁与里程碑的「层级」全靠音高和音数，不靠音量——
+// 播放音量已经顶在不刺耳的上限，再往上加就是拿响度硬砸。每个音错开落，不叠成和弦。
+function arp(buf, notes, opt) {
+  const step = opt.step || 0.09;
+  for (let i = 0; i < notes.length; i += 1) {
+    tone(buf, {
+      at: i * step, freq: notes[i], dur: opt.dur || 0.24, amp: opt.amp || 0.3, attack: 0.012,
+      partials: [[1, 1, opt.decay || 0.1], [2, 0.08, 0.04]],
+    });
+  }
+}
+
 const SOUNDS = {
   // 落子：低木鱼，极短
   tap: function () {
@@ -142,6 +154,47 @@ const SOUNDS = {
       freq: 587.33, dur: 0.34, amp: 0.4, attack: 0.018,
       partials: [[1, 1, 0.145], [2, 0.12, 0.06]],
     });
+    return b;
+  },
+
+  // 连锁音按层数分三档：2 层两音、3 层三音、5 层起四音。
+  // 它接在判定铃之后走同一条声道，把上一声掐掉——玩家听到的是「这一下比刚才更高」，
+  // 不是两声叠在一起。层级全靠音高与音数；音量仍压在 0.3 上下。
+  chain2: function () {
+    const b = blank(0.3);
+    arp(b, [523.25, 659.25], { step: 0.09, dur: 0.2, amp: 0.3, decay: 0.08 });
+    return b;
+  },
+
+  chain3: function () {
+    const b = blank(0.44);
+    arp(b, [587.33, 783.99, 987.77], { step: 0.09, dur: 0.24, amp: 0.29, decay: 0.09 });
+    return b;
+  },
+
+  chain5: function () {
+    const b = blank(0.58);
+    arp(b, [659.25, 880, 987.77, 1174.66], { step: 0.08, dur: 0.26, amp: 0.28, decay: 0.1 });
+    return b;
+  },
+
+  // 里程碑：5 / 10 / 20 连击各有自己的「戏眼」，音阶逐级拉长抬高。
+  // 与连锁音的区别是它落在整盘上（声音更亮、尾巴更长），不是跟着某一手走。
+  combo5: function () {
+    const b = blank(0.5);
+    arp(b, [783.99, 1046.5], { step: 0.11, dur: 0.38, amp: 0.27, decay: 0.16 });
+    return b;
+  },
+
+  combo10: function () {
+    const b = blank(0.68);
+    arp(b, [783.99, 987.77, 1174.66], { step: 0.12, dur: 0.42, amp: 0.26, decay: 0.18 });
+    return b;
+  },
+
+  combo20: function () {
+    const b = blank(0.9);
+    arp(b, [659.25, 783.99, 987.77, 1174.66, 1318.51], { step: 0.12, dur: 0.46, amp: 0.25, decay: 0.2 });
     return b;
   },
 
@@ -211,6 +264,14 @@ const SOUNDS = {
       freq: 349.23, dur: 0.42, amp: 0.3, attack: 0.02,
       partials: [[1, 1, 0.18], [2, 0.1, 0.08]],
     });
+    return b;
+  },
+
+  // S 结算：比 A 的 clear 多一级上行，最后那个音留长一点当收尾。
+  // 评级差要听得出来，但不能变成第二首曲子——只有四个音、同一套木铃音色。
+  settleS: function () {
+    const b = blank(0.9);
+    arp(b, [523.25, 659.25, 783.99, 1046.5], { step: 0.13, dur: 0.5, amp: 0.25, decay: 0.22 });
     return b;
   },
 
