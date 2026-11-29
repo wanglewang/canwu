@@ -54,6 +54,11 @@ const FAMILY_OF = {
 const ENABLED = { forge: true };
 
 // 低端机红线：粒子与循环动画有上限，所有动画只动 transform / opacity。
+// 两套粒子预算（2026-11）：
+//   · DOM 回退档（particles / particleCap / sparkDots）：canvas 建不起来时才走，每粒一个 view 节点，
+//     上限仍是 12——这条线不动；
+//   · canvas 档（canvas）：一层 type="2d" 画布，一个节点，粒子数按机型分三档。
+//     画布只在有粒子活着的那几百毫秒里跑帧，空了就停——它仍然不是常驻循环动画。
 const MOTION = {
   particles: 8,
   particleCap: 12,
@@ -69,7 +74,36 @@ const MOTION = {
   sparkDots: 6,
   sparkDist: 148,
   sparkMs: 500,
+  // canvas 粒子层的总粒子上限（同时在场的所有粒子，含环与拖尾）。
+  // 低档机 24 粒够表达「崩开一团」，中档 60 粒能画出带拖尾的斩光与两层冲击环，
+  // 高档 120 粒给连锁与结算的星爆。一帧 120 次 arc 在 2d 画布上是毫秒级。
+  canvas: { low: 24, mid: 60, high: 120 },
 };
+
+// 机型分档：canvas 粒子上限按它取。
+// 输入是 wx.getDeviceInfo() 的结果（取不到就传 null，按中档走——Node 测试与开发工具都在这条路上）。
+// benchmarkLevel 是安卓按机型给的性能等级（-2 / -1 未知，0–50 越大越强）；iOS 与开发者工具恒为 -1，
+// 不是「低」，是「不知道」——iOS 机型性能分布窄，按高档走；未知平台一律中档，不冒进也不自废。
+function qualityOf(info) {
+  if (!info || typeof info !== 'object') return 'mid';
+  const platform = String(info.platform || '').toLowerCase();
+  if (platform === 'ios' || platform === 'mac' || platform === 'devtools') return 'high';
+  const lvl = typeof info.benchmarkLevel === 'number' ? info.benchmarkLevel : -1;
+  if (lvl < 0) return 'mid';
+  if (lvl <= 15) return 'low';
+  if (lvl <= 35) return 'mid';
+  return 'high';
+}
+
+function canvasCapOf(quality) {
+  const q = MOTION.canvas[quality] ? quality : 'mid';
+  return MOTION.canvas[q];
+}
+
+// 粒子层的三支通用色：不归任何一族、也不进 wxss（画布上的粒子没有 CSS 可挂）。
+// 金招的金取阵法 / 藤黄那一支的柔版；起手白闪是暖白，不是纯白（纯白在墨玉台上会「炸」）；
+// 失误的墨取夜底那支深墨，故意比台面还暗，用普通合成画——它要「冷」一下，不要「亮」一下。
+const FX = { gold: '#e6cd8a', warm: '#fff6dc', ink: '#2b2a2e' };
 
 // 灵纹牌的主色（顺序 = crest--N 的顺序）。盘面迸溅取这一张表：
 // 图案是图片，颜色取不到，只能在这里登记一次；改图时跟着改这里。
@@ -146,4 +180,7 @@ module.exports = {
   isOn: isOn,
   stageOf: stageOf,
   settleTimeline: settleTimeline,
+  qualityOf: qualityOf,
+  canvasCapOf: canvasCapOf,
+  FX: FX,
 };

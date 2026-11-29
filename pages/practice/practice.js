@@ -24,7 +24,16 @@ const share = require('../../utils/share.js');
 const card = require('../../utils/card.js');
 const settleView = require('./settle-view.js');
 const fxLayer = require('./fx-layer.js');
+const fxCanvasMod = require('./fx-canvas.js');
 const levelPicker = require('./level-picker.js');
+
+// 取不到设备信息（Node 测试 / 极旧基础库）按中档。
+function fxQuality() {
+  try {
+    if (typeof wx !== 'undefined' && typeof wx.getDeviceInfo === 'function') return visual.qualityOf(wx.getDeviceInfo());
+  } catch (e) { /* 基础库不支持就按中档 */ }
+  return 'mid';
+}
 
 function toast(title) {
   wx.showToast({ title: title, icon: 'none', duration: 1800 });
@@ -131,6 +140,7 @@ Page({
     slashList: [],
     trailLen: 0,
     sceneOn: false,
+    ambientOn: false,
     stage: visual.stageOf('forge'),
     qiDots: [
       { id: 1, x: 12, y: 58, o: 0.5 }, { id: 2, x: 26, y: 72, o: 0.35 },
@@ -152,6 +162,11 @@ Page({
     linkPathList: [],
     // 盘面飘分：收在哪儿就在哪儿飘一个纯数字。只有玩法交 vm.pop 的门才会出现。
     popList: [],
+    // 盘面轻震序号（0 = 不震）：连锁三层起 / 符炸 / 踩禁那一下，.grid 挂 grid--shake0 / 1。
+    shake: 0,
+    // 粒子画布：一层 type="2d" 盖在盘面上。建不起来（极旧基础库 / 查不到节点）就关掉它，
+    // 特效层自动退回 DOM 粒子那一路（fx-layer 的 canvasOn = false）。
+    canvasOn: true,
     settlePhase: 0,
     settleFull: false,
     settleGain: '+0',
@@ -178,6 +193,14 @@ Page({
       setData: function (patch) { if (self.pageAlive) self.setData(patch); },
       isAlive: function () { return self.pageAlive; },
     });
+    // 粒子画布：粒子预算按机型分档；节点与几何在 measureBoard 里量到盘面之后再挂。
+    this.fxQuality = fxQuality();
+    this.fxCap = visual.canvasCapOf(this.fxQuality);
+    this.fxCanvas = fxCanvasMod.createFxCanvas({ cap: this.fxCap });
+    this.fxNode = null;
+    this.fxGeom = null;
+    this.fxRaf = 0;
+    this.fxLast = 0;
     // 选关器：回打游标与「未至的关点了有答」的规则都在 level-picker.js。
     this.picker = levelPicker.createPicker();
     // onLoad 失败分支的 900ms 自动返回：页面若已被手动关掉，这个定时器必须撤，
@@ -238,6 +261,7 @@ Page({
     if (this.controller) this.controller.destroy();
     this.disarmLeaveGuard();
     sfx.stopAll();
+    this.stopFxLoop();
     if (!this.data.showResult) {
       this.needsRebuild = true;
       this.setData({ started: false });
@@ -333,6 +357,10 @@ Page({
     this.disarmLeaveGuard();
     // 特效层的撤场定时器（迸溅 / 探禁环 / 行闪 / 连线）一把清，不再逐个点名。
     this.fx.destroy();
+    this.stopFxLoop();
+    this.fxCanvas.clear();
+    this.fxCtx = null;
+    this.fxGeom = null;
     if (this.leaveTimer) { clearTimeout(this.leaveTimer); this.leaveTimer = null; }
     this.stopTeach();
     if (this.controller) this.controller.destroy();
@@ -672,13 +700,28 @@ Page({
       // 页面不认识任何具体玩法的特效字段。
       render: function (vm) {
         if (!self.pageAlive) return;
-        self.setData(self.fx.frame(vm, self.data, { sceneOn: self.data.sceneOn, haptic: self.haptic }));
+        // 画布「挂上节点」到「量好几何」中间隔一次异步测量：那一瞬 canvasOn 已是 true、上下文还是空。
+        // 给特效层的 canvasOn 以「真的能量、真的能画」为准——没量好那一拍仍走 DOM 粒子，不让粒子掉在地上。
+        const fr = self.fx.frame(vm, self.data, {
+          sceneOn: self.data.sceneOn, haptic: self.haptic,
+          canvasOn: self.data.canvasOn && !!self.fxCtx && !!self.fxGeom, glow: self.data.stage.glow, cap: self.fxCap,
+        });
+        // 画布事件不是渲染数据，不进 setData；拿出去了再整份挂上屏。
+        const events = fr.fxEvents;
+        delete fr.fxEvents;
+        self.setData(fr);
+        if (events.length) self.emitFx(events);
         self.syncBar();
       },
       finish: function (res) { self.onFinish(res); },
     });
     const stage = visual.stageOf(this.theme.key);
     this.fx.resetRound();
+    this.fxCanvas.clear();
+    // 旧画布节点随旧盘面一起销毁：上下文与几何一起作废，量到新盘之前特效层按「没画布」走 DOM 路。
+    this.stopFxLoop();
+    this.fxCtx = null;
+    this.fxGeom = null;
     this.roundClosed = false;
     this.setData({
       started: false,
@@ -689,11 +732,17 @@ Page({
       guide: guides.guideOf(gameId),
       hintLabel: practiceData.hintLabelOf(gameId),
       sceneOn: stage.on,
+      // 没开整套舞台的门给「气机」氛围：族色天幕 + 星点 + 漂浮光点，局内同样是夜舞台。
+      ambientOn: !stage.on,
       stage: stage,
+      // 换局重试画布：上一门若是无盘面的舞台（orbit / scroll / klotski），canvasOn 被关过；
+      // 这一门有盘就该再建一次，建不起来 measureBoard 会再关一次。
+      canvasOn: true,
       burstList: [],
       sparkList: [],
       mineFxList: [],
       popList: [],
+      shake: 0,
       settlePhase: 0,
     });
     this.syncBar();
@@ -712,6 +761,9 @@ Page({
     const spec = settleView.startPatch(rv, grade, this.data.percent);
     const self = this;
     this.setData(spec.patch);
+    // 评级落定那一下从盘心绽开：S 满天星爆、A 四成、B/C 只有一圈环——评级差在屏幕上要看得见。
+    // 暗场那层压在画布上面，所以这一团要大过平时两三倍，隔着暗场还亮。
+    this.emitFx([this.settleFxEvent(grade)]);
     for (let i = 1; i < spec.timeline.length; i += 1) {
       const id = setTimeout(function () {
         if (self.pageAlive && self.data.showResult) self.setData({ settlePhase: i });
@@ -859,7 +911,7 @@ Page({
     const stage = typeof this.teachStageIdx === 'number' ? this.teachStageIdx : 0;
     this.stopTeach();
     store.commitCritical(function (s) { return engine.markTaught(s, self.skillId, stage); });
-    this.setData({ tutorial: false, started: false, vm: null, burstList: [], sparkList: [], mineFxList: [], popList: [] });
+    this.setData({ tutorial: false, started: false, vm: null, burstList: [], sparkList: [], mineFxList: [], popList: [], shake: 0 });
     this.buildGame();
     if (skipped) sfx.play('tap');
     this.onStart();
@@ -1181,7 +1233,90 @@ Page({
       const h = first ? first.bottom - first.top : 0;
       const ctl = self.controller || self.teachController;
       if (w > 0 && h > 0 && ctl && ctl.setAspect) ctl.setAspect(w / h);
+      // 盘面量好顺手量画布：画布盖在盘面上，几何要按这一刻的真实矩形算。
+      self.initFxCanvas();
     }).exec();
+  },
+
+  // ---------- 粒子画布 ----------
+  // 结算那团星爆的事件：金色打头、族色居中、暖白收尾，三种颜色轮着来。
+  settleFxEvent: function (grade) {
+    return {
+      type: 'settle', grade: grade, x: 50, y: 50,
+      color: this.data.stage.glow, colors: [visual.FX.gold, this.data.stage.glow, visual.FX.warm],
+    };
+  },
+  // 一层 type="2d" 画布盖在盘面上，比盘面四周各大一圈（.fx-canvas 的 80rpx，粒子飞出盘沿要有地方落）。
+  // 这里只管「量几何、建上下文、跑帧」；粒子长什么样在 fx-canvas.js，出什么事件在 fx-layer.js。
+  // 建不起来就 canvasOn=false，特效层自动退回 DOM 粒子那一路——特效可以朴素，不能没有。
+  // 只在 measureBoard 里调：盘面量好才有几何可量；没盘的门（orbit / scroll）查不到 .grid，当场退回 DOM 路。
+  initFxCanvas: function () {
+    if (!this.data.canvasOn || typeof wx === 'undefined' || !wx.createSelectorQuery) return;
+    const self = this;
+    wx.createSelectorQuery().in(this)
+      .select('.grid').boundingClientRect()
+      .select('#fx-canvas').fields({ node: true, size: true, rect: true })
+      .exec(function (res) {
+        if (!self.pageAlive || !res) return;
+        if (!res[0] || !res[1]) { self.fxCtx = null; self.setData({ canvasOn: false }); return; }
+        self.setupFxCanvas(res[0], res[1]);
+      });
+  },
+
+  setupFxCanvas: function (gridRect, cv) {
+    const node = cv.node;
+    if (!node || typeof node.getContext !== 'function') { this.fxCtx = null; this.setData({ canvasOn: false }); return; }
+    let info = null;
+    try { info = wx.getWindowInfo ? wx.getWindowInfo() : wx.getSystemInfoSync(); } catch (e) { info = null; }
+    const dpr = (info && info.pixelRatio) || 2;
+    const node2 = node;
+    node2.width = Math.max(1, Math.round(cv.width * dpr));
+    node2.height = Math.max(1, Math.round(cv.height * dpr));
+    this.fxNode = node2;
+    this.fxCtx = node2.getContext('2d');
+    const cols = (this.data.vm && this.data.vm.cols) || 6;
+    // 全部换到设备像素：几何与画布同坐标系，粒子尺寸随 dpr 一起放大，粗细在每台机上一致。
+    this.fxGeom = {
+      w: gridRect.width * dpr,
+      h: gridRect.height * dpr,
+      ox: (gridRect.left - cv.left) * dpr,
+      oy: (gridRect.top - cv.top) * dpr,
+      cell: gridRect.width * dpr / cols,
+    };
+  },
+
+  emitFx: function (events) {
+    if (!this.fxCtx || !this.fxGeom || !events || !events.length) return;
+    for (let i = 0; i < events.length; i++) this.fxCanvas.emit(events[i], this.fxGeom);
+    this.runFxLoop();
+  },
+
+  // 只在有粒子活着的时候跑帧，粒子清空就停——画布不是常驻循环动画。
+  runFxLoop: function () {
+    if (this.fxRaf || !this.pageAlive || !this.fxCtx) return;
+    const self = this;
+    this.fxLast = Date.now();
+    const tick = function () {
+      self.fxRaf = 0;
+      if (!self.pageAlive || !self.fxCtx) return;
+      const now = Date.now();
+      self.fxCanvas.step((now - self.fxLast) / 1000);
+      self.fxLast = now;
+      self.fxCanvas.draw(self.fxCtx, self.fxNode.width, self.fxNode.height, self.fxGeom.cell);
+      if (self.fxCanvas.count() > 0) self.runFxLoop();
+    };
+    if (this.fxNode && typeof this.fxNode.requestAnimationFrame === 'function') {
+      this.fxRaf = this.fxNode.requestAnimationFrame(tick);
+    } else {
+      this.fxRaf = setTimeout(tick, 16);
+    }
+  },
+
+  stopFxLoop: function () {
+    if (!this.fxRaf) return;
+    if (this.fxNode && typeof this.fxNode.cancelAnimationFrame === 'function') this.fxNode.cancelAnimationFrame(this.fxRaf);
+    clearTimeout(this.fxRaf);
+    this.fxRaf = 0;
   },
 
   // 教学态也算「盘面就绪」：划刀这一门教学里要能真的划一刀，
@@ -1414,6 +1549,7 @@ Page({
     this.syncBar();
     this.refresh();
     if (this.data.sceneOn) this.startSettle(rv, grade);
+    else this.emitFx([this.settleFxEvent(grade)]);
   },
 
   // 结算金按钮：再来一局（冲关结算仍回洞府——那一盘没有「下一局」可续）。

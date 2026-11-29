@@ -2200,6 +2200,21 @@
   box-shadow: inset 0 5rpx 12rpx rgba(70, 50, 28, 0.34), 0 2rpx 0 rgba(0, 0, 0, 0.24);
 }
 
+/* ---------- 粒子画布：一层 2d 画布盖在盘面上 ----------
+   比盘面四周各大 80rpx：盘沿那一格的粒子飞出去要有地方落，贴边会被画布边裁成一条直线。
+   层级压在格子、划刀触摸层与两组 DOM 粒子之上，但不接触摸（pointer-events: none），
+   所以划刀、滑块、点格子的手感一点不变。画布自己不画底色，clearRect 之后是全透明。
+   只在有粒子活着时跑帧（practice.js runFxLoop），空了就停——不是常驻循环动画。 */
+.fx-canvas {
+    position: absolute;
+    left: -80rpx;
+    top: -80rpx;
+    width: calc(100% + 160rpx);
+    height: calc(100% + 160rpx);
+    z-index: 6;
+    pointer-events: none;
+}
+
 /* ---------- 收牌迸溅：在收走的那一格原地炸开一小把 ----------
    挂在 .grid 里的独立浮层（.spark），不是格子的伪元素：消消乐收完立刻掉落重排，
    那一格当场就换了内容，格子演不出「我被收走了」。浮层则与盘面状态无关。
@@ -2868,6 +2883,15 @@
 .cell--num.cell--t7 { color: #8a4560; }
 .cell--num.cell--t8 { color: #4f6b45; }
 
+/* 流转（遍观毫厘·大成起）：每点 5 个数整盘往下挪一行，每一格的内容从上一行滑进来。
+   translateY(-100%) 是「自己一格的高度」，正好一行；0 / 1 交替序号让相邻两次各重播一遍
+   （同名类连挂两帧不播动画）。只动 transform，240ms 内到位，不拖点下一下的手。 */
+.cell--flow0, .cell--flow1 { animation: cellFlow 240ms cubic-bezier(.2, .7, .3, 1) both; }
+@keyframes cellFlow {
+    from { transform: translateY(-100%); }
+    to { transform: translateY(0); }
+}
+
 /* ---------- 同数相合：数值牌 ----------
    2048 的读法只有一条：数字多大。底色是这条信息的第二层编码——
    从小到大的米黄排到赭红，扫一眼盘面就知道「大的都在左下角」。
@@ -2911,6 +2935,19 @@
    这三件事是三个分开的状态，不是一个瞬间里的三次赋值。
    抖与落都只动 transform：动效被系统关掉时，牌还在原位，只是不抖也不落。 */
 .cell--shake0, .cell--shake1 { animation: cellShake 280ms ease-in-out; }
+
+/* 盘面轻震：连锁三层起 / 四邻符炸开 / 同色符收全盘 / 踩禁。整盘抖 240ms，幅度比格子抖小
+   （±5rpx 偏横、带一点纵），先猛后衰——两下是「收了一手」，三下往上才是「盘在动」。
+   两个类同内容：相邻两次各重播一遍（同名类连挂两帧不播动画），与格子抖同一招。
+   只动 transform：减少动效关掉时盘还在原位。时长与 fx-layer.js 的 SHAKE_MS 同值。 */
+.grid--shake0, .grid--shake1 { animation: gridShake 240ms cubic-bezier(.36, .07, .19, .97); }
+@keyframes gridShake {
+    0%, 100% { transform: translate(0, 0); }
+    18% { transform: translate(-5rpx, 2rpx); }
+    42% { transform: translate(5rpx, -2rpx); }
+    68% { transform: translate(-3rpx, 1rpx); }
+    86% { transform: translate(2rpx, 0); }
+}
 
 /* 收走：牌撤掉、格子凹下去。这一个空格帧是整手唯一「看得见少了东西」的锚点——
    盘面前后两帧都是满的，只有中间真的空过一段，玩家才分得清「收了」和「换了个位置」。

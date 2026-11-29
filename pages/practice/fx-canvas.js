@@ -1,0 +1,355 @@
+'use strict';
+
+// 参悟页 canvas 粒子层：特效事件 → 一团粒子 → 画到盘面上那一层 2d 画布。
+//
+// 与 fx-layer.js 的分工：fx-layer 决定「这一手该出什么事件、落在盘面哪个百分比位置」，
+// 这里决定「一种事件长什么样」：几粒、什么形状、往哪飞、活多久、怎么淡。
+// 纯逻辑（emit / step / count）不碰 canvas，Node 里能测；draw 只认 ctx2d 与像素几何。
+//
+// 为什么从 DOM 粒子换到画布：旧版每粒一个 view 节点，低端机红线把总数卡在 12——
+// 12 粒能画出「撒了一把」，画不出带拖尾的斩光、两层冲击环、结算的星爆。
+// 一张画布只有一个节点，帧里的 120 次 arc 是毫秒级；画布只在有粒子活着的那几百毫秒
+// 里跑帧，粒子清空就停，所以它仍然不是常驻循环动画（07-performance.md 的那条预算）。
+//
+// 预算：同时在场的粒子数 ≤ cap（按机型分档，data/visual.js 的 canvasCapOf）。
+// 满了不是「这一下整团不画」，而是后来的事件少放几粒——宁可 10 粒变 6 粒，
+// 也不要有一下突然没特效（那会被读成没点上）。
+//
+// 形状（kind）：
+//   dot     圆点          —— 失误的墨点、连线连开时的小碎屑
+//   shard   长条碎屑      —— 收牌迸溅，带旋转与重力
+//   streak  斩光拖尾      —— 沿速度方向拉长的线段，命中与金招
+//   petal   花瓣（菱形）  —— 金招与结算星爆
+//   ring    空心圆环      —— 只长大不位移；冲击环、连锁环、结算环
+//   glow    一团柔光      —— 起手白闪：粒子从静止起飞前的那一下「亮」
+// 半径一律写成「一格的几倍」（r0 / r1 / size 是格的倍数），页面按真实格子的像素换算，
+// 这样盘从 6×6 推到 12×12、格从 100rpx 缩到 50rpx，特效跟着缩，不会压住邻格。
+
+const visual = require('../../data/visual.js');
+
+const SHAPES = ['dot', 'shard', 'streak', 'petal', 'ring', 'glow'];
+
+const INK = visual.FX.ink;      // 失误墨点：故意是暗色，用普通合成（不叠光）
+const WARM = visual.FX.warm;    // 起手白闪
+
+function lerp(a, b, t) { return a + (b - a) * t; }
+function easeOut(t) { return 1 - (1 - t) * (1 - t); }
+
+// 透明度曲线：前 8% 从 0 冲到 1，55% 开始退，末端到 0。
+// 旧版 DOM 粒子「一过 130ms 就淡成半透明，碎屑还没飞到位就没了」，这里把平台期拉到一半以上。
+function alphaOf(t) {
+  if (t < 0.08) return t / 0.08;
+  if (t < 0.55) return 1;
+  return 1 - (t - 0.55) / 0.45;
+}
+
+function createFxCanvas(opts) {
+  const cap = opts && opts.cap > 0 ? opts.cap : visual.canvasCapOf('mid');
+  const rnd = opts && typeof opts.rnd === 'function' ? opts.rnd : Math.random;
+  const parts = [];
+  let seq = 0;
+  let pushed = 0;      // 本团真正放进画布的粒数（挤掉的不算进去）
+
+  function room() { return Math.max(0, cap - parts.length); }
+  // 想放 n 粒，实际放几粒。三条规矩：
+  //   ① 给本团随后要放的环与白闪留 reserve 个位——它们是「这一下有多重」的记号，宁可少几粒碎屑也要保住；
+  //   ② 满了不是「这一下整团不画」：挤掉最老的几粒给后来者让路。最老的正在退场、已经淡了一半，
+  //      而后来者是刚发生的事。每团最多挤 ceil(cap / 4)，后来者不许把先来的整团清光；
+  //   ③ 要 0 粒就是 0 粒（钉旗只有金圈），不能因为「有额度至少给 1 粒」多撒一粒。
+  const evictMax = Math.max(2, Math.ceil(cap / 4));
+  function fit(n, reserve) {
+    if (n <= 0) return 0;
+    const keep = reserve || 0;
+    let r = room() - keep;
+    if (r <= 0) {
+      parts.splice(0, Math.min(parts.length, evictMax));
+      r = room() - keep;
+    }
+    return r <= 0 ? 0 : Math.max(1, Math.min(n, r));
+  }
+  function push(p) {
+    if (!room()) return false;
+    p.id = ++seq;
+    p.age = 0;
+    parts.push(p);
+    pushed += 1;
+    return true;
+  }
+  function between(a, b) { return a + rnd() * (b - a); }
+
+  // 一次事件 → 一团粒子。ev 的字段：
+  //   type    hit / gold / bad / combo / spark / ring / line / settle
+  //   x, y    盘面百分比（0–100）；line 用 x0,y0,x1,y1
+  //   color   主色；colors 多色轮转（金招、结算）
+  //   power   0.6–1.4，连锁层数越高越大
+  //   angle   度；hit 的扇面朝向（划刀那一道的光按刀路方向散）
+  //   both    hit 专用：沿 angle 与 angle+180 两头都散（刀路是一条线，不是一支箭）
+  //   r1      ring 的终点半径（格的倍数）；dots ring 顺便撒几粒
+  function emit(ev, geom) {
+    if (!ev || !ev.type) return 0;
+    // geom: { w, h, cell, ox, oy } —— 盘面的像素宽高与一格的像素（cell 由 draw 用，这里不取）；
+    // ox / oy 是盘面左上角在画布里的偏移（画布比盘面四周各大一圈，粒子飞出盘沿才不会被画布边裁掉）。
+    const g = geom || { w: 1, h: 1, cell: 40, ox: 0, oy: 0 };
+    const ox = g.ox || 0;
+    const oy = g.oy || 0;
+    const x = ox + ev.x / 100 * g.w;
+    const y = oy + ev.y / 100 * g.h;
+    const pw = ev.power || 1;
+    const color = ev.color || WARM;
+    const colors = ev.colors && ev.colors.length ? ev.colors : [color];
+    pushed = 0;
+
+    function streak(cx, cy, deg, sp, life, c, width) {
+      const a = deg * Math.PI / 180;
+      return push({
+        kind: 'streak', x: cx, y: cy, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, g: 120,
+        life: life, size: width, color: c,
+      });
+    }
+
+    switch (ev.type) {
+      case 'hit': {
+        // 命中：沿刀路方向的扇面斩光 + 一圈小环 + 起手白闪
+        const n = fit(10, 2);   // 留 2：白闪 + 小环
+        const base = ev.angle || 0;
+        const heads = ev.both ? [base, base + 180] : [base];
+        for (let i = 0; i < n; i++) {
+          const h = heads[i % heads.length];
+          streak(x, y, h + between(-46, 46), between(220, 420) * pw, between(0.26, 0.4), colors[i % colors.length], between(1.6, 3));
+        }
+        push({ kind: 'glow', x, y, life: 0.18, r0: 0.2, r1: 0.75, color: WARM });
+        push({ kind: 'ring', x, y, life: 0.36, r0: 0.15, r1: 0.95, lw: 2.5, color: color });
+        break;
+      }
+      case 'gold': {
+        // 金招（重斩 / 连锁 / 大合成）：花瓣星爆 + 两层环，第二层迟 120ms 跟上
+        const n = fit(22, 3);  // 留 3：白闪 + 两道环
+        for (let i = 0; i < n; i++) {
+          const a = 360 * i / n + between(-10, 10);
+          const rad = a * Math.PI / 180;
+          const sp = between(260, 480) * pw;
+          push({
+            kind: 'petal', x, y, vx: Math.cos(rad) * sp, vy: Math.sin(rad) * sp - 40, g: 180,
+            life: between(0.7, 1.0), size: between(0.06, 0.12), rot: rad, vr: between(-5, 5),
+            color: colors[i % colors.length],
+          });
+        }
+        push({ kind: 'glow', x, y, life: 0.22, r0: 0.3, r1: 1.1, color: WARM });
+        push({ kind: 'ring', x, y, life: 0.46, r0: 0.2, r1: 1.5 * pw, lw: 3.5, color: color });
+        push({ kind: 'ring', x, y, life: 0.5, delay: 0.12, r0: 0.2, r1: 2.0 * pw, lw: 2, color: colors[colors.length - 1] });
+        break;
+      }
+      case 'bad': {
+        // 失误：几粒墨点往下掉，没有环、没有白闪——「冷」一下，不是「炸」一下
+        const n = fit(6, 1);   // 留 1：那团暗晕
+        for (let i = 0; i < n; i++) {
+          const a = between(0, Math.PI * 2);
+          const sp = between(50, 150);
+          push({
+            kind: 'dot', x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 30, g: 460,
+            life: between(0.42, 0.6), size: between(1.6, 3.2), color: INK, blend: 'source-over',
+          });
+        }
+        push({ kind: 'glow', x, y, life: 0.3, r0: 0.3, r1: 0.8, color: INK, blend: 'source-over' });
+        break;
+      }
+      case 'combo': {
+        // 连击到 5 / 10 / 20：一圈大环从盘心荡开 + 一把往上蹿的火花
+        push({ kind: 'ring', x, y, life: 0.55, r0: 0.3, r1: 2.4 * pw, lw: 4, color: color });
+        const n = fit(10);
+        for (let i = 0; i < n; i++) {
+          streak(x, y, -90 + between(-60, 60), between(300, 540) * pw, between(0.55, 0.9), colors[i % colors.length], between(1.4, 2.6));
+        }
+        break;
+      }
+      case 'spark': {
+        // 收牌迸溅：碎屑带重力，颜色跟那张牌的纹样走；一圈小环给「这一格空了」一个边界
+        const n = fit(8, 2);   // 留 2：白闪 + 小环
+        for (let i = 0; i < n; i++) {
+          const a = 360 * i / n + between(-14, 14);
+          const rad = a * Math.PI / 180;
+          const sp = between(130, 300) * pw;
+          push({
+            kind: 'shard', x, y, vx: Math.cos(rad) * sp, vy: Math.sin(rad) * sp - 90, g: 760,
+            life: between(0.5, 0.75), size: between(1.6, 3), rot: rad, vr: between(-8, 8), color: color,
+          });
+        }
+        push({ kind: 'glow', x, y, life: 0.16, r0: 0.15, r1: 0.55, color: WARM });
+        push({ kind: 'ring', x, y, life: 0.38, r0: 0.12, r1: 0.85, lw: 2.5, color: color });
+        break;
+      }
+      case 'ring': {
+        // 探禁那一套：翻格 / 踩禁 / 连开 / 钉旗 / 通关。环的大小由 fx-layer 按格算好（格的倍数）
+        push({ kind: 'ring', x, y, life: 0.42, r0: 0.1, r1: ev.r1 || 0.9, lw: ev.lw || 3, color: color });
+        if (ev.r2) push({ kind: 'ring', x, y, life: 0.46, delay: 0.08, r0: 0.1, r1: ev.r2, lw: 2, color: color });
+        const n = fit(ev.dots || 0);
+        for (let i = 0; i < n; i++) {
+          const a = 360 * i / n + between(-12, 12);
+          const rad = a * Math.PI / 180;
+          const sp = between(90, 220) * pw;
+          push({
+            kind: 'dot', x, y, vx: Math.cos(rad) * sp, vy: Math.sin(rad) * sp - 40, g: 300,
+            life: between(0.36, 0.56), size: between(1.4, 2.6), color: color,
+          });
+        }
+        break;
+      }
+      case 'line': {
+        // 整行 / 整列扫过的碎屑：沿那条线等距撒一把，往上飘一点再落
+        const n = fit(ev.n || 12);
+        for (let i = 0; i < n; i++) {
+          const t = n > 1 ? i / (n - 1) : 0.5;
+          const px = ox + lerp(ev.x0, ev.x1, t) / 100 * g.w;
+          const py = oy + lerp(ev.y0, ev.y1, t) / 100 * g.h;
+          push({
+            kind: 'shard', x: px, y: py, vx: between(-40, 40), vy: between(-260, -120) * pw, g: 640,
+            life: between(0.5, 0.8), size: between(1.6, 2.8), rot: between(0, 6), vr: between(-6, 6),
+            color: colors[i % colors.length],
+          });
+        }
+        break;
+      }
+      case 'settle': {
+        // 结算：S 满天星爆（70 粒、两层大环），A 四十粒，B/C 只有一圈环——评级差要看得见。
+        // 它是全场高潮，额度不够时把还没落尽的碎屑清掉给它让位（平时走到结算前早空了，
+        // 这是给「最后一手刚炸完就收工」兜底）。
+        if (room() < 20) clear();
+        const full = ev.grade === 'S' || ev.grade === 'A';
+        const n = fit(ev.grade === 'S' ? 70 : ev.grade === 'A' ? 40 : 0, full ? 3 : 1);   // 留位给环与白闪
+        for (let i = 0; i < n; i++) {
+          const upward = rnd() < 0.7;
+          const a = upward ? between(-165, -15) : between(0, 360);
+          const rad = a * Math.PI / 180;
+          const sp = between(300, 700) * (upward ? 1 : 0.6);
+          push({
+            kind: i % 3 === 0 ? 'dot' : 'petal', x, y, vx: Math.cos(rad) * sp, vy: Math.sin(rad) * sp, g: 460,
+            life: between(1.1, 1.8), size: between(0.05, 0.11), rot: rad, vr: between(-6, 6),
+            color: colors[i % colors.length],
+          });
+        }
+        if (full) {
+          push({ kind: 'ring', x, y, life: 0.7, r0: 0.3, r1: 3.2, lw: 4, color: color });
+          push({ kind: 'ring', x, y, life: 0.8, delay: 0.16, r0: 0.3, r1: 4.6, lw: 2.5, color: colors[colors.length - 1] });
+          push({ kind: 'glow', x, y, life: 0.3, r0: 0.4, r1: 1.6, color: WARM });
+        } else {
+          push({ kind: 'ring', x, y, life: 0.5, r0: 0.3, r1: 2.2, lw: 3, color: color });
+        }
+        break;
+      }
+      default:
+        return 0;
+    }
+    // 返回「这一团放进去几粒」，不是净增：挤掉最老的再放新的，净增是 0，但这一下明明画了。
+    return pushed;
+  }
+
+  // 推进 dt 秒。单帧最长按 50ms 算：页面从后台切回来，rAF 的那一帧间隔可能是几秒，
+  // 不封顶的话整团粒子会一步跳到寿命尽头，玩家看到的是「闪了一下就没了」。
+  function step(dt) {
+    const d = Math.min(0.05, Math.max(0, dt || 0));
+    for (let i = parts.length - 1; i >= 0; i--) {
+      const p = parts[i];
+      p.age += d;
+      if (p.age >= p.life) { parts.splice(i, 1); continue; }
+      if (p.delay && p.age < p.delay) continue;
+      if (p.vx !== undefined) {
+        p.vy += (p.g || 0) * d;
+        p.x += p.vx * d;
+        p.y += p.vy * d;
+      }
+      if (p.vr) p.rot += p.vr * d;
+    }
+  }
+
+  function count() { return parts.length; }
+  function clear() {
+    parts.length = 0;
+  }
+
+  // 画一帧。ctx 是 canvas 2d 的 context，w / h 是画布像素尺寸（已乘 dpr），cell 是一格的像素。
+  function draw(ctx, w, h, cell) {
+    ctx.clearRect(0, 0, w, h);
+    const c = cell || 40;
+    for (let i = 0; i < parts.length; i++) {
+      const p = parts[i];
+      if (p.delay && p.age < p.delay) continue;
+      const span = p.life - (p.delay || 0);
+      const t = Math.min(1, Math.max(0, (p.age - (p.delay || 0)) / span));
+      const a = alphaOf(t);
+      ctx.globalCompositeOperation = p.blend || 'lighter';
+      ctx.globalAlpha = a;
+      if (p.kind === 'ring') {
+        const r = lerp(p.r0 * c, p.r1 * c, easeOut(t));
+        ctx.lineWidth = Math.max(0.6, (p.lw || 2) * (1 - t) + 0.6);
+        ctx.strokeStyle = p.color;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, r, 0, Math.PI * 2);
+        ctx.stroke();
+      } else if (p.kind === 'glow') {
+        const r = Math.max(1, lerp(p.r0 * c, p.r1 * c, t));
+        const grad = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, r);
+        grad.addColorStop(0, p.color);
+        grad.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.fillStyle = grad;
+        ctx.globalAlpha = a * 0.85;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, r, 0, Math.PI * 2);
+        ctx.fill();
+      } else if (p.kind === 'streak') {
+        // 拖尾长度与速度成正比：快的划出长光，慢的只剩一点
+        const k = 0.045 * (1 - t * 0.5);
+        ctx.strokeStyle = p.color;
+        ctx.lineWidth = p.size * (1 - t * 0.6);
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(p.x, p.y);
+        ctx.lineTo(p.x - p.vx * k, p.y - p.vy * k);
+        ctx.stroke();
+      } else if (p.kind === 'shard') {
+        const s = p.size * c * 0.08;
+        ctx.save();
+        ctx.translate(p.x, p.y);
+        ctx.rotate(p.rot || 0);
+        ctx.fillStyle = p.color;
+        ctx.fillRect(-s * 1.6, -s * 0.5, s * 3.2, s);
+        ctx.restore();
+      } else if (p.kind === 'petal') {
+        const s = p.size * c * (1 - t * 0.3);
+        ctx.save();
+        ctx.translate(p.x, p.y);
+        ctx.rotate(p.rot || 0);
+        ctx.fillStyle = p.color;
+        ctx.beginPath();
+        ctx.moveTo(0, -s);
+        ctx.lineTo(s * 0.45, 0);
+        ctx.lineTo(0, s);
+        ctx.lineTo(-s * 0.45, 0);
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+      } else {
+        ctx.fillStyle = p.color;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, Math.max(0.5, p.size * (1 - t * 0.5)), 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.globalAlpha = 1;
+  }
+
+  return {
+    emit: emit,
+    step: step,
+    draw: draw,
+    count: count,
+    clear: clear,
+    cap: cap,
+    shapes: SHAPES.slice(),
+  };
+}
+
+module.exports = {
+  SHAPES: SHAPES,
+  createFxCanvas: createFxCanvas,
+};

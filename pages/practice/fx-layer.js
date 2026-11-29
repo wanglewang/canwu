@@ -18,6 +18,14 @@ const BOARD_CLS = {
   match: 'board--match',   // 石皮封印那一档牌的底色（三秀撷英诀·大成起）
 };
 
+// 盘面轻震：连锁三层起 / 四邻符 / 同色符 / 踩禁那一下，整盘抖 240ms。
+// 与 wxss 里 gridShake 的时长同值；只动 transform，减少动效关掉时牌还在原位。
+const SHAKE_MS = 240;
+
+// 震屏的序号：每次 +1。奇偶映射到两个同内容的动画类（grid--shake0 / grid--shake1），
+// 相邻两次各重播一遍——同名类连挂两帧不播动画，与格子抖（cell--shake0/1）同一招。
+function bumpShake(id) { return (id || 0) + 1; }
+
 function heartsToFlags(h) {
   const out = [];
   if (!h) return out;
@@ -88,13 +96,14 @@ function createFxLayer(opts) {
   let lastTones = [];
   const timers = {};
 
-  function scheduleClear(name, field, ms) {
+  // 到点撤场：字段清成 empty（列表清成 []，数字清成 0）。同一名字的定时器只留最新的一个。
+  function scheduleClear(name, field, ms, empty) {
     if (timers[name]) clearTimeout(timers[name]);
     timers[name] = setTimeout(function () {
       timers[name] = null;
       if (!isAlive()) return;
       const patch = {};
-      patch[field] = [];
+      patch[field] = empty === undefined ? [] : empty;
       setData(patch);
     }, ms);
   }
@@ -129,7 +138,9 @@ function createFxLayer(opts) {
   // 消消乐收完立刻掉落重排（格子当场就换了内容，演不出来）。做成独立的浮层，
   // 两门功课才能共用一套；也不会被格子的 overflow 与状态色牵制。
   // 返回 null 表示这一帧没有新迸溅（保持现状）。
-  function sparksFrom(vm) {
+  // 画布在位时（canvasOn）不走 DOM 列表，而是把「哪几格、什么色」交成事件给 fx-canvas：
+  // 画布上一次能画七八格，不再受「每粒一个节点」的 2 处上限。
+  function sparksFrom(vm, out) {
     const c = vm && vm.cleared;
     if (!c || !c.key || c.key === lastClearKey) return null;
     lastClearKey = c.key;
@@ -139,6 +150,21 @@ function createFxLayer(opts) {
     const rows = Math.max(1, Math.round(n / cols));
     const tones = lastTones || [];
     const hue = visual.CREST_HUE;
+    if (out) {
+      const max = Math.min(c.cells.length, out.maxCells);
+      for (let k = 0; k < max; k++) {
+        const i = c.cells[k];
+        if (i < 0 || i >= n) continue;
+        const tone = tones[i] || 1;
+        out.events.push({
+          type: 'spark',
+          x: ((i % cols + 0.5) / cols * 100).toFixed(2),
+          y: ((Math.floor(i / cols) + 0.5) / rows * 100).toFixed(2),
+          color: hue[(tone - 1 + hue.length) % hue.length] || hue[0],
+        });
+      }
+      return null;
+    }
     const dots = [];
     const count = visual.MOTION.sparkDots;
     for (let d = 0; d < count; d += 1) {
@@ -180,7 +206,9 @@ function createFxLayer(opts) {
   // 翻格是青石屑向外散、踩禁是朱砂冲击环、连开是金色扫光、钉旗是一枚小金圈。
   // 颜色写成字面量是因为粒子靠内联 style 上色（跟 visual.CREST_HUE 同一条路），
   // 不落进 wxss；只有这一门用，不进通用动效表。
-  function mineFxFrom(vm) {
+  // 画布在位时交事件：环的半径按「格的几倍」给（r1 / r2，第二道环迟一步），
+  // 不再受「环不越格」的节点尺寸约束，但半径仍按格算——12×12 上一格只有五十几 rpx。
+  function mineFxFrom(vm, out) {
     const f = vm && vm.mineFx;
     if (!f || !f.key || f.key === lastMineFxKey) return null;
     lastMineFxKey = f.key;
@@ -188,22 +216,36 @@ function createFxLayer(opts) {
     if (!n) return null;
     const cols = vm.cols || 6;
     const rows = Math.max(1, Math.round(n / cols));
-    // 环不越格：盘宽约 690rpx（750 设计稿扣掉页边距），每格 690/cols，再留 6rpx 给格缘。
-    // 写死一个直径在 6×6 上正好、到 12×12 就会压住邻格刚翻开的数字。
-    const ringSize = Math.min(92, Math.round(690 / cols) - 6);
-    const ringHalf = -Math.round(ringSize / 2);
+    const cellRpx = Math.round(690 / cols);
     const i = Math.max(0, Math.min(n - 1, f.index | 0));
     const cfg = {
-      reveal: { dots: 7, dist: 88, size: 10, color: '#9fd8cf', life: 440, ring: true },
-      strike: { dots: 9, dist: 104, size: 13, color: '#e08a7e', life: 540, ring: true },
-      chord: { dots: 6, dist: 76, size: 9, color: '#e6cd8a', life: 380, ring: true },
-      flag: { dots: 0, dist: 0, size: 0, color: '#e6cd8a', life: 380, ring: true },
-      unflag: { dots: 0, dist: 0, size: 0, color: '#9fc3d4', life: 300, ring: true },
-      deny: { dots: 0, dist: 0, size: 0, color: '#e08a7e', life: 320, ring: true },
-      tap: { dots: 3, dist: 40, size: 7, color: '#9fd8cf', life: 380, ring: false },
-      win: { dots: 10, dist: 130, size: 11, color: '#e6cd8a', life: 900, ring: true },
+      reveal: { dots: 7, dist: 88, size: 10, color: '#9fd8cf', life: 440, ring: true, r1: 0.95 },
+      strike: { dots: 9, dist: 104, size: 13, color: '#e08a7e', life: 540, ring: true, r1: 0.95, r2: 1.45, lw: 4 },
+      chord: { dots: 6, dist: 76, size: 9, color: '#e6cd8a', life: 380, ring: true, r1: 0.85 },
+      flag: { dots: 0, dist: 0, size: 0, color: '#e6cd8a', life: 380, ring: true, r1: 0.6 },
+      unflag: { dots: 0, dist: 0, size: 0, color: '#9fc3d4', life: 300, ring: true, r1: 0.55 },
+      deny: { dots: 0, dist: 0, size: 0, color: '#e08a7e', life: 320, ring: true, r1: 0.62 },
+      tap: { dots: 3, dist: 40, size: 7, color: '#9fd8cf', life: 380, ring: false, r1: 0 },
+      win: { dots: 10, dist: 130, size: 11, color: '#e6cd8a', life: 900, ring: true, r1: Math.min(3, 240 / cellRpx), r2: Math.min(4.2, 330 / cellRpx), lw: 4 },
     }[f.type];
     if (!cfg) return null;
+    if (out) {
+      out.events.push({
+        type: 'ring',
+        x: ((i % cols + 0.5) / cols * 100).toFixed(2),
+        y: ((Math.floor(i / cols) + 0.5) / rows * 100).toFixed(2),
+        color: cfg.color,
+        r1: cfg.r1,
+        r2: cfg.r2,
+        lw: cfg.lw,
+        dots: cfg.dots,
+      });
+      return null;
+    }
+    // 环不越格：盘宽约 690rpx（750 设计稿扣掉页边距），每格 690/cols，再留 6rpx 给格缘。
+    // 写死一个直径在 6×6 上正好、到 12×12 就会压住邻格刚翻开的数字。
+    const ringSize = Math.min(92, cellRpx - 6);
+    const ringHalf = -Math.round(ringSize / 2);
     const dots = [];
     for (let d = 0; d < cfg.dots; d += 1) {
       const size = cfg.size + (d % 3) * 2;
@@ -231,8 +273,11 @@ function createFxLayer(opts) {
   }
 
   // 一帧 vm → 一揽子 setData 补丁。cur 是页面当前的特效数组（没有新信号时保持现状）。
-  // ctx: { sceneOn, haptic }。音效 / 触感 / 拍子 / 迸溅全按 vm 通用信号走，不认具体玩法名；
+  // ctx: { sceneOn, haptic, canvasOn, glow, cap }。音效 / 触感 / 拍子 / 迸溅全按 vm 通用信号走，不认具体玩法名；
   // 「误判要不要轻震」由玩法模块自己声明（haptic.bad），这里只读声明。
+  // canvasOn：画布在位时粒子全交给 fx-canvas（返回值里的 fxEvents），DOM 的 burstList / sparkList /
+  // mineFxList 清空——同一团粒子不许画两遍。glow 是本门色板的主辉光（金招与连击取它当主色）；
+  // cap 是本机 canvas 粒子上限，决定一次收牌画几格、一条线撒几粒。
   function frame(vm, cur, ctx) {
     const progress = typeof vm.progress === 'number' ? vm.progress : 0;
     const incense = Math.max(0, Math.min(100, 100 - progress));
@@ -241,7 +286,24 @@ function createFxLayer(opts) {
     const sceneLamps = [];
     for (let i = 0; i < lampMax; i += 1) sceneLamps.push({ id: i, on: i < lampOn });
 
+    const canvasOn = !!(ctx && ctx.canvasOn);
+    const glow = (ctx && ctx.glow) || visual.FX.warm;
+    const cap = ctx && ctx.cap > 0 ? ctx.cap : 60;
+    const events = [];
+    const cellX = function (i) {
+      const cols = vm.cols || 6;
+      return ((i % cols + 0.5) / cols * 100).toFixed(2);
+    };
+    const cellY = function (i) {
+      const cols = vm.cols || 6;
+      const rows = Math.max(1, Math.round((vm.cells ? vm.cells.length : 0) / cols));
+      return ((Math.floor(i / cols) + 0.5) / rows * 100).toFixed(2);
+    };
+
     let burstList = cur.burstList;
+    let shakeId = cur.shake || 0;
+    // 这一手的连锁层数（玩法交 vm.chain，没交的门当 1）：金招力度按它递增，三层起盘面轻震。
+    const chainN = typeof vm.chain === 'number' && vm.chain > 0 ? vm.chain : 1;
     // 浮字是玩法里唯一的「判定结果」信号：音效与视觉反馈都跟着它走。
     if (vm.fx && vm.fx.key !== lastFxKey) {
       lastFxKey = vm.fx.key;
@@ -256,7 +318,32 @@ function createFxLayer(opts) {
           try { wx.vibrateShort({ type: strong ? 'medium' : (ctx.haptic.bad || 'light') }); } catch (e) { /* 部分环境不支持震动 */ }
         }
       }
-      if (ctx.sceneOn) {
+      // 落点三级：① 玩法这一帧交了飘分（vm.pop），就落在收牌重心——三秀收在哪里就在哪里炸，
+      // 不在盘面中上另起一团；② flash 交了格就落格心（C.flash 的第 4 个参数）；③ 都没交落盘面中上，
+      // 那是视线落 HUD 与盘面之间的地方，离哪儿都不远。
+      const popFresh = vm.pop && vm.pop.key !== lastPopKey;
+      const hasCell = typeof vm.fx.cell === 'number' && vm.cells && vm.fx.cell < vm.cells.length && vm.fx.cell >= 0;
+      const at = popFresh ? { x: Number(vm.pop.x).toFixed(2), y: Number(vm.pop.y).toFixed(2) }
+        : hasCell ? { x: cellX(vm.fx.cell), y: cellY(vm.fx.cell) }
+          : { x: '50.00', y: '44.00' };
+      // 连锁到三层起盘面轻震：两下是「收了一手」，三下往上才是「盘在动」。
+      if (vm.fx.tone !== 'bad' && chainN >= 3) shakeId = bumpShake(shakeId);
+      if (canvasOn) {
+        const tone = vm.fx.tone;
+        if (tone === 'bad') {
+          events.push({ type: 'bad', x: at.x, y: at.y, color: visual.FX.ink });
+        } else if (tone === 'gold') {
+          // 力度随连锁递增：第 2 层 1.2、第 3 层 1.4，第 4 层起封顶 1.5——连锁越高那一团越大。
+          const power = Math.min(1.5, 1 + 0.2 * (chainN - 1));
+          events.push({ type: 'gold', x: at.x, y: at.y, color: glow, colors: [glow, visual.FX.gold, visual.FX.warm], power: power });
+          // 三层起再从盘心荡开一圈大环：那一团在收牌处，这一圈告诉玩家「整盘都在跟着动」。
+          if (chainN >= 3) events.push({ type: 'combo', x: '50.00', y: '50.00', color: glow, colors: [glow, visual.FX.warm], power: chainN >= 5 ? 1.3 : 1.15 });
+        } else {
+          // 划刀那一门按刀路方向散光（vm.slash 的角度），其余门从格心上下两头散
+          const angle = vm.slash && typeof vm.slash.angle === 'number' ? vm.slash.angle : -90;
+          events.push({ type: 'hit', x: at.x, y: at.y, angle: angle, both: true, color: glow, colors: [glow, visual.FX.warm] });
+        }
+      } else if (ctx.sceneOn) {
         const tone = vm.fx.tone;
         if (tone === 'bad') burstList = [makeBurst(0)];
         else if (tone === 'gold') burstList = [makeBurst(3)];
@@ -264,10 +351,22 @@ function createFxLayer(opts) {
       }
     }
     const combo = parseInt(String(vm.comboText || '').replace(/\D/g, ''), 10) || 0;
-    if (ctx.sceneOn && combo !== lastCombo && [5, 10, 20].indexOf(combo) >= 0) {
-      burstList = [makeBurst(2)];
+    if (combo !== lastCombo && [5, 10, 20].indexOf(combo) >= 0) {
+      if (canvasOn) {
+        events.push({ type: 'combo', x: '50.00', y: '50.00', color: glow, colors: [glow, visual.FX.warm], power: combo >= 20 ? 1.3 : combo >= 10 ? 1.15 : 1 });
+      } else if (ctx.sceneOn) {
+        burstList = [makeBurst(2)];
+      }
     }
     lastCombo = combo;
+
+    // 盘面反馈里那几种「整盘级别」的（四邻符炸开、同色符收全盘、探禁踩禁 / 通关）：盘面也震一下。
+    // 只认 key 变了那一帧（与 mineFxFrom 的去重口径一致），别的门读不到 mineFx 直接跳过。
+    if (vm.mineFx && vm.mineFx.key !== lastMineFxKey
+      && (vm.mineFx.type === 'strike' || vm.mineFx.type === 'win')) {
+      shakeId = bumpShake(shakeId);
+    }
+    if (shakeId !== (cur.shake || 0)) scheduleClear('shake', 'shake', SHAKE_MS, 0);
 
     // 节律判定：拍子到了就响一声。它不改变玩法（光环照走），只把「数拍」
     // 这件本来就靠耳朵的事交还给耳朵——音效关掉时这一门仍然能靠眼睛打。
@@ -279,9 +378,11 @@ function createFxLayer(opts) {
     }
 
     // 迸溅要在 setData 之前算：它读的是上一帧的纹样快照。
-    const sparks = sparksFrom(vm);
+    // 画布在位：一次收牌最多画 3 / 5 / 8 格（按本机粒子上限），DOM 回退仍是最多 2 处。
+    const sparkOut = canvasOn ? { events: events, maxCells: cap <= 24 ? 3 : cap <= 60 ? 5 : 8 } : null;
+    const sparks = sparksFrom(vm, sparkOut);
     // 探禁的盘面反馈：玩法层带 key 的信号变了才重播，其余门读不到字段直接跳过。
-    const mineFx = mineFxFrom(vm);
+    const mineFx = mineFxFrom(vm, canvasOn ? { events: events } : null);
 
     // 落石垒基：暂存格 + 三块预告。别的玩法 vm.blocks 为 null，两个数组都是空，
     // 页面不会多摆那一条。
@@ -332,6 +433,18 @@ function createFxLayer(opts) {
         });
       });
       if (lineFlashList.length) scheduleClear('line', 'lineFlashList', 460);
+      // 画布在位：扫光之外沿那条线撒一把碎屑，往上飘再落——「化了一层」得有东西飞出来
+      if (canvasOn) {
+        const n = cap <= 24 ? 6 : cap <= 60 ? 10 : 14;
+        (vm.linesClear.rows || []).forEach(function (r) {
+          const y = ((r + 0.5) / rowsN * 100).toFixed(2);
+          events.push({ type: 'line', x0: 0, y0: y, x1: 100, y1: y, n: n, colors: [glow, visual.FX.warm] });
+        });
+        (vm.linesClear.cols || []).forEach(function (c) {
+          const x = ((c + 0.5) / colsN * 100).toFixed(2);
+          events.push({ type: 'line', x0: x, y0: 0, x1: x, y1: 100, n: n, colors: [glow, visual.FX.warm] });
+        });
+      }
     }
 
     // 盘面飘分：玩法交「收在哪儿、值多少」，这里只定位置与撤场。一次只飘一个——
@@ -367,14 +480,18 @@ function createFxLayer(opts) {
       sceneLamps: sceneLamps,
       incensePercent: incense,
       scoreNum: Number(String(vm.scoreText || '').replace(/\D/g, '')) || 0,
-      burstList: burstList,
-      sparkList: sparks || cur.sparkList,
-      mineFxList: mineFx || cur.mineFxList,
+      burstList: canvasOn ? [] : burstList,
+      sparkList: canvasOn ? [] : (sparks || cur.sparkList),
+      mineFxList: canvasOn ? [] : (mineFx || cur.mineFxList),
       nextList: nextList,
       holdCells: holdCells,
       lineFlashList: lineFlashList,
       linkPathList: linkPathList,
       popList: popList || cur.popList || [],
+      // 盘面轻震的序号（0 = 不震）：页面据此挂 grid--shake0 / 1。两条回退路径都有，与画布无关。
+      shake: shakeId,
+      // 本帧新出的画布事件：页面拿去喂 fx-canvas，不进 setData（没有节点渲染它）。
+      fxEvents: events,
     };
   }
 
@@ -424,5 +541,6 @@ function createFxLayer(opts) {
 
 module.exports = {
   BOARD_CLS: BOARD_CLS,
+  SHAKE_MS: SHAKE_MS,
   createFxLayer: createFxLayer,
 };

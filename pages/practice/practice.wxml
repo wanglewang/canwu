@@ -1,9 +1,12 @@
-<view class="pg pg--imm pg--t-{{themeTone}} {{barMode ? 'pg--with-bar' : ''}} {{sceneOn && started && !showResult ? 'pg--scene' : ''}}" style="--acc:{{theme.accent}};--soft:{{theme.soft}};--ink:{{theme.ink}};--bg:{{theme.bg}};--frame:{{theme.frame}};--glow:{{stage.glow}};--deep:{{stage.deep}};--well:{{stage.well}}">
+<view class="pg pg--imm pg--t-{{themeTone}} {{barMode ? 'pg--with-bar' : ''}} {{(sceneOn || ambientOn) && started && !showResult ? 'pg--scene' : ''}}" style="--acc:{{theme.accent}};--soft:{{theme.soft}};--ink:{{theme.ink}};--bg:{{theme.bg}};--frame:{{theme.frame}};--glow:{{stage.glow}};--deep:{{stage.deep}};--well:{{stage.well}}">
 
-  <!-- 沉浸舞台三层：远层静态 / 中层循环 / 近层判定信息。只在样板玩法开局后出现。 -->
-  <view wx:if="{{sceneOn && started && !showResult}}" class="scene">
+  <!-- 沉浸舞台三层：远层静态 / 中层循环 / 近层判定信息。开局后出现。
+       两档：刀法·开锋破军诀是整套山门（月、山脊、云、门楼，sceneOn）；其余十四门是「气机」氛围
+       （ambientOn）——只有族色天幕、星点与漂浮的气机，没有刀法专属的门楼与月亮。
+       两档都挂 .pg--scene：局内一律是夜舞台（盘面要跳出来，台必须暗），收工回准备页才回纸色。 -->
+  <view wx:if="{{(sceneOn || ambientOn) && started && !showResult}}" class="scene {{sceneOn ? '' : 'scene--ambient'}}">
     <view class="scene__sky"></view>
-    <view class="scene__moon">
+    <view wx:if="{{sceneOn}}" class="scene__moon">
       <view class="scene__moon-halo"></view>
       <view class="scene__moon-ring"></view>
       <view class="scene__moon-core"></view>
@@ -12,22 +15,25 @@
     <view class="scene__star scene__star--2"></view>
     <view class="scene__star scene__star--3"></view>
     <view class="scene__star scene__star--4"></view>
-    <view class="scene__ridge scene__ridge--far"></view>
-    <view class="scene__ridge scene__ridge--mid"></view>
-    <view class="scene__ridge scene__ridge--near"></view>
-    <view class="scene__ground"></view>
-    <view class="scene__gate">
-      <view class="scene__gate-beam"></view>
-      <view class="scene__gate-post"></view>
-      <view class="scene__gate-post"></view>
-      <view class="scene__gate-lamp"></view>
-      <view class="scene__gate-lamp scene__gate-lamp--r"></view>
-    </view>
-    <view class="scene__clouds">
-      <view class="scene__cloud scene__cloud--1"></view>
-      <view class="scene__cloud scene__cloud--2"></view>
-      <view class="scene__cloud scene__cloud--3"></view>
-    </view>
+    <block wx:if="{{sceneOn}}">
+      <view class="scene__ridge scene__ridge--far"></view>
+      <view class="scene__ridge scene__ridge--mid"></view>
+      <view class="scene__ridge scene__ridge--near"></view>
+      <view class="scene__ground"></view>
+      <view class="scene__gate">
+        <view class="scene__gate-beam"></view>
+        <view class="scene__gate-post"></view>
+        <view class="scene__gate-post"></view>
+        <view class="scene__gate-lamp"></view>
+        <view class="scene__gate-lamp scene__gate-lamp--r"></view>
+      </view>
+      <view class="scene__clouds">
+        <view class="scene__cloud scene__cloud--1"></view>
+        <view class="scene__cloud scene__cloud--2"></view>
+        <view class="scene__cloud scene__cloud--3"></view>
+      </view>
+    </block>
+    <!-- 气机：按族色漂浮的光点，两档共用同一组位置。 -->
     <view class="scene__qi">
       <view wx:for="{{qiDots}}" wx:key="id" class="scene__qi-dot" style="left:{{item.x}}%;top:{{item.y}}%;opacity:{{item.o}}"></view>
     </view>
@@ -363,7 +369,7 @@
 
       <!-- 落石垒基把暂存与预告摆在盘面右侧，其余玩法这一层不生效（普通 block）。 -->
       <view class="board-flex {{vm.blocks ? 'board-flex--tetris' : ''}}">
-      <view wx:if="{{(vm.stage === 'board' || vm.stage === 'lane') && vm.extras.showGrid}}" class="grid grid--c{{vm.cols}} {{vm.stage === 'lane' ? 'grid--lane' : ''}} {{vm.extras.compact ? 'grid--compact' : ''}} {{boardCls}}">
+      <view wx:if="{{(vm.stage === 'board' || vm.stage === 'lane') && vm.extras.showGrid}}" class="grid grid--c{{vm.cols}} {{vm.stage === 'lane' ? 'grid--lane' : ''}} {{vm.extras.compact ? 'grid--compact' : ''}} {{shake ? 'grid--shake' + (shake % 2) : ''}} {{boardCls}}">
         <view wx:for="{{slashList}}" wx:key="key" class="grid__slash" style="transform:translate(-50%,-50%) rotate({{item.angle}}deg)">
           <view class="grid__slash-beam"></view>
         </view>
@@ -391,9 +397,13 @@
         <view wx:for="{{lineFlashList}}" wx:key="id" class="grid__line grid__line--{{item.dir}}" style="left:{{item.left}}%;top:{{item.top}}%;width:{{item.width}}%;height:{{item.height}}%"></view>
         <!-- 盘面飘分：收在哪儿就在哪儿飘一个纯数字。只放数字不放汉字——判定文字归 HUD 浮字。 -->
         <view wx:for="{{popList}}" wx:key="id" class="grid__pop grid__pop--{{item.tone}}" style="left:{{item.x}}%;top:{{item.y}}%">{{item.text}}</view>
+        <!-- 粒子画布：命中斩光 / 金招星爆 / 收牌碎片 / 冲击环 / 结算星爆全画在这一层上。
+             一个节点代替几十个 view，预算按机型分档（data/visual.js MOTION.canvas）；
+             建不起来时 canvasOn=false，下面两组 DOM 粒子照旧顶上。pointer-events 关掉，触摸穿到格子。 -->
+        <canvas wx:if="{{canvasOn}}" type="2d" id="fx-canvas" class="fx-canvas"></canvas>
         <!-- 收牌迸溅：收走的那一格在原位炸开一小把，颜色跟着那张牌的纹样走。
              做成盘面上的独立浮层而不是格子自己的伪元素：消消乐收完立刻掉落重排，
-             格子当场换了内容，没法自己演「我被收走了」。 -->
+             格子当场换了内容，没法自己演「我被收走了」。画布在位时这一组为空。 -->
         <view wx:for="{{sparkList}}" wx:key="id" class="spark" style="left:{{item.x}}%;top:{{item.y}}%">
           <view class="spark__core"></view>
           <view class="spark__ring" style="border-color:{{item.color}}"></view>

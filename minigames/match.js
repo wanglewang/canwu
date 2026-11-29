@@ -800,6 +800,9 @@ function create(ctx) {
     const gain = Math.round(hits.length * 12 * mult);
     score += gain;
     if (chain > maxChain) maxChain = chain;
+    // 交给特效层的「这一手连锁到第几层」：金招的力度按它递增、三层起盘面轻震。
+    // 玩法只报数，怎么演归特效层——这里不认识画布。
+    vm.chain = chain;
     // 目标先看这一手的原盘：石皮解封与牌变色都在下面那一行发生。
     goalAdvance(hits, chain);
     for (let i = 0; i < hits.length; i += 1) { board[hits[i]] = 0; sealed[hits[i]] = false; }
@@ -1253,6 +1256,7 @@ function create(ctx) {
     // 石皮封印：大成起按段注入格数。封印只压「可行换位数」，不改匹配与下落。
     for (let i = 0; i < n; i += 1) sealed[i] = false;
     sealCells(board, cols, rows, sealCount, sealed);
+    vm.chain = 0;
     paint();
     syncHud();
     render();

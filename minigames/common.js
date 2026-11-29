@@ -78,9 +78,13 @@ function pct(part, total) {
 }
 
 // 一次性的浮字反馈。n 在 0/1 间交替，让 wxml 的 class 变化以重播动画。
-function flash(vm, text, tone) {
+// at（可选）是「这件事发生在第几格」：特效层据此把命中斩光落在那一格而不是盘面中上。
+// 只有「这一手落在具体某一格」的判定才交——收牌这类交的是 vm.pop 的重心，不在这里。
+function flash(vm, text, tone, at) {
   vm.fxSeq = (vm.fxSeq || 0) + 1;
-  vm.fx = { key: vm.fxSeq, n: vm.fxSeq % 2, text: text, tone: tone || 'good' };
+  const fx = { key: vm.fxSeq, n: vm.fxSeq % 2, text: text, tone: tone || 'good' };
+  if (typeof at === 'number' && at >= 0) fx.cell = at;
+  vm.fx = fx;
 }
 
 // 「这一手收走了哪几格」由玩法自己交出来，页面据此在原位迸一小把粒子。

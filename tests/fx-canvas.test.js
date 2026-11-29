@@ -1,0 +1,538 @@
+'use strict';
+
+// 参悟页画布粒子层（pages/practice/fx-canvas.js）+ 特效层的画布分支（fx-layer.js canvasOn）。
+// 画布层是 2026-11 从 DOM 粒子换过来的：一个 canvas 节点代替几十个 view，粒子上限按机型分档。
+// 纯逻辑（emit / step / count）不碰 canvas，这里直接跑；draw 喂一个假 ctx，只验它调了什么。
+// 零依赖，直接 node tests/fx-canvas.test.js 即可跑。
+const assert = require('assert');
+const fs = require('fs');
+const path = require('path');
+
+global.wx = { vibrateShort: function () {} };
+
+const visual = require('../data/visual.js');
+const sfx = require('../utils/sfx.js');
+const fxl = require('../pages/practice/fx-layer.js');
+const fxc = require('../pages/practice/fx-canvas.js');
+
+sfx.play = function () {};
+sfx.tone = function () {};
+
+let passed = 0;
+function ok(name) { passed += 1; console.log('OK  ' + name); }
+
+// 可复现的随机：每次调用给一个 0..0.999 的定值，断言不依赖真随机。
+function seqRnd() {
+  let k = 0;
+  return function () { k = (k * 7 + 3) % 1000; return k / 1000; };
+}
+
+function makeCap(cap) { return fxc.createFxCanvas({ cap: cap, rnd: seqRnd() }); }
+
+// 推进 t 毫秒（按 16ms 一帧走，模拟真实帧率；step 单帧封顶 50ms，不能一步推完）。
+function run(ms, fx) {
+  for (let t = 0; t < ms; t += 16) fx.step(0.016);
+}
+
+// 假 ctx：记下每一条画布调用，好断言「这一帧画了什么、用什么合成」。
+function fakeCtx() {
+  const calls = [];
+  const ctx = {};
+  ['clearRect', 'beginPath', 'arc', 'stroke', 'fill', 'save', 'restore', 'translate', 'rotate', 'moveTo', 'lineTo', 'closePath', 'fillRect'].forEach(function (m) {
+    ctx[m] = function () { calls.push([m].concat(Array.prototype.slice.call(arguments))); };
+  });
+  ctx.createRadialGradient = function () { calls.push(['createRadialGradient'].concat(Array.prototype.slice.call(arguments))); return { addColorStop: function () {} }; };
+  return { ctx: ctx, calls: calls };
+}
+
+function bareVm() {
+  return { cells: [], cols: 4, fx: null, comboText: '', progress: 0, scoreText: '0', gradeNow: 'C' };
+}
+
+function makeLayer() {
+  const patches = [];
+  const fx = fxl.createFxLayer({
+    setData: function (p) { patches.push(p); },
+    isAlive: function () { return true; },
+  });
+  return { fx: fx, patches: patches };
+}
+
+const CUR = { burstList: [], sparkList: [], mineFxList: [], linkPathList: [], lineFlashList: [], popList: [] };
+function ON(extra) {
+  return Object.assign({ sceneOn: false, haptic: {}, canvasOn: true, glow: '#6fd4e8', cap: 60 }, extra || {});
+}
+
+(async function main() {
+  // ---- 机型分档：iOS / 开发工具高档，安卓按 benchmarkLevel，取不到按中档 ----
+  {
+    assert.strictEqual(visual.qualityOf(null), 'mid', '取不到设备信息应按中档');
+    assert.strictEqual(visual.qualityOf({ platform: 'ios' }), 'high', 'iOS 应按高档');
+    assert.strictEqual(visual.qualityOf({ platform: 'devtools', benchmarkLevel: -1 }), 'high', '开发工具应按高档');
+    assert.strictEqual(visual.qualityOf({ platform: 'android', benchmarkLevel: -1 }), 'mid', '安卓 benchmarkLevel=-1 是「不知道」，应按中档');
+    assert.strictEqual(visual.qualityOf({ platform: 'android', benchmarkLevel: 0 }), 'low', 'benchmarkLevel 0 应是低档');
+    assert.strictEqual(visual.qualityOf({ platform: 'android', benchmarkLevel: 15 }), 'low', '15 应是低档上沿');
+    assert.strictEqual(visual.qualityOf({ platform: 'android', benchmarkLevel: 16 }), 'mid', '16 应进中档');
+    assert.strictEqual(visual.qualityOf({ platform: 'android', benchmarkLevel: 35 }), 'mid', '35 应是中档上沿');
+    assert.strictEqual(visual.qualityOf({ platform: 'android', benchmarkLevel: 36 }), 'high', '36 应进高档');
+    assert.strictEqual(visual.canvasCapOf('low'), 24);
+    assert.strictEqual(visual.canvasCapOf('mid'), 60);
+    assert.strictEqual(visual.canvasCapOf('high'), 120);
+    assert.strictEqual(visual.canvasCapOf('nope'), 60, '未知档位应回落中档，不是 undefined');
+    assert.ok(visual.MOTION.canvas.low < visual.MOTION.canvas.mid && visual.MOTION.canvas.mid < visual.MOTION.canvas.high, '三档上限应递增');
+    assert.strictEqual(visual.MOTION.particleCap, 12, 'DOM 回退档的上限不该被画布档带偏');
+    ok('机型分档：iOS 高档、安卓按 benchmarkLevel、未知中档；三档上限递增，DOM 回退线不动');
+  }
+
+  // ---- 每种事件都出粒子，且形状合法 ----
+  {
+    const types = [
+      { type: 'hit', x: 50, y: 50, angle: 30, both: true, color: '#fff' },
+      { type: 'gold', x: 50, y: 50, color: '#fff', colors: ['#fff', '#eee'] },
+      { type: 'bad', x: 50, y: 50, color: '#000' },
+      { type: 'combo', x: 50, y: 50, color: '#fff', colors: ['#fff'] },
+      { type: 'spark', x: 50, y: 50, color: '#fff' },
+      { type: 'ring', x: 50, y: 50, color: '#fff', r1: 0.9, dots: 3 },
+      { type: 'line', x0: 0, y0: 50, x1: 100, y1: 50, n: 10, colors: ['#fff'] },
+      { type: 'settle', grade: 'S', x: 50, y: 50, color: '#fff', colors: ['#fff', '#eee'] },
+      { type: 'settle', grade: 'A', x: 50, y: 50, color: '#fff', colors: ['#fff'] },
+      { type: 'settle', grade: 'B', x: 50, y: 50, color: '#fff', colors: ['#fff'] },
+    ];
+    types.forEach(function (ev) {
+      const fx = makeCap(120);
+      const n = fx.emit(ev, { w: 300, h: 300, cell: 50, ox: 10, oy: 10 });
+      assert.ok(n > 0, ev.type + '/' + (ev.grade || '') + ' 一粒都没出');
+      assert.strictEqual(fx.count(), n, 'count 应等于 emit 的返回值');
+    });
+    assert.strictEqual(fxc.SHAPES.slice().sort().join(','), 'dot,glow,petal,ring,shard,streak', '形状表变了');
+    assert.strictEqual(makeCap(120).emit({ type: 'nope' }, null), 0, '未知事件类型应返回 0');
+    assert.strictEqual(makeCap(120).emit(null, null), 0, '空事件应返回 0');
+    ok('八种事件都出粒子，未知类型 / 空事件返回 0');
+  }
+
+  // ---- 粒子上限：永不超过 cap；满了后来的事件少放几粒，有额度至少给 1 粒 ----
+  {
+    const fx = makeCap(24);
+    for (let i = 0; i < 40; i += 1) fx.emit({ type: 'gold', x: 50, y: 50, color: '#fff', colors: ['#fff'] }, null);
+    assert.strictEqual(fx.count(), 24, '超出上限了：' + fx.count());
+    assert.strictEqual(fx.cap, 24);
+    // 额度只剩 1：再来的事件不是整团不画——挤掉最老的 3 粒，至少给出斩光 + 白闪 + 小环。
+    // 「不要有一下突然没特效」：那会被读成没点上。
+    const fx2 = makeCap(10);
+    fx2.emit({ type: 'spark', x: 50, y: 50, color: '#fff' }, null);   // 8 粒碎屑 + 白闪 + 小环 = 10（满）
+    assert.strictEqual(fx2.count(), 10, '前置：火花应正好把 10 额度填满');
+    const late = fx2.emit({ type: 'hit', x: 20, y: 20, color: '#fff' }, null);
+    assert.strictEqual(late, 3, '满额后来的一团应挤掉 ceil(10/4)=3 粒、拿到 3 粒：' + late);
+    assert.strictEqual(fx2.count(), 10, '挤掉后总数应仍等于 cap');
+    // 后来者不许把先来的整团清光：每团最多挤 ceil(cap/4)
+    const fx3 = makeCap(4);
+    const a = fx3.emit({ type: 'bad', x: 10, y: 10, color: '#000' }, null);   // 3 粒墨点 + 暗晕 = 4
+    const b = fx3.emit({ type: 'spark', x: 90, y: 90, color: '#fff' }, null);  // 挤 2 → 白闪 + 小环
+    assert.strictEqual(a, 4);
+    assert.strictEqual(b, 2, '后来的火花应只剩白闪 + 小环：' + b);
+    assert.strictEqual(fx3.count(), 4, '挤掉后总数应仍等于 cap');
+    // 环与白闪是「这一下有多重」的记号：低档机金招放满 24 时，它们一定在——碎屑让位，不让它们
+    const fx4 = makeCap(24);
+    const f4 = fakeCtx();
+    const g = fx4.emit({ type: 'gold', x: 50, y: 50, color: '#fff', colors: ['#fff'] }, null);
+    assert.strictEqual(g, 24, '低档机的金招一团应正好填满：' + g);
+    run(150, fx4);   // 第二道环迟 120ms，走过去再数
+    fx4.draw(f4.ctx, 400, 400, 50);
+    const strokes = f4.calls.filter(function (c) { return c[0] === 'stroke'; }).length;
+    assert.strictEqual(strokes, 2, '金招的两道环被碎屑挤掉了');
+    assert.ok(f4.calls.some(function (c) { return c[0] === 'createRadialGradient'; }), '金招的白闪被碎屑挤掉了');
+    ok('粒子上限：永不超过 cap；满了挤最老的给后来者让路（每团 ≤ ceil(cap/4)）；环与白闪不被挤掉');
+  }
+
+  // ---- 位置换算：百分比 → 画布像素，ox / oy 偏移算进去 ----
+  {
+    const fx = makeCap(120);
+    // 只放一粒的事件：ring 带 dots=0 → 1 粒 ring
+    fx.emit({ type: 'ring', x: 100, y: 50, color: '#fff', r1: 1, dots: 0 }, { w: 300, h: 200, cell: 50, ox: 10, oy: 20 });
+    const f = fakeCtx();
+    fx.draw(f.ctx, 400, 400, 50);
+    const arcs = f.calls.filter(function (c) { return c[0] === 'arc'; });
+    assert.strictEqual(arcs.length, 1, 'ring 应画一个圆');
+    assert.strictEqual(arcs[0][1], 310, 'x 应是 ox + 100% × w = 310');
+    assert.strictEqual(arcs[0][2], 120, 'y 应是 oy + 50% × h = 120');
+    assert.ok(arcs[0][3] > 0, '半径应为正');
+    // 钉旗 / 解旗 / 拒绝：dots 0 就只有一圈，不能因为「有额度至少给 1 粒」多撒一粒
+    assert.strictEqual(fx.count(), 1, 'dots:0 的环旁边多了一粒');
+    ok('位置换算：百分比按盘面像素算，盘面偏移 ox / oy 算进去；dots:0 只有一圈');
+  }
+
+  // ---- 寿命：到点就死；单帧封顶 50ms，后台切回来不会一步跳到寿命尽头 ----
+  {
+    const fx = makeCap(120);
+    fx.emit({ type: 'ring', x: 50, y: 50, color: '#fff', r1: 1, dots: 0 }, null);
+    run(200, fx);
+    assert.strictEqual(fx.count(), 1, 'ring 0.42s 的寿命，200ms 还活着');
+    run(400, fx);
+    assert.strictEqual(fx.count(), 0, '过了寿命还活着');
+    const fx2 = makeCap(120);
+    fx2.emit({ type: 'ring', x: 50, y: 50, color: '#fff', r1: 1, dots: 0 }, null);
+    fx2.step(10);   // 一帧 10 秒：封顶按 50ms 算
+    assert.strictEqual(fx2.count(), 1, '单帧 10 秒把 0.42s 的粒子一步弄死了：dt 没封顶');
+    fx2.step(-1);
+    assert.strictEqual(fx2.count(), 1, '负 dt 不该倒退或报错');
+    fx2.clear();
+    assert.strictEqual(fx2.count(), 0, 'clear 没清空');
+    ok('寿命：到点就死；单帧 dt 封顶 50ms；负 dt 与 clear 安全');
+  }
+
+  // ---- 延迟粒子：ring 的第二道环迟一步才画 ----
+  {
+    const fx = makeCap(120);
+    fx.emit({ type: 'gold', x: 50, y: 50, color: '#fff', colors: ['#fff', '#eee'] }, null);
+    const rings = 2;   // gold 一团两道环，第二道 delay 0.12
+    const f0 = fakeCtx();
+    fx.draw(f0.ctx, 400, 400, 50);
+    const strokes0 = f0.calls.filter(function (c) { return c[0] === 'stroke'; }).length;
+    run(60, fx);   // 还没到 120ms
+    const fh = fakeCtx();
+    fx.draw(fh.ctx, 400, 400, 50);
+    assert.strictEqual(fh.calls.filter(function (c) { return c[0] === 'stroke'; }).length, strokes0, '第二道环该迟一步，60ms 就画出来了');
+    run(150, fx);  // 过了 120ms
+    const f1 = fakeCtx();
+    fx.draw(f1.ctx, 400, 400, 50);
+    const strokes1 = f1.calls.filter(function (c) { return c[0] === 'stroke'; }).length;
+    assert.ok(strokes1 > strokes0, '第二道环该在 delay 之后才出现：' + strokes0 + ' → ' + strokes1);
+    assert.ok(rings === 2, 'gold 一团两道环的约定变了');
+    ok('延迟粒子：第二道环迟一步才上屏');
+  }
+
+  // ---- draw：失误用普通合成画暗色，其余叠光；画完把 ctx 还原 ----
+  {
+    const fx = makeCap(120);
+    fx.emit({ type: 'bad', x: 50, y: 50, color: '#2b2a2e' }, null);
+    let f = fakeCtx();
+    fx.draw(f.ctx, 400, 400, 50);
+    assert.strictEqual(f.ctx.globalCompositeOperation, 'source-over', '画完没还原合成模式');
+    assert.strictEqual(f.ctx.globalAlpha, 1, '画完没还原透明度');
+    assert.strictEqual(f.calls[0][0], 'clearRect', '每帧开头应清画布');
+    assert.ok(f.calls.some(function (c) { return c[0] === 'arc'; }), '墨点没画');
+
+    const fx2 = makeCap(120);
+    fx2.emit({ type: 'spark', x: 50, y: 50, color: '#e6cd8a' }, null);
+    f = fakeCtx();
+    fx2.draw(f.ctx, 400, 400, 50);
+    assert.ok(f.calls.some(function (c) { return c[0] === 'fillRect'; }), '碎屑（长条）没画');
+
+    const fx2b = makeCap(120);
+    fx2b.emit({ type: 'hit', x: 50, y: 50, color: '#fff', angle: 30, both: true }, null);
+    f = fakeCtx();
+    fx2b.draw(f.ctx, 400, 400, 50);
+    assert.ok(f.calls.some(function (c) { return c[0] === 'lineTo'; }), '斩光没画');
+    const tail = f.calls.filter(function (c) { return c[0] === 'lineTo'; });
+    assert.ok(tail.length >= 8, '斩光两头都散：10 粒里至少 8 条线');
+
+    const fx3 = makeCap(120);
+    fx3.emit({ type: 'gold', x: 50, y: 50, color: '#fff', colors: ['#fff', '#eee'] }, null);
+    f = fakeCtx();
+    fx3.draw(f.ctx, 400, 400, 50);
+    assert.ok(f.calls.some(function (c) { return c[0] === 'closePath'; }), '花瓣没画');
+    assert.ok(f.calls.some(function (c) { return c[0] === 'restore'; }), 'save 没配 restore');
+
+    // 空画布也要清屏：上一帧的残影不能留着
+    const fx4 = makeCap(120);
+    f = fakeCtx();
+    fx4.draw(f.ctx, 400, 400, 50);
+    assert.deepStrictEqual(f.calls, [['clearRect', 0, 0, 400, 400]], '空帧应只 clearRect');
+    // 没传 cell 也不该炸
+    fx3.draw(f.ctx, 400, 400);
+    ok('draw：墨点普通合成、碎屑 / 斩光 / 花瓣各有画法，画完还原 ctx，空帧只清屏');
+  }
+
+  // ---- 结算星爆：S 满天、A 四成、B/C 只有一圈环；额度不够先清场再放 ----
+  {
+    const s = makeCap(120); s.emit({ type: 'settle', grade: 'S', x: 50, y: 50, color: '#fff', colors: ['#fff', '#eee'] }, null);
+    const a = makeCap(120); a.emit({ type: 'settle', grade: 'A', x: 50, y: 50, color: '#fff', colors: ['#fff', '#eee'] }, null);
+    const b = makeCap(120); b.emit({ type: 'settle', grade: 'B', x: 50, y: 50, color: '#fff', colors: ['#fff'] }, null);
+    assert.ok(s.count() > a.count() && a.count() > b.count(), '评级差要看得见：S ' + s.count() + ' / A ' + a.count() + ' / B ' + b.count());
+    assert.strictEqual(b.count(), 1, 'B / C 只该有一圈环');
+    // 低档机 S 也得放得下，且不超过 24
+    const low = makeCap(24);
+    low.emit({ type: 'settle', grade: 'S', x: 50, y: 50, color: '#fff', colors: ['#fff'] }, null);
+    assert.ok(low.count() > 10 && low.count() <= 24, '低档机 S 星爆应在 11–24 粒：' + low.count());
+    // 最后一手刚炸完就收工：额度 < 20 时清掉残屑给结算让位
+    const tight = makeCap(30);
+    tight.emit({ type: 'gold', x: 10, y: 10, color: '#fff', colors: ['#fff'] }, null);
+    assert.ok(tight.count() >= 20, '前置：先让盘上有残屑');
+    tight.emit({ type: 'settle', grade: 'A', x: 50, y: 50, color: '#fff', colors: ['#fff'] }, null);
+    assert.ok(tight.count() <= 30, '结算超上限了：' + tight.count());
+    ok('结算星爆：S > A > B/C，低档机放得下，残屑给结算让位');
+  }
+
+  // ---- 特效层画布分支：粒子全交给 fxEvents，DOM 三张表清空——同一团粒子不许画两遍 ----
+  // 舞台也要开（sceneOn: true）：否则 DOM 爆发本来就是空，去掉守卫断言也不会红，那是空转。
+  {
+    const L = makeLayer();
+    let vm = bareVm();
+    vm.cells = new Array(12).fill(0).map(function (_, i) { return { tone: (i % 3) + 1 }; });
+    vm.cols = 4;
+    L.fx.frame(vm, CUR, ON({ sceneOn: true }));   // 留一帧纹样快照
+    vm.cleared = { key: 1, cells: [0, 1, 2, 3, 4, 5, 6, 7] };
+    vm.fx = { key: 1, tone: 'gold' };
+    vm.mineFx = { key: 1, type: 'strike', index: 8 };
+    let p = L.fx.frame(vm, CUR, ON({ sceneOn: true }));
+    assert.ok(Array.isArray(p.fxEvents) && p.fxEvents.length > 0, '画布在位却没出事件');
+    assert.deepStrictEqual(p.burstList, [], '画布在位还出了 DOM 爆发：粒子画了两遍');
+    assert.deepStrictEqual(p.sparkList, [], '画布在位还出了 DOM 迸溅：粒子画了两遍');
+    assert.deepStrictEqual(p.mineFxList, [], '画布在位还出了 DOM 探禁环：粒子画两遍了');
+    const sparks = p.fxEvents.filter(function (e) { return e.type === 'spark'; });
+    assert.strictEqual(sparks.length, 5, '中档机一次收牌最多画 5 格');
+    assert.strictEqual(sparks[0].x, '12.50');
+    assert.strictEqual(sparks[0].y, '16.67');
+    assert.strictEqual(p.fxEvents.filter(function (e) { return e.type === 'gold'; }).length, 1, '金招事件没出');
+    assert.strictEqual(p.fxEvents.filter(function (e) { return e.type === 'ring'; }).length, 1, '探禁环事件没出');
+    assert.strictEqual(p.fxEvents.filter(function (e) { return e.type === 'ring'; })[0].r1, 0.95, '踩禁的第一道环半径应取 cfg.r1');
+    // 残留：画布建起来之前 DOM 粒子已经摆上了节点，画布在位后第一帧必须把它们摘掉，不然画两遍。
+    // 这才是返回处那三行守卫真正守的东西——burstList 在画布分支里根本不会被赋值。
+    vm.cleared = { key: 2, cells: [9, 10, 11] };
+    vm.fx = { key: 2, tone: 'good' };
+    p = L.fx.frame(vm, Object.assign({}, CUR, { sparkList: ['keep'], mineFxList: ['keep'] }), ON({ sceneOn: true }));
+    assert.deepStrictEqual(p.sparkList, [], '画布在位却把残留的 DOM 迸溅节点留着：粒子画了两遍');
+    assert.deepStrictEqual(p.mineFxList, [], '画布在位却把残留的 DOM 探禁环节点留着：粒子画了两遍');
+    // 没画布（DOM 回退）：同一帧只出 DOM 粒子，fxEvents 为空
+    const L2 = makeLayer();
+    vm = bareVm();
+    vm.cells = new Array(12).fill(0).map(function () { return { tone: 2 }; }); vm.cols = 4;
+    L2.fx.frame(vm, CUR, { sceneOn: true, haptic: {} });
+    vm.cleared = { key: 1, cells: [0, 1, 2] };
+    vm.fx = { key: 1, tone: 'gold' };
+    p = L2.fx.frame(vm, CUR, { sceneOn: true, haptic: {} });
+    assert.deepStrictEqual(p.fxEvents, [], 'DOM 回退还出了画布事件');
+    assert.strictEqual(p.sparkList.length, 2, 'DOM 回退的迸溅上限应是 2 处');
+    assert.strictEqual(p.burstList.length, 1);
+    // 画布在位但不放心（sceneOn=false）也要出：画布不受样板开关管
+    const L3 = makeLayer();
+    vm = bareVm();
+    vm.fx = { key: 1, tone: 'good' };
+    p = L3.fx.frame(vm, CUR, ON({ sceneOn: false }));
+    assert.strictEqual(p.fxEvents[0].type, 'hit', '正判应出 hit 斩光');
+    assert.deepStrictEqual(p.burstList, [], 'sceneOn=false 时 DOM 爆发应为空');
+    ok('画布分支：粒子只走 fxEvents，DOM 三张表清空，不画两遍；回退路不受影响');
+  }
+
+  // ---- 命中落点：玩法交了格就落在那一格，没交落在盘面中上 ----
+  {
+    const L = makeLayer();
+    let vm = bareVm();
+    vm.cells = new Array(36).fill(0); vm.cols = 6;
+    vm.fx = { key: 1, tone: 'good', cell: 8 };
+    let p = L.fx.frame(vm, CUR, ON());
+    assert.strictEqual(p.fxEvents[0].x, '41.67', '第 8 格（6 列）应在 x = 2.5/6');
+    assert.strictEqual(p.fxEvents[0].y, '25.00', '第 8 格应在 y = 1.5/6');
+    vm = bareVm();
+    vm.fx = { key: 2, tone: 'good' };
+    p = L.fx.frame(vm, CUR, ON());
+    assert.strictEqual(p.fxEvents[0].x, '50.00');
+    assert.strictEqual(p.fxEvents[0].y, '44.00', '没交格应落在盘面中上');
+    vm = bareVm();
+    vm.cells = new Array(9).fill(0).map(function () { return { tone: 1 }; }); vm.cols = 3;
+    vm.fx = { key: 3, tone: 'good', cell: 99 };   // 越界的格：当作没交
+    p = L.fx.frame(vm, CUR, ON());
+    assert.strictEqual(p.fxEvents[0].x, '50.00', '越界格号不该落到盘外');
+    vm = bareVm();
+    vm.fx = { key: 4, tone: 'bad' };
+    p = L.fx.frame(vm, CUR, ON());
+    assert.strictEqual(p.fxEvents[0].type, 'bad');
+    assert.strictEqual(p.fxEvents[0].color, visual.FX.ink, '失误墨点应取 FX.ink');
+    assert.strictEqual(p.fxEvents[1], undefined, '失误不该再出别的团');
+    ok('命中落点：交了格落格心，没交落中上，越界当没交，失误只一团墨');
+  }
+
+  // ---- 整行 / 整列扫光：画布那条线撒几粒碎屑按上限分档；DOM 扫光照旧 ----
+  {
+    const mk = function (cap) {
+      const L = makeLayer();
+      const vm = bareVm();
+      vm.cells = new Array(100).fill(0); vm.cols = 10;
+      vm.match = { rows: 10 };
+      vm.linesClear = { key: 1, rows: [3], cols: [2] };
+      return L.fx.frame(vm, CUR, ON({ cap: cap }));
+    };
+    let p = mk(24);
+    assert.strictEqual(p.fxEvents.length, 2, '一横一竖该出两条线的事件');
+    assert.strictEqual(p.fxEvents[0].n, 6, '低档一条线撒 6 粒');
+    assert.strictEqual(p.fxEvents[0].y0, '35.00', '第 3 行的线应在 35%');
+    assert.strictEqual(p.fxEvents[1].x0, '25.00', '第 2 列的线应在 25%');
+    assert.strictEqual(p.lineFlashList.length, 2, 'DOM 扫光与画布并存：扫光仍要出');
+    p = mk(60);
+    assert.strictEqual(p.fxEvents[0].n, 10, '中档一条线撒 10 粒');
+    p = mk(120);
+    assert.strictEqual(p.fxEvents[0].n, 14, '高档一条线撒 14 粒');
+    p = mk(60);
+    assert.strictEqual(p.fxEvents[0].n, 10);
+    ok('整行 / 整列扫光：画布碎屑按上限定 6 / 10 / 14，DOM 扫光照旧');
+  }
+
+  // ---- 连击里程碑：画布出 combo 团，DOM 爆发不出；同 combo 不重播（舞台同开，守卫才是真守卫） ----
+  {
+    const L = makeLayer();
+    let vm = bareVm();
+    vm.comboText = 'x5';
+    let p = L.fx.frame(vm, CUR, ON({ sceneOn: true }));
+    assert.strictEqual(p.fxEvents[0].type, 'combo', '连击到 5 应出 combo 团');
+    assert.strictEqual(p.fxEvents[0].power, 1);
+    assert.deepStrictEqual(p.burstList, [], '画布在位还出了 DOM 爆发');
+    p = L.fx.frame(vm, CUR, ON());
+    assert.deepStrictEqual(p.fxEvents, [], 'combo 没变却重播了');
+    vm = bareVm();
+    vm.comboText = 'x20';
+    p = L.fx.frame(vm, CUR, ON());
+    assert.strictEqual(p.fxEvents[0].power, 1.3, '连击 20 的力度应更大');
+    vm = bareVm();
+    vm.comboText = 'x7';
+    p = L.fx.frame(vm, CUR, ON());
+    assert.deepStrictEqual(p.fxEvents, [], '7 不是里程碑');
+    ok('连击里程碑：画布出 combo 团，力度随里程碑递增，同 combo 不重播');
+  }
+
+  // ---- 粒子配色：画布上的粒子没有 CSS 可挂，三支通用色只在 data/visual.js 写一处 ----
+  {
+    const dir = path.join(__dirname, '..');
+    const fxcSrc = fs.readFileSync(path.join(dir, 'pages', 'practice', 'fx-canvas.js'), 'utf8');
+    const fxlSrc = fs.readFileSync(path.join(dir, 'pages', 'practice', 'fx-layer.js'), 'utf8');
+    const pjSrc = fs.readFileSync(path.join(dir, 'pages', 'practice', 'practice.js'), 'utf8');
+    assert.ok(/#[0-9a-fA-F]{6}/.test(visual.FX.gold) && /#[0-9a-fA-F]{6}/.test(visual.FX.warm) && /#[0-9a-fA-F]{6}/.test(visual.FX.ink), 'FX 三色应为六位十六进制');
+    assert.ok(!/#[0-9a-fA-F]{3,6}\b/.test(fxcSrc.replace(/'#[0-9a-fA-F]{6}'/g, '').replace(/rgba\(0,0,0,0\)/g, '')), 'fx-canvas 里写了字面色值（渐变末端的透明色除外）');
+    assert.ok(/visual\.FX\.ink/.test(fxcSrc) && /visual\.FX\.warm/.test(fxcSrc), 'fx-canvas 应从 data/visual.js 取色');
+    assert.ok(/visual\.FX\.gold/.test(fxlSrc) && /visual\.FX\.warm/.test(fxlSrc) && /visual\.FX\.ink/.test(fxlSrc), 'fx-layer 应从 data/visual.js 取色');
+    // 页面：画布事件不进 setData；建不起来退回 DOM 粒子
+    assert.ok(/delete fr\.fxEvents/.test(pjSrc) && /self\.emitFx\(events\)/.test(pjSrc), '画布事件该从补丁里摘出去再 setData');
+    assert.ok(/canvasOn: false/.test(pjSrc), '画布建不起来没有退路');
+    assert.ok(/fxNode\.requestAnimationFrame/.test(pjSrc), '画布帧没用 canvas 节点自己的 rAF');
+    // 「量好几何才走画布」：节点挂上到量好之间隔一次异步测量，那一拍仍走 DOM 粒子，不让粒子掉在地上；
+    // 换局 / 卸载时上下文与几何一起作废，不许拿着旧节点的上下文接着画。
+    assert.ok(/canvasOn: self\.data\.canvasOn && !!self\.fxCtx && !!self\.fxGeom/.test(pjSrc), '画布还没量好就把粒子交给它了（那一拍会什么都没有）');
+    assert.ok((pjSrc.match(/this\.fxCtx = null;/g) || []).length >= 3, '换局 / 卸载 / 建不起来三处都要作废上下文：' + (pjSrc.match(/this\.fxCtx = null;/g) || []).length);
+    assert.ok(/this\.stopFxLoop\(\);\s*\n\s*this\.fxCtx = null;\s*\n\s*this\.fxGeom = null;/.test(pjSrc), '换局时没把上下文与几何一起作废');
+    // WXML：画布盖在盘面上，pointer-events 关掉
+    const wxss = fs.readFileSync(path.join(dir, 'pages', 'practice', 'practice.wxss'), 'utf8');
+    assert.ok(/\.fx-canvas\s*\{[^}]*pointer-events:\s*none/.test(wxss), '画布没关触摸，会挡住划刀 / 滑块');
+    assert.ok(/z-index:\s*6/.test(wxss.match(/\.fx-canvas\s*\{[^}]*\}/)[0]), '画布层级变了');
+    ok('配色真源：三支通用色只在 data/visual.js；页面摘事件、退路、rAF、画布不碰触摸');
+  }
+
+  // ---- 三秀连锁递进：金招落在收牌重心、力度随层数递增、三层起荡一圈环并轻震盘面 ----
+  {
+    const mk = function (chain, extra) {
+      const L = makeLayer();
+      const vm = bareVm();
+      vm.cells = new Array(36).fill(0).map(function () { return { tone: 1 }; }); vm.cols = 6;
+      vm.chain = chain;
+      vm.fx = { key: 1, tone: 'gold' };
+      vm.pop = { key: 1, x: 41.7, y: 58.3, text: '+36', tone: 'gold' };
+      Object.assign(vm, extra || {});
+      return L.fx.frame(vm, Object.assign({}, CUR), ON({ sceneOn: true }));
+    };
+    // 一层：金招落在飘分重心（收在哪里就在哪里炸），不在盘面中上
+    let p = mk(1);
+    const gold = p.fxEvents.filter(function (e) { return e.type === 'gold'; })[0];
+    assert.strictEqual(gold.x, '41.70', '金招没落在收牌重心');
+    assert.strictEqual(gold.y, '58.30', '金招没落在收牌重心');
+    assert.strictEqual(gold.power, 1, '一层连锁力度应为 1');
+    assert.strictEqual(p.fxEvents.filter(function (e) { return e.type === 'combo'; }).length, 0, '一层不该荡环');
+    assert.strictEqual(p.shake, 0, '一层不该震屏');
+    // 两层：力度 1.2，还不震
+    p = mk(2);
+    assert.strictEqual(p.fxEvents.filter(function (e) { return e.type === 'gold'; })[0].power, 1.2, '两层力度应是 1.2');
+    assert.strictEqual(p.shake, 0, '两层不该震屏');
+    // 三层：力度 1.4 + 盘心一圈环 + 震屏
+    p = mk(3);
+    assert.strictEqual(p.fxEvents.filter(function (e) { return e.type === 'gold'; })[0].power, 1.4, '三层力度应是 1.4');
+    const rings = p.fxEvents.filter(function (e) { return e.type === 'combo'; });
+    assert.strictEqual(rings.length, 1, '三层起该从盘心荡一圈环');
+    assert.strictEqual(rings[0].power, 1.15);
+    assert.strictEqual(p.shake, 1, '三层起该震屏');
+    // 五层：力度封顶 1.5，环更大
+    p = mk(5);
+    assert.strictEqual(p.fxEvents.filter(function (e) { return e.type === 'gold'; })[0].power, 1.5, '五层力度应封顶 1.5');
+    assert.strictEqual(p.fxEvents.filter(function (e) { return e.type === 'combo'; })[0].power, 1.3);
+    // 没交飘分：落格心；都没交：落中上
+    p = mk(1, { pop: null, fx: { key: 1, tone: 'gold', cell: 8 } });
+    assert.strictEqual(p.fxEvents[0].x, '41.67', '没飘分时金招该落格心（第 8 格：行 1 列 2）');
+    assert.strictEqual(p.fxEvents[0].y, '25.00');
+    p = mk(1, { pop: null, fx: { key: 1, tone: 'gold' } });
+    assert.strictEqual(p.fxEvents[0].x, '50.00');
+    assert.strictEqual(p.fxEvents[0].y, '44.00');
+    // 上一帧的旧飘分不算「这一帧交的」：重心不该被旧飘分拖走
+    const L = makeLayer();
+    let vm = bareVm();
+    vm.cells = new Array(36).fill(0).map(function () { return { tone: 1 }; }); vm.cols = 6;
+    vm.pop = { key: 1, x: 10, y: 10, text: '+1', tone: 'good' };
+    L.fx.frame(vm, Object.assign({}, CUR), ON({ sceneOn: true }));   // 这一帧吃掉 pop.key=1
+    vm.fx = { key: 5, tone: 'gold' };
+    p = L.fx.frame(vm, Object.assign({}, CUR), ON({ sceneOn: true }));
+    assert.strictEqual(p.fxEvents[0].x, '50.00', '旧飘分被当成了这一帧的重心');
+    // 失误不震：三层连锁的帧里若是 bad（罚时），盘不该抖
+    p = mk(3, { fx: { key: 1, tone: 'bad' } });
+    assert.strictEqual(p.shake, 0, '失误不该震屏');
+    ok('三秀连锁递进：金招落收牌重心，力度 1 / 1.2 / 1.4 / 1.5，三层起荡环 + 震屏，失误不震');
+  }
+
+  // ---- 盘面轻震：符炸 / 同色符 / 踩禁震，钉旗不震；相邻两次各重播；DOM 回退路也震 ----
+  {
+    const L = makeLayer();
+    let vm = bareVm();
+    vm.cells = new Array(36).fill(0).map(function () { return { tone: 1 }; }); vm.cols = 6;
+    let cur = Object.assign({}, CUR);   // 像页面一样把上一帧的 shake 接着传
+    vm.mineFx = { key: 1, type: 'strike', index: 8 };
+    let p = L.fx.frame(vm, cur, ON());
+    assert.strictEqual(p.shake, 1, '踩禁 / 四邻符该震屏');
+    cur = Object.assign({}, cur, { shake: p.shake });
+    vm.mineFx = { key: 2, type: 'flag', index: 3 };
+    p = L.fx.frame(vm, cur, ON());
+    assert.strictEqual(p.shake, 1, '钉旗不该震屏（序号不该动）');
+    vm.mineFx = { key: 3, type: 'win', index: 0 };
+    p = L.fx.frame(vm, cur, ON());
+    assert.strictEqual(p.shake, 2, '同色符 / 通关该震屏，且序号 +1（相邻两次换类才重播）');
+    p = L.fx.frame(vm, Object.assign({}, cur, { shake: p.shake }), ON());
+    assert.strictEqual(p.shake, 2, '同一个 mineFx.key 重播了震屏');
+    // 从页面现状接续：上一帧是 1，这一帧再震 → 2
+    vm.mineFx = { key: 4, type: 'strike', index: 1 };
+    p = L.fx.frame(vm, Object.assign({}, CUR, { shake: 1 }), ON());
+    assert.strictEqual(p.shake, 2, '震屏序号没从页面现状接续');
+    // DOM 回退路（没画布）照样震：震屏是 CSS 类，与画布无关
+    const L2 = makeLayer();
+    vm = bareVm();
+    vm.cells = new Array(36).fill(0).map(function () { return { tone: 1 }; }); vm.cols = 6;
+    vm.mineFx = { key: 1, type: 'strike', index: 8 };
+    p = L2.fx.frame(vm, Object.assign({}, CUR), { sceneOn: true, haptic: {} });
+    assert.strictEqual(p.shake, 1, 'DOM 回退路没震屏');
+    // 到点撤：240ms 后补一条 shake: 0
+    await new Promise(function (r) { setTimeout(r, fxl.SHAKE_MS + 120); });
+    assert.deepStrictEqual(L.patches[L.patches.length - 1], { shake: 0 }, '震屏走完没撤类');
+    assert.strictEqual(fxl.SHAKE_MS, 240, 'SHAKE_MS 应与 wxss 的 gridShake 时长同值');
+    ok('盘面轻震：符炸 / 同色符 / 踩禁震，钉旗不震，序号接续与重播，回退路也震，到点撤');
+  }
+
+  // ---- 震屏的样式：只动 transform、WXML 挂奇偶类、flash 交格号真能带到 fx.cell ----
+  {
+    const dir = path.join(__dirname, '..');
+    const wxss = fs.readFileSync(path.join(dir, 'pages', 'practice', 'practice.wxss'), 'utf8');
+    const wxml = fs.readFileSync(path.join(dir, 'pages', 'practice', 'practice.wxml'), 'utf8');
+    const block = (wxss.match(/@keyframes gridShake\s*\{[^}]*\}[^}]*\}[^}]*\}[^}]*\}[^}]*\}/) || [''])[0];
+    assert.ok(block, 'wxss 里没有 gridShake 关键帧');
+    assert.ok(!/opacity|left|top|margin|width|height/.test(block), '震屏只许动 transform（减动效关掉时盘要在原位）');
+    assert.ok(/\.grid--shake0, \.grid--shake1 \{ animation: gridShake 240ms/.test(wxss), '两个同内容的类与 240ms 时长缺一');
+    assert.ok(/\{\{shake \? 'grid--shake' \+ \(shake % 2\) : ''\}\}/.test(wxml), 'WXML 没按奇偶挂 grid--shake0 / 1');
+    // C.flash 的第 4 个参数：交了格号就落到 fx.cell；没交不许凭空造出 cell
+    const C = require('../minigames/common.js');
+    const v = {};
+    C.flash(v, 'x', 'good', 7);
+    assert.strictEqual(v.fx.cell, 7, 'flash 的格号没带到 fx.cell');
+    C.flash(v, 'y', 'good');
+    assert.strictEqual(v.fx.cell, undefined, '没交格号却带着 cell');
+    C.flash(v, 'z', 'good', -1);
+    assert.strictEqual(v.fx.cell, undefined, '负数格号不该带上');
+    ok('震屏样式只动 transform、WXML 挂奇偶类、flash 格号真能带到 fx.cell');
+  }
+
+  console.log('\nfx-canvas.test: ' + passed + ' assertions passed');
+  process.exit(0);
+})().catch(function (e) {
+  console.error('FAILED: ' + (e && e.stack ? e.stack : e));
+  process.exit(1);
+});

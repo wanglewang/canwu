@@ -249,7 +249,9 @@ check('参悟吸底条只在有操作时出现', function () {
   const s = read('pages/practice/practice.wxml');
   const js = readPracticePage();
   assert.ok(/class="pg pg--imm pg--t-\{\{themeTone\}\} \{\{barMode \? 'pg--with-bar' : ''\}\}[^"]*"/.test(s), '页面未按 barMode 留底部空间（或根节点没挂 pg--t-{{themeTone}}）');
-  assert.ok(/sceneOn && started && !showResult \? 'pg--scene' : ''/.test(s), '沉浸舞台没有按样板开关与局内状态挂载');
+  // 局内一律是夜舞台：刀法是整套山门（sceneOn），其余门是「气机」氛围（ambientOn）——两档都挂 .pg--scene。
+  assert.ok(/\(sceneOn \|\| ambientOn\) && started && !showResult \? 'pg--scene' : ''/.test(s), '沉浸舞台没有按样板开关与局内状态挂载');
+  assert.ok(/sceneOn \? '' : 'scene--ambient'/.test(s), '气机氛围档没挂 scene--ambient');
   assert.ok(/barMode === 'start'/.test(s) && /barMode === 'tools'/.test(s), '吸底条缺少开始/工具两种形态');
   assert.ok(/syncBar: function/.test(js), '缺少吸底条状态同步');
   const start = (s.match(/barMode === 'start'[\s\S]*?<\/view>/) || [])[0] || '';
