@@ -164,6 +164,8 @@ Page({
     popList: [],
     // 盘面轻震序号（0 = 不震）：连锁三层起 / 符炸 / 踩禁那一下，.grid 挂 grid--shake0 / 1。
     shake: 0,
+    // 里程碑演出等级（0 / 5 / 10 / 20）：5 连击起给连击牌挂不同强度的 transform 动画。
+    comboFocus: 0,
     // 粒子画布：一层 type="2d" 盖在盘面上。建不起来（极旧基础库 / 查不到节点）就关掉它，
     // 特效层自动退回 DOM 粒子那一路（fx-layer 的 canvasOn = false）。
     canvasOn: true,
@@ -743,6 +745,7 @@ Page({
       mineFxList: [],
       popList: [],
       shake: 0,
+      comboFocus: 0,
       settlePhase: 0,
     });
     this.syncBar();
@@ -911,7 +914,7 @@ Page({
     const stage = typeof this.teachStageIdx === 'number' ? this.teachStageIdx : 0;
     this.stopTeach();
     store.commitCritical(function (s) { return engine.markTaught(s, self.skillId, stage); });
-    this.setData({ tutorial: false, started: false, vm: null, burstList: [], sparkList: [], mineFxList: [], popList: [], shake: 0 });
+    this.setData({ tutorial: false, started: false, vm: null, burstList: [], sparkList: [], mineFxList: [], popList: [], shake: 0, comboFocus: 0 });
     this.buildGame();
     if (skipped) sfx.play('tap');
     this.onStart();
@@ -1535,9 +1538,9 @@ Page({
     if (wx.vibrateShort && (grade === 'S' || grade === 'A')) {
       try { wx.vibrateShort({ type: grade === 'S' ? 'heavy' : 'light' }); } catch (e) { /* 部分环境不支持震动 */ }
     }
-    if (grade === 'S' || grade === 'A') sfx.play('clear');
-    else if (grade === 'F') sfx.play('fail');
-    else sfx.play('settle');
+    // 结算音按评级分层：S 有自己的四音上行，A 沿用 clear，B/C 平收，F 下行。
+    // 映射只在 sfx.js 一处，页面不拼文件名。
+    sfx.play(sfx.gradeSound(grade));
     this.clearCountdown();
     // 这一局已经打完：结算卡上的返回不该再被问「本局作废」。
     this.disarmLeaveGuard();

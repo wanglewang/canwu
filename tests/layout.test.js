@@ -393,11 +393,16 @@ check('局内音效有资源、有开关、跟着判定浮字走', function () {
   const sfx = read('utils/sfx.js');
   const practice = readPracticePage();
   const profile = read('pages/profile/profile.wxml');
-  for (const f of ['tap', 'hit', 'miss', 'gold', 'tick', 'go', 'clear', 'settle', 'fail']) {
+  for (const f of ['tap', 'hit', 'miss', 'gold', 'chain2', 'chain3', 'chain5', 'combo5', 'combo10', 'combo20',
+    'tick', 'go', 'clear', 'settle', 'settleS', 'fail']) {
     assert.ok(new RegExp('\\b' + f + ':\\s*\\{').test(sfx), 'sfx 缺少音效：' + f);
     assert.ok(fs.existsSync(path.join(ROOT, 'assets/sfx', f + '.wav')), '缺少音效文件 assets/sfx/' + f + '.wav');
   }
   assert.ok(/sfx\.tone\(vm\.fx\.tone\)/.test(practice), '局内浮字没有接音效');
+  // 必须是真实代码行：注释掉调用后源码里还有同样一串字，普通字符串搜索会被骗过去。
+  assert.ok(/^\s*if \(vm\.fx\.tone === 'gold'\) playAfter\(sfx\.chainSound\(chainN\)/m.test(practice), '连锁升级没有接分层音效');
+  assert.ok(/^\s*playAfter\(sfx\.milestoneSound\(combo\)/m.test(practice), '里程碑没有接分层音效');
+  assert.ok(/^\s*sfx\.play\(sfx\.gradeSound\(grade\)\);/m.test(practice), '结算音没有按评级分层');
   assert.ok(/sfx\.warm\(\)/.test(practice), '进入参悟页没有预热音频上下文');
   assert.ok(/onToggleSfx/.test(profile), '道牒页缺少音效开关');
 });

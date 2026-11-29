@@ -251,7 +251,7 @@
           <text wx:if="{{vm.beatText}}" class="hud__speed">{{vm.beatText}}</text>
         </view>
         <view class="hud__right">
-          <text wx:if="{{vm.comboText}}" class="combo-chip">{{vm.comboText}}</text>
+          <text wx:if="{{vm.comboText}}" class="combo-chip {{comboFocus >= 20 ? 'combo-focus--20' : comboFocus >= 10 ? 'combo-focus--10' : comboFocus >= 5 ? 'combo-focus--5' : ''}}">{{vm.comboText}}</text>
           <text wx:if="{{vm.extras.showGradeNow}}" class="grade-chip" style="background:{{gradeNowColor}}"><text class="grade-chip__label">评级</text>{{vm.gradeNow}}</text>
           <view wx:if="{{!boardHeld}}" class="hud__quit" bindtap="onAbandon">{{copy.actions.endRound}}</view>
         </view>
@@ -303,7 +303,7 @@
           <view class="scene-hud__meter-tick" style="left:33%"></view>
           <view class="scene-hud__meter-tick" style="left:66%"></view>
         </view>
-        <text class="scene-hud__combo">{{vm.comboText || '连击 0'}}</text>
+        <text class="scene-hud__combo {{comboFocus >= 20 ? 'combo-focus--20' : comboFocus >= 10 ? 'combo-focus--10' : comboFocus >= 5 ? 'combo-focus--5' : ''}}">{{vm.comboText || '连击 0'}}</text>
       </view>
       <view class="scene-hud__score">
         <text class="scene-hud__score-label">得分</text>

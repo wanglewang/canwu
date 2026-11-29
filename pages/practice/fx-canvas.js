@@ -154,12 +154,26 @@ function createFxCanvas(opts) {
         break;
       }
       case 'combo': {
-        // 连击到 5 / 10 / 20：一圈大环从盘心荡开 + 一把往上蹿的火花
-        push({ kind: 'ring', x, y, life: 0.55, r0: 0.3, r1: 2.4 * pw, lw: 4, color: color });
-        const n = fit(10);
+        // 里程碑不是「同一个环换个倍数」：3 层连锁一圈、5 连两圈、10 连三圈、20 连四圈，
+        // 火花同步变多、外圈逐道跟上；20 连再补一团核心白闪当戏眼。
+        // tier 由特效层给，画布不认玩法门名，也不自己判「几连算里程碑」。
+        const tier = ev.tier >= 20 ? 20 : ev.tier >= 10 ? 10 : ev.tier >= 5 ? 5 : 3;
+        const rings = tier >= 20 ? 4 : tier >= 10 ? 3 : tier >= 5 ? 2 : 1;
+        const sparks = tier >= 20 ? 34 : tier >= 10 ? 22 : tier >= 5 ? 14 : 10;
+        const reserve = rings + (tier >= 5 ? 1 : 0);
+        for (let r = 0; r < rings; r += 1) {
+          push({
+            kind: 'ring', x, y, delay: r * 0.07, life: 0.55 + r * 0.08,
+            r0: 0.3, r1: (2.0 + r * 0.55) * pw, lw: 4 - r * 0.6,
+            color: r % 2 === 0 ? color : colors[colors.length - 1],
+          });
+        }
+        const n = fit(sparks, reserve);
         for (let i = 0; i < n; i++) {
           streak(x, y, -90 + between(-60, 60), between(300, 540) * pw, between(0.55, 0.9), colors[i % colors.length], between(1.4, 2.6));
         }
+        // 核心白闪留得比普通命中久一点：它是里程碑的「戏眼」，最后一圈环跟上时还能看见。
+        if (tier >= 5) push({ kind: 'glow', x, y, delay: 0.06, life: 0.6, r0: 0.4, r1: tier >= 20 ? 1.8 : 1.2, color: WARM });
         break;
       }
       case 'spark': {

@@ -374,19 +374,91 @@ function ON(extra) {
     vm.comboText = 'x5';
     let p = L.fx.frame(vm, CUR, ON({ sceneOn: true }));
     assert.strictEqual(p.fxEvents[0].type, 'combo', '连击到 5 应出 combo 团');
+    assert.strictEqual(p.fxEvents[0].tier, 5, '里程碑事件没带 tier，画布只能画同一副环');
     assert.strictEqual(p.fxEvents[0].power, 1);
+    assert.strictEqual(p.comboFocus, 5, '连击牌没拿到 5 连演出等级');
     assert.deepStrictEqual(p.burstList, [], '画布在位还出了 DOM 爆发');
     p = L.fx.frame(vm, CUR, ON());
     assert.deepStrictEqual(p.fxEvents, [], 'combo 没变却重播了');
     vm = bareVm();
     vm.comboText = 'x20';
     p = L.fx.frame(vm, CUR, ON());
+    assert.strictEqual(p.fxEvents[0].tier, 20, '20 连应带 tier 20');
     assert.strictEqual(p.fxEvents[0].power, 1.3, '连击 20 的力度应更大');
+    assert.strictEqual(p.comboFocus, 20, '连击牌没拿到 20 连演出等级');
     vm = bareVm();
     vm.comboText = 'x7';
     p = L.fx.frame(vm, CUR, ON());
     assert.deepStrictEqual(p.fxEvents, [], '7 不是里程碑');
     ok('连击里程碑：画布出 combo 团，力度随里程碑递增，同 combo 不重播');
+  }
+
+  // ---- 里程碑演出分三级：环数与核心白闪随 tier 变，不是同一圈换个倍数 ----
+  {
+    function ringsOf(tier, cap) {
+      const fx = fxc.createFxCanvas({ cap: cap || 60 });
+      fx.emit({ type: 'combo', tier: tier, x: 50, y: 50, color: '#fff', colors: ['#fff', '#f6d'], power: 1 }, null);
+      run(250, fx);   // 四道环最后一道延迟 210ms，跑到它出现
+      const f = fakeCtx();
+      fx.draw(f.ctx, 400, 400, 40);
+      return { arcs: f.calls.filter(function (c) { return c[0] === 'arc'; }).length, count: fx.count() };
+    }
+    const t3 = ringsOf(3), t5 = ringsOf(5), t10 = ringsOf(10), t20 = ringsOf(20);
+    assert.strictEqual(t3.arcs, 1, '三层连锁应只有一圈：' + t3.arcs);
+    assert.strictEqual(t5.arcs, 3, '五连应两圈加一团核心白闪：' + t5.arcs);
+    assert.strictEqual(t10.arcs, 4, '十连应三圈加核心白闪：' + t10.arcs);
+    assert.strictEqual(t20.arcs, 5, '二十连应四圈加核心白闪：' + t20.arcs);
+    assert.ok(t20.count > t10.count && t10.count > t5.count && t5.count > t3.count, '火花数没随里程碑递增');
+    const low = ringsOf(20, 24);
+    assert.ok(low.count <= 24, '低档机二十连超出粒子上限：' + low.count);
+    assert.strictEqual(low.arcs, 5, '低档机被碎屑挤掉了环与白闪');
+    ok('里程碑演出：3/5/10/20 连的环数与火花数逐级递增，低档机也不丢环');
+  }
+
+  // ---- 分层音效：映射唯一、接在判定音之后，不与同一帧的判定音叠成和弦 ----
+  {
+    assert.strictEqual(sfx.chainSound(1), null, '一层连锁不该响连锁音');
+    assert.strictEqual(sfx.chainSound(2), 'chain2');
+    assert.strictEqual(sfx.chainSound(3), 'chain3');
+    assert.strictEqual(sfx.chainSound(9), 'chain5', '五层以上应封顶在 chain5');
+    assert.strictEqual(sfx.milestoneSound(7), null, '非里程碑不该响里程碑音');
+    assert.strictEqual(sfx.milestoneSound(10), 'combo10');
+    assert.strictEqual(sfx.gradeSound('S'), 'settleS');
+    assert.strictEqual(sfx.gradeSound('A'), 'clear');
+    assert.strictEqual(sfx.gradeSound('C'), 'settle');
+    assert.strictEqual(sfx.gradeSound('F'), 'fail');
+
+    const L = makeLayer();
+    const played = [];
+    const pending = [];
+    const realPlay = sfx.play;
+    const realTimeout = global.setTimeout;
+    const realClear = global.clearTimeout;
+    sfx.play = function (name) { played.push(name); };
+    global.setTimeout = function (fn, ms) { pending.push({ fn: fn, ms: ms }); return pending.length; };
+    global.clearTimeout = function () {};
+    try {
+      const gold = bareVm();
+      gold.fx = { key: 1, tone: 'gold' };
+      gold.chain = 3;
+      L.fx.frame(gold, CUR, ON());
+      const chainTimers = pending.filter(function (x) { return x.ms === 90; });
+      assert.strictEqual(chainTimers.length, 1, '连锁音没有排到判定音之后');
+      chainTimers[0].fn();
+      assert.strictEqual(played[0], 'chain3', '三层连锁响了错的音：' + played[0]);
+      const combo = bareVm();
+      combo.comboText = 'x10';
+      L.fx.frame(combo, CUR, ON());
+      const comboTimers = pending.filter(function (x) { return x.ms === 190; });
+      assert.strictEqual(comboTimers.length, 1, '里程碑音没有排到连锁音之后');
+      comboTimers[0].fn();
+      assert.strictEqual(played[1], 'combo10', '十连响了错的音：' + played[1]);
+    } finally {
+      sfx.play = realPlay;
+      global.setTimeout = realTimeout;
+      global.clearTimeout = realClear;
+    }
+    ok('分层音效：2/3/5 连锁与 5/10/20 里程碑各有映射，并在判定音之后一拍响');
   }
 
   // ---- 粒子配色：画布上的粒子没有 CSS 可挂，三支通用色只在 data/visual.js 写一处 ----
@@ -528,6 +600,22 @@ function ON(extra) {
     C.flash(v, 'z', 'good', -1);
     assert.strictEqual(v.fx.cell, undefined, '负数格号不该带上');
     ok('震屏样式只动 transform、WXML 挂奇偶类、flash 格号真能带到 fx.cell');
+  }
+
+  // ---- 里程碑牌面演出：三级类只动 transform，常规 HUD 与沉浸 HUD 都挂 ----
+  {
+    const dir = path.join(__dirname, '..');
+    const wxss = fs.readFileSync(path.join(dir, 'pages', 'practice', 'practice.wxss'), 'utf8');
+    const wxml = fs.readFileSync(path.join(dir, 'pages', 'practice', 'practice.wxml'), 'utf8');
+    for (const tier of ['5', '10', '20']) {
+      const kf = (wxss.match(new RegExp('@keyframes comboFocus' + tier + '\\s*\\{([\\s\\S]*?)\\n\\}')) || ['', ''])[1];
+      assert.ok(kf, '缺 comboFocus' + tier + ' 关键帧');
+      assert.ok(!/opacity|left|top|margin|width|height/.test(kf), '里程碑演出只许动 transform：' + tier);
+      assert.ok(wxss.indexOf('.combo-chip.combo-focus--' + tier) >= 0, '常规连击牌没挂 ' + tier + ' 级演出');
+      assert.ok(wxss.indexOf('.scene-hud__combo.combo-focus--' + tier) >= 0, '沉浸连击牌没挂 ' + tier + ' 级演出');
+    }
+    assert.ok((wxml.match(/comboFocus >= 20 \?/g) || []).length >= 2, '两处连击牌没按演出等级挂类');
+    ok('里程碑牌面：5/10/20 三副 transform 动画，常规与沉浸 HUD 都接住');
   }
 
   console.log('\nfx-canvas.test: ' + passed + ' assertions passed');

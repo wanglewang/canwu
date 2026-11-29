@@ -311,6 +311,31 @@
     font-weight: 600;
 }
 
+/* 连击里程碑的「戏眼」：5 / 10 / 20 三副不同幅度的 transform，配三级音效与画布环数。
+   只动 transform——减动效或截首帧时连击牌停在原位，不会像 opacity:0 那样消失。
+   等级由 fx-layer 的 comboFocus 给，到点由它撤场；时长与它的 scheduleClear 对齐。 */
+.combo-chip.combo-focus--5,
+.scene-hud__combo.combo-focus--5  { animation: comboFocus5 420ms cubic-bezier(.2, .8, .2, 1); }
+.combo-chip.combo-focus--10,
+.scene-hud__combo.combo-focus--10 { animation: comboFocus10 620ms cubic-bezier(.2, .8, .2, 1); }
+.combo-chip.combo-focus--20,
+.scene-hud__combo.combo-focus--20 { animation: comboFocus20 900ms cubic-bezier(.2, .8, .2, 1); }
+@keyframes comboFocus5 {
+    0%, 100% { transform: scale(1); }
+    28% { transform: scale(1.18); }
+}
+@keyframes comboFocus10 {
+    0%, 100% { transform: scale(1) rotate(0); }
+    22% { transform: scale(1.32) rotate(-3deg); }
+    52% { transform: scale(1.06) rotate(1deg); }
+}
+@keyframes comboFocus20 {
+    0%, 100% { transform: scale(1) rotate(0); }
+    18% { transform: scale(1.5) rotate(4deg); }
+    38% { transform: scale(.94) rotate(-2deg); }
+    66% { transform: scale(1.16) rotate(1deg); }
+}
+
 /* 评级徽章：只画一个字母 C，玩家会当成按钮去找它点。
    加「评级」二字并改成 pill，代价是两个多字的宽度，换的是不再猜。 */
 .grade-chip {

@@ -21,6 +21,10 @@ const BOARD_CLS = {
 // 盘面轻震：连锁三层起 / 四邻符 / 同色符 / 踩禁那一下，整盘抖 240ms。
 // 与 wxss 里 gridShake 的时长同值；只动 transform，减少动效关掉时牌还在原位。
 const SHAKE_MS = 240;
+// 分层音效比判定音晚一拍：同一帧连发会被 sfx 的全局最小间隔吞掉，
+// 而且立刻响会把刚响的判定铃掐掉——玩家要听的是「先判定、再升级」。
+const CHAIN_SFX_MS = 90;
+const COMBO_SFX_MS = 190;
 
 // 震屏的序号：每次 +1。奇偶映射到两个同内容的动画类（grid--shake0 / grid--shake1），
 // 相邻两次各重播一遍——同名类连挂两帧不播动画，与格子抖（cell--shake0/1）同一招。
@@ -105,6 +109,16 @@ function createFxLayer(opts) {
       const patch = {};
       patch[field] = empty === undefined ? [] : empty;
       setData(patch);
+    }, ms);
+  }
+
+  // 延后一拍的分层音效：同名只留最新的一次，页面销毁时连同其它定时器一起清掉。
+  function playAfter(name, ms, key) {
+    if (!name) return;
+    if (timers[key]) clearTimeout(timers[key]);
+    timers[key] = setTimeout(function () {
+      timers[key] = null;
+      if (isAlive()) sfx.play(name);
     }, ms);
   }
 
@@ -302,12 +316,16 @@ function createFxLayer(opts) {
 
     let burstList = cur.burstList;
     let shakeId = cur.shake || 0;
+    // 里程碑演出等级（0 / 5 / 10 / 20）：页面据此给连击牌挂三级动画，到点撤场。
+    let comboFocus = cur.comboFocus || 0;
     // 这一手的连锁层数（玩法交 vm.chain，没交的门当 1）：金招力度按它递增，三层起盘面轻震。
     const chainN = typeof vm.chain === 'number' && vm.chain > 0 ? vm.chain : 1;
     // 浮字是玩法里唯一的「判定结果」信号：音效与视觉反馈都跟着它走。
     if (vm.fx && vm.fx.key !== lastFxKey) {
       lastFxKey = vm.fx.key;
       sfx.tone(vm.fx.tone);
+      // 连锁音晚一拍接上判定铃：层数越高音阶越高，不在同一帧叠成和弦。
+      if (vm.fx.tone === 'gold') playAfter(sfx.chainSound(chainN), CHAIN_SFX_MS, 'chainSfx');
       // 触感分两档：金招（重斩 / 连锁）中量；误判只给轻震——是否轻震看玩法声明的 haptic.bad
       // （三连互换的无效互换、阵灯推演触了死门或提示用尽都算）。灵植与阵法要温润沉敛，
       // 没声明的门误判不震，别跟着刀法猛震。
@@ -337,7 +355,7 @@ function createFxLayer(opts) {
           const power = Math.min(1.5, 1 + 0.2 * (chainN - 1));
           events.push({ type: 'gold', x: at.x, y: at.y, color: glow, colors: [glow, visual.FX.gold, visual.FX.warm], power: power });
           // 三层起再从盘心荡开一圈大环：那一团在收牌处，这一圈告诉玩家「整盘都在跟着动」。
-          if (chainN >= 3) events.push({ type: 'combo', x: '50.00', y: '50.00', color: glow, colors: [glow, visual.FX.warm], power: chainN >= 5 ? 1.3 : 1.15 });
+          if (chainN >= 3) events.push({ type: 'combo', tier: chainN >= 5 ? 5 : 3, x: '50.00', y: '50.00', color: glow, colors: [glow, visual.FX.warm], power: chainN >= 5 ? 1.3 : 1.15 });
         } else {
           // 划刀那一门按刀路方向散光（vm.slash 的角度），其余门从格心上下两头散
           const angle = vm.slash && typeof vm.slash.angle === 'number' ? vm.slash.angle : -90;
@@ -352,10 +370,14 @@ function createFxLayer(opts) {
     }
     const combo = parseInt(String(vm.comboText || '').replace(/\D/g, ''), 10) || 0;
     if (combo !== lastCombo && [5, 10, 20].indexOf(combo) >= 0) {
+      comboFocus = combo;
+      scheduleClear('comboFocus', 'comboFocus', combo >= 20 ? 900 : 650, 0);
+      playAfter(sfx.milestoneSound(combo), COMBO_SFX_MS, 'comboSfx');
       if (canvasOn) {
-        events.push({ type: 'combo', x: '50.00', y: '50.00', color: glow, colors: [glow, visual.FX.warm], power: combo >= 20 ? 1.3 : combo >= 10 ? 1.15 : 1 });
+        // tier 让画布按里程碑分三级演出，不是同一圈环换个倍数。
+        events.push({ type: 'combo', tier: combo, x: '50.00', y: '50.00', color: glow, colors: [glow, visual.FX.warm], power: combo >= 20 ? 1.3 : combo >= 10 ? 1.15 : 1 });
       } else if (ctx.sceneOn) {
-        burstList = [makeBurst(2)];
+        burstList = [makeBurst(combo >= 20 ? 3 : combo >= 10 ? 2 : 1)];
       }
     }
     lastCombo = combo;
@@ -490,6 +512,8 @@ function createFxLayer(opts) {
       popList: popList || cur.popList || [],
       // 盘面轻震的序号（0 = 不震）：页面据此挂 grid--shake0 / 1。两条回退路径都有，与画布无关。
       shake: shakeId,
+      // 里程碑等级（0 / 5 / 10 / 20）：连击牌的三级 transform 演出，到点由 scheduleClear 撤掉。
+      comboFocus: comboFocus,
       // 本帧新出的画布事件：页面拿去喂 fx-canvas，不进 setData（没有节点渲染它）。
       fxEvents: events,
     };

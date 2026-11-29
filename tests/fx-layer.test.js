@@ -150,14 +150,22 @@ const NO_SCENE = { sceneOn: false, haptic: {} };
     L.fx.frame(vm, cur, { sceneOn: true, haptic: {} });
     vm = bareVm();
     vm.comboText = 'x5';
-    assert.strictEqual(L.fx.frame(vm, cur, { sceneOn: true, haptic: {} }).burstList[0].level, 2, '连击到 5 应出 level 2 爆发');
+    const p5 = L.fx.frame(vm, cur, { sceneOn: true, haptic: {} });
+    assert.strictEqual(p5.burstList[0].level, 1, '连击到 5 应出 level 1 爆发');
+    assert.strictEqual(p5.comboFocus, 5, '连击牌没拿到 5 连演出等级');
     vm = bareVm();
     vm.comboText = 'x5';
     assert.deepStrictEqual(L.fx.frame(vm, cur, { sceneOn: true, haptic: {} }).burstList, cur.burstList, '连击没变却重播了爆发');
     vm = bareVm();
     vm.comboText = 'x7';
     assert.deepStrictEqual(L.fx.frame(vm, cur, { sceneOn: true, haptic: {} }).burstList, cur.burstList, '连击 7 不是里程碑');
-    ok('连击里程碑（5 / 10 / 20）出 level 2 爆发，且只在变化那一帧');
+    vm = bareVm();
+    vm.comboText = 'x10';
+    assert.strictEqual(L.fx.frame(vm, cur, { sceneOn: true, haptic: {} }).burstList[0].level, 2, '连击到 10 应出 level 2 爆发');
+    vm = bareVm();
+    vm.comboText = 'x20';
+    assert.strictEqual(L.fx.frame(vm, cur, { sceneOn: true, haptic: {} }).burstList[0].level, 3, '连击到 20 应出 level 3 爆发');
+    ok('连击里程碑（5 / 10 / 20）出三级爆发、连击牌三级演出，且只在变化那一帧');
   }
 
   // ---- 节律拍子：换拍才响，小节头给重音 ----
