@@ -72,6 +72,32 @@
     background: linear-gradient(180deg, #0e2030 0%, #153146 34%, #0b1a26 66%, #08131c 100%);
 }
 
+/* 气机氛围（其余十四门）：天幕换成「族色的一团暗光压在夜底上」——
+   兵刃青、心法绿、丹道赭、阵法紫，只换色相不换骨架，盘面仍是全场最高对比。
+   族色取页面根节点上的 --deep / --well（data/visual.js 的 FAMILIES 注入），这里不写字面色值；
+   底色走 --night-bg，所以系统深色模式下页面底与舞台底同一个值，进局没有明暗硬切。 */
+.scene--ambient .scene__sky {
+    background:
+        radial-gradient(90% 54% at 50% 30%, var(--deep, #2B7FA8), rgba(0, 0, 0, 0) 70%),
+        linear-gradient(180deg, var(--well, #0D202B) 0%, var(--night-bg) 62%, var(--night-bg) 100%);
+    opacity: 0.9;
+}
+.scene--ambient .scene__sky::after {
+    content: "";
+    position: absolute;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    background: radial-gradient(60% 40% at 50% 104%, var(--glow, #6FD4E8), rgba(0, 0, 0, 0) 70%);
+    opacity: 0.12;
+}
+.scene--ambient .scene__qi-dot {
+    width: 10rpx;
+    height: 10rpx;
+    box-shadow: 0 0 12rpx 2rpx var(--glow, #6FD4E8);
+}
+
 .scene__moon {
     position: absolute;
     top: 132rpx;

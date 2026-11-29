@@ -135,6 +135,12 @@ page {
     --c-imm-danger:      #b3352b;   /* 警示文字：只用于不可撤销说明 */
     --c-imm-danger-soft: rgba(179, 53, 43, 0.08);   /* 警示块底 */
     --c-imm-mask:        rgba(51, 41, 31, 0.40);
+    /* 精工宣纸材质层：面板顶边 1rpx 受光线、朱砂按钮上沿亮线、按压水痕、凹槽内影。
+       四个都只是「明度差」，不带新色相——这是纸压纸的语言，不是加装饰。 */
+    --c-imm-paper-hi:    rgba(255, 255, 255, 0.55);   /* 白纸受光边（纸面上叠白） */
+    --c-imm-primary-hi:  #c4614a;                     /* 朱砂按钮上沿：比 #b1503a 亮一档 */
+    --sh-sink:           inset 0 2rpx 4rpx rgba(51, 41, 31, 0.08);   /* 凹槽：进度轨 */
+    --sh-card-hi:        0 4rpx 14rpx rgba(120, 96, 56, 0.07), inset 0 1rpx 0 rgba(255, 255, 255, 0.55);
     --c-imm-shadow:      0 12rpx 36rpx rgba(120, 96, 56, 0.14);
 
     /* ---------- 盘面材质：19 门共用的一副「玉牌」 ---------- */
@@ -198,6 +204,8 @@ page {
     --night-primary-deep:  #c07a66;
     --night-primary-soft:  rgba(221, 146, 124, 0.16);
     --night-on-primary:    #0b1620;   /* 亮朱砂上的字要用深色，白字对比不足 */
+    --night-paper-hi:      rgba(227, 241, 248, 0.08);   /* 夜里受光边用玉白，不用纯白 */
+    --night-primary-hi:    #e8a890;   /* 亮朱砂再亮一档：按钮上沿受光线 */
     --night-gold:          #dcc06a;
     --night-gold-deep:     #c9ab5c;
     --night-gold-dim:      rgba(220, 192, 106, 0.45);
@@ -391,6 +399,10 @@ page {
         --c-imm-danger-soft: var(--night-danger-soft);
         --c-imm-mask:        var(--night-mask);
         --c-imm-shadow:      var(--night-shadow);
+        --c-imm-paper-hi:    var(--night-paper-hi);
+        --c-imm-primary-hi:  var(--night-primary-hi);
+        --sh-sink:           inset 0 2rpx 4rpx rgba(0, 0, 0, 0.45);
+        --sh-card-hi:        0 4rpx 14rpx rgba(0, 0, 0, 0.36), inset 0 1rpx 0 var(--night-paper-hi);
 
         --c-nav:             #0f2030;
         --c-tab:             #0f2030;

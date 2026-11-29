@@ -75,13 +75,18 @@
     margin: calc(0rpx - var(--sp-4)) 0 var(--sp-6);
 }
 
-/* ---------- 面板：白纸压宣纸 + 1rpx 淡褐描边 ---------- */
+/* ---------- 面板：白纸压宣纸 + 1rpx 淡褐描边 + 顶边一线受光 ----------
+   精工感来自三样「明度差」，不加任何装饰图形：
+   ① 顶部 160rpx 一层比面板更亮的纸（--c-imm-panel-2，令牌早就有，之前没用上）；
+   ② 外描边之外再沿顶边压 1rpx 白线（--sh-card-hi），像纸叠起来的切口；
+   ③ 面板内所有凹槽（进度轨）统一走 --sh-sink，方向朝下，与 ② 的受光方向一致。 */
 .imm-panel {
     box-sizing: border-box;
     border: 1rpx solid var(--c-imm-line);
     border-radius: var(--r-lg);
     background-color: var(--c-imm-panel);
-    box-shadow: var(--sh-card);
+    background-image: linear-gradient(to bottom, var(--c-imm-panel-2), transparent 160rpx);
+    box-shadow: var(--sh-card-hi);
     padding: var(--sp-6);
     margin-top: var(--sp-5);
 }
@@ -113,10 +118,13 @@
     margin-top: var(--sp-3);
 }
 
+/* 进度轨是一道凹槽：内影朝下，与面板顶边受光同一方向；填充条顶上压 1rpx 受光线，
+   像玉条嵌在槽里。两处都只动 box-shadow，不增加节点。 */
 .imm-bar {
     height: 8rpx;
     border-radius: var(--r-pill);
     background: var(--c-imm-track);
+    box-shadow: var(--sh-sink);
     overflow: hidden;
     margin-top: var(--sp-5);
 }
@@ -125,6 +133,7 @@
     height: 100%;
     border-radius: var(--r-pill);
     background: var(--c-imm-jade);
+    box-shadow: inset 0 1rpx 0 var(--c-imm-paper-hi);
 }
 
 .imm-stats {
@@ -214,7 +223,10 @@
 /* ---------- 宫格：一整块 3×2 细线格，而不是六个小盒 ---------- */
 /* 宫格：三个入口一行。现在只有五个入口（藏经阁并进了功法页），
    所以第一行 3 个、第二行 2 个并居中；最后一行只有两格，右侧那条竖线要收掉，
-   否则右边会多出一道悬空的边框。 */
+   否则右边会多出一道悬空的边框。
+   精工：整块先受光（顶部一层面板色渐到宫格底），格子之间仍是发丝线；
+   每格的字底下给一团极淡的藤黄晕（--c-imm-gold-soft，0.13 透明度），
+   像印章底下那圈印泥——每格都有，不标任何一格「更特殊」。 */
 .imm-grid {
     display: flex;
     flex-wrap: wrap;
@@ -222,7 +234,9 @@
     margin-top: var(--sp-5);
     border: 1rpx solid var(--c-imm-line);
     border-radius: var(--r-lg);
-    background: var(--c-imm-tile);
+    background-color: var(--c-imm-tile);
+    background-image: linear-gradient(to bottom, var(--c-imm-panel), transparent 140rpx);
+    box-shadow: var(--sh-card-hi);
     overflow: hidden;
 }
 
@@ -244,6 +258,7 @@
     align-items: center;
     justify-content: center;
     height: 176rpx;
+    background-image: radial-gradient(circle at 50% 42%, var(--c-imm-gold-soft), transparent 58%);
 }
 
 .imm-tile__glyph {
@@ -251,6 +266,9 @@
     font-size: 46rpx;
     font-weight: 500;
     line-height: 1;
+    /* 字底下压一线受光（1rpx 下移的玉白），像刻进纸里的字口；
+       text-shadow 不是盒阴影，不占布局，深色主题里换成同一条令牌自动变暗。 */
+    text-shadow: 0 1rpx 0 var(--c-imm-paper-hi);
 }
 
 /* 宫格字形一律墨褐。曾经六格六色（剑石青 / 秘绛紫 / 榜藤黄 / 印朱砂 / 录墨 / 典石绿），
@@ -294,7 +312,9 @@
 .imm-list {
     border: 1rpx solid var(--c-imm-line);
     border-radius: var(--r-lg);
-    background: var(--c-imm-panel);
+    background-color: var(--c-imm-panel);
+    background-image: linear-gradient(to bottom, var(--c-imm-panel-2), transparent 120rpx);
+    box-shadow: var(--sh-card-hi);
     overflow: hidden;
     margin-top: var(--sp-5);
 }
@@ -340,6 +360,8 @@
     font-weight: 600;
 }
 
+/* 行首印记：描边换浅金，字底一团印泥晕——这是整个皮肤里唯一一处用浅金描边做「装饰」，
+   因为它标记的是「这一行是什么」（功法 / 人物的印记），仍然是信息。 */
 .imm-row__mark {
     width: 72rpx;
     height: 72rpx;
@@ -347,8 +369,9 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    border: 1rpx solid var(--c-imm-line);
+    border: 1rpx solid var(--c-imm-gold-dim);
     border-radius: var(--r-sm);
+    background-image: radial-gradient(circle at 50% 42%, var(--c-imm-gold-soft), transparent 62%);
     color: var(--c-imm-text-2);
     font-size: var(--fs-h3);
 }
@@ -389,7 +412,9 @@
     margin-top: var(--sp-5);
     border: 1rpx solid var(--c-imm-line);
     border-radius: var(--r-lg);
-    background: var(--c-imm-panel);
+    background-color: var(--c-imm-panel);
+    background-image: linear-gradient(to bottom, var(--c-imm-panel-2), transparent 100rpx);
+    box-shadow: var(--sh-card-hi);
     overflow: hidden;
 }
 
@@ -484,11 +509,15 @@
     background-image: linear-gradient(to bottom, var(--c-imm-primary), var(--c-imm-primary-deep));
     color: var(--c-imm-panel);
     border: 1rpx solid var(--c-imm-primary);
+    /* 印章压进纸的手感：上沿一线亮（受光）、下沿 2rpx 暗（厚度）。
+       两条内影不动布局、不碰 transform，按下时 .pressable--on 的缩放照常叠加。 */
+    box-shadow: inset 0 1rpx 0 var(--c-imm-primary-hi), inset 0 -2rpx 0 var(--c-imm-primary-deep);
 }
 
 .imm-btn--ghost {
     background: transparent;
     border: 1rpx solid var(--c-imm-line);
+    box-shadow: inset 0 1rpx 0 var(--c-imm-paper-hi);
     color: var(--c-imm-text-2);
     font-weight: 500;
 }
