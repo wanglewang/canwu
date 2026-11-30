@@ -78,7 +78,7 @@ function createFxCanvas(opts) {
   function between(a, b) { return a + rnd() * (b - a); }
 
   // 一次事件 → 一团粒子。ev 的字段：
-  //   type    hit / gold / bad / combo / spark / ring / line / settle
+  //   type    hit / gold / bad / combo / spark / ring / line / settle / link
   //   x, y    盘面百分比（0–100）；line 用 x0,y0,x1,y1
   //   color   主色；colors 多色轮转（金招、结算）
   //   power   0.6–1.4，连锁层数越高越大
@@ -190,6 +190,45 @@ function createFxCanvas(opts) {
         }
         push({ kind: 'glow', x, y, life: 0.16, r0: 0.15, r1: 0.55, color: WARM });
         push({ kind: 'ring', x, y, life: 0.38, r0: 0.12, r1: 0.85, lw: 2.5, color: color });
+        break;
+      }
+      case 'link': {
+        // 并蒂引的戏眼：光沿折线从起点跑到终点，不是两格各自炸一下。
+        // points 是特效层换算好的盘面百分比；delay 按累计长度给——短段先亮、长段后到，
+        // 光点走的是「通路」而不是「直线穿过障碍」，这正是这一门要玩家看见的东西。
+        const pts = (ev.points || []).map(function (p) {
+          return { x: ox + p.x / 100 * g.w, y: oy + p.y / 100 * g.h };
+        });
+        if (pts.length < 2) break;
+        const atLen = [0];
+        let total = 0;
+        for (let i = 1; i < pts.length; i += 1) {
+          const dx = pts[i].x - pts[i - 1].x;
+          const dy = pts[i].y - pts[i - 1].y;
+          total += Math.sqrt(dx * dx + dy * dy);
+          atLen.push(total);
+        }
+        if (total <= 0) break;
+        // 光点密度按路径长定（一格约 1.5 粒），短连不空、长连不糊；留 1 位给终点白闪。
+        const want = Math.max(6, Math.min(20, Math.round(total / (g.cell || 40) * 1.5)));
+        const n = fit(want, 1);
+        for (let i = 0; i < n; i += 1) {
+          const d = total * (i + 0.5) / n;
+          let s = 1;
+          while (s < atLen.length - 1 && atLen[s] < d) s += 1;
+          const seg = Math.max(1, atLen[s] - atLen[s - 1]);
+          const t = (d - atLen[s - 1]) / seg;
+          push({
+            kind: 'glow',
+            x: pts[s - 1].x + (pts[s].x - pts[s - 1].x) * t,
+            y: pts[s - 1].y + (pts[s].y - pts[s - 1].y) * t,
+            delay: 0.24 * d / total, life: 0.32,
+            r0: 0.1, r1: 0.46, color: colors[i % colors.length],
+          });
+        }
+        // 终点那一团白闪比沿路的光点晚一拍：路走通了，才在另一枚纹上合上。
+        const end = pts[pts.length - 1];
+        push({ kind: 'glow', x: end.x, y: end.y, delay: 0.25, life: 0.34, r0: 0.15, r1: 0.8, color: WARM });
         break;
       }
       case 'ring': {

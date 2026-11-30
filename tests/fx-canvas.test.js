@@ -618,6 +618,60 @@ function ON(extra) {
     ok('里程碑牌面：5/10/20 三副 transform 动画，常规与沉浸 HUD 都接住');
   }
 
+  // ---- 并蒂引路径流光：光沿折线依次亮起，终点闪晚一拍；DOM 折线仍要指出连的是哪两格 ----
+  {
+    const geom = { w: 400, h: 300, cell: 40, ox: 80, oy: 60 };
+    const pts = [{ x: 0, y: 0 }, { x: 50, y: 0 }, { x: 50, y: 100 }];
+    const ev = { type: 'link', points: pts, color: '#6fd4e8', colors: ['#6fd4e8', '#f6d'] };
+    const fx = makeCap(60);
+    const pushed = fx.emit(ev, geom);
+    assert.ok(pushed >= 7 && pushed <= 21, '路径流光粒子数异常：' + pushed);
+    assert.strictEqual(fx.count(), pushed, 'emit 报的粒数和画布里的不一致');
+    // 一开始只有靠前的光点亮：delay 按累计路径长度给，整条路同时亮等于没走光。
+    fx.step(0.04);
+    const f0 = fakeCtx();
+    fx.draw(f0.ctx, 560, 420, 40);
+    const early = f0.calls.filter(function (c) { return c[0] === 'arc'; }).length;
+    // 第一拍只该亮路径最前的一小截（<四成）。只比「小于总数」会被终点闪的延迟骗过：
+    // 沿路光点全改成 delay 0 时，终点闪仍不亮，early 照样小于 pushed，断言却空转。
+    assert.ok(early > 0 && early <= Math.ceil(pushed * 0.4), '流光没有依次亮起：' + early + '/' + pushed);
+    // 终点白闪落在折线最后一格：ox + 50%*w = 280，oy + 100%*h = 360。
+    // 它的 delay 是 0.25、life 0.34，观察时刻必须在 0.25–0.34 之间，推过头它就退场了。
+    run(240, fx);
+    const f1 = fakeCtx();
+    fx.draw(f1.ctx, 560, 420, 40);
+    const arcs = f1.calls.filter(function (c) { return c[0] === 'arc'; });
+    assert.ok(arcs.some(function (c) { return Math.abs(c[1] - 280) < 1 && Math.abs(c[2] - 360) < 1; }),
+      '终点白闪没画在折线末端');
+    const low = makeCap(24);
+    assert.ok(low.emit(ev, geom) <= 24, '低档机路径流光超出粒子上限');
+    ok('并蒂引路径流光：沿折线依次亮起、终点白闪晚一拍、低档机不超预算');
+  }
+
+  // ---- 特效层 link 事件：按 key 去重；画布在位才发；DOM 折线回退仍在 ----
+  {
+    const L = makeLayer();
+    const vm = bareVm();
+    vm.link = { cols: 6, rows: 6 };
+    vm.linkPath = { key: 1, points: [{ c: 0, r: 0 }, { c: 2, r: 0 }, { c: 2, r: 2 }] };
+    let p = L.fx.frame(vm, CUR, ON({ sceneOn: true }));
+    const links = p.fxEvents.filter(function (e) { return e.type === 'link'; });
+    assert.strictEqual(links.length, 1, '收对那一帧没发路径流光');
+    assert.strictEqual(links[0].points.length, 3, '流光没拿到完整折线点');
+    assert.strictEqual(links[0].points[2].x, '25.00', '折线坐标没按盘面百分比换算');
+    assert.strictEqual(p.linkPathList.length, 2, 'DOM 折线没留着，玩家看不出连的是哪两格');
+    p = L.fx.frame(vm, CUR, ON({ sceneOn: true }));
+    assert.deepStrictEqual(p.fxEvents, [], '同一条路径 key 重播了流光');
+    vm.linkPath = { key: 2, points: [{ c: 1, r: 1 }, { c: 3, r: 1 }] };
+    p = L.fx.frame(vm, CUR, ON({ sceneOn: true }));
+    assert.strictEqual(p.fxEvents.filter(function (e) { return e.type === 'link'; }).length, 1, '新路径没发流光');
+    vm.linkPath = { key: 3, points: [{ c: 1, r: 1 }, { c: 3, r: 1 }] };
+    p = L.fx.frame(vm, CUR, ON({ sceneOn: true, canvasOn: false }));
+    assert.deepStrictEqual(p.fxEvents, [], 'DOM 回退时还发画布事件');
+    assert.strictEqual(p.linkPathList.length, 1, 'DOM 回退的折线也没了');
+    ok('并蒂引流光接线：按 key 去重、画布在位才发、DOM 折线照旧');
+  }
+
   console.log('\nfx-canvas.test: ' + passed + ' assertions passed');
   process.exit(0);
 })().catch(function (e) {

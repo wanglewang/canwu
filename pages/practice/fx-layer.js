@@ -37,14 +37,24 @@ function heartsToFlags(h) {
   return out;
 }
 
+// 连线拐点的百分比坐标：DOM 折线与画布流光共用一份换算，免得两条路各算一次、走歪了还查不出来。
+// 坐标是外扩网格，盘外那一圈刚好落在负百分比上。
+function linkPoints(linkPath, cols, rows) {
+  if (!linkPath || !linkPath.points || !cols || !rows) return [];
+  return linkPath.points.map(function (p) {
+    return {
+      x: ((p.c - 0.5) / cols * 100).toFixed(2),
+      y: ((p.r - 0.5) / rows * 100).toFixed(2),
+    };
+  });
+}
+
 // 连线：转折点换成「横段 / 竖段」。相邻两点必定同行或同列（minigames/link 里压过共线点），
-// 所以只算宽高，不用算角度。坐标是外扩网格，盘外那一圈刚好落在负百分比上。
+// 所以只算宽高，不用算角度。
 function linkSegs(linkPath, cols, rows) {
   const out = [];
-  if (!linkPath || !linkPath.points || !cols || !rows) return out;
-  const pts = linkPath.points.map(function (p) {
-    return { x: (p.c - 0.5) / cols * 100, y: (p.r - 0.5) / rows * 100 };
-  });
+  const pts = linkPoints(linkPath, cols, rows);
+  if (!pts.length) return out;
   for (let i = 1; i < pts.length; i += 1) {
     const a = pts[i - 1];
     const b = pts[i];
@@ -418,11 +428,21 @@ function createFxLayer(opts) {
       }
     }
     // 连连看的连线：只在收走一对的那一帧出现，340ms 后撤。
+    // 画布在位时另发一个 link 事件，让光沿这条折线从起点跑到终点——并蒂引的「相合」
+    // 是走出来的，不是两格各炸一下。DOM 折线仍保留，它负责指出「连的是哪两格」。
     let linkPathList = cur.linkPathList;
     if (vm.linkPath && vm.linkPath.key !== lastLinkKey) {
       lastLinkKey = vm.linkPath.key;
       const lk = vm.link;
-      linkPathList = linkSegs(vm.linkPath, (lk && lk.cols) || vm.cols, (lk && lk.rows) || 4);
+      const colsLk = (lk && lk.cols) || vm.cols;
+      const rowsLk = (lk && lk.rows) || 4;
+      linkPathList = linkSegs(vm.linkPath, colsLk, rowsLk);
+      if (canvasOn) {
+        events.push({
+          type: 'link', points: linkPoints(vm.linkPath, colsLk, rowsLk),
+          color: glow, colors: [glow, visual.FX.warm],
+        });
+      }
       scheduleClear('link', 'linkPathList', 340);
     }
     // 落石垒基：刚化的行闪一下，460ms 后撤。三秀的直行 / 直列符走同一条：横的给 top / height，
