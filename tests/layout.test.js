@@ -2890,6 +2890,28 @@ check('文案真源不留死键：copy.UI 每一条都得有人引用', function
     '这些文案没人读了，删掉或接上：' + dead.join(' / '));
 });
 
+// 石皮封印曾经被后写的瓷白牌规则整个盖掉：三秀每张牌都带 cell--lit cell--chip，
+// 两条规则优先级相同时后写的赢，结果石皮只剩 6% 缩放 + 一点降饱和，玩家看不出哪几格封了。
+// 这条钉住「写满四个类、排在瓷白规则之后、底色/石壳/四角石钉都在且不靠透明度」。
+check('三秀石皮盖得住瓷白牌规则：四角石钉、中间纹样露全', function () {
+  const wxss = read('pages/practice/practice.wxss');
+  const chip = /\.cell--lit\.cell--chip\s*\{/.exec(wxss);
+  const sealed = /\.board--match \.cell--lit\.cell--chip\.cell--sealed\s*\{/.exec(wxss);
+  assert.ok(chip && sealed, '瓷白牌规则或石皮规则不在了');
+  assert.ok(sealed.index > chip.index, '石皮规则排在瓷白规则前面，石壳会被后写的瓷白底盖掉');
+  const body = wxss.slice(sealed.index, wxss.indexOf('}', sealed.index));
+  // 锚到行首：普通正则会把注释掉的 `/* background-color: ... */` 也算成「有底色」。
+  assert.ok(/^[ \t]*background-color:\s*#[0-9a-f]{6};/im.test(body), '石皮没有自己的底色，和瓷白牌一个样');
+  assert.ok(/inset 0 0 0 8rpx/.test(body), '石壳边被撤了');
+  assert.ok(!/opacity/.test(body), '石皮又靠透明度区分了');
+  const rivets = /\.board--match \.cell--lit\.cell--chip\.cell--sealed:after\s*\{([\s\S]*?)\}/.exec(wxss);
+  assert.ok(rivets, '四角石钉没画');
+  assert.strictEqual((rivets[1].match(/radial-gradient\(circle at/g) || []).length, 4,
+    '石钉不是四角各一枚');
+  assert.ok(/pointer-events:\s*none/.test(rivets[1]), '石钉挡住了点击');
+  assert.ok(!/opacity/.test(rivets[1]), '石钉靠透明度画，截首帧会消失');
+});
+
 // README 里抄了本文件的项数，抄错不红就等于文档可以随便漂移。
 // 这条算上自己：跑完它之后 passed 才递增到文档里写的那个数。
 check('README 里的布局断言项数与本文件实际条数一致', function () {
