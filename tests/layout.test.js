@@ -2912,6 +2912,16 @@ check('三秀石皮盖得住瓷白牌规则：四角石钉、中间纹样露全'
   assert.ok(!/opacity/.test(rivets[1]), '石钉靠透明度画，截首帧会消失');
 });
 
+// 并蒂引的连收以前只写在 HUD 文本里，特效层读不到：层数不上报、三连仍是 good 语气，
+// 连收再长画面也和第一对一样。锚行首搜真实代码——把调用注释掉必须变红。
+check('并蒂引连收接进特效层：层数上报、三层起金招', function () {
+  const src = read('minigames/link.js');
+  assert.ok(/^[ \t]*vm\.chain = combo;/m.test(src), '连收层数没交给特效层');
+  assert.ok(/^[ \t]*vm\.chain = 0;/m.test(src), '开局没清连收层数');
+  assert.ok(/^[ \t]*C\.flash\(vm, '灵契相合 \+' \+ gain, combo >= 3 \? 'gold' : 'good'\);/m.test(src),
+    '连收三层起没给 gold 语气，金招与连锁音接不上');
+});
+
 // README 里抄了本文件的项数，抄错不红就等于文档可以随便漂移。
 // 这条算上自己：跑完它之后 passed 才递增到文档里写的那个数。
 check('README 里的布局断言项数与本文件实际条数一致', function () {

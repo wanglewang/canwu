@@ -276,6 +276,7 @@ function create(ctx) {
   let pairsDone = 0;
   let mistakes = 0;
   let combo = 0;
+  vm.chain = 0;   // 开局没有连收：特效层当 1 层演，别带着上一局的层数进来
   let score = 0;
   let left = duration;
   let done = false;
@@ -379,6 +380,10 @@ function create(ctx) {
     vm.progressText = Math.max(0, left) + ' 息';
     vm.scoreText = '得分 ' + score;
     vm.combo = combo;
+    // 连收层数交给特效层（金招力度按它递增、三层起盘面轻震、连锁音按层响）。
+    // 这一门的 combo 是「连续收对」而非三秀的「一手连锁」，但都是「连续做对」，
+    // 反馈口径一致；不交的话特效层只能当 1 层演到底，连收再长画面也一个样。
+    vm.chain = combo;
     vm.comboText = combo >= 3 ? '连收 ' + combo : '';
     // 局内只报「还差几对」与 S 线要剩多少息，不报「当前评级」：评级是按收干净那一刻
     // 的剩余息定的，收完之前谁也说不准。
@@ -466,7 +471,9 @@ function create(ctx) {
       pairsDone += 1;
       combo += 1;
       const gain = addScore(100);
-      C.flash(vm, '灵契相合 +' + gain, 'good');
+      // 连收三层起给 gold 语气：判定铃之后自动接 chainSound(n)，金招力度随层数长，
+      // 路径走光也在这一拍落画布。前三对仍是 good——先让玩家认「合上了」，再谈「连起来了」。
+      C.flash(vm, '灵契相合 +' + gain, combo >= 3 ? 'gold' : 'good');
       C.markCleared(vm, [a, b]);
       if (path) {
         pathSeq += 1;
