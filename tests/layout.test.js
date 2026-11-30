@@ -2922,6 +2922,62 @@ check('并蒂引连收接进特效层：层数上报、三层起金招', functio
     '连收三层起没给 gold 语气，金招与连锁音接不上');
 });
 
+// 玉牌原来只有一道顶高光，远看像贴纸；这一轮补上四面倒角与玉絮、釉光。
+// 断言钉的是「工艺层真的在，并且走令牌真源」——改回裸色或删掉任一面都会变红。
+check('玉牌有玉絮釉光与四面倒角，墨玉台有石纹', function () {
+  const css = read('pages/practice/practice.wxss');
+  const tokens = read('styles/tokens.wxss');
+  ['--jade-hi', '--jade-rim', '--jade-shade', '--jade-lo',
+    '--jade-veil', '--jade-glaze', '--well-vein', '--well-sheen'].forEach(function (k) {
+    assert.strictEqual((tokens.match(new RegExp(k + '\\s*:', 'g')) || []).length, 1,
+      k + ' 不在令牌真源里，或写了两份');
+  });
+  const cell = /\.cell\s*\{([\s\S]*?)\n\}/.exec(css);
+  assert.ok(cell, '.cell 规则不在了');
+  const body = cell[1];
+  assert.ok(/repeating-linear-gradient\(118deg/.test(body), '玉牌没有玉絮纹');
+  assert.ok(/linear-gradient\(116deg/.test(body), '玉牌没有斜向釉光带');
+  assert.ok(/var\(--jade-veil\)/.test(body) && /var\(--jade-glaze\)/.test(body),
+    '玉牌材质没走令牌，改成裸色了');
+  const shadow = /box-shadow:\s*([^;]+);/.exec(body);
+  assert.ok(shadow, '.cell 没有 box-shadow');
+  assert.ok(/inset 0 2rpx 0 var\(--jade-hi\)/.test(shadow[1]), '上缘高光丢了');
+  assert.ok(/inset 2rpx 0 0 var\(--jade-rim\)/.test(shadow[1]), '左缘细亮线丢了');
+  assert.ok(/inset -2rpx 0 0 var\(--jade-shade\)/.test(shadow[1]), '右缘暗边丢了');
+  assert.ok(/inset 0 -7rpx 10rpx var\(--jade-lo\)/.test(shadow[1]), '下缘厚度丢了');
+  const grid = /\.grid\s*\{([\s\S]*?)\n\}/.exec(css);
+  assert.ok(grid, '.grid 规则不在了');
+  assert.strictEqual((grid[1].match(/repeating-linear-gradient/g) || []).length, 2,
+    '墨玉台没有横竖两道石纹');
+  assert.ok(/var\(--well-sheen\)/.test(grid[1]), '台面斜光没走令牌');
+  assert.ok((css.match(/var\(--well-vein\)/g) || []).length >= 6,
+    '石纹只在部分盘面上，换盘换了料');
+});
+
+// 落下旧版只做过冲、不做形变，读起来是「滑进去」而不是「落在台上」。
+// 这轮加 squash / stretch 与过肩回位；锚关键帧里的具体数值，删一帧就红。
+check('落位与命中动效带回弹挤压，不靠透明度起跳', function () {
+  const css = read('pages/practice/practice.wxss');
+  function frame(name) {
+    const m = new RegExp('@keyframes ' + name + '\\s*\\{([\\s\\S]*?)\\n\\}').exec(css);
+    assert.ok(m, '缺 @keyframes ' + name);
+    return m[1];
+  }
+  const fall = frame('crestFall');
+  assert.ok(/scale\(1\.08, 0\.86\)/.test(fall), '落下没有横向拉伸、纵向压扁');
+  assert.ok(/scale\(0\.97, 1\.05\)/.test(fall), '压扁后没有回弹');
+  const pop = frame('litPop');
+  assert.ok(/scale\(1\.09\)/.test(pop) && /scale\(0\.97\)/.test(pop), '命中过冲与回落丢了');
+  assert.ok(!/opacity:\s*0\s*;/.test(pop), '命中从全透明起跳，关动效时牌会消失');
+  ['crestSwapFr', 'crestSwapFl', 'crestSwapFu', 'crestSwapFd'].forEach(function (n) {
+    assert.ok(/86%/.test(frame(n)), n + ' 没有过肩回位，换位读不出重量');
+  });
+  const press = /\.cell--press\s*\{([\s\S]*?)\}/.exec(css);
+  assert.ok(press && /cubic-bezier\(0\.2, 0\.9, 0\.25, 1\.4\)/.test(press[1]),
+    '按压过冲曲线丢了');
+  assert.ok(!/opacity/.test(press[1]), '按压靠透明度，关动效就没反馈了');
+});
+
 // README 里抄了本文件的项数，抄错不红就等于文档可以随便漂移。
 // 这条算上自己：跑完它之后 passed 才递增到文档里写的那个数。
 check('README 里的布局断言项数与本文件实际条数一致', function () {
