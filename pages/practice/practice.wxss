@@ -763,10 +763,15 @@
        正好落在盘面外半格。裁掉的话，玩家只看到两条断在盘边的竖线。
        圆角靠 .grid::after 自己的 border-radius 撑住，不依赖这一层裁切。 */
     overflow: visible;
-    /* 台面：墨玉底 + 上缘暖光 + 下缘暗角。全部写在 .grid 自己的背景上，
-       不另起一层伪元素——伪元素盖在格子上，整盘会被压成一片灰。 */
+    /* 台面：墨玉底 + 石纹 + 斜向受光 + 上缘暖光 + 下缘暗角。全部写在 .grid 自己的背景上，
+       不另起一层伪元素——伪元素盖在格子上，整盘会被压成一片灰。
+       石纹是两道 1rpx 的极淡交叉线（横 9rpx、竖 11rpx 错开），近看是石、远看仍是整块墨玉；
+       颜色和玉牌的絮纹分开取令牌，免得台纹亮过牌纹、把信息层压下去。 */
     background-color: var(--well, #0b2331);
     background-image:
+        repeating-linear-gradient(90deg, var(--well-vein) 0, var(--well-vein) 1rpx, rgba(216, 236, 241, 0) 1rpx, rgba(216, 236, 241, 0) 9rpx),
+        repeating-linear-gradient(0deg, var(--well-vein) 0, var(--well-vein) 1rpx, rgba(216, 236, 241, 0) 1rpx, rgba(216, 236, 241, 0) 11rpx),
+        linear-gradient(112deg, rgba(255, 243, 214, 0) 30%, var(--well-sheen) 48%, rgba(255, 243, 214, 0) 66%),
         radial-gradient(120% 76% at 50% -18%, rgba(255, 243, 214, 0.16), rgba(255, 243, 214, 0) 62%),
         radial-gradient(135% 96% at 50% 120%, rgba(0, 0, 0, 0.5), rgba(0, 0, 0, 0) 64%);
     /* 一道 1rpx 金线压在最外，外面再裹一圈墨：盘面像嵌进墨里的玉盘，不是浮着的白块。 */
@@ -823,22 +828,32 @@
     border: 4rpx solid var(--well, #0b2331);
     border-radius: 15rpx;
     background-color: var(--jade, #fdf7e6);
-    /* 牌面：顶部一片近白的受光斜落到下缘的赭色，中间不出现分界线。 */
+    /* 牌面：玉絮 → 釉光带 → 顶部受光 → 下缘赭色，四层叠在同一块玉里，中间不出现分界线。
+       玉絮用 118° 的极淡细线 + 左上角一团更淡的雾，远看是整块暖玉，凑近才看出纤维；
+       釉光带是斜着掠过的一道白，静态牌也有光，不是只在选中时才亮。 */
     background-image:
-        radial-gradient(124% 96% at 50% -22%, rgba(255, 255, 255, 0.95), rgba(255, 255, 255, 0) 58%),
-        linear-gradient(180deg, rgba(255, 253, 244, 0) 46%, rgba(176, 142, 90, 0.2));
+        repeating-linear-gradient(118deg, var(--jade-veil) 0, var(--jade-veil) 1rpx, rgba(255, 250, 232, 0) 1rpx, rgba(255, 250, 232, 0) 12rpx),
+        radial-gradient(140% 90% at 18% 8%, var(--jade-veil), rgba(255, 250, 232, 0) 46%),
+        linear-gradient(116deg, rgba(255, 255, 255, 0) 34%, var(--jade-glaze) 50%, rgba(255, 255, 255, 0) 66%),
+        radial-gradient(124% 96% at 50% -22%, var(--jade-hi), rgba(255, 255, 255, 0) 58%),
+        linear-gradient(180deg, rgba(255, 253, 244, 0) 46%, var(--jade-lo));
     color: var(--jade-ink, #3c382a);
     /* 字是盘面的内容：3 列盘给到 34rpx，4 / 6 / 9 列再按档降，别让数字缩成注解。 */
     font-size: 34rpx;
     font-weight: 600;
     /* 数字每局都在跳，等宽数字才不会让盘面跟着左右抖。 */
     font-variant-numeric: tabular-nums;
+    /* 四面倒角：上缘最亮、左缘次亮、右缘压暗、下缘赭色沉底，再压一圈内柔光。
+       旧版只有上缘一道白，牌看着像贴纸；四面受光才读得出「这是一块有厚度的玉」。 */
     box-shadow:
         0 4rpx 0 rgba(0, 0, 0, 0.34),
         0 8rpx 14rpx rgba(0, 0, 0, 0.3),
-        inset 0 2rpx 0 rgba(255, 255, 255, 0.95),
-        inset 0 -7rpx 10rpx rgba(146, 112, 62, 0.22),
-        inset 0 0 0 1rpx rgba(164, 134, 86, 0.24);
+        inset 0 2rpx 0 var(--jade-hi),
+        inset 2rpx 0 0 var(--jade-rim),
+        inset -2rpx 0 0 var(--jade-shade),
+        inset 0 -7rpx 10rpx var(--jade-lo),
+        inset 0 0 0 1rpx rgba(164, 134, 86, 0.24),
+        inset 8rpx 8rpx 18rpx rgba(255, 255, 255, 0.18);
     transition: background-color 0.18s ease, color 0.18s ease, box-shadow 0.18s ease, transform 0.1s ease;
 }
 
@@ -846,6 +861,9 @@
    盘上格子是这一屏唯一的输入面，没有按压反馈时玩家会怀疑「是不是没点上」。 */
 .cell--press {
     transform: scale(0.962);
+    /* 按下带一点过冲：手指下去的那一瞬要先「陷」得比目标深一点再稳住，
+       这是实体按键的手感；松开走 .cell 的常规过渡，不拖泥带水。 */
+    transition: transform 140ms cubic-bezier(0.2, 0.9, 0.25, 1.4);
 }
 
 /* 空位（盘形挖出来的口子）：这里本来就没有牌位。
@@ -866,7 +884,8 @@
    靠这一层：四角各一枚 8rpx 的金线角花。密盘（6 列以上）不挂——格子只有 100rpx 宽，
    四角角花会跟数字抢注意力，反而显得脏。
    用伪元素而不是改 .cell 的 background-image：很多状态类（.cell--lit / --dead）
-   会用 background 简写清掉图片，写进底盘会被状态色擦掉。 */
+   会用 background 简写清掉图片，写进底盘会被状态色擦掉。
+   四角各补一枚金铆点，角花从「一根线」变成「装了铜脚的玉牌」；只在宽格上出现。 */
 .cell::before {
     content: "";
     position: absolute;
@@ -877,7 +896,11 @@
         linear-gradient(135deg, var(--gold-line, rgba(207, 174, 109, 0.55)) 0, var(--gold-line, rgba(207, 174, 109, 0.55)) 2rpx, rgba(207, 174, 109, 0) 2rpx) top left / 14rpx 14rpx no-repeat,
         linear-gradient(225deg, var(--gold-line, rgba(207, 174, 109, 0.55)) 0, var(--gold-line, rgba(207, 174, 109, 0.55)) 2rpx, rgba(207, 174, 109, 0) 2rpx) top right / 14rpx 14rpx no-repeat,
         linear-gradient(45deg, var(--gold-line, rgba(207, 174, 109, 0.55)) 0, var(--gold-line, rgba(207, 174, 109, 0.55)) 2rpx, rgba(207, 174, 109, 0) 2rpx) bottom left / 14rpx 14rpx no-repeat,
-        linear-gradient(315deg, var(--gold-line, rgba(207, 174, 109, 0.55)) 0, var(--gold-line, rgba(207, 174, 109, 0.55)) 2rpx, rgba(207, 174, 109, 0) 2rpx) bottom right / 14rpx 14rpx no-repeat;
+        linear-gradient(315deg, var(--gold-line, rgba(207, 174, 109, 0.55)) 0, var(--gold-line, rgba(207, 174, 109, 0.55)) 2rpx, rgba(207, 174, 109, 0) 2rpx) bottom right / 14rpx 14rpx no-repeat,
+        radial-gradient(circle at 3rpx 3rpx, var(--gold-line, rgba(207, 174, 109, 0.55)) 0, var(--gold-line, rgba(207, 174, 109, 0.55)) 1rpx, rgba(207, 174, 109, 0) 1.4rpx) top left / 14rpx 14rpx no-repeat,
+        radial-gradient(circle at 11rpx 3rpx, var(--gold-line, rgba(207, 174, 109, 0.55)) 0, var(--gold-line, rgba(207, 174, 109, 0.55)) 1rpx, rgba(207, 174, 109, 0) 1.4rpx) top right / 14rpx 14rpx no-repeat,
+        radial-gradient(circle at 3rpx 11rpx, var(--gold-line, rgba(207, 174, 109, 0.55)) 0, var(--gold-line, rgba(207, 174, 109, 0.55)) 1rpx, rgba(207, 174, 109, 0) 1.4rpx) bottom left / 14rpx 14rpx no-repeat,
+        radial-gradient(circle at 11rpx 11rpx, var(--gold-line, rgba(207, 174, 109, 0.55)) 0, var(--gold-line, rgba(207, 174, 109, 0.55)) 1rpx, rgba(207, 174, 109, 0) 1.4rpx) bottom right / 14rpx 14rpx no-repeat;
 }
 
 /* 命中一笔一次性金圈：只动 transform / opacity，不是常驻循环，也不占粒子预算。
@@ -924,7 +947,10 @@
    在深玉台上，「亮没亮」比「是哪个颜色」更早被看见，所以金框与外光两道一起上。 */
 .cell--lit {
     background: var(--acc, #2a87ab);
-    background-image: radial-gradient(124% 120% at 50% -20%, rgba(255, 255, 255, 0.6), rgba(255, 255, 255, 0) 64%);
+    /* 选中格在玉絮之上多一道釉光带：同一张牌「被点亮」是一次受光变化，不是换成塑料色块。 */
+    background-image:
+        linear-gradient(116deg, rgba(255, 255, 255, 0) 28%, var(--jade-glaze) 48%, rgba(255, 255, 255, 0) 68%),
+        radial-gradient(124% 120% at 50% -20%, rgba(255, 255, 255, 0.6), rgba(255, 255, 255, 0) 64%);
     color: #fffdf7;
     box-shadow: 0 0 0 2rpx var(--gold-line, rgba(207, 174, 109, 0.55)), 0 6rpx 16rpx rgba(0, 0, 0, 0.42),
         0 0 24rpx var(--glow, #6FD4E8), inset 0 2rpx 0 rgba(255, 255, 255, 0.42);
@@ -1832,9 +1858,12 @@
 
 .res-note .body { color: var(--c-imm-text-2); }
 
+/* 命中弹不是「放大再缩回」的平滑曲线，是敲玉的那一下：冲过头 9%、回落到 97%、再稳住。
+   中间那一记回弹是手感来源；opacity 从 0.45 起而不是 0，动效被关掉也看得见牌。 */
 @keyframes litPop {
     0% { transform: scale(0.82); opacity: 0.45; }
-    60% { transform: scale(1.06); opacity: 1; }
+    52% { transform: scale(1.09); opacity: 1; }
+    74% { transform: scale(0.97); opacity: 1; }
     100% { transform: scale(1); opacity: 1; }
 }
 @keyframes badShake {
@@ -3007,11 +3036,15 @@
     animation: crestFall var(--fd, 240ms) cubic-bezier(0.55, 0, 0.85, 0.4);
 }
 
+/* 落地的挤压回弹：到位后先压扁（X 张、Y 压）再拍回来，像玉牌落在台面上。
+   旧版只有位置过冲，全程刚性缩放；加 squash / stretch 才读得出「落」而不是「滑」。
+   全部写在一个 transform 里，不碰 opacity，系统关动效时牌照常在原位。 */
 @keyframes crestFall {
     0% { transform: translateY(calc(var(--fall, 1) * -135%)); }
-    80% { transform: translateY(0); }
-    90% { transform: translateY(8%); }
-    100% { transform: translateY(0); }
+    68% { transform: translateY(0); }
+    78% { transform: translateY(0) scale(1.08, 0.86); }
+    90% { transform: translateY(0) scale(0.97, 1.05); }
+    100% { transform: translateY(0) scale(1); }
 }
 
 /* 换位（三秀滑动 / 点两下都走这条）：两株先滑进对方格子，再爆。类名按「新内容从哪边来」：
@@ -3022,10 +3055,27 @@
 .cell--swap-fu0 .cell__crest, .cell--swap-fu1 .cell__crest { animation: crestSwapFu 110ms cubic-bezier(0.2, 0.7, 0.3, 1) both; }
 .cell--swap-fd0 .cell__crest, .cell--swap-fd1 .cell__crest { animation: crestSwapFd 110ms cubic-bezier(0.2, 0.7, 0.3, 1) both; }
 
-@keyframes crestSwapFr { from { transform: translateX(135%); } to { transform: translateX(0); } }
-@keyframes crestSwapFl { from { transform: translateX(-135%); } to { transform: translateX(0); } }
-@keyframes crestSwapFu { from { transform: translateY(-135%); } to { transform: translateY(0); } }
-@keyframes crestSwapFd { from { transform: translateY(135%); } to { transform: translateY(0); } }
+/* 滑到本位前越过 4% 再收回：110ms 的短换位里，这一记「过肩」是唯一能读出的重量感。 */
+@keyframes crestSwapFr {
+    0% { transform: translateX(135%); }
+    86% { transform: translateX(-4%); }
+    100% { transform: translateX(0); }
+}
+@keyframes crestSwapFl {
+    0% { transform: translateX(-135%); }
+    86% { transform: translateX(4%); }
+    100% { transform: translateX(0); }
+}
+@keyframes crestSwapFu {
+    0% { transform: translateY(-135%); }
+    86% { transform: translateY(4%); }
+    100% { transform: translateY(0); }
+}
+@keyframes crestSwapFd {
+    0% { transform: translateY(135%); }
+    86% { transform: translateY(-4%); }
+    100% { transform: translateY(0); }
+}
 
 /* 收走：牌在原位先闪白、放大，再缩没；凹槽（.cell--clear 的静态样式）照旧留着。
    这 150ms 是整手唯一「看得见少了东西」的窗口，原来牌是直接撤掉的，只剩一个凹坑。
@@ -3136,7 +3186,11 @@
 .scroll,
 .orbit {
     background-color: var(--well, #0b2331);
+    /* 与格子盘同一方墨玉：石纹与斜光也带过来，换盘不换料。 */
     background-image:
+        repeating-linear-gradient(90deg, var(--well-vein) 0, var(--well-vein) 1rpx, rgba(216, 236, 241, 0) 1rpx, rgba(216, 236, 241, 0) 9rpx),
+        repeating-linear-gradient(0deg, var(--well-vein) 0, var(--well-vein) 1rpx, rgba(216, 236, 241, 0) 1rpx, rgba(216, 236, 241, 0) 11rpx),
+        linear-gradient(112deg, rgba(255, 243, 214, 0) 30%, var(--well-sheen) 48%, rgba(255, 243, 214, 0) 66%),
         radial-gradient(120% 76% at 50% -18%, rgba(255, 243, 214, 0.16), rgba(255, 243, 214, 0) 62%),
         radial-gradient(135% 96% at 50% 120%, rgba(0, 0, 0, 0.5), rgba(0, 0, 0, 0) 64%);
     box-shadow:
@@ -3159,9 +3213,12 @@
     background-image:
         linear-gradient(90deg, rgba(255, 246, 220, 0.07) 1rpx, rgba(255, 246, 220, 0) 1rpx),
         linear-gradient(180deg, rgba(255, 246, 220, 0.07) 1rpx, rgba(255, 246, 220, 0) 1rpx),
+        repeating-linear-gradient(90deg, var(--well-vein) 0, var(--well-vein) 1rpx, rgba(216, 236, 241, 0) 1rpx, rgba(216, 236, 241, 0) 9rpx),
+        repeating-linear-gradient(0deg, var(--well-vein) 0, var(--well-vein) 1rpx, rgba(216, 236, 241, 0) 1rpx, rgba(216, 236, 241, 0) 11rpx),
+        linear-gradient(112deg, rgba(255, 243, 214, 0) 30%, var(--well-sheen) 48%, rgba(255, 243, 214, 0) 66%),
         radial-gradient(120% 76% at 50% -18%, rgba(255, 243, 214, 0.16), rgba(255, 243, 214, 0) 62%),
         radial-gradient(135% 96% at 50% 120%, rgba(0, 0, 0, 0.5), rgba(0, 0, 0, 0) 64%);
-    background-size: 25% 25%, 25% 25%, 100% 100%, 100% 100%;
+    background-size: 25% 25%, 25% 25%, auto, auto, auto, 100% 100%, 100% 100%;
 }
 
 /* 出口：盘底正中那两格。虚线是「这里能出去」，箭头是「往这边」。
