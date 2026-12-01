@@ -912,6 +912,68 @@ function ON(extra) {
     ok('顿拍与链断：只在收对时顿、到点撤；连过三层才冷收，冷色来自真源');
   }
 
+  // ---- 纹样本体被吸走：收对帧用上一帧快照做同款浮牌，画布回退路也演 ----
+  {
+    const L = makeLayer();
+    const vm = bareVm();
+    // 收牌前快照：两枚不同的纹；玩法 paint 后格子会被清成 crest 0。
+    vm.cells = new Array(36).fill(0).map(function (_, i) { return { tone: (i % 8) + 1, crest: (i % 8) + 1 }; });
+    vm.cols = 6;
+    vm.link = { cols: 6, rows: 6 };
+    let p = L.fx.frame(vm, CUR, ON());
+    assert.strictEqual(p.gatherList.length, 0, '没收牌就画了浮牌');
+
+    vm.cleared = { key: 9, cells: [0, 7] };
+    vm.cells[0].crest = 0; vm.cells[7].crest = 0;   // 玩法已经 paint 成空位
+    vm.linkPath = { key: 1, points: [{ c: 0, r: 0 }, { c: 2, r: 0 }] };
+    vm.fx = { key: 1, tone: 'good' };
+    p = L.fx.frame(vm, CUR, ON());
+    assert.strictEqual(p.gatherList.length, 2, '收对帧没给两枚浮牌');
+    assert.strictEqual(p.gatherList[0].crest, 1, '浮牌没取收牌前的纹样快照');
+    assert.strictEqual(p.gatherList[1].crest, 8, '第二枚浮牌取错了纹样');
+    assert.ok(Math.abs(Number(p.gatherList[0].x) - 8.33) < 0.1, '浮牌没落在那一格');
+    const again = L.fx.frame(vm, Object.assign({}, CUR, { gatherList: p.gatherList }), ON());
+    assert.strictEqual(again.gatherList.length, 2, '同 key 又生成了一批浮牌');
+
+    // 画布不在位也演：这是牌本身，不是粒子。
+    const L2 = makeLayer();
+    const vm2 = bareVm();
+    vm2.cells = new Array(4).fill(0).map(function () { return { tone: 3, crest: 3 }; }); vm2.cols = 2;
+    L2.fx.frame(vm2, CUR, ON({ canvasOn: false }));
+    vm2.cleared = { key: 3, cells: [0, 1] };
+    vm2.linkPath = { key: 2, points: [{ c: 0, r: 0 }, { c: 1, r: 0 }] };
+    vm2.fx = { key: 2, tone: 'good' };
+    assert.strictEqual(L2.fx.frame(vm2, CUR, ON({ canvasOn: false })).gatherList.length, 2,
+      '画布回退路把纹样被吸走演丢了');
+
+    const vm3 = bareVm();
+    vm3.cells = vm2.cells.slice();
+    vm3.cleared = { key: 4, cells: [0, 1] };
+    assert.strictEqual(L.fx.frame(vm3, CUR, ON()).gatherList.length, 0, '没有连线的门也发了浮牌');
+    await new Promise(function (r) { setTimeout(r, 380); });
+    assert.ok(L.patches.some(function (q) { return q.gatherList && q.gatherList.length === 0; }),
+      '浮牌走完没撤场');
+    ok('纹样被吸走：取收牌前快照、落在原格、同 key 不重播、回退路也演、到点撤');
+  }
+
+  // ---- 浮牌样式：只动 transform、复刻纹样，页面三处初始化都接住 ----
+  {
+    const dir = path.join(__dirname, '..');
+    const wxss = fs.readFileSync(path.join(dir, 'pages', 'practice', 'practice.wxss'), 'utf8');
+    const block = (wxss.match(/@keyframes gatherSuck\s*\{[^}]*\}[^}]*\}[^}]*\}/) || [''])[0];
+    assert.ok(block, 'wxss 里没有 gatherSuck 关键帧');
+    const body = block.replace(/^@keyframes[^\n]*/, '');
+    assert.ok(!/opacity|left|top|margin|width|height/.test(body), '吸走动画只许动 transform');
+    assert.ok(/\.grid__gather\s*\{[^}]*position:\s*absolute[^}]*z-index:\s*3/.test(wxss),
+      '浮牌没压在刚空出来的牌位上');
+    const wxml = fs.readFileSync(path.join(dir, 'pages', 'practice', 'practice.wxml'), 'utf8');
+    assert.ok(/wx:for="\{\{gatherList\}\}"[\s\S]{0,200}crest--\{\{item\.crest\}\}/.test(wxml),
+      '浮牌没用收牌前那一枚纹样');
+    const js = fs.readFileSync(path.join(dir, 'pages', 'practice', 'practice.js'), 'utf8');
+    assert.ok((js.match(/gatherList:\s*\[\]/g) || []).length >= 3, '页面三处初始化没接住浮牌');
+    ok('浮牌样式：吸走只动 transform、压在空位上、复刻纹样、页面三处初始化');
+  }
+
   console.log('\nfx-canvas.test: ' + passed + ' assertions passed');
   process.exit(0);
 })().catch(function (e) {
