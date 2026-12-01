@@ -164,6 +164,8 @@ Page({
     popList: [],
     // 盘面轻震序号（0 = 不震）：连锁三层起 / 符炸 / 踩禁那一下，.grid 挂 grid--shake0 / 1。
     shake: 0,
+    // 命中顿拍序号（0 = 不顿）：收对那一瞬盘面微缩再回弹，wxml 里优先于 shake。
+    hitstop: 0,
     // 里程碑演出等级（0 / 5 / 10 / 20）：5 连击起给连击牌挂不同强度的 transform 动画。
     comboFocus: 0,
     // 粒子画布：一层 type="2d" 盖在盘面上。建不起来（极旧基础库 / 查不到节点）就关掉它，
@@ -745,6 +747,7 @@ Page({
       mineFxList: [],
       popList: [],
       shake: 0,
+      hitstop: 0,
       comboFocus: 0,
       settlePhase: 0,
     });

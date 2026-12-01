@@ -3014,6 +3014,18 @@
     86% { transform: translate(2rpx, 0); }
 }
 
+/* 命中顿拍：收对那一瞬先「咔」一下再回弹，110ms，与 fx-layer 的 HITSTOP_MS 同值。
+   只动 transform scale——减动效关掉时盘停在原位，不会像 opacity:0 那样整盘消失。
+   与 gridShake 互斥（wxml 里 hitstop 优先）：顿挫先被眼睛读到，震动是余波，
+   两个 animation 同挂一个节点时后者会盖掉前者，宁可明确分先后。 */
+.grid--hitstop0, .grid--hitstop1 { animation: gridHitstop 110ms cubic-bezier(.2, .7, .2, 1); }
+@keyframes gridHitstop {
+    0%   { transform: scale(1); }
+    22%  { transform: scale(0.985); }
+    46%  { transform: scale(0.985); }
+    100% { transform: scale(1); }
+}
+
 /* 收走：牌撤掉、格子凹下去。这一个空格帧是整手唯一「看得见少了东西」的锚点——
    盘面前后两帧都是满的，只有中间真的空过一段，玩家才分得清「收了」和「换了个位置」。
    写成静态状态，不是一次性动画：减少动效关掉动画时凹槽还在，

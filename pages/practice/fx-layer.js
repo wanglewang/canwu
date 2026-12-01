@@ -26,6 +26,13 @@ const SHAKE_MS = 240;
 const CHAIN_SFX_MS = 90;
 const COMBO_SFX_MS = 190;
 
+// 命中顿拍：收对那一瞬盘面微缩再回弹，只动 transform，时长与 practice.wxss 的 gridHitstop 同值。
+// 它不拖慢判定、不改倒计时——只是给「咔」的那一下一个落点；没有它，整门看着像滑过去。
+const HITSTOP_MS = 110;
+// 并蒂引的两枚纹要等光头走到终点才迸散，不能与走光同帧各自炸一下。
+// 0.25s 与 fx-canvas 的终点白闪 delay 同值：闪、合环、迸散落在同一拍。
+const LINK_ARRIVE_S = 0.25;
+
 // 震屏的序号：每次 +1。奇偶映射到两个同内容的动画类（grid--shake0 / grid--shake1），
 // 相邻两次各重播一遍——同名类连挂两帧不播动画，与格子抖（cell--shake0/1）同一招。
 function bumpShake(id) { return (id || 0) + 1; }
@@ -75,6 +82,23 @@ function linkSegs(linkPath, cols, rows) {
   return out;
 }
 
+// 折线的拐点在路径上的累计长度比例，交给画布把迸花钉在转折点上。
+// 百分比坐标的相邻两点必定同行或同列，所以曼哈顿距离 = 画布里算的欧氏距离，比例一致；
+// 这里只取中间点（首尾是起止纹），最多三个——超过三个拐点在本门的折数上限里根本不会出现。
+function linkKnots(linkPath, cols, rows) {
+  const pts = linkPoints(linkPath, cols, rows);
+  if (pts.length <= 2) return [];
+  const acc = [0];
+  let total = 0;
+  for (let i = 1; i < pts.length; i += 1) {
+    total += Math.abs(Number(pts[i].x) - Number(pts[i - 1].x))
+      + Math.abs(Number(pts[i].y) - Number(pts[i - 1].y));
+    acc.push(total);
+  }
+  if (total <= 0) return [];
+  return acc.slice(1, -1).map(function (v) { return Number((v / total).toFixed(3)); });
+}
+
 // 下一块放不进主盘：它是一块 4×4 以内的小形状，摆成固定的四乘四预告格，
 // 玩家一眼看出「来的是长条还是方块」。居中对齐，不给旋转、不给颜色之外的信息。
 function previewCells(piece) {
@@ -116,6 +140,7 @@ function createFxLayer(opts) {
   let lastLinkKey = 0;
   let lastPopKey = 0;
   let lastTones = [];
+  let lastChain = 1;   // 上一帧的连续层数：链断检测要用，开局按一层算
   const timers = {};
 
   // 到点撤场：字段清成 empty（列表清成 []，数字清成 0）。同一名字的定时器只留最新的一个。
@@ -192,6 +217,9 @@ function createFxLayer(opts) {
           x: ((i % cols + 0.5) / cols * 100).toFixed(2),
           y: ((Math.floor(i / cols) + 0.5) / rows * 100).toFixed(2),
           color: crestColor(tone),
+          // 并蒂引等光头走到终点才迸散；其余门传 0，保持原来的即时反馈。
+          delay: out.delay || 0,
+          power: out.power || 1,
         });
       }
       return null;
@@ -333,6 +361,7 @@ function createFxLayer(opts) {
 
     let burstList = cur.burstList;
     let shakeId = cur.shake || 0;
+    let hitstopId = cur.hitstop || 0;
     // 里程碑演出等级（0 / 5 / 10 / 20）：页面据此给连击牌挂三级动画，到点撤场。
     let comboFocus = cur.comboFocus || 0;
     // 这一手的连锁层数（玩法交 vm.chain，没交的门当 1）：金招力度按它递增，三层起盘面轻震。
@@ -361,6 +390,15 @@ function createFxLayer(opts) {
       const at = popFresh ? { x: Number(vm.pop.x).toFixed(2), y: Number(vm.pop.y).toFixed(2) }
         : hasCell ? { x: cellX(vm.fx.cell), y: cellY(vm.fx.cell) }
           : { x: '50.00', y: '44.00' };
+      // 命中顿拍：收对那一瞬盘面微缩再回弹。与 shake 各用一个序号，wxml 里 hitstop 优先——
+      // 顿挫是眼睛先读到的那一下，震动是余波，不叠在同一帧抢同一个 transform。
+      if (vm.fx.tone !== 'bad') hitstopId = bumpShake(hitstopId);
+      // 链断：上帧还连着三层以上、这一帧判了 bad。冷色收束环 + 向中心塌的冷屑，
+      // 方向与普通迸溅相反——不看 HUD 那行连收数，也知道链子断了。
+      // 震感仍由玩法层的 haptic.bad 决定，这里只加视觉，不替玩法层表态。
+      if (canvasOn && vm.fx.tone === 'bad' && lastChain >= 3) {
+        events.push({ type: 'break', x: at.x, y: at.y, color: visual.FX.cold, dots: 5 });
+      }
       // 连锁到三层起盘面轻震：两下是「收了一手」，三下往上才是「盘在动」。
       if (vm.fx.tone !== 'bad' && chainN >= 3) shakeId = bumpShake(shakeId);
       if (canvasOn) {
@@ -384,6 +422,7 @@ function createFxLayer(opts) {
         else if (tone === 'gold') burstList = [makeBurst(3)];
         else burstList = [makeBurst(1)];
       }
+      lastChain = chainN;
     }
     const combo = parseInt(String(vm.comboText || '').replace(/\D/g, ''), 10) || 0;
     if (combo !== lastCombo && [5, 10, 20].indexOf(combo) >= 0) {
@@ -406,6 +445,7 @@ function createFxLayer(opts) {
       shakeId = bumpShake(shakeId);
     }
     if (shakeId !== (cur.shake || 0)) scheduleClear('shake', 'shake', SHAKE_MS, 0);
+    if (hitstopId !== (cur.hitstop || 0)) scheduleClear('hitstop', 'hitstop', HITSTOP_MS, 0);
 
     // 节律判定：拍子到了就响一声。它不改变玩法（光环照走），只把「数拍」
     // 这件本来就靠耳朵的事交还给耳朵——音效关掉时这一门仍然能靠眼睛打。
@@ -418,7 +458,15 @@ function createFxLayer(opts) {
 
     // 迸溅要在 setData 之前算：它读的是上一帧的纹样快照。
     // 画布在位：一次收牌最多画 3 / 5 / 8 格（按本机粒子上限），DOM 回退仍是最多 2 处。
-    const sparkOut = canvasOn ? { events: events, maxCells: cap <= 24 ? 3 : cap <= 60 ? 5 : 8 } : null;
+    // 本帧刚收了一对（linkPath 的 key 还没被下面改写）时，迸散要等光头走到终点；
+    // 其它门没有 linkPath，delay 为 0，反馈节奏一行未动。
+    const linkFresh = !!(vm.linkPath && vm.linkPath.key !== lastLinkKey);
+    const sparkOut = canvasOn ? {
+      events: events,
+      maxCells: cap <= 24 ? 3 : cap <= 60 ? 5 : 8,
+      delay: linkFresh ? LINK_ARRIVE_S : 0,
+      power: Math.min(1.4, 1 + 0.1 * (chainN - 1)),
+    } : null;
     const sparks = sparksFrom(vm, sparkOut);
     // 探禁的盘面反馈：玩法层带 key 的信号变了才重播，其余门读不到字段直接跳过。
     const mineFx = mineFxFrom(vm, canvasOn ? { events: events } : null);
@@ -454,6 +502,8 @@ function createFxLayer(opts) {
           : null;
         events.push({
           type: 'link', points: linkPoints(vm.linkPath, colsLk, rowsLk),
+          knots: linkKnots(vm.linkPath, colsLk, rowsLk),
+          chain: chainN,
           color: glow, colors: [glow, visual.FX.warm], pairColors: pairColors,
         });
       }
@@ -546,6 +596,8 @@ function createFxLayer(opts) {
       popList: popList || cur.popList || [],
       // 盘面轻震的序号（0 = 不震）：页面据此挂 grid--shake0 / 1。两条回退路径都有，与画布无关。
       shake: shakeId,
+      // 命中顿拍序号（0 = 不顿）：wxml 里优先于 shake，两者不会同时抢 grid 的 transform。
+      hitstop: hitstopId,
       // 里程碑等级（0 / 5 / 10 / 20）：连击牌的三级 transform 演出，到点由 scheduleClear 撤掉。
       comboFocus: comboFocus,
       // 本帧新出的画布事件：页面拿去喂 fx-canvas，不进 setData（没有节点渲染它）。
@@ -565,6 +617,7 @@ function createFxLayer(opts) {
     lastLineKey = 0;
     lastLinkKey = 0;
     lastPopKey = 0;
+    lastChain = 1;
   }
 
   function fxKey() { return lastFxKey; }
@@ -600,5 +653,7 @@ function createFxLayer(opts) {
 module.exports = {
   BOARD_CLS: BOARD_CLS,
   SHAKE_MS: SHAKE_MS,
+  HITSTOP_MS: HITSTOP_MS,
+  LINK_ARRIVE_S: LINK_ARRIVE_S,
   createFxLayer: createFxLayer,
 };

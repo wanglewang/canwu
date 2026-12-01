@@ -32,6 +32,7 @@ const SHAPES = ['dot', 'shard', 'streak', 'petal', 'ring', 'glow', 'beam'];
 
 const INK = visual.FX.ink;      // 失误墨点：故意是暗色，用普通合成（不叠光）
 const WARM = visual.FX.warm;    // 起手白闪
+const COLD = visual.FX.cold;    // 链断冷环：连收断了那一拍，热场要凉下来
 
 function lerp(a, b, t) { return a + (b - a) * t; }
 function easeOut(t) { return 1 - (1 - t) * (1 - t); }
@@ -96,7 +97,7 @@ function createFxCanvas(opts) {
   function between(a, b) { return a + rnd() * (b - a); }
 
   // 一次事件 → 一团粒子。ev 的字段：
-  //   type    hit / gold / bad / combo / spark / ring / line / settle / link
+  //   type    hit / gold / bad / combo / spark / ring / line / settle / link / break
   //   x, y    盘面百分比（0–100）；line 用 x0,y0,x1,y1
   //   color   主色；colors 多色轮转（金招、结算）
   //   power   0.6–1.4，连锁层数越高越大
@@ -195,19 +196,27 @@ function createFxCanvas(opts) {
         break;
       }
       case 'spark': {
-        // 收牌迸溅：碎屑带重力，颜色跟那张牌的纹样走；一圈小环给「这一格空了」一个边界
-        const n = fit(8, 2);   // 留 2：白闪 + 小环
+        // 收牌迸溅改成两拍：先一枚收束环从格外拢进来，再在原位炸开。
+        // 旧版两件事同帧发生、两格各自一炸，被读成两次独立消除，不是「一对合上了」。
+        // delay 由特效层给（并蒂引要等光头走到终点才迸散）；其余门传 0，节奏不变。
+        // 收束环是一枚反向 ring（r0 > r1），不另起一种形状——画法共用，预算只多留一位。
+        const at = ev.delay || 0;
+        const n = fit(8, 3);   // 留 3：收束环 + 白闪 + 小环
         for (let i = 0; i < n; i++) {
           const a = 360 * i / n + between(-14, 14);
           const rad = a * Math.PI / 180;
           const sp = between(130, 300) * pw;
           push({
-            kind: 'shard', x, y, vx: Math.cos(rad) * sp, vy: Math.sin(rad) * sp - 90, g: 760,
+            kind: 'shard', x, y, delay: at,
+            vx: Math.cos(rad) * sp, vy: Math.sin(rad) * sp - 90, g: 760,
             life: between(0.5, 0.75), size: between(1.6, 3), rot: rad, vr: between(-8, 8), color: color,
           });
         }
-        push({ kind: 'glow', x, y, life: 0.16, r0: 0.15, r1: 0.55, color: WARM });
-        push({ kind: 'ring', x, y, life: 0.38, r0: 0.12, r1: 0.85, lw: 2.5, color: color });
+        push({ kind: 'ring', x, y, life: 0.22, r0: 1.05, r1: 0.14, lw: 2.2, color: color });
+        // life 是「从 emit 起算的绝对时刻」，延时粒子必须把 delay 加进去，
+        // 否则 at=0.25 时 life=0.16 的那团闪在出生前就已经过期——一上屏就没，看着像没反馈。
+        push({ kind: 'glow', x, y, delay: at, life: at + 0.16, r0: 0.15, r1: 0.55, color: WARM });
+        push({ kind: 'ring', x, y, delay: at, life: at + 0.38, r0: 0.12, r1: 0.85, lw: 2.5, color: color });
         break;
       }
       case 'link': {
@@ -229,30 +238,80 @@ function createFxCanvas(opts) {
         if (total <= 0) break;
         // 纹色接两端：同一条路，苹果配茶盏与两枚海星不能演成一个样。pairColors 没交时回落主辉光。
         const pair = ev.pairColors && ev.pairColors.length >= 2 ? ev.pairColors : null;
-        // 光点密度按路径长定（一格约 1.5 粒），短连不空、长连不糊；留 3 位给行进光头、纹色合环与终点白闪。
+        // 连收升温：3 连起拐点花多一粒，5 连起光头转暖白，8 连起终点再合一道环。
+        // 判据是「不看 HUD 也知道还连着」——玩家眼睛在盘上，不在连击数字上。
+        const chain = Math.max(1, Math.round(ev.chain || 1));
+        const heat = chain >= 8 ? 2 : chain >= 5 ? 1 : chain >= 3 ? 1 : 0;
+        const knots = ev.knots || [];
+        const perKnot = heat >= 2 ? 3 : heat >= 1 ? 2 : 1;
+        const knotN = Math.min(3, knots.length) * perKnot;
+        // 留位：光头 + 终点闪 + 合环 + 拐点花（8 连再多一道合环）。
+        // 拐点花不靠 fit 抢位：fit 会挤掉数组最老的几粒，那段拖尾刚 push 进去会被自己挤没。
+        const reserve = 3 + knotN + (heat >= 2 ? 1 : 0);
         const want = Math.max(6, Math.min(20, Math.round(total / (g.cell || 40) * 1.5)));
-        const n = fit(want, 3);
+        const n = fit(want, reserve);
         for (let i = 0; i < n; i += 1) {
           const at = pointAt(pts, atLen, total * (i + 0.5) / n);
+          const dly = 0.24 * at.dist / total;
           push({
             kind: 'glow', x: at.x, y: at.y,
-            delay: 0.24 * at.dist / total, life: 0.32,
+            delay: dly, life: dly + 0.32,
             r0: 0.1, r1: 0.46, color: pair ? pair[i % 2] : colors[i % colors.length],
           });
+        }
+        // 拐点迸花：光走到转折点才亮那一簇，和沿路光点同一支时钟。
+        // 旧版整条线均匀撒光，看着像一排灯；把亮点钉在拐点上，玩家才数得出「折了几下」。
+        for (let k = 0; k < Math.min(3, knots.length); k += 1) {
+          const at = pointAt(pts, atLen, total * knots[k]);
+          if (!at) continue;
+          for (let j = 0; j < perKnot; j += 1) {
+            const dly = 0.24 * knots[k] + j * 0.018;
+            push({
+              kind: 'glow', x: at.x, y: at.y,
+              delay: dly, life: dly + 0.28,
+              r0: 0.08, r1: heat >= 2 ? 0.62 : 0.4,
+              color: heat >= 2 ? WARM : pair ? pair[k % 2] : colors[k % colors.length],
+            });
+          }
         }
         // 光头是「这一下有一条路走通了」的主动作：拖尾跟着它沿折线拐弯，不是一排灯顺序亮。
         // 只加一粒，所以低档机的碎屑让位后仍画得出，预算不随路径长涨。
         push({
           kind: 'beam', path: pts, atLen: atLen, total: total,
           delay: 0, life: 0.3, tail: 0.26, width: 2.6,
-          color: pair ? pair[0] : colors[0],
+          color: heat >= 1 ? WARM : pair ? pair[0] : colors[0],
         });
         // 终点那一团白闪比光头晚一拍：路走通了，才在另一枚纹上合上。
         const end = pts[pts.length - 1];
-        push({ kind: 'glow', x: end.x, y: end.y, delay: 0.25, life: 0.34, r0: 0.15, r1: 0.8, color: WARM });
+        // life 同为绝对时刻（见 spark 那条注释）：晚一拍的粒子要把 delay 加进去，
+        // 否则「终点闪晚一拍」只剩 90ms 可见，玩家看到的是两枚纹悄悄没了。
+        push({ kind: 'glow', x: end.x, y: end.y, delay: 0.25, life: 0.59, r0: 0.15, r1: 0.8, color: WARM });
         // 白闪外再合一枚纹色小环：白是「合上了」，纹色是「合的是这一对」。
-        push({ kind: 'ring', x: end.x, y: end.y, delay: 0.25, life: 0.36,
+        push({ kind: 'ring', x: end.x, y: end.y, delay: 0.25, life: 0.61,
           r0: 0.18, r1: 0.72, lw: 2.6, color: pair ? pair[1] : color });
+        if (heat >= 2) {
+          push({ kind: 'ring', x: end.x, y: end.y, delay: 0.32, life: 0.74,
+            r0: 0.24, r1: 1.05, lw: 2, color: WARM });
+        }
+        break;
+      }
+      case 'break': {
+        // 链断不是又一次失误：它是「热了半天，一下凉了」。冷色收束环从外向内塌，
+        // 几粒冷屑往中心收（不是往外炸）——方向反过来，玩家不看文字也知道链子断了。
+        // 用普通合成：叠光会把冷色烧成白，读不出「凉」。
+        const n = fit(ev.dots || 5, 1);
+        const spread = (g.cell || 40) * 0.95;
+        for (let i = 0; i < n; i += 1) {
+          const a = 360 * i / n + between(-12, 12);
+          const rad = a * Math.PI / 180;
+          push({
+            kind: 'dot', x: x + Math.cos(rad) * spread, y: y + Math.sin(rad) * spread,
+            vx: -Math.cos(rad) * between(110, 200), vy: -Math.sin(rad) * between(110, 200), g: 0,
+            life: between(0.28, 0.42), size: between(1.6, 2.4), color: COLD, blend: 'source-over',
+          });
+        }
+        push({ kind: 'ring', x, y, life: 0.42, r0: 0.95, r1: 0.12, lw: 2.4,
+          color: COLD, blend: 'source-over' });
         break;
       }
       case 'ring': {
