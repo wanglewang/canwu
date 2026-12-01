@@ -599,7 +599,7 @@ function ON(extra) {
     assert.ok(block, 'wxss 里没有 gridShake 关键帧');
     assert.ok(!/opacity|left|top|margin|width|height/.test(block), '震屏只许动 transform（减动效关掉时盘要在原位）');
     assert.ok(/\.grid--shake0, \.grid--shake1 \{ animation: gridShake 240ms/.test(wxss), '两个同内容的类与 240ms 时长缺一');
-    assert.ok(/\{\{shake \? 'grid--shake' \+ \(shake % 2\) : ''\}\}/.test(wxml), 'WXML 没按奇偶挂 grid--shake0 / 1');
+    assert.ok(/hitstop \? 'grid--hitstop' \+ \(hitstop % 2\) : \(shake \? 'grid--shake' \+ \(shake % 2\) : ''\)/.test(wxml), 'WXML 没让顿拍优先并保留震屏奇偶类');
     // C.flash 的第 4 个参数：交了格号就落到 fx.cell；没交不许凭空造出 cell
     const C = require('../minigames/common.js');
     const v = {};
@@ -697,6 +697,120 @@ function ON(extra) {
     assert.deepStrictEqual(p.fxEvents, [], 'DOM 回退时还发画布事件');
     assert.strictEqual(p.linkPathList.length, 1, 'DOM 回退的折线也没了');
     ok('并蒂引流光接线：按 key 去重、画布在位才发、DOM 折线照旧');
+  }
+
+  // ---- 拐点迸花与连收升温：亮点钉在折点上，层数越高越猛，低档机不超预算 ----
+  {
+    const geom = { w: 400, h: 300, cell: 40, ox: 0, oy: 0 };
+    // 两段折线各 200 / 150 / 200px，两个真拐点在累计长度的 0.364 / 0.636 处。
+    const pts = [{ x: 0, y: 0 }, { x: 50, y: 0 }, { x: 50, y: 50 }, { x: 100, y: 50 }];
+    const knots = [0.364, 0.636];
+    const base = { type: 'link', points: pts, colors: ['#333333'],
+      pairColors: ['#111111', '#222222'] };
+    const none = makeCap(60).emit(Object.assign({}, base, { chain: 1, knots: [] }), geom);
+    const one = makeCap(60).emit(Object.assign({}, base, { chain: 1, knots: knots }), geom);
+    const hot = makeCap(60).emit(Object.assign({}, base, { chain: 8, knots: knots }), geom);
+    // 只查「emit 报了几粒」不够：得证明 knots 真被消费、chain 真改了消费端。
+    assert.ok(one > none, 'knots 没被消费：有没有拐点发出来的粒子数一样');
+    assert.ok(hot > one, '连收升温没生效：8 连与 1 连的拐点花一样多');
+    const low = makeCap(24);
+    assert.ok(low.emit(Object.assign({}, base, { chain: 8, knots: knots }), geom) <= 24,
+      '低档机拐点花超出粒子上限');
+    // 拐点花落在真拐点附近，不是沿路均分（均分时上一条断言仍可能因多撒几粒而假绿）。
+    const fx = makeCap(60);
+    fx.emit(Object.assign({}, base, { chain: 8, knots: knots }), geom);
+    run(200, fx);
+    const f = fakeCtx();
+    fx.draw(f.ctx, 400, 300, 40);
+    const atKnot = f.calls.filter(function (c) {
+      return c[0] === 'arc' && Math.abs(c[1] - 200) < 4 && (Math.abs(c[2]) < 4 || Math.abs(c[2] - 150) < 4);
+    });
+    assert.ok(atKnot.length >= 2, '拐点花没画在折点位置');
+    ok('拐点迸花：按 knots 落在折点、连收升温加粒、低档机不超预算');
+  }
+
+  // ---- 双端收束再迸散：收对同帧不起爆，等光头走到终点才炸；先有反向收束环 ----
+  {
+    const geom = { w: 400, h: 300, cell: 40, ox: 0, oy: 0 };
+    const fx = makeCap(60);
+    fx.emit({ type: 'spark', x: 50, y: 50, color: '#ffffff', delay: 0.25 }, geom);
+    const early = fakeCtx();
+    fx.draw(early.ctx, 400, 300, 40);
+    const earlyArcs = early.calls.filter(function (c) { return c[0] === 'arc'; });
+    assert.strictEqual(earlyArcs.length, 1, '碎屑和收束环同帧起了，没有先后两拍');
+    // 收束环从格外拢进来：第一帧半径就该接近一格，而不是从零长大。
+    assert.ok(earlyArcs[0][3] > 30, '没有从外向内收的收束环');
+    run(300, fx);
+    const late = fakeCtx();
+    fx.draw(late.ctx, 400, 300, 40);
+    assert.ok(late.calls.filter(function (c) { return c[0] === 'arc'; }).length > 1,
+      '延后的那一簇迸散没出现');
+
+    // 特效层接线：本帧收对时给 delay，并把折点比例交给画布。
+    const L = makeLayer();
+    const vm = bareVm();
+    vm.cells = new Array(36).fill(0).map(function () { return { tone: 1 }; }); vm.cols = 6;
+    vm.link = { cols: 6, rows: 6 };
+    L.fx.frame(vm, CUR, ON());   // 收牌前的纹样快照
+    vm.cleared = { key: 9, cells: [0, 1] };
+    // 三点折线两段等长：唯一拐点在路径一半处。
+    vm.linkPath = { key: 1, points: [{ c: 0, r: 0 }, { c: 2, r: 0 }, { c: 2, r: 2 }] };
+    vm.fx = { key: 1, tone: 'good' };
+    const p = L.fx.frame(vm, CUR, ON());
+    const sparks = p.fxEvents.filter(function (e) { return e.type === 'spark'; });
+    const links = p.fxEvents.filter(function (e) { return e.type === 'link'; });
+    assert.ok(sparks.length >= 1, '收对那一帧没发迸溅');
+    assert.strictEqual(sparks[0].delay, fxl.LINK_ARRIVE_S, '迸散没等到光头到达那一拍');
+    assert.strictEqual(links[0].knots.length, 1, '拐点比例没交给画布');
+    assert.ok(Math.abs(links[0].knots[0] - 0.5) < 0.01, '拐点比例算错');
+    ok('双端收束再迸散：先收束环后迸溅、特效层按收对帧给 delay 与拐点');
+  }
+
+  // ---- 命中顿拍与链断冷收：顿挫只在收对时给；连收断了才凉，方向与普通迸溅相反 ----
+  {
+    const dir = path.join(__dirname, '..');
+    const wxss = fs.readFileSync(path.join(dir, 'pages', 'practice', 'practice.wxss'), 'utf8');
+    const block = (wxss.match(/@keyframes gridHitstop\s*\{[^}]*\}[^}]*\}[^}]*\}[^}]*\}/) || [''])[0];
+    assert.ok(block, 'wxss 里没有 gridHitstop 关键帧');
+    // 去掉关键帧声明那一行再查：动画名 gridHitstop 里的 "top" 也会命中 top 关键字。
+    const stopBody = block.replace(/^@keyframes[^\n]*/, '');
+    assert.ok(!/opacity|left|top|margin|width|height/.test(stopBody), '顿拍只许动 transform');
+    assert.strictEqual(fxl.HITSTOP_MS, 110, 'HITSTOP_MS 应与 wxss 的 gridHitstop 同值');
+    const L = makeLayer();
+    const vm = bareVm();
+    vm.fx = { key: 1, tone: 'good' };
+    let p = L.fx.frame(vm, CUR, ON());
+    assert.strictEqual(p.hitstop, 1, '收对那一瞬没给顿拍');
+    vm.fx = { key: 2, tone: 'bad' };
+    p = L.fx.frame(vm, Object.assign({}, CUR, { hitstop: p.hitstop }), ON());
+    assert.strictEqual(p.hitstop, 1, '失误不该给顿拍');
+    await new Promise(function (r) { setTimeout(r, fxl.HITSTOP_MS + 120); });
+    assert.deepStrictEqual(L.patches[L.patches.length - 1], { hitstop: 0 }, '顿拍走完没撤类');
+
+    const broke = makeLayer();
+    const vmB = bareVm();
+    vmB.fx = { key: 1, tone: 'good' }; vmB.chain = 5;
+    broke.fx.frame(vmB, CUR, ON());   // 上一帧还连着
+    vmB.fx = { key: 2, tone: 'bad' }; vmB.chain = 0;
+    const bp = broke.fx.frame(vmB, CUR, ON());
+    const br = bp.fxEvents.filter(function (e) { return e.type === 'break'; });
+    assert.strictEqual(br.length, 1, '连收断了没有冷收反馈');
+    assert.strictEqual(br[0].color, visual.FX.cold, '冷收没用冷色真源');
+    const shortChain = makeLayer();
+    const vmS = bareVm();
+    vmS.fx = { key: 1, tone: 'good' }; vmS.chain = 1;
+    shortChain.fx.frame(vmS, CUR, ON());
+    vmS.fx = { key: 2, tone: 'bad' }; vmS.chain = 0;
+    const sp = shortChain.fx.frame(vmS, CUR, ON());
+    assert.strictEqual(sp.fxEvents.filter(function (e) { return e.type === 'break'; }).length, 0,
+      '没连过三层也发冷收，把普通误判演成了断链');
+    const fx = makeCap(60);
+    fx.emit({ type: 'break', x: 50, y: 50, color: visual.FX.cold }, { w: 400, h: 300, cell: 40 });
+    const f = fakeCtx();
+    fx.draw(f.ctx, 400, 300, 40);
+    assert.ok(f.calls.some(function (c) { return c[0] === 'strokeStyle' && c[1] === visual.FX.cold; }),
+      '冷收环没用冷色描边');
+    ok('顿拍与链断：只在收对时顿、到点撤；连过三层才冷收，冷色来自真源');
   }
 
   console.log('\nfx-canvas.test: ' + passed + ' assertions passed');
