@@ -32,6 +32,9 @@ const HITSTOP_MS = 110;
 // 并蒂引的两枚纹要等光头走到终点才迸散，不能与走光同帧各自炸一下。
 // 0.25s 与 fx-canvas 的终点白闪 delay 同值：闪、合环、迸散落在同一拍。
 const LINK_ARRIVE_S = 0.25;
+// 收束环要比迸散早一拍起步：光走到六成时两枚纹开始被拢住，走到终点正好收拢完成。
+// 旧版收束环在收对同帧就收完了（0.22s），光还没到、纹已经「合过一次」，因果是断的。
+const LINK_GATHER_S = 0.16;
 
 // 震屏的序号：每次 +1。奇偶映射到两个同内容的动画类（grid--shake0 / grid--shake1），
 // 相邻两次各重播一遍——同名类连挂两帧不播动画，与格子抖（cell--shake0/1）同一招。
@@ -219,6 +222,9 @@ function createFxLayer(opts) {
           color: crestColor(tone),
           // 并蒂引等光头走到终点才迸散；其余门传 0，保持原来的即时反馈。
           delay: out.delay || 0,
+          // 收束环的起拍：跟光头走的是它，不是迸散。少这一行，字段只停在 sparkOut 上，
+          // 画布那边读到的仍是 0，环照样在收对同帧就收完了。
+          gather: Number(out.gather) || 0,
           power: out.power || 1,
         });
       }
@@ -465,6 +471,8 @@ function createFxLayer(opts) {
       events: events,
       maxCells: cap <= 24 ? 3 : cap <= 60 ? 5 : 8,
       delay: linkFresh ? LINK_ARRIVE_S : 0,
+      // 收束环的起拍跟着光头走，普通门没有光头，仍从收对同帧开始收。
+      gather: linkFresh ? LINK_GATHER_S : 0,
       power: Math.min(1.4, 1 + 0.1 * (chainN - 1)),
     } : null;
     const sparks = sparksFrom(vm, sparkOut);
@@ -655,5 +663,6 @@ module.exports = {
   SHAKE_MS: SHAKE_MS,
   HITSTOP_MS: HITSTOP_MS,
   LINK_ARRIVE_S: LINK_ARRIVE_S,
+  LINK_GATHER_S: LINK_GATHER_S,
   createFxLayer: createFxLayer,
 };

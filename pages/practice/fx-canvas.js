@@ -201,6 +201,10 @@ function createFxCanvas(opts) {
         // delay 由特效层给（并蒂引要等光头走到终点才迸散）；其余门传 0，节奏不变。
         // 收束环是一枚反向 ring（r0 > r1），不另起一种形状——画法共用，预算只多留一位。
         const at = ev.delay || 0;
+        // 收束环的起拍由特效层给：并蒂引等光头走到六成才开始拢，到迸散那一拍正好收死。
+        // 旧版固定 delay 0 / life 0.22，光还在半路两枚纹就已经「合完了」，因果是反的。
+        // 普通门 gather 为 0，仍旧收对同帧起环、0.22 秒收完，节奏一行没动。
+        const gather = Math.max(0, Math.min(at, Number(ev.gather) || 0));
         const n = fit(8, 3);   // 留 3：收束环 + 白闪 + 小环
         for (let i = 0; i < n; i++) {
           const a = 360 * i / n + between(-14, 14);
@@ -212,7 +216,9 @@ function createFxCanvas(opts) {
             life: between(0.5, 0.75), size: between(1.6, 3), rot: rad, vr: between(-8, 8), color: color,
           });
         }
-        push({ kind: 'ring', x, y, life: 0.22, r0: 1.05, r1: 0.14, lw: 2.2, color: color });
+        // life 是绝对时刻：跟光头的那枚环要活到迸散那一拍；普通门仍是 0.22 秒。
+        push({ kind: 'ring', x, y, delay: gather, life: gather > 0 ? at : 0.22,
+          r0: 1.05, r1: 0.14, lw: 2.2, color: color });
         // life 是「从 emit 起算的绝对时刻」，延时粒子必须把 delay 加进去，
         // 否则 at=0.25 时 life=0.16 的那团闪在出生前就已经过期——一上屏就没，看着像没反馈。
         push({ kind: 'glow', x, y, delay: at, life: at + 0.16, r0: 0.15, r1: 0.55, color: WARM });
@@ -245,9 +251,17 @@ function createFxCanvas(opts) {
         const knots = ev.knots || [];
         const perKnot = heat >= 2 ? 3 : heat >= 1 ? 2 : 1;
         const knotN = Math.min(3, knots.length) * perKnot;
-        // 留位：光头 + 终点闪 + 合环 + 拐点花（8 连再多一道合环）。
+        // 连收加码走连续量：光头的宽度 / 拖尾、终点合环与余温环的半径每层都变一档，
+        // 2→3、4→5 在盘面上也读得出。旧版只在 3 / 5 / 8 三档跳变，中间几层看着一模一样。
+        // 只改几何不改粒子数：拐点花仍按三档给，低档机预算不随层数涨。
+        const width = 2.6 + Math.min(1.8, (chain - 1) * 0.26);
+        const tail = 0.26 + Math.min(0.16, (chain - 1) * 0.024);
+        const closeR = 0.72 + Math.min(0.4, (chain - 1) * 0.06);
+        const after = chain >= 2;   // 余温环从两层起有，层数越高荡得越远
+        const afterR = 1.15 + Math.min(0.5, chain * 0.07);
+        // 留位：光头 + 终点闪 + 合环 + 拐点花（两层起多一道余温环）。
         // 拐点花不靠 fit 抢位：fit 会挤掉数组最老的几粒，那段拖尾刚 push 进去会被自己挤没。
-        const reserve = 3 + knotN + (heat >= 2 ? 1 : 0);
+        const reserve = 3 + knotN + (after ? 1 : 0);
         const want = Math.max(6, Math.min(20, Math.round(total / (g.cell || 40) * 1.5)));
         const n = fit(want, reserve);
         for (let i = 0; i < n; i += 1) {
@@ -278,7 +292,7 @@ function createFxCanvas(opts) {
         // 只加一粒，所以低档机的碎屑让位后仍画得出，预算不随路径长涨。
         push({
           kind: 'beam', path: pts, atLen: atLen, total: total,
-          delay: 0, life: 0.3, tail: 0.26, width: 2.6,
+          delay: 0, life: 0.3, tail: tail, width: width,
           color: heat >= 1 ? WARM : pair ? pair[0] : colors[0],
         });
         // 终点那一团白闪比光头晚一拍：路走通了，才在另一枚纹上合上。
@@ -288,10 +302,12 @@ function createFxCanvas(opts) {
         push({ kind: 'glow', x: end.x, y: end.y, delay: 0.25, life: 0.59, r0: 0.15, r1: 0.8, color: WARM });
         // 白闪外再合一枚纹色小环：白是「合上了」，纹色是「合的是这一对」。
         push({ kind: 'ring', x: end.x, y: end.y, delay: 0.25, life: 0.61,
-          r0: 0.18, r1: 0.72, lw: 2.6, color: pair ? pair[1] : color });
-        if (heat >= 2) {
-          push({ kind: 'ring', x: end.x, y: end.y, delay: 0.32, life: 0.74,
-            r0: 0.24, r1: 1.05, lw: 2, color: WARM });
+          r0: 0.18, r1: closeR, lw: 2.6, color: pair ? pair[1] : color });
+        // 余温环：迸散之后慢慢荡开的一圈，两层起就有，连得越高荡得越远。
+        // 它是「这一串还热着」的余韵，不是第三档纪念章——断链时由 break 的冷环接走。
+        if (after) {
+          push({ kind: 'ring', x: end.x, y: end.y, delay: 0.32, life: 0.95,
+            r0: 0.24, r1: afterR, lw: 2, color: WARM });
         }
         break;
       }
