@@ -52,6 +52,12 @@ function fakeCtx() {
     get: function () { return stroke; },
     set: function (v) { stroke = v; calls.push(['strokeStyle', v]); },
   });
+  // 光头宽度随连收连续加码，只数 arc 看不出来——要能读到每次描边的线宽。
+  let lw = 0;
+  Object.defineProperty(ctx, 'lineWidth', {
+    get: function () { return lw; },
+    set: function (v) { lw = v; calls.push(['lineWidth', v]); },
+  });
   return { ctx: ctx, calls: calls };
 }
 
@@ -764,6 +770,99 @@ function ON(extra) {
     assert.strictEqual(links[0].knots.length, 1, '拐点比例没交给画布');
     assert.ok(Math.abs(links[0].knots[0] - 0.5) < 0.01, '拐点比例算错');
     ok('双端收束再迸散：先收束环后迸溅、特效层按收对帧给 delay 与拐点');
+  }
+
+  // ---- 收束跟着光头走：两枚纹在光快到时才被拢住，普通门节奏不动 ----
+  {
+    const geom = { w: 400, h: 300, cell: 40, ox: 0, oy: 0 };
+    const g = fxl.LINK_GATHER_S;
+    const at = fxl.LINK_ARRIVE_S;
+    assert.ok(g > 0 && g < at, '收束起拍必须落在光头行进途中');
+
+    const fx = makeCap(60);
+    fx.emit({ type: 'spark', x: 50, y: 50, color: '#ffffff', delay: at, gather: g }, geom);
+    const f0 = fakeCtx();
+    fx.draw(f0.ctx, 400, 300, 40);
+    assert.strictEqual(f0.calls.filter(function (c) { return c[0] === 'arc'; }).length, 0,
+      '收束环没跟着光头走：收对同帧就画了');
+    run(200, fx);   // 0.192s，环正从格外往中心收
+    const f1 = fakeCtx();
+    fx.draw(f1.ctx, 400, 300, 40);
+    const mid = f1.calls.filter(function (c) { return c[0] === 'arc'; });
+    assert.strictEqual(mid.length, 1, '光头行进途中没看到收束环');
+    assert.ok(mid[0][3] > 6 && mid[0][3] < 42, '收束环没在向中心收：' + mid[0][3]);
+    run(100, fx);   // 0.288s，迸散接上
+    const f2 = fakeCtx();
+    fx.draw(f2.ctx, 400, 300, 40);
+    assert.ok(f2.calls.filter(function (c) { return c[0] === 'arc'; }).length >= 2,
+      '光到终点时迸散没接上收束');
+
+    // 普通门不带 gather：仍从收对同帧起环，原来那一路节奏一行没动。
+    const plain = makeCap(60);
+    plain.emit({ type: 'spark', x: 50, y: 50, color: '#ffffff' }, geom);
+    const fp = fakeCtx();
+    plain.draw(fp.ctx, 400, 300, 40);
+    // 收束环 + 白闪 + 小环同帧起，共三枚圆；若普通门也被误加了 gather，这里只剩后两枚。
+    assert.strictEqual(fp.calls.filter(function (c) { return c[0] === 'arc'; }).length, 3,
+      '普通门的即时收束被并蒂引的改动带偏了');
+
+    // 特效层只给并蒂引那一帧交起拍，其它门传 0。
+    const L = makeLayer();
+    const vm = bareVm();
+    vm.cells = new Array(36).fill(0).map(function () { return { tone: 1 }; }); vm.cols = 6;
+    vm.link = { cols: 6, rows: 6 };
+    L.fx.frame(vm, CUR, ON());
+    vm.cleared = { key: 9, cells: [0, 1] };
+    vm.linkPath = { key: 1, points: [{ c: 0, r: 0 }, { c: 2, r: 0 }, { c: 2, r: 2 }] };
+    vm.fx = { key: 1, tone: 'good' };
+    let p = L.fx.frame(vm, CUR, ON());
+    let sp = p.fxEvents.filter(function (e) { return e.type === 'spark'; });
+    assert.strictEqual(sp[0].gather, fxl.LINK_GATHER_S, '收束起拍没交给画布');
+    const vm2 = bareVm();
+    vm2.cells = new Array(36).fill(0).map(function () { return { tone: 1 }; }); vm2.cols = 6;
+    L.fx.frame(vm2, CUR, ON());
+    vm2.cleared = { key: 10, cells: [0, 1] };
+    vm2.fx = { key: 2, tone: 'good' };
+    p = L.fx.frame(vm2, CUR, ON());
+    sp = p.fxEvents.filter(function (e) { return e.type === 'spark'; });
+    assert.strictEqual(sp[0].gather, 0, '其它门也被带上了收束延迟');
+    ok('收束跟随光头：光行途中才拢、到点即炸，普通门节奏不动');
+  }
+
+  // ---- 连收连续加码：光头每层变粗，余温环两层起且随层数荡得更远 ----
+  {
+    const geom = { w: 400, h: 300, cell: 40, ox: 0, oy: 0 };
+    const path = [{ x: 0, y: 0 }, { x: 50, y: 0 }];
+    function beamWidth(chain) {
+      const fx = makeCap(60);
+      fx.emit({ type: 'link', points: path, colors: ['#ffffff'], chain: chain }, geom);
+      const f = fakeCtx();
+      fx.draw(f.ctx, 400, 300, 40);
+      const ws = f.calls.filter(function (c) { return c[0] === 'lineWidth'; }).map(function (c) { return c[1]; });
+      return ws.length ? Math.max.apply(null, ws) : 0;
+    }
+    const widths = [1, 2, 3, 5, 8].map(beamWidth);
+    assert.ok(widths[0] < widths[1] && widths[1] < widths[2] && widths[2] < widths[3] && widths[3] < widths[4],
+      '连收没逐层加码：光头宽度 ' + widths.join('/'));
+
+    // 0.8s 时其余粒子都退场了，只剩余温环——用它在场与否与半径验证门槛和递进。
+    function afterRing(chain) {
+      const fx = makeCap(60);
+      fx.emit({ type: 'link', points: path, colors: ['#ffffff'], chain: chain }, geom);
+      run(800, fx);
+      const f = fakeCtx();
+      fx.draw(f.ctx, 400, 300, 40);
+      const arcs = f.calls.filter(function (c) { return c[0] === 'arc'; });
+      return arcs.length ? arcs[0][3] : 0;
+    }
+    const a1 = afterRing(1), a2 = afterRing(2), a8 = afterRing(8);
+    assert.strictEqual(a1, 0, '一层也发了余温环，连收的余韵没有门槛');
+    assert.ok(a2 > 0 && a8 > a2, '余温环没随连收荡得更远：' + a2 + '/' + a8);
+
+    const low = makeCap(24);
+    assert.ok(low.emit({ type: 'link', points: path, colors: ['#ffffff'], chain: 8, knots: [0.5] }, geom) <= 24,
+      '连续加码顶穿低档机预算');
+    ok('连收连续加码：2→3→5→8 每层可见，余温环两层起，低档机不超预算');
   }
 
   // ---- 命中顿拍与链断冷收：顿挫只在收对时给；连收断了才凉，方向与普通迸溅相反 ----
