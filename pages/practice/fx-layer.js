@@ -37,6 +37,14 @@ function heartsToFlags(h) {
   return out;
 }
 
+// 纹样色只有 data/visual.js 一张真源：图案是图片，画布粒子取不到色，只能按 sprite 序号查表。
+// 迸溅、折线两端都走这一处——两处各写一遍时，改色表会有一处悄悄串到别的纹上。
+function crestColor(tone) {
+  const hue = visual.CREST_HUE;
+  const t = Number(tone) || 1;
+  return hue[(t - 1 + hue.length) % hue.length] || hue[0];
+}
+
 // 连线拐点的百分比坐标：DOM 折线与画布流光共用一份换算，免得两条路各算一次、走歪了还查不出来。
 // 坐标是外扩网格，盘外那一圈刚好落在负百分比上。
 function linkPoints(linkPath, cols, rows) {
@@ -173,7 +181,6 @@ function createFxLayer(opts) {
     const cols = vm.cols || 6;
     const rows = Math.max(1, Math.round(n / cols));
     const tones = lastTones || [];
-    const hue = visual.CREST_HUE;
     if (out) {
       const max = Math.min(c.cells.length, out.maxCells);
       for (let k = 0; k < max; k++) {
@@ -184,7 +191,7 @@ function createFxLayer(opts) {
           type: 'spark',
           x: ((i % cols + 0.5) / cols * 100).toFixed(2),
           y: ((Math.floor(i / cols) + 0.5) / rows * 100).toFixed(2),
-          color: hue[(tone - 1 + hue.length) % hue.length] || hue[0],
+          color: crestColor(tone),
         });
       }
       return null;
@@ -216,7 +223,7 @@ function createFxLayer(opts) {
         id: c.key + '-' + i,
         x: ((i % cols + 0.5) / cols * 100).toFixed(2),
         y: ((Math.floor(i / cols) + 0.5) / rows * 100).toFixed(2),
-        color: hue[(tone - 1 + hue.length) % hue.length] || hue[0],
+        color: crestColor(tone),
         dots: dots,
       });
     }
@@ -438,9 +445,16 @@ function createFxLayer(opts) {
       const rowsLk = (lk && lk.rows) || 4;
       linkPathList = linkSegs(vm.linkPath, colsLk, rowsLk);
       if (canvasOn) {
+        // 两端取被收走那两枚的纹色：这一门的「元素」是纹样本体，光要跟着纹走，
+        // 不能整条路都用门派主辉光——那会把苹果与茶盏演成同一件事。
+        // lastTones 是上一帧留下的收牌前快照，此时还没被本帧末尾改写。
+        const pair = (vm.cleared && vm.cleared.cells) || [];
+        const pairColors = pair.length >= 2
+          ? [crestColor(lastTones[pair[0]]), crestColor(lastTones[pair[pair.length - 1]])]
+          : null;
         events.push({
           type: 'link', points: linkPoints(vm.linkPath, colsLk, rowsLk),
-          color: glow, colors: [glow, visual.FX.warm],
+          color: glow, colors: [glow, visual.FX.warm], pairColors: pairColors,
         });
       }
       scheduleClear('link', 'linkPathList', 340);

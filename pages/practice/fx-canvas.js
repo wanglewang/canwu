@@ -22,18 +22,36 @@
 //   petal   花瓣（菱形）  —— 金招与结算星爆
 //   ring    空心圆环      —— 只长大不位移；冲击环、连锁环、结算环
 //   glow    一团柔光      —— 起手白闪：粒子从静止起飞前的那一下「亮」
+//   beam    沿折线行进的光头 + 拖尾 —— 并蒂引的「走出来」：光真的在走路，不是一排灯同时亮
 // 半径一律写成「一格的几倍」（r0 / r1 / size 是格的倍数），页面按真实格子的像素换算，
 // 这样盘从 6×6 推到 12×12、格从 100rpx 缩到 50rpx，特效跟着缩，不会压住邻格。
 
 const visual = require('../../data/visual.js');
 
-const SHAPES = ['dot', 'shard', 'streak', 'petal', 'ring', 'glow'];
+const SHAPES = ['dot', 'shard', 'streak', 'petal', 'ring', 'glow', 'beam'];
 
 const INK = visual.FX.ink;      // 失误墨点：故意是暗色，用普通合成（不叠光）
 const WARM = visual.FX.warm;    // 起手白闪
 
 function lerp(a, b, t) { return a + (b - a) * t; }
 function easeOut(t) { return 1 - (1 - t) * (1 - t); }
+
+// 折线上按累计长度取点：拖尾、沿路光点、光头共用一次换算，
+// 各自算一遍时最容易在拐点处分叉（一边贴着线、一边穿墙）。
+function pointAt(pts, atLen, d) {
+  if (!pts || pts.length < 2 || !atLen || !atLen.length) return null;
+  const total = atLen[atLen.length - 1];
+  const dist = Math.max(0, Math.min(total, d));
+  let s = 1;
+  while (s < atLen.length - 1 && atLen[s] < dist) s += 1;
+  const seg = Math.max(1, atLen[s] - atLen[s - 1]);
+  const t = (dist - atLen[s - 1]) / seg;
+  return {
+    x: lerp(pts[s - 1].x, pts[s].x, t),
+    y: lerp(pts[s - 1].y, pts[s].y, t),
+    dist: dist,
+  };
+}
 
 // 透明度曲线：前 8% 从 0 冲到 1，55% 开始退，末端到 0。
 // 旧版 DOM 粒子「一过 130ms 就淡成半透明，碎屑还没飞到位就没了」，这里把平台期拉到一半以上。
@@ -209,26 +227,32 @@ function createFxCanvas(opts) {
           atLen.push(total);
         }
         if (total <= 0) break;
-        // 光点密度按路径长定（一格约 1.5 粒），短连不空、长连不糊；留 1 位给终点白闪。
+        // 纹色接两端：同一条路，苹果配茶盏与两枚海星不能演成一个样。pairColors 没交时回落主辉光。
+        const pair = ev.pairColors && ev.pairColors.length >= 2 ? ev.pairColors : null;
+        // 光点密度按路径长定（一格约 1.5 粒），短连不空、长连不糊；留 3 位给行进光头、纹色合环与终点白闪。
         const want = Math.max(6, Math.min(20, Math.round(total / (g.cell || 40) * 1.5)));
-        const n = fit(want, 1);
+        const n = fit(want, 3);
         for (let i = 0; i < n; i += 1) {
-          const d = total * (i + 0.5) / n;
-          let s = 1;
-          while (s < atLen.length - 1 && atLen[s] < d) s += 1;
-          const seg = Math.max(1, atLen[s] - atLen[s - 1]);
-          const t = (d - atLen[s - 1]) / seg;
+          const at = pointAt(pts, atLen, total * (i + 0.5) / n);
           push({
-            kind: 'glow',
-            x: pts[s - 1].x + (pts[s].x - pts[s - 1].x) * t,
-            y: pts[s - 1].y + (pts[s].y - pts[s - 1].y) * t,
-            delay: 0.24 * d / total, life: 0.32,
-            r0: 0.1, r1: 0.46, color: colors[i % colors.length],
+            kind: 'glow', x: at.x, y: at.y,
+            delay: 0.24 * at.dist / total, life: 0.32,
+            r0: 0.1, r1: 0.46, color: pair ? pair[i % 2] : colors[i % colors.length],
           });
         }
-        // 终点那一团白闪比沿路的光点晚一拍：路走通了，才在另一枚纹上合上。
+        // 光头是「这一下有一条路走通了」的主动作：拖尾跟着它沿折线拐弯，不是一排灯顺序亮。
+        // 只加一粒，所以低档机的碎屑让位后仍画得出，预算不随路径长涨。
+        push({
+          kind: 'beam', path: pts, atLen: atLen, total: total,
+          delay: 0, life: 0.3, tail: 0.26, width: 2.6,
+          color: pair ? pair[0] : colors[0],
+        });
+        // 终点那一团白闪比光头晚一拍：路走通了，才在另一枚纹上合上。
         const end = pts[pts.length - 1];
         push({ kind: 'glow', x: end.x, y: end.y, delay: 0.25, life: 0.34, r0: 0.15, r1: 0.8, color: WARM });
+        // 白闪外再合一枚纹色小环：白是「合上了」，纹色是「合的是这一对」。
+        push({ kind: 'ring', x: end.x, y: end.y, delay: 0.25, life: 0.36,
+          r0: 0.18, r1: 0.72, lw: 2.6, color: pair ? pair[1] : color });
         break;
       }
       case 'ring': {
@@ -380,6 +404,33 @@ function createFxCanvas(opts) {
         ctx.closePath();
         ctx.fill();
         ctx.restore();
+      } else if (p.kind === 'beam') {
+        // 光头按累计长度走完整条折线；拖尾取它身后一段，拐点处由 pointAt 贴着线走。
+        const headD = p.total * t;
+        const tailD = Math.max(0, headD - p.total * p.tail);
+        const head = pointAt(p.path, p.atLen, headD);
+        const tail = pointAt(p.path, p.atLen, tailD);
+        if (head && tail) {
+          ctx.strokeStyle = p.color;
+          ctx.lineWidth = Math.max(0.6, p.width * (1 - t * 0.5));
+          ctx.lineCap = 'round';
+          ctx.beginPath();
+          ctx.moveTo(tail.x, tail.y);
+          for (let k = 1; k <= 8; k += 1) {
+            const q = pointAt(p.path, p.atLen, lerp(tailD, headD, k / 8));
+            ctx.lineTo(q.x, q.y);
+          }
+          ctx.stroke();
+          const hr = Math.max(1, c * 0.42);
+          const grad = ctx.createRadialGradient(head.x, head.y, 0, head.x, head.y, hr);
+          grad.addColorStop(0, p.color);
+          grad.addColorStop(1, 'rgba(0,0,0,0)');
+          ctx.fillStyle = grad;
+          ctx.globalAlpha = a * 0.9;
+          ctx.beginPath();
+          ctx.arc(head.x, head.y, hr, 0, Math.PI * 2);
+          ctx.fill();
+        }
       } else {
         ctx.fillStyle = p.color;
         ctx.beginPath();

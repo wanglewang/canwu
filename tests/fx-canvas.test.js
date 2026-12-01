@@ -41,7 +41,17 @@ function fakeCtx() {
   ['clearRect', 'beginPath', 'arc', 'stroke', 'fill', 'save', 'restore', 'translate', 'rotate', 'moveTo', 'lineTo', 'closePath', 'fillRect'].forEach(function (m) {
     ctx[m] = function () { calls.push([m].concat(Array.prototype.slice.call(arguments))); };
   });
-  ctx.createRadialGradient = function () { calls.push(['createRadialGradient'].concat(Array.prototype.slice.call(arguments))); return { addColorStop: function () {} }; };
+  ctx.createRadialGradient = function () {
+    calls.push(['createRadialGradient'].concat(Array.prototype.slice.call(arguments)));
+    // 把色标也记下来：纹色合环 / 光头用的是哪支颜色，光靠画了几个圆看不出来。
+    return { addColorStop: function (at, color) { calls.push(['colorStop', at, color]); } };
+  };
+  // strokeStyle 也要记：终点合环是描边，不是渐变，光数圆圈分不出它用的哪支纹色。
+  let stroke = '';
+  Object.defineProperty(ctx, 'strokeStyle', {
+    get: function () { return stroke; },
+    set: function (v) { stroke = v; calls.push(['strokeStyle', v]); },
+  });
   return { ctx: ctx, calls: calls };
 }
 
@@ -104,7 +114,7 @@ function ON(extra) {
       assert.ok(n > 0, ev.type + '/' + (ev.grade || '') + ' 一粒都没出');
       assert.strictEqual(fx.count(), n, 'count 应等于 emit 的返回值');
     });
-    assert.strictEqual(fxc.SHAPES.slice().sort().join(','), 'dot,glow,petal,ring,shard,streak', '形状表变了');
+    assert.strictEqual(fxc.SHAPES.slice().sort().join(','), 'beam,dot,glow,petal,ring,shard,streak', '形状表变了');
     assert.strictEqual(makeCap(120).emit({ type: 'nope' }, null), 0, '未知事件类型应返回 0');
     assert.strictEqual(makeCap(120).emit(null, null), 0, '空事件应返回 0');
     ok('八种事件都出粒子，未知类型 / 空事件返回 0');
@@ -618,14 +628,15 @@ function ON(extra) {
     ok('里程碑牌面：5/10/20 三副 transform 动画，常规与沉浸 HUD 都接住');
   }
 
-  // ---- 并蒂引路径流光：光沿折线依次亮起，终点闪晚一拍；DOM 折线仍要指出连的是哪两格 ----
+  // ---- 并蒂引路径流光：光头沿折线行进、沿路光点依次亮，终点闪晚一拍，两端带纹色 ----
   {
     const geom = { w: 400, h: 300, cell: 40, ox: 80, oy: 60 };
     const pts = [{ x: 0, y: 0 }, { x: 50, y: 0 }, { x: 50, y: 100 }];
-    const ev = { type: 'link', points: pts, color: '#6fd4e8', colors: ['#6fd4e8', '#f6d'] };
+    const pair = ['#c8483c', '#5a8fa8'];   // 苹果 / 茶盏：两端必须演成两回事
+    const ev = { type: 'link', points: pts, color: '#6fd4e8', colors: ['#6fd4e8', '#fff6dc'], pairColors: pair };
     const fx = makeCap(60);
     const pushed = fx.emit(ev, geom);
-    assert.ok(pushed >= 7 && pushed <= 21, '路径流光粒子数异常：' + pushed);
+    assert.ok(pushed >= 8 && pushed <= 22, '路径流光粒子数异常：' + pushed);
     assert.strictEqual(fx.count(), pushed, 'emit 报的粒数和画布里的不一致');
     // 一开始只有靠前的光点亮：delay 按累计路径长度给，整条路同时亮等于没走光。
     fx.step(0.04);
@@ -635,6 +646,11 @@ function ON(extra) {
     // 第一拍只该亮路径最前的一小截（<四成）。只比「小于总数」会被终点闪的延迟骗过：
     // 沿路光点全改成 delay 0 时，终点闪仍不亮，early 照样小于 pushed，断言却空转。
     assert.ok(early > 0 && early <= Math.ceil(pushed * 0.4), '流光没有依次亮起：' + early + '/' + pushed);
+    // 光头必须真的走：拖尾起点从折线开头一路挪到竖段上，光点全改成静态时这条会红。
+    const move0 = f0.calls.filter(function (c) { return c[0] === 'moveTo'; });
+    assert.ok(move0.length >= 1, '光头拖尾没画出来');
+    assert.ok(f0.calls.some(function (c) { return c[0] === 'colorStop' && c[2] === pair[0]; }),
+      '光头没用起端纹色');
     // 终点白闪落在折线最后一格：ox + 50%*w = 280，oy + 100%*h = 360。
     // 它的 delay 是 0.25、life 0.34，观察时刻必须在 0.25–0.34 之间，推过头它就退场了。
     run(240, fx);
@@ -643,20 +659,31 @@ function ON(extra) {
     const arcs = f1.calls.filter(function (c) { return c[0] === 'arc'; });
     assert.ok(arcs.some(function (c) { return Math.abs(c[1] - 280) < 1 && Math.abs(c[2] - 360) < 1; }),
       '终点白闪没画在折线末端');
+    const move1 = f1.calls.filter(function (c) { return c[0] === 'moveTo'; });
+    assert.ok(move1.length >= 1 && (move1[0][1] !== move0[0][1] || move1[0][2] !== move0[0][2]),
+      '光头停在原地，没有沿折线走');
+    assert.ok(f1.calls.some(function (c) { return c[0] === 'strokeStyle' && c[1] === pair[1]; }),
+      '终点合环没用末端纹色');
     const low = makeCap(24);
     assert.ok(low.emit(ev, geom) <= 24, '低档机路径流光超出粒子上限');
-    ok('并蒂引路径流光：沿折线依次亮起、终点白闪晚一拍、低档机不超预算');
+    ok('并蒂引路径流光：光头沿折线走、沿路依次亮、两端带纹色、终点闪晚一拍、低档机不超预算');
   }
 
   // ---- 特效层 link 事件：按 key 去重；画布在位才发；DOM 折线回退仍在 ----
   {
     const L = makeLayer();
     const vm = bareVm();
+    vm.cells = new Array(36).fill(0).map(function (_, i) { return { tone: i % 2 ? 2 : 1 }; });
+    vm.cols = 6;
+    L.fx.frame(vm, CUR, ON({ sceneOn: true }));   // 先留一帧收牌前的纹样快照
     vm.link = { cols: 6, rows: 6 };
+    vm.cleared = { key: 9, cells: [0, 1] };
     vm.linkPath = { key: 1, points: [{ c: 0, r: 0 }, { c: 2, r: 0 }, { c: 2, r: 2 }] };
     let p = L.fx.frame(vm, CUR, ON({ sceneOn: true }));
     const links = p.fxEvents.filter(function (e) { return e.type === 'link'; });
     assert.strictEqual(links.length, 1, '收对那一帧没发路径流光');
+    assert.deepStrictEqual(links[0].pairColors, [visual.CREST_HUE[0], visual.CREST_HUE[1]],
+      '流光没带上被收两枚的纹色，整条路演成了同一件事');
     assert.strictEqual(links[0].points.length, 3, '流光没拿到完整折线点');
     assert.strictEqual(links[0].points[2].x, '25.00', '折线坐标没按盘面百分比换算');
     assert.strictEqual(p.linkPathList.length, 2, 'DOM 折线没留着，玩家看不出连的是哪两格');
