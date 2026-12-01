@@ -1429,9 +1429,40 @@ function downsample(cv) {
   return out;
 }
 
+// 灵纹的工艺层：图案画完之后，沿轮廓给一圈受光与压暗，让纹样像嵌进玉牌的薄片，
+// 而不是贴在牌面上的平涂贴纸。判据是「眯眼仍是原来的剪影，睁眼能看出厚度」——
+// 所以只改明暗、不改色相，也不另铺一层会把浅色图案盖住的整块渐变。
+//
+// 这里按 alpha 找轮廓，二十六格共用一次，不为某一格单开画法；阈值取 128 是为了
+// 超采样边缘也能稳定判出来。先前那种「每格自己加一条高光」的做法会让同一盘里
+// 甜点的奶油与灵兽的白鹤亮成一团，反而不如统一收口。
+function inlayFinish(cv) {
+  const d = cv.data;
+  const w = cv.w;
+  const h = cv.h;
+  const alpha = new Uint8Array(w * h);
+  for (let i = 0; i < alpha.length; i += 1) alpha[i] = d[i * 4 + 3];
+  for (let y = 1; y < h - 1; y += 1) {
+    for (let x = 1; x < w - 1; x += 1) {
+      const p = y * w + x;
+      if (alpha[p] < 8) continue;
+      // 左上受光、右下压暗：两档都很轻，重了会盖掉图案自己的渐变与结构线。
+      const rim = (alpha[p - w] < 128 ? 1 : 0) + (alpha[p - 1] < 128 ? 1 : 0);
+      const shade = (alpha[p + w] < 128 ? 1 : 0) + (alpha[p + 1] < 128 ? 1 : 0);
+      const light = 0.055 - 0.11 * ((x + y) / (w + h));
+      const k = 1 + rim * 0.09 - shade * 0.065 + light;
+      const i = p * 4;
+      d[i] = Math.max(0, Math.min(255, Math.round(d[i] * k)));
+      d[i + 1] = Math.max(0, Math.min(255, Math.round(d[i + 1] * k)));
+      d[i + 2] = Math.max(0, Math.min(255, Math.round(d[i + 2] * k)));
+    }
+  }
+}
+
 function renderCell(draw) {
   const cv = makeCanvas(CELL * SS, CELL * SS);
   draw(cv);
+  inlayFinish(cv);
   return downsample(cv);
 }
 

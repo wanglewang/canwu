@@ -2245,6 +2245,24 @@ check('收牌迸溅与选中跳动：只动 transform / opacity，都是一次�
   assert.ok(selRule && !/transform/.test(selRule), '选中态动了格子本身的 transform，会和按压反馈打架');
 });
 
+check('灵纹工艺层：二十六格同一道受光收口，图与样式同一次生成', function () {
+  const gen = read('scripts/gen-crest.js');
+  const css = read('styles/crest.wxss');
+  // 工艺层必须是「渲染 → 统一收口 → 降采样」这一条路。只在某几格里手写高光，
+  // 同一盘就会出现奶油与白鹤亮成一团、其余格子发闷，和玉牌的工艺层打架。
+  assert.ok(/function inlayFinish\(cv\)/.test(gen), '灵纹没有统一的工艺层');
+  assert.ok(/inlayFinish\(cv\);\s*\r?\n\s*return downsample\(cv\);/.test(gen),
+    '出图没过工艺层就降采样了');
+  assert.ok(/alpha\[p - w\] < 128/.test(gen) && /alpha\[p \+ w\] < 128/.test(gen),
+    '工艺层没有按上下轮廓判受光与压暗');
+  assert.ok(/rim \* 0\.09/.test(gen) && /shade \* 0\.065/.test(gen),
+    '工艺层的两档明暗被改掉了（太重会盖掉图案本身）');
+  // 图与样式由同一次生成：格数变了只改脚本，背景尺寸必须跟着走。
+  assert.ok(/background-size:\s*2600%/.test(css), '二十六格图的背景尺寸不是 2600%');
+  assert.ok((css.match(/\.crest--\d+ \{ background-position-x:/g) || []).length === 26,
+    'crest 类不是二十六格');
+});
+
 check('15 门盘面图案化：果器纹 / 卦象器物纹 / 数字纸纹三层覆盖，盘上不留汉字', function () {
   const pd = require('../data/practice.js');
   const wxml = read('pages/practice/practice.wxml');
