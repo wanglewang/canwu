@@ -160,6 +160,8 @@ Page({
     holdCells: [],
     lineFlashList: [],
     linkPathList: [],
+    // 收对纹样的浮牌：玩法已把格子 paint 成空位，这里用收牌前快照演「被吸走」。
+    gatherList: [],
     // 盘面飘分：收在哪儿就在哪儿飘一个纯数字。只有玩法交 vm.pop 的门才会出现。
     popList: [],
     // 盘面轻震序号（0 = 不震）：连锁三层起 / 符炸 / 踩禁那一下，.grid 挂 grid--shake0 / 1。
@@ -745,6 +747,7 @@ Page({
       burstList: [],
       sparkList: [],
       mineFxList: [],
+      gatherList: [],
       popList: [],
       shake: 0,
       hitstop: 0,
@@ -917,7 +920,7 @@ Page({
     const stage = typeof this.teachStageIdx === 'number' ? this.teachStageIdx : 0;
     this.stopTeach();
     store.commitCritical(function (s) { return engine.markTaught(s, self.skillId, stage); });
-    this.setData({ tutorial: false, started: false, vm: null, burstList: [], sparkList: [], mineFxList: [], popList: [], shake: 0, comboFocus: 0 });
+    this.setData({ tutorial: false, started: false, vm: null, burstList: [], sparkList: [], mineFxList: [], gatherList: [], popList: [], shake: 0, comboFocus: 0 });
     this.buildGame();
     if (skipped) sfx.play('tap');
     this.onStart();

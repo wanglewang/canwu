@@ -3026,6 +3026,23 @@
     100% { transform: scale(1); }
 }
 
+/* 被收纹样自己「被吸走」：一张同款浮牌盖在刚空出来的牌位上，250ms 缩小并微旋，
+   与收束环同一支时钟（光快到时才开始收），光到终点炸开时浮牌已经缩成一点。
+   底下是 cell--gone 空位，浮牌撤掉后暗痕留着，读得出「这里刚收过一对」。
+   只动 transform；减少动效关掉动画时浮牌停在原位到撤场，不留半透明残影。 */
+.grid__gather {
+    position: absolute;
+    z-index: 3;
+    pointer-events: none;
+    transform: translate(-50%, -50%);
+    animation: gatherSuck 250ms cubic-bezier(.4, 0, .7, .3) forwards;
+}
+@keyframes gatherSuck {
+    0%   { transform: translate(-50%, -50%) scale(1) rotate(0); }
+    45%  { transform: translate(-50%, -50%) scale(.78) rotate(2deg); }
+    100% { transform: translate(-50%, -50%) scale(.12) rotate(-6deg); }
+}
+
 /* 收走：牌撤掉、格子凹下去。这一个空格帧是整手唯一「看得见少了东西」的锚点——
    盘面前后两帧都是满的，只有中间真的空过一段，玩家才分得清「收了」和「换了个位置」。
    写成静态状态，不是一次性动画：减少动效关掉动画时凹槽还在，

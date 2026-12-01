@@ -143,6 +143,7 @@ function createFxLayer(opts) {
   let lastLinkKey = 0;
   let lastPopKey = 0;
   let lastTones = [];
+  let lastCrests = []; // 上一帧每格是哪张纹样：收对帧格子已 paint 成空位，只剩这份快照能复刻纹样
   let lastChain = 1;   // 上一帧的连续层数：链断检测要用，开局按一层算
   const timers = {};
 
@@ -494,6 +495,7 @@ function createFxLayer(opts) {
     // 画布在位时另发一个 link 事件，让光沿这条折线从起点跑到终点——并蒂引的「相合」
     // 是走出来的，不是两格各炸一下。DOM 折线仍保留，它负责指出「连的是哪两格」。
     let linkPathList = cur.linkPathList;
+    let gatherList = cur.gatherList;
     if (vm.linkPath && vm.linkPath.key !== lastLinkKey) {
       lastLinkKey = vm.linkPath.key;
       const lk = vm.link;
@@ -515,6 +517,27 @@ function createFxLayer(opts) {
           color: glow, colors: [glow, visual.FX.warm], pairColors: pairColors,
         });
       }
+      // 纹样本体的「被吸走」：玩法在这一帧已经把两格 paint 成 cell--gone 空位，
+      // 只剩上一帧快照里有图案。做一张同款浮牌盖回空位，250ms 内缩小旋入中心，
+      // 与收束环同一支时钟，等光头到终点才被迸散接走。它不是粒子——画布不在位也要演。
+      const pair = (vm.cleared && vm.cleared.cells) || [];
+      const cellN = vm.cells ? vm.cells.length : 0;
+      const colsN = vm.cols || 6;
+      const rowsN = Math.max(1, Math.round(cellN / colsN));
+      gatherList = [];
+      for (let k = 0; k < Math.min(2, pair.length); k += 1) {
+        const i = pair[k];
+        const crest = lastCrests[i] || 0;
+        if (i < 0 || i >= cellN || !crest) continue;
+        gatherList.push({
+          id: vm.linkPath.key + '-' + i,
+          x: ((i % colsN + 0.5) / colsN * 100).toFixed(2),
+          y: ((Math.floor(i / colsN) + 0.5) / rowsN * 100).toFixed(2),
+          crest: crest,
+          tone: lastTones[i] || 1,
+        });
+      }
+      if (gatherList.length) scheduleClear('gather', 'gatherList', 260, []);
       scheduleClear('link', 'linkPathList', 340);
     }
     // 落石垒基：刚化的行闪一下，460ms 后撤。三秀的直行 / 直列符走同一条：横的给 top / height，
@@ -580,8 +603,13 @@ function createFxLayer(opts) {
     // 下一帧玩法会把它改写成收走后的样子，到那时就读不到被收走那张牌的颜色了。
     const cells = vm.cells || [];
     const tones = [];
-    for (let i = 0; i < cells.length; i += 1) tones.push(cells[i].tone);
+    const crests = [];
+    for (let i = 0; i < cells.length; i += 1) {
+      tones.push(cells[i].tone);
+      crests.push(cells[i].crest);
+    }
     lastTones = tones;
+    lastCrests = crests;
 
     return {
       vm: vm,
@@ -601,6 +629,8 @@ function createFxLayer(opts) {
       holdCells: holdCells,
       lineFlashList: lineFlashList,
       linkPathList: linkPathList,
+      // 被吸走的纹样浮牌：只由收对帧生成，到点撤；画布回退路也演，这是牌本身不是粒子。
+      gatherList: gatherList || cur.gatherList || [],
       popList: popList || cur.popList || [],
       // 盘面轻震的序号（0 = 不震）：页面据此挂 grid--shake0 / 1。两条回退路径都有，与画布无关。
       shake: shakeId,
@@ -621,6 +651,7 @@ function createFxLayer(opts) {
     lastBeatKey = -1;
     lastClearKey = 0;
     lastTones = [];
+    lastCrests = [];
     lastMineFxKey = 0;
     lastLineKey = 0;
     lastLinkKey = 0;

@@ -387,6 +387,11 @@
           <view wx:elif="{{item.emblem}}" class="cell__emblem emblem--{{item.emblem}}"></view>
           <text wx:else>{{item.label}}</text>
         </view>
+        <!-- 收对的纹样本体被吸走：玩法已把两格 paint 成空位，这里用收牌前快照做同款浮牌，
+             250ms 缩小旋入中心，与收束环同一支时钟。它是牌本身，画布回退路也演。 -->
+        <view wx:for="{{gatherList}}" wx:key="id" class="cell cell--lit cell--chip grid__gather" style="left:{{item.x}}%;top:{{item.y}}%">
+          <view wx:if="{{item.crest}}" class="cell__crest crest--{{item.crest}}"></view>
+        </view>
         <!-- 连上的那一对之间画一条折线：连连看考的是「能不能连上」，
              牌直接消失的话，玩家只看得到结果，看不到它是从上边绕过去的。 -->
         <view wx:for="{{linkPathList}}" wx:key="id"
