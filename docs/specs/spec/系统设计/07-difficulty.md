@@ -140,7 +140,6 @@ advanced = !wiped && !goalMissed && playedNo === curNo && cleared < LEVEL_MAX
 | 收敛 | `speed` | 光环收缩更快 | ÷ `pace`（方向相反） |
 
 **盘面尺寸只在「规格类玩法」里放大**：阵灯 3×3 → 5×5、九宫 4 → 6 → 9、顺序点格 4×4 → 7×7。
-其余各门盘面固定，靠参数变难。`verify` 守着「调难度不许顺手改盘面」。
 
 **两刀不许叠在同一根轴上。** 滑块让路的 `capFactor` 只吃 `tweakParams` 那一刀（18%），
 `buildParamsAt` 的 30% 对它跳过（`capOwned`）——两刀叠加要「先除掉一刀再乘」，

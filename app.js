@@ -99,8 +99,7 @@ App({
         this.recordError('promise', reason && (reason.message || reason));
     },
 
-    // 跳到不存在的页面时默认是一片空白 / 停住（旧版分享卡、改名的手滑链接）。
-    // 静态校验已经守住「跳转目标必须是注册页」，这里只兜线上已经发生的那一种。
+    // 跳到不存在的页面时默认是一片空白 / 停住（旧版分享卡、改名的手滑链接），这里兜住线上已经发生的那一种。
     onPageNotFound(res) {
         const p = (res && res.path) || '';
         this.recordError('route', p);

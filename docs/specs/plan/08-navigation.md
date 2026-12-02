@@ -104,8 +104,6 @@ const PAGE_TITLES = ['仙门切磋', '秘境探索', '参悟', '登录',
                      '修行指南', '修行日志', '战力仙榜', '称号簿'];
 ```
 
-**为什么单独列一份**：`scripts/verify.js` 与 `tests/layout.test.js` 曾经各有一张表，拆秘境页时只改了其中一张，「加一页要记得改两处」这种约定等于没有约定。
-
 现在两个校验器都读这一份。
 
 ## 6. 页面名必须等于入口名
@@ -147,8 +145,6 @@ practiceHelpUrl(methodId, gameId, diffKey)  // → /pages/help/help?topic=practi
 
 漏注册时 `wx.navigateTo` **静默失败**：「点参悟没反应」就是这么来的（页面文件齐全、旧断言全绿也拦不住）。
 
-`verify` 双向核对：注册页四件套齐全 + 磁盘上 `pages/*` 都已注册 + **代码里写死的跳转目标都是注册页**。
-
 ### 8.2 同一个功能不许在两页各有一份
 
 - 榜单只在 `board`；
@@ -183,8 +179,6 @@ practiceHelpUrl(methodId, gameId, diffKey)  // → /pages/help/help?topic=practi
 
 **子页分享不许送回首页**——等于把刚看的东西丢了。
 
-`verify` 1d 逐页守这两支方法 + 参悟分享必须带 `skillId`。
-
 ## 11. 被否决的方案
 
 这批否决几乎都是「为一个功能多开一扇门」的诱惑：四个 tab、修炼中间页、藏经阁独立页、子页互相开入口——每一个单看都像在增加便利，其实都是在给玩家多一个选择、多一次犹豫。我宁可让导航窄一点、深一点，也不让它变成一张到处是入口的网。
@@ -207,7 +201,6 @@ practiceHelpUrl(methodId, gameId, diffKey)  // → /pages/help/help?topic=practi
 - `app.json` —— `pages` 数组（12 项）、`tabBar.list`（3 项）、`lazyCodeLoading: requiredComponents`
 - `pages/help/help.js` —— 动态标题
 - `pages/skills/skills.js:onShow` —— `globalData.skillsTab` 的一次性传参
-- `scripts/verify.js` 1c / 1d —— 注册双向核对、分享方法
 - `tests/layout.test.js` —— 页面名一致性
 
 ## 13. 待验

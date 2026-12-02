@@ -194,7 +194,6 @@ wx.setNavigationBarTitle({ title: topic.navTitle || (topic.title + ' · 说明')
 - `data/help.js`（565 行）—— 静态主题表 + `practiceTopic()` 现拼
 - `data/copy.js` —— `TERMS`（术语唯一真源）
 - `data/navigation.js` —— `HELP_TOPICS` / `helpUrl()` / `practiceHelpUrl()`
-- `scripts/verify.js` —— 扫所有 `<term term-key>`，引用不存在的术语直接报错
 
 ## 10. 待验
 

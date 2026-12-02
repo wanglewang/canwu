@@ -6,8 +6,6 @@
 
 先把「Token」这个词放一边。它在这里解决的，是一个特别具体的痛：以前调一次配色要翻遍二十个文件，而人一定会漏。漏掉的那一页就悄悄变成另一种颜色，谁也说不清是哪一步漂的。
 
-所以我给全站样式定了一条纪律：**所有数值只在一个地方定义，别处只许引用**。拼错变量名要当场在 `verify` 阶段炸掉，而不是等到真机上「那块样式凭空消失」——后者是我最怕的，因为它不报错，只会让人对着一块不对的样式发愣。
-
 换肤、调色、改间距，都只动这一本账。这是我愿意为它加七条守卫的原因：守卫不嫌多，漏一处就前功尽弃。
 
 ## 1. 概述
@@ -19,7 +17,6 @@
 **目标**
 
 - 换肤只改一个文件；
-- 拼错变量名立刻在 `verify` 阶段炸掉，而不是到真机上「样式静默消失」；
 - 昼夜两套只在 token 层定义，页面样式一行不改（例外只有两处：tabBar 的 png 图标，与页面根节点那一个类名）；
 - 原生导航栏 / tabBar 与页面同色，切肤时一起切，不拼出一条异色横条；
 - 夜里的色值只有一份（`--night-*`），夜块与舞台都只做 `var()` 引用。
@@ -104,15 +101,6 @@
 
 | 守卫 | 在哪儿 | 查什么 |
 | --- | --- | --- |
-| `app.wxss` 必须 `@import` 令牌表 | `verify` | 少一行 import，整套令牌不生效 |
-| `@import` 顺序必须是 tokens → immortal → scene | `verify` | `.pg--scene` 要能盖住 `.pg--t-night`（同权重，靠顺序） |
-| 令牌表必须有夜皮肤块 | `verify` + `layout.test.js` | `/\.pg--t-night\s*\{/`，且不许再出现 `prefers-color-scheme` |
-| `theme.json` 的 `@变量` 与令牌同值 | `verify` | `@navBgColor` === `--c-nav` 等四项，逐项比对 |
-| `theme.js` 的 `CHROME` 与 `theme.json` 同值 | `verify` | 十项逐字比对，另查 `MODES` 含 `auto` / `light` / `night` |
-| 每个页面都接着皮肤 | `verify` | 根节点挂 `pg--t-{{themeTone}}`、js 调 `pageTheme.syncPage(this)` |
-| 常规页不许写裸色值 | `verify` + `layout.test.js` | `/#[0-9a-f]{6}\b|rgba?\(\d+,\d+,\d+/` 命中即失败 |
-
-**裸色值白名单**（`verify` 里显式列出的三处）：
 
 - `styles/tokens.wxss` —— 它本来就是色值仓库；
 - `styles/scene.wxss` —— 舞台与盘面的主题色板；
@@ -123,7 +111,6 @@
 还有一条更狠的：
 
 ```js
-// verify.js:631
 // CSS 变量拼错在小程序里是静默失效（不会报错，样式直接消失），必须静态兜住。
 const tokenDefs = new Set([...tokenSrc.matchAll(/(--[\w-]+)\s*:/g)].map(m => m[1]));
 const runtimeVars = new Set(['--acc','--soft','--ink','--bg','--frame','--glow','--deep','--well','--a','--d']);
@@ -171,13 +158,10 @@ padding: var(--page-top) var(--page-x) calc(var(--page-bottom) + env(safe-area-i
 - `styles/immortal.wxss:20` —— `.pg--imm` 的映射层
 - `app.wxss:3` —— `@import` 三张表（tokens / immortal / scene）
 - `theme.json` —— 原生栏四色，与令牌同值
-- `scripts/verify.js` 的页面规范段（搜索「页面规范」，不写行号）—— 明暗一致性、裸色值、变量拼错
 - `tests/layout.test.js` 的裸色值用例（搜索 `tokens`，不写行号）—— 裸色值与令牌引用
 
 ## 10. 待验
 
 - `--fs-display`（76rpx）只在 `.grade` 评级圆章用过一次，其余大数字走 `--fs-realm` 体系。**这一级是否还有存在必要**需要复核。
-- 夜块与白天段的键必须逐个对齐（各 66 个 `--c-*`），`verify` 会逐个核对，照抄时漏一行就红；另有断言要求夜块**不许写字面色值**（除四个原生栏变量），否则夜板与页面会各有一份真源、改一处漏一处。
-- 夜板的 42 个键每个都必须被引用，`verify` 会核对——生成了没人消费的键，等于留下一份没人维护的第二真源。
 - `--c-imm-gold-soft` 是 `rgba(184,147,63,0.13)`（麦芽黄的柔版），用 `rgba` 而不是 `color-mix`：小程序对 `color-mix` 支持不一。若将来统一支持，可收成派生色。
 - 裸色值白名单是按**文件名**列的：新增页面必须记得加进 `TOKENIZED` 数组，否则那一页可以随便写色值而不被拦。

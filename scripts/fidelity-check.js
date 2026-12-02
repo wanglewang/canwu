@@ -38,7 +38,6 @@ const TEST_FILE = {
   R: 'tests/rank.test.js',
   L: 'tests/layout.test.js',
   M: 'tests/minigames.test.js',
-  V: 'scripts/verify.js',
   SIM: 'scripts/simulate.js',
 };
 

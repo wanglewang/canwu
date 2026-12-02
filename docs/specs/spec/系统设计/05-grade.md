@@ -117,8 +117,6 @@ minigames/index.js  gradeLines(gameId, params, gear)
 说明页「怎么评级」      局内 HUD「再 N 分可入 S」      结算段位
 ```
 
-**不许在别处再算一遍。** 说明页按链接带的 `diff` 列出本段四条线，与局内 HUD、结算同源；这条由 `verify` 与 `tests/minigames.test.js` 守着（新增玩法必须导出 `lines`）。
-
 **局内只报下一条线**，不列四条：一屏塞四条会把第一局真正要读的东西挤掉。想看全貌进说明页。
 
 ## 7. 辅助与评级

@@ -156,7 +156,6 @@ if (base.resources.qi > cap) base.resources.qi = cap;
 - `data/skills.js` —— `effect.type === 'qiCap'`（吐纳 10% / 太虚 15%）
 - `pages/index/index.js` —— `refreshIdle()` 的满池分支、`meditate` 回执文案
 - `tests/game.test.js` —— 气海随境界单调、真元换算严格 ×2、溢出三数对得上、满池打坐不静默、破境补满
-- `scripts/verify.js` —— `qiCap` 只能挂心法、扩池总和 ≤ 30%、气海基数随境界单调
 
 ## 待验（必须真机）
 

@@ -54,8 +54,6 @@ utils/privacy.js  ensure() / guard() / openContract()
 { "__usePrivacyCheck__": true }
 ```
 
-关掉它，隐私接口被拦时**不会弹授权框**——直接失败。`verify` 1c 段硬性核对这一项。
-
 ## 4. `ensure()` —— 不做缓存
 
 ```js
@@ -124,7 +122,6 @@ privacy.guard(
 ## 7. 静态守卫：按调用数核对
 
 ```js
-// verify.js 1c
 for (const page of ['pages/profile/profile.js', 'pages/battle/battle.js']) {
   const calls  = (src.match(/wx\.(?:set|get)ClipboardData/g) || []).length;
   const guards = (src.match(/privacy\.guard\(/g) || []).length;
@@ -136,8 +133,6 @@ for (const page of ['pages/profile/profile.js', 'pages/battle/battle.js']) {
 **按数量核对，不靠人记**。这条断言的思路值得单独记下来：它不试图理解「哪个调用被哪个守卫包住」，只数个数。粗糙，但**新增一处未包的调用必然被抓到**。
 
 ## 8. 合规件清单
-
-`verify` 1c 段一起核对的四项：
 
 | 项 | 检查 |
 | --- | --- |
@@ -186,7 +181,6 @@ function openContract() {
 
 - `utils/privacy.js`（53 行）—— `ensure` / `guard` / `openContract` / `supported`
 - `app.json:35` —— `"__usePrivacyCheck__": true`
-- `scripts/verify.js:73` 起 —— 1c 段的四项合规核对
 - `pages/profile/profile.js` —— 5 处调用（含昵称）
 - `pages/battle/battle.js` —— 2 处调用
 - `data/help.js` —— `topic=privacy` 的全文

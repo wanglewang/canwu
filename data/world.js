@@ -10,7 +10,6 @@
 // 六档就是关卡段位（data/levels.js 的 STAGES + FINAL_STAGE_NAME），门槛直接取段界关：
 //   未入门 0 → 入门 10 → 小成 50 → 大成 200 → 圆满 500 → 大圆满 1000。
 // 也就是「走通第 50 关」与「这门小成了」是同一句话，不再有两种意思。
-// verify 8b-2 守着「六档门槛 = 段界关」，两边不会漂。
 const TIERS = [
   { key: 'none', name: '未入门', threshold: 0, bonus: 0, color: '#9aa39a', desc: '一关未通，暂无属性加成' },
   { key: 'entry', name: '入门', threshold: 10, bonus: 1, color: '#3d8c74', desc: '属性加成 ×1' },

@@ -46,8 +46,6 @@ module.exports = {
 };
 ```
 
-`lines` 是**硬要求**：`verify` 与 `tests/minigames.test.js` 都守着「每个模块必须导出 `lines`」，因为说明页、局内 HUD、结算三处都从它取门槛——**不许在别处再算一遍**。
-
 ## 3. `ctx` 的九个字段
 
 页面通过 `createGame(gameId, ctx)` 传进来：
@@ -240,7 +238,6 @@ function lines(p) {
 ## 9. `lines` 之外不许再算门槛
 
 ```js
-// verify.js + tests/minigames.test.js 守着：
 typeof mod.lines === 'function'
 ```
 
@@ -291,7 +288,6 @@ typeof mod.lines === 'function'
 ## 13. 待验
 
 - `charge.js` 是唯一没有 `lines` 的模块，`gradeLines('charge')` 返回 `null`。这说明页 `topic=charge` 用的是另一份手写内容——**这是契约的唯一例外，靠 `PRACTICE_GAMES` 排除它**，但没有断言守着「例外只有 charge 一个」。
-- `vm.costText` 与 `vm.hint` 的区分全靠注释约束。哪些模块真的把代价句拼回去了，**没有静态检查**。
 - `ctx` 的九个字段是注释约定的，没有 schema。新增字段（如 `index`）散在页面里，玩法侧只能靠读代码知道。
 - `setAspect` 只有划刀用，但它在契约里是所有模块的 noop 之一——**新增需要宽高比的玩法时要记得它只在 measureBoard 后被调一次**。
 - `extras` 的 14 个开关是布尔堆，没有组合约束（例如 `showGrid: false` 与 `showPad: true` 同时出现意味着什么）。目前靠各模块自觉。

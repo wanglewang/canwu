@@ -152,7 +152,6 @@ docs/specs/spec/                      需求层：系统承诺什么、设计成
 | `docs/specs/spec/00-契约/checklist-puzzle.md` | 交付门槛 | 新玩法的自检清单；本目录的玩法篇是「已交付的样子」 |
 | `data/copy.js` | 玩家文案真源 | 本目录 `docs/specs/constitution/04-文案口吻规范` 只讲规范，具体字句以代码为准 |
 | `data/help.js` | 解释性长文真源 | 本目录讲「该说什么」，实际字句在代码 |
-| `scripts/verify.js` | 静态校验 | 本目录提出的硬约束，多数在这里被断言 |
 
 ---
 
@@ -169,6 +168,5 @@ docs/specs/spec/                      需求层：系统承诺什么、设计成
 
 ## 代码指路（本篇）
 
-- `scripts/verify.js` —— 全项目静态校验，文档里的硬约束多数在此
 - `package.json` —— `npm run check` 的四个步骤
 - `docs/specs/spec/00-契约/checklist-puzzle.md` —— 玩法评审清单，新增玩法必读

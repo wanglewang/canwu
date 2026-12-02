@@ -35,5 +35,4 @@ docs/specs/plan/                      技术实现层（本目录，how）
 
 ## 代码指路
 
-- `scripts/verify.js` —— 全项目静态校验，工程约束多数在此
 - `utils/game/` —— 玩法内核的宿主，`02-minigame-contract.md` 契约的落点

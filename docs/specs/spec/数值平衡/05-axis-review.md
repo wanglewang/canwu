@@ -282,14 +282,10 @@ B / C 不改层，所以层恒为 1；`10 × 1/1000 = 0.01 → round = 0`。
 - `data/levels.js` —— 1000 关、五段 10/40/150/300/500、一局一关、`stageIndexOfCleared` / `stageOf` / `progressOf` / `tweakParams`
 - `data/practice.js` —— `STAGE_RULES`（10 门；`at` 按段位档索引，不按关卡段位）
 - `utils/game/settle.js` —— `applyPractice()`：由 `cleared` 推关（`stageIndexOfCleared`）、越权夹回、回关 +0、F 作废
-- `data/world.js` —— `TIERS[].threshold`（六档门槛 = 段界关）、`GRADE_FACTOR`。**`PROF_BASE` / `COMBO_MAX` / `comboGain` 已删**，`verify` 8b-2 与 `tests/rank.test.js` 都挡着它们回来
 - `docs/specs/spec/系统设计/07-difficulty.md` —— 五段、1000 关、段内递进与规格台阶
 - `docs/specs/constitution/02-十三条设计原则.md` —— 第二节（一个维度只管一件事）、第十一节（阶段新法加规则）
 
-
 ## 13. 变化方向账：十五门逐门登记
-
-规矩在 `docs/specs/constitution/02-十三条设计原则.md` §13：**一门至少 5 类方向（含 3 类内容轴），段界同时开 ≥2 类方向且 ≥1 类内容轴**。九类模板与 key 归类的唯一真源是 `data/practice.js` 的 `AXIS_LABELS` / `AXIS_OF` / `AXIS_CONTENT` / `AXIS_KEY_OF`。本表由 `levelDelta` 逐关现算，不是手填；`verify` 8b-6a-4 逐格比对，改代码不改表就红。
 
 门名用 `PRACTICE_METHODS.name`（玩法名），功法正名见 `docs/specs/spec/玩法设计/`。「段界方向」取四道段界里最少的一档，段界只报 `chapter` 不算方向。
 

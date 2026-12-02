@@ -118,7 +118,6 @@ styles/*.wxss                  ← 皮肤（唯一数值出处：tokens.wxss）
 
 **真成本只有两笔**，都比想象中小：
 
-1. 有 12 处断言是直接读 `utils/game.js` 源码做正则匹配的。文件一拆，**负向的那些（「不许再出现 xxx」）会静默通过**——闸门没红，但也没在守。现在统一走「把 `utils/game/*.js` 全拼起来再匹配」（`verify.js` 的 `engineSrc()`、`layout.test.js` 的 `readEngine()`、`rank.test.js` 的 `engineSrc()` / `enginePart()`）。12 处没有逐条反证：挑了两条负向各试一次（往 `profs.js` 塞 `restless`、往 `realm.js` 塞 `state.realmOk`），都当场报红并点名到子文件。
 2. 存档 ↔ 挂机 是真循环（`normalizeState` 要调 `checkDaily`）。把 `checkDaily` 归到 `state.js`（它本来就是「读档时的一次日历归零」）之后，依赖变成单向，环消失。
 
 **剩下的代价**：总行数从 2306 涨到 2518（多了 9 个文件头与导出块）。换来的是「改一处只读一处」——改参悟结算只读 333 行的 `settle.js`，而不是在 2000 行里找上下文。
@@ -174,8 +173,6 @@ styles/*.wxss                  ← 皮肤（唯一数值出处：tokens.wxss）
 
 漏注册时 `wx.navigateTo` **静默失败**：页面文件齐全、旧断言全绿，就是点了没反应。
 
-`scripts/verify.js` 双向核对：
-
 1. 注册页的四件套（js / json / wxml / wxss）齐全；
 2. 磁盘上的 `pages/*` 都已注册；
 3. **代码里写死的 `/pages/x/y` 跳转目标都是注册页**。
@@ -198,7 +195,6 @@ styles/*.wxss                  ← 皮肤（唯一数值出处：tokens.wxss）
 ## 11. 代码指路
 
 - `app.js`（283 行）—— 启动、bootstrap、冲突、游客、错误记录
-- `pages/practice/`（2026-11 整改后拆成四件）—— `practice.js` 页面骨架与交互；`fx-layer.js` 一帧 vm → 一揽子 setData 补丁（粒子 / 震动 / 拍子，不认门名）；`settle-view.js` 结算卡构造与五段演出；`level-picker.js` 选段 / 选关（只返回 `{ close / changed / toast }`，弹与刷由页面做）。读参悟页逻辑的断言走 `readPracticePage()`（`layout.test.js`）/ `practicePageSrc()`（`verify.js`），把目录下 js 拼起来再匹配——只认 `practice.js` 一个文件的话，搬一次函数就红一次。
 - `utils/nav-params.js` —— 跨页传参唯一出入口（`lastSkillId` 兜底、`skillsTab` 一次性传参）；页面不许直写 `globalData` 这两个字段
 - `utils/page-kit.js` —— 页面公共骨架（存档订阅的挂 / 摘）
 - `utils/game/`（十个文件）—— 引擎；`utils/game.js` 只是转发门面
@@ -206,7 +202,6 @@ styles/*.wxss                  ← 皮肤（唯一数值出处：tokens.wxss）
 - `data/practice.js` / `data/economy.js` —— 数值
 - `minigames/index.js` —— 注册表
 - `styles/tokens.wxss` —— 样式真源
-- `scripts/verify.js`（11 段，项数见根 README「回归」表）—— 静态守卫
 
 ## 12. 待验
 

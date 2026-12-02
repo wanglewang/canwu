@@ -308,8 +308,7 @@ function clampStageIndex(i) {
 }
 
 // 对外的段参数一律走这一个入口：传段序（0–4）或段名（novice/entry/minor/major/full）都认。
-// 旧词 easy/normal/hard/expert/desperate 已整组退役，传进来会落到第 1 段——
-// verify 有一条断言禁止这些词再出现在代码里，所以「静默落到第 1 段」不会长期藏着。
+// 旧词 easy/normal/hard/expert/desperate 已整组退役，传进来会落到第 1 段。
 function stageIndexLike(x) {
   if (typeof x === 'string' && !/^\d+$/.test(x)) return stageIndexOfKey(x);
   return clampStageIndex(x);
@@ -788,7 +787,7 @@ const MERGE_TARGETS = [128, 256, 256, 512, 1024];
 // 中间那一对同盘面的档改用一条规则分开：极难起点过的格不再退场。
 const SCHULTE_SIZES = [4, 5, 6, 6, 7];
 // 与 minigames/schulte.js 的 PENALTIES 同值：这里只给准备页写「这一档罚几秒」，
-// 局内判定仍以模块为准，两边由 verify 比对锁死（与 MERGE_TARGETS 同一套做法）。
+// 局内判定仍以模块为准。
 const SCHULTE_PENALTIES = [2, 3, 4, 5, 6];
 // 点过的格退不退场。真源在 minigames/schulte.js 的 LEVELS，这里只为准备页那一行。
 const SCHULTE_FADE = [true, true, true, false, false];
@@ -797,7 +796,7 @@ const SCHULTE_FADE = [true, true, true, false, false];
 // 盘面恒六格（4×4 内盘），变的是几处阵位、几道内墙、最优推数落在哪个区间。
 // 玩法层按这三个数现抽一张图（每局不同），所以它们不是给人看的装饰，是生成参数。
 // 与 minigames/pushbox.js 的 GEN 必须逐档同值：两处分叉时准备页写「3 处阵位」、
-// 局内却抽到 2 箱，只有连打两局才看得出来，verify 会逐档比对。
+// 局内却抽到 2 箱，只有连打两局才看得出来。
 const PUSHBOX_LEVELS = [
   { inner: 4, boxes: 1, walls: 0, minOpt: 2, maxOpt: 3 },
   { inner: 4, boxes: 1, walls: 1, minOpt: 2, maxOpt: 4 },
@@ -1323,7 +1322,7 @@ const CONTINUOUS_STRUCT_KEYS = ['nearGap'];
 // 也报成变化；段界才补这一条，凑够「同时开两条方向」而不碰时辰类放大器。
 const SEGMENT_BUDGET_KEYS = ['capFactor'];
 
-// 变化方向九类模板（跨门通用）。这是唯一真源：设计原则、方向账表、verify 断言都从这里读。
+// 变化方向九类模板（跨门通用）。这是唯一真源：设计原则与方向账表都从这里读。
 // 判据：一条方向必须能回答「这一关在玩什么新东西」；只回答「多/少」的秒表与毫秒是放大器，不是方向。
 // 内容轴 = 盘面几何 / 元素种类 / 玩法结构 / 地形障碍 / 目标类型 / 本局变数 / 主动手段；
 // 信息可见度与代价节奏是支撑轴，能让已有方向更清楚或更紧，但单独拿出来不算「变了玩法」。
@@ -1332,7 +1331,7 @@ const AXIS_LABELS = {
   info: '信息可见度', cost: '代价节奏', twist: '本局变数', active: '主动手段',
 };
 const AXIS_CONTENT = ['geo', 'kind', 'rule', 'obstacle', 'goal', 'twist', 'active'];
-// 门槛本身也是真源：设计原则 §13、方向账 §13、verify 断言都读它。
+// 门槛本身也是真源：设计原则 §13 与方向账 §13 都读它。
 // 不许因为「现在不达标」就把门槛写低——欠账记在 08-待拍板清单.md D 类。
 const AXIS_RULE = { minKinds: 5, minContent: 3, minStageAxes: 2, minStageContent: 1 };
 const AXIS_OF = {
@@ -2094,7 +2093,6 @@ module.exports = {
   KLOTSKI_LEVELS: KLOTSKI_LEVELS,
   // 四门的「兜底值」真源：模块里各留一份不带 params 时的默认数组，
   // 但必须是这一份的拷贝——两处一旦分叉，准备页写「合出 512」、局内却收 1024。
-  // verify 会逐个比对模块导出的同名常量。
   MERGE_TARGETS: MERGE_TARGETS,
   SCHULTE_SIZES: SCHULTE_SIZES,
   SCHULTE_PENALTIES: SCHULTE_PENALTIES,

@@ -10,7 +10,6 @@
 //   - TERMS 同时驱动 components/term 的弹层与「修行指南 · 名词速查」，解释只写一遍；
 //   - formatCost / formatGain 统一资源与收益的单位写法；进度在 WXML 里统一写成 {{a}} / {{b}}。
 // 页面专属的叙事文案（功法描述、对手台词、玩法说明）仍留在各自的数据文件里，不搬到这里。
-// scripts/verify.js 会断言：UI 里的跨页文案不得再出现在任何 WXML 硬编码里。
 
 const BRAND = {
     name: '参悟',

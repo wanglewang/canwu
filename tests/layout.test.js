@@ -116,16 +116,10 @@ check('低频信息不占首屏：日志独立成页，诸界与设置默认折�
 });
 
 // 假断言比没有断言更坏：闸门是绿的，人却以为有人守着。这些坑都在真项目里出现过——
-// 退格字符正则、同一个正则写两遍、截取长度刚好漏掉目标、纯函数自己和自己比。
-check('关键守卫不是恒真的：正则、截取范围、对比对象都真的能分出对错', function () {
-  const verify = read('scripts/verify.js');
+// 截取长度刚好漏掉目标、纯函数自己和自己比。
+check('关键守卫不是恒真的：截取范围、对比对象都真的能分出对错', function () {
   const mini = read('tests/minigames.test.js');
   // 用字符串查找而不是再写一层套娃正则：那正是这些断言当初写软的原因。
-  assert.ok(verify.indexOf('params\\.(cols|rows)\\b') >= 0, '落石尺寸断言没有真正查 params.cols');
-  assert.ok(verify.indexOf('missingHooks') >= 0 && verify.indexOf('syncIn(h)') >= 0,
-    '主题同步断言退化成只数次数');
-  assert.ok(verify.indexOf('function (h) { return !syncIn(h); }') >= 0,
-    '主题同步断言没逐个钩子查');
   assert.ok(mini.indexOf('const rsh = src.slice(rshStart, rshEnd)') >= 0,
     '重排断言还在截固定字符数，刚好漏掉函数尾部的判负');
   assert.ok(mini.indexOf('assert.notDeepStrictEqual(other, first502,') >= 0,

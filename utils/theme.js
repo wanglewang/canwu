@@ -24,7 +24,7 @@ const LABEL = { auto: '跟随系统', light: '白天', night: '夜晚' };
 
 // 原生栏三处的颜色。原生栏不认 CSS 令牌，这是运行时唯一一份真源；
 // theme.json 的 light / dark 两段与这里逐字相同，gen-icons.js 又从 theme.json 读色值出图，
-// 链条是 tokens → theme.json →（本表 + png），scripts/verify.js 逐项比对，不许各写一份。
+// 链条是 tokens → theme.json →（本表 + png），不许各写一份。
 const CHROME = {
     light: {
         nav: '#fffcf2',

@@ -98,8 +98,6 @@ const EFFECT_TIER_SCALE = [0, 0.25, 0.5, 0.75, 1, 1];
 
 ## 6. 为什么 `qiCap` 只给心法
 
-`scripts/verify.js` 断言：`effect.type === 'qiCap'` 的功法必须 `kind === 'main'`。
-
 三个理由：
 
 1. **语义**：心法就是「养气」。把池子挖深，比给战力更贴题。
@@ -182,7 +180,6 @@ for each 已习得功法:
 - `utils/game/profs.js` —— `EFFECT_TIER_SCALE` / `effectScaleOf()` / `effectValue()`
 - `utils/game/view.js` —— `effectUnlocked` / `effectPercent` / `effectNoteOf()`
 - `data/economy.js` —— `PRACTICE_SAVE_MAX`（0.5）、`QI_CAP_SKILL_MAX`（0.3）
-- `scripts/verify.js` —— `qiCap` 只能挂心法、扩池总和 ≤ 30%
 - `tests/game.test.js` —— 特效 25% / 75% / 100%
 
 ## 待验

@@ -173,11 +173,11 @@ function create(ctx) {
   const row = levelOf(depth);
   // 盘面边长优先读注入值，与 penaltySec / fade 一个口径：三样都由 buildParams 按档注入，
   // 玩法层就得真的读走（不然准备页写「7×7 盘」、局内却按表兜底成 6×6，只有连打两局才看得出）。
-  // 注入值与模块表同源，verify 8b-5 逐项比对；不一致时先红在那条断言上。
+  // 注入值与模块表同源，两处不许分叉。
   const size = typeof p.size === 'number' && p.size >= 3 && p.size <= 7 ? Math.round(p.size) : row.size;
   const n = size * size;
   const lim = linesOf(Object.assign({}, p, { depth: depth }));
-  // 罚时由 buildParams 按档注入（与 LEVELS 同源，verify 逐项比对）；
+  // 罚时由 buildParams 按档注入（与 LEVELS 同源）；
   // 不带 params 的测试探针仍走模块里那张兜底表。
   const penaltySec = lim.penalty;
   // 点过的格退不退场由档位定：高档不退场，盘面始终是满的，找数只能靠眼。
@@ -354,7 +354,7 @@ function create(ctx) {
 function lines(p) {
   const l = linesOf(p);
   const row = l.row;
-  // 说明页也要和局内同一块盘：边长读注入值，三条线仍按档取（同源由 verify 8b-5 锁死）。
+  // 说明页也要和局内同一块盘：边长读注入值，三条线仍按档取。
   const size = p && typeof p.size === 'number' && p.size >= 3 && p.size <= 7 ? Math.round(p.size) : row.size;
   const n = size * size;
   const fade = p && typeof p.fade === 'boolean' ? p.fade : row.fade;

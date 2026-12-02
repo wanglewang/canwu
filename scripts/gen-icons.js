@@ -159,8 +159,7 @@ function encodePng(rgba, rgb) {
 function main() {
   const outDir = path.join(__dirname, '..', 'assets', 'tab');
   fs.mkdirSync(outDir, { recursive: true });
-  // 色值不在这里写死，直接从 theme.json 读——真源在 theme.json，而 theme.json 又被
-  // verify 钉着必须与 tokens.wxss 的 --c-tab-text / --c-tab-active 同值。
+  // 色值不在这里写死，直接从 theme.json 读——真源在 theme.json。
   // 链条是 tokens → theme.json → 这四张 png，任何一处改了忘了重跑本脚本，
   // 浅底上就会出现「看不见的图标」或者深底上一片脏褐。
   const theme = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'theme.json'), 'utf8'));

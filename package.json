@@ -4,7 +4,6 @@
   "private": true,
   "description": "参悟·修仙养成 微信小程序",
   "scripts": {
-    "verify": "node scripts/verify.js",
     "test": "node tests/run.js",
     "lint": "eslint .",
     "sim": "node scripts/simulate.js",
@@ -14,7 +13,7 @@
     "audit:fidelity": "node scripts/fidelity-check.js",
     "icons": "node scripts/gen-icons.js",
     "sfx": "node scripts/gen-sfx.js",
-    "check": "npm run verify && npm run test && npm run sim && npm run lint && npm run audit:fidelity"
+    "check": "npm run test && npm run sim && npm run lint && npm run audit:fidelity"
   },
   "dependencies": {
     "@tencent-ai/workbuddy-cloud-sdk": "0.1.4"

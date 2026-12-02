@@ -5,7 +5,7 @@
 // 为什么单独一层：改版前每个页面自己拼跳转，tabBar 里混着低频的「论道」，
 // 最高频的「修炼」却只藏在洞府页一个吸底按钮后面；同一类入口在不同页面
 // 还有 switchTab / navigateTo 两种写法。这里把导航收成纯数据：
-//   - TAB_ORDER 与 app.json 的 tabBar.list 一一对应，verify.js 会核对；
+//   - TAB_ORDER 与 app.json 的 tabBar.list 一一对应；
 //   - TILES 决定主页宫格，六格**各自进自己的页面**，不再借道别的 tab；
 //   - HELP_TOPICS 让每页只有一个「说明」，点进去按主题展开。
 // 低频信息（日志、仙榜）不占首屏，从宫格进子页。
@@ -40,9 +40,7 @@ const TILES = [
     { key: 'guide', label: '玩法说明', glyph: '典', mode: 'page', url: '/pages/guide/guide' },
 ];
 
-// 二级页的导航标题（页面 json 的 navigationBarTitleText）也只此一份：
-// 之前 scripts/verify.js 与 tests/layout.test.js 各有一张表，拆秘境页时只改了其中一张，
-// 「加一页要记得改两处」这种约定等于没有约定。
+// 二级页的导航标题（页面 json 的 navigationBarTitleText）也只此一份。
 const PAGE_TITLES = [
     '仙门切磋',
     '秘境探索',
