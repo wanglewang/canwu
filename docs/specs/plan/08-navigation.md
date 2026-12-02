@@ -76,7 +76,7 @@ TILES = [
 
 **每一格都进自己的页面**，不许借道别的 tab。这条规则是从一次事故里长出来的：曾经「修炼」格是唯一违背它的，点了会 `switchTab` 到功法页，玩家以为坏了。
 
-**glyph 用汉字单字**：`⚔ ✦` 这类字符在部分机型会被渲染成彩色 emoji，与墨底金线拼在一起非常跳。
+**glyph 使用汉字单字**，因为 `⚔ ✦` 这类字符在部分机型会被渲染成彩色 emoji，与墨底金线拼在一起非常跳。
 
 ## 4. 页面清单（12 个）
 
@@ -97,7 +97,7 @@ TILES = [
 
 **`pages/help/help` 的标题是动态的**：`wx.setNavigationBarTitle({ title: topic.navTitle || topic.title + ' · 说明' })`。共用容器留空标题会丢掉「你现在看的是哪一页」。
 
-## 5. `PAGE_TITLES` —— 标题只此一份
+## 5. `PAGE_TITLES`：标题只此一份
 
 ```js
 const PAGE_TITLES = ['仙门切磋', '秘境探索', '参悟', '登录',
@@ -114,9 +114,9 @@ const PAGE_TITLES = ['仙门切磋', '秘境探索', '参悟', '登录',
 
 `tests/layout.test.js` 守着这条。
 
-## 7. 说明 vs 指南
+## 7. 说明与指南
 
-| | 说明 `pages/help` | 指南 `pages/guide` |
+| 对比维度 | 说明 `pages/help` | 指南 `pages/guide` |
 | --- | --- | --- |
 | 范围 | **这一页** | 全部 |
 | 入口 | 每页页脚一个「此处说明 ›」 | 主页宫格 + 人物页设置 |
@@ -183,7 +183,7 @@ practiceHelpUrl(methodId, gameId, diffKey)  // → /pages/help/help?topic=practi
 
 这批否决几乎都是「为一个功能多开一扇门」的诱惑：四个 tab、修炼中间页、藏经阁独立页、子页互相开入口——每一个单看都像在增加便利，其实都是在给玩家多一个选择、多一次犹豫。我宁可让导航窄一点、深一点，也不让它变成一张到处是入口的网。
 
-| 方案 | 为什么否掉 |
+| 方案 | 否决理由 |
 | --- | --- |
 | 四个 tab（含论道） | 低频功能占 tab 位 |
 | 「修炼」做成中间页 | 多一跳；点哪门就该进哪门 |
@@ -197,11 +197,11 @@ practiceHelpUrl(methodId, gameId, diffKey)  // → /pages/help/help?topic=practi
 
 ## 12. 代码指路
 
-- `data/navigation.js`（94 行）—— `TAB_ORDER` / `TAB_LABELS` / `TILES` / `PAGE_TITLES` / `HELP_TOPICS` / `helpUrl` / `practiceHelpUrl` / `openTile`
-- `app.json` —— `pages` 数组（12 项）、`tabBar.list`（3 项）、`lazyCodeLoading: requiredComponents`
-- `pages/help/help.js` —— 动态标题
-- `pages/skills/skills.js:onShow` —— `globalData.skillsTab` 的一次性传参
-- `tests/layout.test.js` —— 页面名一致性
+- `data/navigation.js`（94 行）定义 `TAB_ORDER`、`TAB_LABELS`、`TILES`、`PAGE_TITLES`、`HELP_TOPICS`、`helpUrl`、`practiceHelpUrl` 与 `openTile`。
+- `app.json` 定义 `pages` 数组（12 项）、`tabBar.list`（3 项）与 `lazyCodeLoading: requiredComponents`。
+- `pages/help/help.js` 负责动态标题。
+- `pages/skills/skills.js:onShow` 负责 `globalData.skillsTab` 的一次性传参。
+- `tests/layout.test.js` 守住页面名一致性。
 
 ## 13. 待验
 

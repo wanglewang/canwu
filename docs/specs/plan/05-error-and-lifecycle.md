@@ -16,7 +16,7 @@
 
 ## 2. 三处兜底
 
-### 2.1 `checkUpdate()` —— 新版只弹「重开」，不自动重启
+### 2.1 `checkUpdate()`：新版只弹「重开」，不自动重启
 
 ```js
 um.onUpdateReady(function () {
@@ -45,7 +45,7 @@ onPageNotFound(res)            { this.recordError('route', p); ... }
 
 **`onUnhandledRejection` 是最容易被忽略的一个**：Promise 里的失败默认没有任何人接。云同步、登录、音频全都走这一路——不在这里记一笔，线上就只剩「功能偶尔不生效」。
 
-### 2.3 `onPageNotFound` —— 丢页回主页
+### 2.3 `onPageNotFound`：丢页回主页
 
 ```js
 onPageNotFound(res) {
@@ -56,7 +56,7 @@ onPageNotFound(res) {
 }
 ```
 
-触发场景：旧版分享卡、改名后的手滑链接。
+触发的场景是旧版分享卡与改名后的手滑链接。
 
 **`index` 自身不重开**是必需的——否则会形成 `reLaunch` 死循环。
 
@@ -91,7 +91,7 @@ recordError(kind, detail) {
 }
 ```
 
-四条设计：
+环形日志有四条设计：
 
 | 设计 | 理由 |
 | --- | --- |
@@ -169,7 +169,7 @@ onShow() {
 
 ## 5. 页面侧的生命周期约定
 
-| 时机 | 做法 |
+| 时机 | 处理方式 |
 | --- | --- |
 | `onLoad` | `store.subscribe(this.listener)` |
 | `onShow` | **先清再挂**定时器（两次 `onShow` 之间没走 `onHide` 时会叠出第二个） |
@@ -193,12 +193,12 @@ watchNetwork() {
 }
 ```
 
-两条重试路径：
+网络恢复后有两条重试路径：
 
 1. **网络恢复事件**（立即）；
 2. **15 秒定时重试**（`scheduleRetry`，兜住「网络事件没触发」的情况）。
 
-`retrySync` 的三种结果：`ok` → 摘掉 offline 标记 + toast；`conflict` → 弹冲突；其余 → 再排一次重试。
+`retrySync` 有三种结果。结果是 `ok` 时摘掉 offline 标记并弹出提示，结果是 `conflict` 时弹出冲突弹窗，其余结果会再安排一次重试。
 
 ## 7. 冲突处理
 
@@ -210,7 +210,7 @@ watchNetwork() {
 
 **不静默覆盖**：静默覆盖等于丢档，而且是玩家发现不了的丢档。
 
-`resolveConflict(!res.confirm)`：`confirm` 是「用本机覆盖」，取反表示「是否用云端」。
+页面调用 `resolveConflict(!res.confirm)` 处理冲突，其中 `confirm` 表示「用本机覆盖」，取反后表示「是否用云端」。
 
 处理失败时**递归再弹一次**（`app.askConflict()`）——冲突没解决就不该放人进去，否则下一次写入又会冲突。
 
@@ -218,7 +218,7 @@ watchNetwork() {
 
 这批否决可以归成一句话：**宁可自己多兜一层，也别把风险转嫁给玩家或未来的维护者**。不自动重启是怕打断玩家那一局；不静默覆盖、不无网挡页、冲突不放行，都是怕玩家在不知情的情况下丢进度；`console.error` 包 `try`、不落盘不上报，则是怕「为了记日志又抛一次异常」这种自伤。
 
-| 方案 | 为什么否掉 |
+| 方案 | 否决理由 |
 | --- | --- |
 | 自动重启应用新版本 | 会打断正在打的一局 |
 | 错误上报服务端 | 要过隐私授权，且这一层收益低于成本 |
@@ -231,11 +231,11 @@ watchNetwork() {
 
 ## 9. 代码指路
 
-- `app.js`（283 行）—— 全部兜底与启动流程
-- `utils/store.js` —— `init` / `hydrate` / `settle` / `flush` / `flushCloud` / `resolveConflict` / `setGuest`
-- `utils/cloud-save.js` —— 云端适配器
-- `pages/practice/practice.js` —— `pageAlive` / `countdownTimers` / `destroy`
-- `tests/store.test.js` —— 11 个状态机用例
+- `app.js`（283 行）承载全部兜底与启动流程。
+- `utils/store.js` 定义 `init`、`hydrate`、`settle`、`flush`、`flushCloud`、`resolveConflict` 与 `setGuest`。
+- `utils/cloud-save.js` 是云端适配器。
+- `pages/practice/practice.js` 实现 `pageAlive`、`countdownTimers` 与 `destroy`。
+- `tests/store.test.js` 提供 11 个状态机用例。
 
 ## 10. 待验
 

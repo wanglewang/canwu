@@ -40,7 +40,7 @@ utils/privacy.js  ensure() / guard() / openContract()
 页面：剪贴板、昵称输入
 ```
 
-### 3.1 为什么用官方授权框
+### 3.1 采用官方授权框的理由
 
 注释里写得很直接：
 
@@ -54,7 +54,7 @@ utils/privacy.js  ensure() / guard() / openContract()
 { "__usePrivacyCheck__": true }
 ```
 
-## 4. `ensure()` —— 不做缓存
+## 4. `ensure()`：不做缓存
 
 ```js
 function ensure() {
@@ -68,7 +68,7 @@ function ensure() {
 }
 ```
 
-### 4.1 为什么不缓存
+### 4.1 不做缓存的理由
 
 > 玩家随时可能在系统设置里撤回同意，缓存一个 `true` 就等于以后都不再问，撤回之后所有剪贴板动作会静默失败；而已经同意的玩家再调一次，微信立即回 `success`、不弹窗，代价小到可以忽略。**宁可多问一次，也不要一次误判。**
 
@@ -84,7 +84,7 @@ function supported() {
 
 基础库低于 2.32.3 没有这个 API——**老版本本身就没有拦截机制**，拦它反而会让功能不可用。
 
-## 5. `guard(run, denied)` —— 页面用这个
+## 5. `guard(run, denied)`：供页面调用
 
 ```js
 privacy.guard(
@@ -97,7 +97,7 @@ privacy.guard(
 
 ## 6. 全站七个守卫点
 
-| 页面 | 位置 | 干什么 |
+| 页面 | 位置 | 处理事项 |
 | --- | --- | --- |
 | `battle.js:77` | 复制战力码 | `setClipboardData` |
 | `battle.js:88` | 粘贴来码 | `getClipboardData` |
@@ -107,9 +107,9 @@ privacy.guard(
 | `profile.js:416` | 导出存档 | `setClipboardData` |
 | `profile.js:436` | 导入存档（读剪贴板） | `getClipboardData` |
 
-**六个剪贴板调用 + 七个守卫**——「调用数 ≤ 守卫数」成立。
+这里是六处剪贴板调用与七处守卫，「调用数 ≤ 守卫数」成立。
 
-### 6.1 昵称输入为什么也算隐私接口
+### 6.1 昵称输入属于隐私接口的原因
 
 ```html
 <input type="nickname" ... />
@@ -134,7 +134,7 @@ for (const page of ['pages/profile/profile.js', 'pages/battle/battle.js']) {
 
 ## 8. 合规件清单
 
-| 项 | 检查 |
+| 检查项 | 检查内容 |
 | --- | --- |
 | 隐私授权 | `app.json.__usePrivacyCheck__ === true` + `privacy.js` 里有 `requirePrivacyAuthorize` 与 `guard` |
 | 协议入口 | 登录页与人物页各有一处 `topic=privacy`（审核会点这两处） |
@@ -167,7 +167,7 @@ function openContract() {
 
 这一组否决其实在回答两个问题：**守卫放在哪**（集中一处，不要各页自己写），以及**要不要记住结果**（不要记，因为玩家随时会撤回）。「各页面自己调」「只登录页要一次授权」「用 `getSetting` 判断」都是想省事，但省下的是一个迟早会漏的口子；而缓存、低版本也拦，则是把「防得住」误当成「管得宽」。
 
-| 方案 | 为什么否掉 |
+| 方案 | 否决理由 |
 | --- | --- |
 | 各页面自己调 `wx.requirePrivacyAuthorize` | 总有一天有一处忘了包 |
 | 缓存授权结果 | 撤回同意后功能会静默失效 |
@@ -179,11 +179,11 @@ function openContract() {
 
 ## 11. 代码指路
 
-- `utils/privacy.js`（53 行）—— `ensure` / `guard` / `openContract` / `supported`
-- `app.json:35` —— `"__usePrivacyCheck__": true`
-- `pages/profile/profile.js` —— 5 处调用（含昵称）
-- `pages/battle/battle.js` —— 2 处调用
-- `data/help.js` —— `topic=privacy` 的全文
+- `utils/privacy.js`（53 行）定义 `ensure`、`guard`、`openContract` 与 `supported`。
+- `app.json:35` 设置 `"__usePrivacyCheck__": true`。
+- `pages/profile/profile.js` 有 5 处调用，其中包含昵称输入。
+- `pages/battle/battle.js` 有 2 处调用。
+- `data/help.js` 存放 `topic=privacy` 的全文。
 
 ## 12. 待验
 

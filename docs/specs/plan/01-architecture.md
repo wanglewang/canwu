@@ -36,11 +36,11 @@ styles/*.wxss                  ← 皮肤（唯一数值出处：tokens.wxss）
 - 页面**不许**自己算进度、耗气、评级线——一律从 `utils/game.js`（门面）或 `data/practice.js` 拿；
 - 页面**不许**按门名（`gameId === 'xxx'`）决定特效 / 震动 / 音效：玩法只抛带 key 的通用信号（`fx / cleared / mineFx / linkPath / linesClear / blocks / beatKey`），长相由参悟页目录下的 `fx-layer.js` 统一决定；「误判要不要轻震」这类反馈调性由玩法模块自己**声明**（`haptic: { bad: 'light' }`，经 `minigames.hapticOf()` 读），特效层只读声明。
 
-## 3. `data/` —— 十三个文件，各自管什么
+## 3. `data/` 目录的十三个文件及其职责
 
 拆这么细不是洁癖，是为了让一次改动的爆炸半径足够小——动灵力上限只碰两个文件，动进度只碰一个。
 
-| 文件 | 行数 | 管什么 |
+| 文件 | 行数 | 职责 |
 | --- | --- | --- |
 | `economy.js` | 186 | 七条经济常量、`practiceQiCost()`、`qiCapOf()`、`breakthroughStone()` |
 | `world.js` | 155 | 四境界、四属性（含 `role`）、世界列表 |
@@ -58,7 +58,7 @@ styles/*.wxss                  ← 皮肤（唯一数值出处：tokens.wxss）
 
 **为什么拆这么细**：一次「灵力上限」改动只该动 `economy.js` 与 `world.js`；一次「进度」改动只该动 `practice.js`。文件越大，改动越容易跨职责。
 
-## 4. `minigames/` —— 二十三个文件：20 门玩法 + 3 个基础设施
+## 4. `minigames/` 目录的二十三个文件，包含 20 门玩法与 3 个基础设施文件
 
 | 文件 | 行数 | 玩法 |
 | --- | --- | --- |
@@ -79,13 +79,13 @@ styles/*.wxss                  ← 皮肤（唯一数值出处：tokens.wxss）
 
 `charge.js` 是唯一只有 `{ id, name, create }` 的——它没有评级线（`gradeAt` 在内部），也不进参悟。
 
-## 5. `utils/` —— 引擎与存储（十一个文件 + 一个内核目录）
+## 5. `utils/` 目录的引擎与存储（十一个文件与一个内核目录）
 
 | 文件 | 行数 | 职责 |
 | --- | --- | --- |
-| `game.js` | 5 | **门面**：一行转发到 `game/index.js`。导出面与拆分前逐键一致（70 个键），调用点一个字不用改 |
+| `game.js` | 5 | **门面**，负责一行转发到 `game/index.js`。导出面与拆分前逐键一致（70 个键），调用点一个字不用改 |
 | `game/index.js` | 96 | 逐键列出对外接口。内部小工具（`num` / `pad2` / `rollBattle`）留在目录内，不往公共面上漏 |
-| `game/base.js` | 82 | 底座：`data/` 依赖、存档常量、`readStorage` / `writeStorage`、`todayKey` / `checkCode` |
+| `game/base.js` | 82 | 底座，负责 `data/` 依赖、存档常量、`readStorage` / `writeStorage`、`todayKey` / `checkCode` |
 | `game/state.js` | 277 | 存档：`createNewState` / `migrateState` / `normalizeState` / `load` / `save` / `checkDaily` |
 | `game/profs.js` | 280 | 进度 / 属性 / 战力：`tierIndex` / `computeAttributes` / `computePower` / `qiCap` / `effectValue` |
 | `game/idle.js` | 229 | 挂机与闭关：`idlePending` / `settleOffline` / `meditate` / `claimDaily` / `buffInfo` |
@@ -106,11 +106,11 @@ styles/*.wxss                  ← 皮肤（唯一数值出处：tokens.wxss）
 
 后两个是 **SDK 自带的**，不是本项目的分层设计产物：它们只被 `cloud-*.js` 调用，页面与引擎都不许直接 `require`。把这一条写下来是因为「`utils/` 里出现了不是自己写的文件」这件事本身需要解释——否则下一个人会以为云诊断逻辑是本项目的职责。
 
-### 5.1 内核为什么在 2026-11 拆了
+### 5.1 内核在 2026-11 拆分的原因
 
 拆之前它是单文件 2306 行，本篇原来写着「不拆」，给了三条理由。复盘一下，**三条里有两条其实是「拆分方式」的问题，不是「要不要拆」的问题**：
 
-| 原来的理由 | 拆完之后 |
+| 原有的理由 | 拆分后的处理 |
 | --- | --- |
 | 所有函数都吃同一个 `state` 并原地改，拆开要处理「谁先改」 | **没碰这一点**。拆分后仍然是「传 state 进来、原地改、返回」，只是文件换了。调用契约一个字没变，所以这条不构成反对 |
 | 所有写入点在一个文件里，`grep` 一次就能列全「哪些操作会改存档」 | 目标保住了，代价从「grep 一个文件」变成「grep 一个目录」。真正兜底的不是 grep，是 `save()` 仍是唯一写盘点 |
@@ -144,7 +144,7 @@ styles/*.wxss                  ← 皮肤（唯一数值出处：tokens.wxss）
 
 ## 7. 一局里谁算数
 
-| 数 | 谁算 | 谁用 |
+| 数据 | 计算方 | 使用方 |
 | --- | --- | --- |
 | 本局参数（盘面规格、时长、罚时） | `practice.buildParams` | 玩法模块 |
 | 本局耗气 | `economy.practiceQiCost` | 页面（准备页与结算） |
@@ -157,9 +157,9 @@ styles/*.wxss                  ← 皮肤（唯一数值出处：tokens.wxss）
 
 **每一行只有一个出处**。比如「S 线」在局内 HUD、结算、说明页三处出现，但都来自同一个 `lines()`——这是 `gradeLines()` 存在的理由。
 
-## 8. `styles/` —— 五张表
+## 8. `styles/` 目录的五张表
 
-| 文件 | 行数 | 管什么 |
+| 文件 | 行数 | 职责 |
 | --- | --- | --- |
 | `tokens.wxss` | 246 | **唯一数值出处**：颜色 / 字号 / 间距 / 圆角 / 阴影 / 层级 / 触控 / 动效 |
 | `immortal.wxss` | 656 | 仙箓皮肤：`.pg--imm` 映射层 + `.imm-*` 组件类 |
@@ -183,7 +183,7 @@ styles/*.wxss                  ← 皮肤（唯一数值出处：tokens.wxss）
 
 这些否决里藏着这个项目最重要的一条纪律：一件事只在一处做。玩法不算进度、页面不算耗气、页面不直接写存档——每一条都是为了防止同一个数在两个地方各算一遍。拆分内核那次也是同一个道理：搬文件就只搬文件，不顺手改状态模型，否则红了都不知道是谁的错。
 
-| 方案 | 为什么否掉 |
+| 方案 | 否决理由 |
 | --- | --- |
 | 拆 `game.js` 时顺手改成「对象式状态容器」（`this.state`） | 那是另一件事。拆分只搬文件、不动「传 state 进来原地改」的契约，才能用现有 1000+ 条断言兜住；两件事一起做，红了分不清是谁的错 |
 | 玩法模块自己算进度 | 数值改一处要动 16 个模块 |
@@ -194,14 +194,14 @@ styles/*.wxss                  ← 皮肤（唯一数值出处：tokens.wxss）
 
 ## 11. 代码指路
 
-- `app.js`（283 行）—— 启动、bootstrap、冲突、游客、错误记录
-- `utils/nav-params.js` —— 跨页传参唯一出入口（`lastSkillId` 兜底、`skillsTab` 一次性传参）；页面不许直写 `globalData` 这两个字段
-- `utils/page-kit.js` —— 页面公共骨架（存档订阅的挂 / 摘）
-- `utils/game/`（十个文件）—— 引擎；`utils/game.js` 只是转发门面
-- `utils/store.js` —— 存档
-- `data/practice.js` / `data/economy.js` —— 数值
-- `minigames/index.js` —— 注册表
-- `styles/tokens.wxss` —— 样式真源
+- `app.js`（283 行）负责启动、bootstrap、冲突处理、游客态与错误记录。
+- `utils/nav-params.js` 是跨页传参的唯一出入口（`lastSkillId` 兜底、`skillsTab` 一次性传参）；页面不许直写 `globalData` 这两个字段
+- `utils/page-kit.js` 提供页面公共骨架，负责存档订阅的挂载与摘除。
+- `utils/game/`（十个文件）是引擎，`utils/game.js` 只是转发门面。
+- `utils/store.js` 负责存档。
+- `data/practice.js` 与 `data/economy.js` 存放数值。
+- `minigames/index.js` 是注册表。
+- `styles/tokens.wxss` 是样式真源。
 
 ## 12. 待验
 

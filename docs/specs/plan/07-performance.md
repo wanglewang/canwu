@@ -49,7 +49,7 @@ base64 膨胀约 33%。但这两张 PNG 同时被 `ignore` 掉，所以**不会�
 
 ### 2.3 体积分布（粗测）
 
-| 目录 | 约 |
+| 目录 | 大致体积 |
 | --- | --- |
 | `pages/` | 372 KB |
 | `minigames/` | 296 KB |
@@ -86,7 +86,7 @@ MOTION = {
 
 ### 3.2 一次性 vs 循环
 
-| 类型 | 例 | 约束 |
+| 类型 | 示例 | 约束 |
 | --- | --- | --- |
 | 一次性 | `cellEtch` 420ms、迸溅 500ms | `animation: ... 1 forwards`，不循环 |
 | 循环 | 云飘 18s、气机 12s | 最多 **3 路**同时跑 |
@@ -122,11 +122,11 @@ canvas: { low: 24, mid: 60, high: 120 }   // 同时在场的粒子上限，按�
 - **粒子只在有粒子时画**，所以 2.1「一次性」那条照样成立；画布随盘面几何量，半径一律写成「一格的几倍」，
   盘从 6×6 推到 12×12 特效跟着缩。
 
-否决：**按机型分档但沿用 DOM 粒子**——高档机 120 粒就是 120 个 view 节点，每帧 setData 重建，比不分档还糟。
+这里否决了**按机型分档但沿用 DOM 粒子**的方案：高档机的 120 粒就是 120 个 view 节点，每帧都要 setData 重建，比不分档还糟。
 
-代码指路：`pages/practice/fx-canvas.js`（粒子长什么样）、`pages/practice/fx-layer.js`（这一手该出什么事件、落在盘面哪里）、
-`data/visual.js`（`MOTION.canvas` / `qualityOf` / `canvasCapOf`）、`pages/practice/practice.js`（量几何、跑帧）。
-断言：`tests/fx-canvas.test.js`。
+代码指路：`pages/practice/fx-canvas.js` 定义粒子的样子，`pages/practice/fx-layer.js` 决定这一手该出什么事件以及落在盘面哪里，
+`data/visual.js` 定义 `MOTION.canvas`、`qualityOf` 与 `canvasCapOf`，`pages/practice/practice.js` 负责量几何与跑帧。
+断言写在 `tests/fx-canvas.test.js` 中。
 
 ## 4. 计算预算
 
@@ -222,7 +222,7 @@ onShow() {
 
 ## 8. 图片与音频
 
-| 资源 | 体积 | 怎么做 |
+| 资源 | 体积 | 处理方式 |
 | --- | --- | --- |
 | 两张 sprite | 63 KB（内联） | base64 |
 | tabBar 图标 | 10 KB | `scripts/gen-icons.js` 生成 |
@@ -234,7 +234,7 @@ onShow() {
 
 这些否决都指向一个判断：**能静态兜住的别留给运行时，能用生成脚本控的别依赖外部素材，能把成本藏起来的别暴露给玩家**。粒子不设上限、循环动画随便加，是会在线上悄悄吃掉帧率的；而 sprite 用网络图、音效用 mp3、把 BFS 放异步，则是把「可控」换成「看运气」。
 
-| 方案 | 为什么否掉 |
+| 方案 | 否决理由 |
 | --- | --- |
 | 引第三方 UI 库 | 一个组件库就吃掉几百 KB，且样式体系会与我们冲突 |
 | sprite 用网络图 | 首屏要等网络；离线时盘面没有图案 |
@@ -247,13 +247,13 @@ onShow() {
 
 ## 10. 代码指路
 
-- `project.config.json` —— `packOptions.ignore`
-- `data/visual.js` —— `MOTION` 预算
-- `minigames/klotski.js` / `pushbox.js` / `sudoku.js` —— 开局时的计算
-- `minigames/common.js` —— `TimerBag`
-- `app.js` —— `store.init()` 同步 / `bootstrap()` 异步
-- `scripts/gen-icons.js` / `gen-sfx.js` —— 资源生成
-- `tests/layout.test.js` —— 动画预算断言
+- `project.config.json` 配置 `packOptions.ignore`。
+- `data/visual.js` 定义 `MOTION` 预算。
+- `minigames/klotski.js`、`pushbox.js` 与 `sudoku.js` 负责开局时的计算。
+- `minigames/common.js` 定义 `TimerBag`。
+- `app.js` 中 `store.init()` 同步执行，`bootstrap()` 异步执行。
+- `scripts/gen-icons.js` 与 `gen-sfx.js` 负责资源生成。
+- `tests/layout.test.js` 提供动画预算断言。
 
 ## 11. 待验
 

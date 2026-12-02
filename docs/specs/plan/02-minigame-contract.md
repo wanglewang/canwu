@@ -1,6 +1,6 @@
 # 技术计划（Plan）· 玩法模块契约（create / lines / teach）
 
-> 一个玩法模块 = 一个 `create(ctx)` 返回控制器 + 一个 `lines(params, gear)` 返回评级线 + 可选一个 `teach.create(ctx)` 教导脚本。此外什么都不要。
+> 一个玩法模块由一个 `create(ctx)` 返回控制器、一个 `lines(params, gear)` 返回评级线，以及可选的一个 `teach.create(ctx)` 教导脚本组成，此外不再包含别的部分。
 
 ## 核心前提：把玩法关进一个小黑屋
 
@@ -83,7 +83,7 @@ module.exports = {
 
 ### 4.1 `stage` 形态
 
-| `stage` | 形态 | 谁用 |
+| `stage` | 形态 | 使用者 |
 | --- | --- | --- |
 | `board` | 方格 | 大多数 |
 | `ring` | 圆盘光环 | 心法·吐纳周天诀 |
@@ -134,7 +134,7 @@ flash(vm, '推了一格', 'good');
 
 `fillController({...})` 把没实现的方法补成 `noop`——模块只写自己用得到的。
 
-| 方法 | 谁调 | 干什么 |
+| 方法 | 调用方 | 职责 |
 | --- | --- | --- |
 | `start()` | 页面（倒计时结束） | 真正开局 |
 | `tap(index)` | 格子点击 | 主操作 |
@@ -176,7 +176,7 @@ ctx.finish({ grade: 'S', score: 1240, summary: '点完 25 格 · 用 21 秒', no
 | `grade` | ✓ | `S` / `A` / `B` / `C` / `F` |
 | `score` | ✓ | 只用于破纪录，不参与进度 |
 | `summary` | ✓ | 一句战绩 |
-| `notes` | 建议 | 结算卡上的「为什么」与「怎么改」，至少两条 |
+| `notes` | 建议 | 结算卡上说明失败原因与改进建议，至少两条 |
 
 **`finish` 只能调一次**。模块内部用 `done` 标记守住：
 
@@ -216,7 +216,7 @@ function lines(p) {
 
 可选。`hasTeach(gameId)` 为 true 时，**每段的第 1 关**（第 1 / 11 / 51 / 201 / 501 关）会先走一段教导脚本，一门共五盘：
 
-- 不盖整屏、不遮盘面，就一张窄条说清「这一手做什么」；
+- 教学不盖整屏、不遮盘面，只用一张窄条说清「这一手做什么」；
 - **教学盘不结算、不扣气**，可以照走；跳过算看过本段（`engine.markTaught(state, id, stage)`），存档在 `skills[id].teachSeen[5]`；
 - 15 门参悟**全部有**。**首段讲整门机制**（2 步，走完能说清这门在玩什么）；**段界只讲这一段变了什么**（1–3 步，记序复现按音数走最多 5 步），而且**按本段的真参数摆盘**——同尺寸、同禁制数、同起点等级、同判定带，变化是看见的，不是读到的。
   规范与逐门表见 `spec/界面设计/12-teach-boards.md`；公用骨架在 `minigames/teach-kit.js`（造 vm、压暗与呼吸、错点拒绝、走完停一拍交棒）。
@@ -247,7 +247,7 @@ typeof mod.lines === 'function'
 
 ## 10. 新增一门玩法的最小改动集
 
-| # | 改哪 | 做什么 |
+| 序号 | 修改位置 | 具体操作 |
 | --- | --- | --- |
 | 1 | `minigames/xxx.js` | 写 `create` + `lines`（+ 可选 `teach`） |
 | 2 | `minigames/index.js` | `MODULES` 加一行 |
@@ -265,7 +265,7 @@ typeof mod.lines === 'function'
 
 这些否决都指向同一个方向：让玩法保持无知。它一旦自己写存档、自己算评级、自己分五段，就会出现「两处算同一个数」——而这正是这套契约存在的全部理由。`lines` 现算、只导一次 `finish`、一门一套内核，都是把「唯一出处」写进结构里，而不是靠人记住。
 
-| 方案 | 为什么否掉 |
+| 方案 | 否决理由 |
 | --- | --- |
 | 玩法模块自己写存档 | 会绕过进度、称号、日志 |
 | 页面自己算评级 | 三处口径必然分叉 |
@@ -277,13 +277,13 @@ typeof mod.lines === 'function'
 
 ## 12. 代码指路
 
-- `minigames/common.js` —— 契约的注释头在文件前 18 行，是这份文档的第一手来源
-- `minigames/index.js` —— `MODULES` / `createGame` / `gradeLines` / `hasTeach` / `PRACTICE_GAMES`
-- `data/practice.js` —— `buildParams` / `tipFor` / `STAGE_RULES` / 各段位表
-- `pages/practice/practice.js:441` —— `buildGame()`，`ctx` 的组装处
-- `tests/minigames.test.js` —— 逐门驱动、`teach` 走一遍
-- `tests/rank.test.js` —— 逐门复算评级线
-- `docs/specs/spec/00-契约/checklist-puzzle.md` —— 新增玩法前的十二维自检
+- `minigames/common.js` 的契约注释头在文件前 18 行，是这份文档的第一手来源。
+- `minigames/index.js` 定义 `MODULES`、`createGame`、`gradeLines`、`hasTeach` 与 `PRACTICE_GAMES`。
+- `data/practice.js` 定义 `buildParams`、`tipFor`、`STAGE_RULES` 与各段位表。
+- `pages/practice/practice.js:441` 处的 `buildGame()` 负责组装 `ctx`。
+- `tests/minigames.test.js` 负责逐门驱动玩法模块，并把 `teach` 走一遍。
+- `tests/rank.test.js` 负责逐门复算评级线。
+- `docs/specs/spec/00-契约/checklist-puzzle.md` 提供新增玩法前的十二维自检。
 
 ## 13. 待验
 
