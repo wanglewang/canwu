@@ -92,7 +92,7 @@
 
 下面每一条，都是当时有人真的想过要那么做。我把它们留在这里，不是给否决盖章，是记下当时的诱因——下次谁再提，至少知道它当初为什么被放下。
 
-| 方案 | 为什么否掉 |
+| 方案 | 否决理由 |
 | --- | --- |
 | 秘境掉功法 | 与「打谁掉什么」的清晰性冲突 |
 | 秘境只产灵力 | 与「灵力来自闭关与份例」冲突，两条线会混 |
@@ -110,11 +110,11 @@
 
 ## 代码指路
 
-- `data/opponents.js` —— `SECRET_REALMS`（3 处）、`getChallenge()`
-- `utils/game/` —— `battle()`（`kind === 'secret'` 分支）
-- `pages/secret/` —— 秘境页
-- `components/duel-result/` —— 共用结算卡
-- `tests/game.test.js` —— 首过 +8、与切磋共用衰减计数
+- `data/opponents.js` 定义 `SECRET_REALMS`（3 处）、`getChallenge()`。
+- `utils/game/` 提供 `battle()`（`kind === 'secret'` 分支）。
+- `pages/secret/` 负责秘境页。
+- `components/duel-result/` 负责共用结算卡。
+- `tests/game.test.js` 覆盖首过 +8、与切磋共用衰减计数。
 
 ## 待验
 

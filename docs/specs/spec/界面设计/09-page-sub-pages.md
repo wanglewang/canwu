@@ -174,7 +174,7 @@ wx.setNavigationBarTitle({ title: topic.navTitle || (topic.title + ' · 说明')
 
 这些否决的共同点是：讲解的页面最容易被「好心」毁掉——一次全展开、每页各写一套样式、给每段都配按钮、把解释分散到各页。每一条单独看都像在帮忙，合起来就是把一本清爽的手册变成一堵字墙。我把它们记下来，是为了让下一个想「再解释清楚一点」的人先停一下。
 
-| 方案 | 为什么否掉 |
+| 方案 | 否决理由 |
 | --- | --- |
 | 说明页一次全展开 | 一屏几千字，等于没写 |
 | 每页各写一套折叠样式 | 点击反馈不一致 |
@@ -192,8 +192,8 @@ wx.setNavigationBarTitle({ title: topic.navTitle || (topic.title + ' · 说明')
 - `pages/guide/guide.wxml` / `.js` —— 目录 chip、`SECTIONS`（11 章）、`DEMO_TERM`、`action`
 - `pages/help/help.wxml` / `.js` —— 两种来源、全折叠、动态标题、分享落回同册
 - `data/help.js`（565 行）—— 静态主题表 + `practiceTopic()` 现拼
-- `data/copy.js` —— `TERMS`（术语唯一真源）
-- `data/navigation.js` —— `HELP_TOPICS` / `helpUrl()` / `practiceHelpUrl()`
+- `data/copy.js` 是 `TERMS`（术语唯一真源）。
+- `data/navigation.js` 定义 `HELP_TOPICS` / `helpUrl()` / `practiceHelpUrl()`。
 
 ## 10. 待验
 

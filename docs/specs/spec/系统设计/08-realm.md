@@ -136,7 +136,7 @@
 
 这些不是拍脑袋否的——每一条都曾是「这样应该也行」的那一刻。我把诱因一并记下来，是因为知道「当时为什么想这么做」，比记住「结论是不做」更有用。
 
-| 方案 | 为什么否掉 |
+| 方案 | 否决理由 |
 | --- | --- |
 | 只抬战力 | 破境变成一个纯数字，玩家感觉不到「境界高了之后日子好过了」 |
 | 突破自动成功（只看战力） | 灵石变过路门槛，没有仪式感 |
@@ -158,11 +158,11 @@
 
 ## 代码指路
 
-- `data/world.js` —— `realms[]`（power / bonus / qiCap / desc）
-- `utils/game/` —— `breakthroughInfo()`（两个布尔）、`applyBreakthrough()`（扣灵石、进境、补满气海）、`powerDetail(state, realmIndex)`（可预告下一境战力）
-- `minigames/charge.js` —— 蓄力停区的评级
-- `pages/profile/` —— 突破清单与结算卡
-- `tests/game.test.js` —— 气海随境界单调、突破补满、结算与预告一致、失败退一半
+- `data/world.js` 存放 `realms[]`（power / bonus / qiCap / desc）。
+- `utils/game/` 提供 `breakthroughInfo()`（两个布尔）、`applyBreakthrough()`（扣灵石、进境、补满气海）、`powerDetail(state, realmIndex)`（可预告下一境战力）。
+- `minigames/charge.js` 存放蓄力停区的评级。
+- `pages/profile/` 负责突破清单与结算卡。
+- `tests/game.test.js` 覆盖气海随境界单调、突破补满、结算与预告一致、失败退一半。
 
 ## 待验
 

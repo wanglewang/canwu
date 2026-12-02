@@ -38,7 +38,7 @@
 - 佩戴是唯一的：`equipTitle()` 换一个，再次点同一个则取消佩戴（`''`）；
 - 佩戴的称号出现在人物卡片上。
 
-### 为什么要落盘
+### 落盘的理由
 
 称号是**玩家选择佩戴**的东西。若每次现算，玩家选的那个就得另存一个字段——那不如把「已解锁」也存下来。而且称号是「曾经达到过」的记录，即使后来换了门也不该消失。
 
@@ -138,7 +138,7 @@ getAchievements(state) → ACHIEVEMENTS.map(a => ({
 
 「两个系统长得像」这件事，诱使过不少人提议把它们合并。下面这些否决，记的是我当初为什么坚持把它们分开。
 
-| 方案 | 为什么否掉 |
+| 方案 | 否决理由 |
 | --- | --- |
 | 成就也落盘 | 老档与导入存档无法自动获得已有进度，要写回填逻辑 |
 | 称号实时计算（不带佩戴） | 玩家就没有「身份」这个东西了 |
@@ -157,12 +157,12 @@ getAchievements(state) → ACHIEVEMENTS.map(a => ({
 
 ## 代码指路
 
-- `data/titles.js` —— `TITLES`（14）
-- `data/achievements.js` —— `ACHIEVEMENTS`（14）
-- `utils/game/` —— `computeMetrics()`、`checkTitles()`、`equipTitle()`、`getAchievements()`、`achievementMetric()`
-- `pages/titles/` —— 称号簿
-- `pages/profile/` —— 成就区与人物卡片
-- `tests/game.test.js` —— 称号解锁与自动佩戴、成就实时计算
+- `data/titles.js` 存放 `TITLES`（14）。
+- `data/achievements.js` 存放 `ACHIEVEMENTS`（14）。
+- `utils/game/` 提供 `computeMetrics()`、`checkTitles()`、`equipTitle()`、`getAchievements()`、`achievementMetric()`。
+- `pages/titles/` 负责称号簿。
+- `pages/profile/` 负责成就区与人物卡片。
+- `tests/game.test.js` 覆盖称号解锁与自动佩戴、成就实时计算。
 
 ## 待验
 

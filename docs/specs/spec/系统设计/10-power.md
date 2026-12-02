@@ -69,14 +69,14 @@ nextPowerStep(state)        // 已习得且未大圆满的门里，取「离下�
 
 ### 四处必须说的是同一件事
 
-| 位置 | 写什么 |
+| 位置 | 内容 |
 | --- | --- |
 | 功法页卡片 | `大成 12% · 再练到圆满：战力 +9` |
 | 参悟结算 | `战力 45 → 49（+4）` + `距离「筑基」还差 30 战力` |
 | 主页提示 | `距「筑基」还差 30 战力 · 星罗烛天诀到入门 +8` |
 | 人物页破境卡 | `还差 30 点 · 最近：「星罗烛天诀」到入门（+8）` |
 
-### 为什么取「最近」而不是「加成最大」
+### 选取「最近」而非「加成最大」的理由
 
 加成最大的往往是「大成 → 圆满」，差 18000 进度，那条路一年走不完。玩家要的是**今天再打几局就能动**的那一步，所以排序键是 `gap`（离下一段的进度差），不是 `gain`。
 
@@ -161,7 +161,7 @@ win = playerRoll >= enemyRoll;
 
 代码里**只有战力**，不含灵力、灵石、功法、称号——分享一个码不会泄露进度。
 
-## 9. 战力不做什么
+## 9. 战力不承担的职责
 
 | 不做 | 原因 |
 | --- | --- |
@@ -176,7 +176,7 @@ win = playerRoll >= enemyRoll;
 
 战力最容易越界——走着走着就想让它去管参悟、去决定胜负。下面每一条都是这类诱惑的现场，否掉是因为试过之后才知道它会把系统拉歪。
 
-| 方案 | 为什么否掉 |
+| 方案 | 否决理由 |
 | --- | --- |
 | 实时 PVP | 要长连接 + 房间服务，成本远超收益 |
 | 战力直接决定胜负（无波动） | 切磋变成查表，没有「打一场」的感觉 |
@@ -198,12 +198,12 @@ win = playerRoll >= enemyRoll;
 
 ## 代码指路
 
-- `utils/game/` —— `powerDetail()`、`computePower()`、`rollBattle()`、`shenFloorBonus()`、`battle()`、`battleCode()` / `parseBattleCode()` / `battleMirror()`、`battleRival()`
-- `data/opponents.js` —— `OPPONENTS` / `SECRET_REALMS` / `getChallenge()`
-- `data/economy.js` —— `BATTLE_QI` / `BATTLE_STONE_DECAY` / `FIRST_CLEAR_STONE` / `battleStoneFactor()`
-- `pages/battle/` —— 切磋页
-- `pages/board/` —— 仙榜（战力前 10 + 「挑一位最接近的」）
-- `tests/game.test.js` —— 首胜另给 8、重复打赢衰减、每场扣 5、没钱拒绝
+- `utils/game/` 提供 `powerDetail()`、`computePower()`、`rollBattle()`、`shenFloorBonus()`、`battle()`、`battleCode()` / `parseBattleCode()` / `battleMirror()`、`battleRival()`。
+- `data/opponents.js` 定义 `OPPONENTS` / `SECRET_REALMS` / `getChallenge()`。
+- `data/economy.js` 定义 `BATTLE_QI` / `BATTLE_STONE_DECAY` / `FIRST_CLEAR_STONE` / `battleStoneFactor()`。
+- `pages/battle/` 负责切磋页。
+- `pages/board/` 负责仙榜（战力前 10 + 「挑一位最接近的」）。
+- `tests/game.test.js` 覆盖首胜另给 8、重复打赢衰减、每场扣 5、没钱拒绝。
 
 ## 待验
 

@@ -35,7 +35,7 @@
 [ 已持玉简 13 ] [ 藏经阁 1 ]
 ```
 
-| 分区 | 装什么 | 排序 |
+| 分区 | 承载内容 | 排序 |
 | --- | --- | --- |
 | 已持玉简 | 已习得的门 | **最近练过的在前**（各门自己的 `lastAt` 倒序）→ 都没时间戳时按进度降序 → 再同则按正名 |
 | 藏经阁 | **全部**未习得（含切磋首胜、境界前置那几门） | `rank`：换得起 → 能换但够不着 → 只能靠切磋 / 境界没到 |
@@ -109,9 +109,9 @@ lastAt 倒序  →  prof 降序  →  正名
 | 顶 | 类别胶囊 + 状态胶囊（已习得 / 可兑换 / 未解锁） |
 | 标题 | 功法名 + 「玩法名 · 玩法 · 品阶」 |
 | 正文 | `desc` 一句 + `flavor` 一句 |
-| 这一局怎么打 | `previewRule` + `previewInline`，**默认折起**；展开才出 `guide.steps` / `terms` / `scoring` / `tip` |
-| 本门简介给什么 | `gainLines`（属性、特效、耗气…）+ 阶段新法 |
-| 怎么拿到 / 练到哪 | 未习得：解锁条件 + 已走通几关 + 境界提示；已习得：已走通几关、段位、下一档还差几关、最佳纪录、是否超限 |
+| 本局打法说明 | `previewRule` + `previewInline`，**默认折起**；展开才出 `guide.steps` / `terms` / `scoring` / `tip` |
+| 本门简介内容 | `gainLines`（属性、特效、耗气…）+ 阶段新法 |
+| 解锁条件与进度 | 未习得：解锁条件 + 已走通几关 + 境界提示；已习得：已走通几关、段位、下一档还差几关、最佳纪录、是否超限 |
 | 底 | 次按钮「关闭」+ 主按钮（去参悟 / 兑换 / 按解锁条件跳转） |
 
 **主按钮永远可点**：未习得不等于死路。四种去向——`practice`（已习得）/ `buy`（能换）/ `unlock.action`（切磋、攒资源、回主页）/ `home`（兜底）。
@@ -296,7 +296,7 @@ SETTLE.short = [0, 150, 350, 600, 900];     // B / C / F
 
 ### 6.2 结算卡的按钮分工
 
-| 位置 | 文案 | 做什么 |
+| 位置 | 文案 | 作用 |
 | --- | --- | --- |
 | 底栏左 | 上局战绩 | `onOpenRecord`，把刚收起的明细叫回来重看 |
 | 底栏中 | 返回功法 | `onBackToSkill` → `onQuitToPrep`（回本门准备屏） |
@@ -332,7 +332,7 @@ SETTLE.short = [0, 150, 350, 600, 900];     // B / C / F
 上一版试过「回功法页再自动弹这门的详情」，是个浮层，玩家明确不要浮层要真页面，已撤。
 冲关局没有「本门简介」，次按钮仍 `switchTab` 去功法页。
 
-### 6.3 结算卡必须能说清「为什么」
+### 6.3 结算卡须说清判定缘由
 
 `result.notes` 至少两条，由玩法模块的 `notesOf()` 生成：
 
@@ -365,7 +365,7 @@ SETTLE.short = [0, 150, 350, 600, 900];     // B / C / F
 
 这些方案不是凭空否掉的，多数是我看着真机反馈一次次收回来的：多一跳、铺满首屏、结算不给 notes、返回退多了层……每一条背后都是玩家真说过的一句话。我把它们记在这里，是为了让下一次改这两页的人，先看到前人交过的学费。
 
-| 方案 | 为什么否掉 |
+| 方案 | 否决理由 |
 | --- | --- |
 | 「功法详情」独立页 | 多一跳；详情并进参悟页的折起区 |
 | 准备页铺 `guide.steps` / `terms` | 首屏变说明书；三层规则各说一次 |
@@ -381,10 +381,10 @@ SETTLE.short = [0, 150, 350, 600, 900];     // B / C / F
 - `pages/skills/skills.wxml` / `.js` —— 两个分区、`lastAt` 排序、`rank` 排序、图鉴弹层、`primaryOf`
 - `pages/practice/practice.wxml`（当前 662 行，行数会随改动漂移，指路以结构为准）—— 三段结构、两套 HUD、两种结算
 - `pages/practice/practice.js`（当前 2137 行，行数会随改动漂移，指路以函数名为准）—— `onStart` / 倒计时 / `buildGame` / `syncBar` / `onAgain` / `onStay` / `onAbandon`
-- `data/practice.js` —— `buildParams` / `stageDetail` / `sLineText` / `stageRulesOf` / `tipFor`
-- `data/visual.js` —— `ENABLED` / `settleTimeline`
-- `data/navigation.js` —— `practiceHelpUrl()`
-- `tests/layout.test.js` —— 准备页不许铺长文、页面名一致性、盘面无汉字
+- `data/practice.js` 存放 `buildParams` / `stageDetail` / `sLineText` / `stageRulesOf` / `tipFor`。
+- `data/visual.js` 存放 `ENABLED` / `settleTimeline`。
+- `data/navigation.js` 定义 `practiceHelpUrl()`。
+- `tests/layout.test.js` 覆盖准备页不许铺长文、页面名一致性、盘面无汉字。
 
 ## 10. 待验
 

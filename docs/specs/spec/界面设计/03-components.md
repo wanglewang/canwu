@@ -2,7 +2,7 @@
 
 > 真正做成 Component 的只有四个：道相、术语、对决结算卡、邮箱登录面板。其余「组件」都是 wxss 里的一组通用类——因为小程序的自定义组件有跨样式隔离的坑，泛化到纯排版层会付出比收益更大的代价。
 
-## 核心前提：什么才配做成一个组件
+## 核心前提：做成组件的条件
 
 我先想清楚「组件」在这里的成本：小程序里做成 Component，要处理样式隔离、跨页通信，每多一层还多一次 `setData`。这些代价换来的是什么，决定了它值不值得做。
 
@@ -116,7 +116,7 @@
 | `.modal` + `.mask` | 弹层 | 遮罩 90 层、弹层 100 层；`max-height: 82vh` 自滚 |
 | `.sticky-bar` | 吸底条 | 40 层，带 `env(safe-area-inset-bottom)`；`--tools` 变体靠右不铺满 |
 
-### 4.1 为什么 `.imm-row` 不加边框
+### 4.1 `.imm-row` 不加边框的理由
 
 「一叠各带边框的小盒」会让页面变成一列卡片堆；「一块外框 + 发丝分隔」读起来是一张表。**信息密度一样，视觉噪音少一半**。
 
@@ -133,7 +133,7 @@
 
 **不能按「末两格」写**——按末两格会让第二行的第一格留一条悬空下边框。
 
-## 5. 组件为什么不共享盘面样式
+## 5. 组件不共享盘面样式的理由
 
 `minigames/` 下一行都不许引用 `data/visual.js`，同理，盘面样式（`styles/scene.wxss`）也不做成组件：
 
@@ -144,7 +144,7 @@
 
 ## 6. 被否决的方案
 
-| 方案 | 为什么否掉 |
+| 方案 | 否决理由 |
 | --- | --- |
 | 「原子组件库」（Btn / Card / Tag 都做成 Component） | 小程序组件有样式隔离，全站通用类反而更好用；且每层组件都是一次 setData 成本 |
 | 道相改用 `chooseAvatar` + 云存储 | 内容安全检测 + downloadFile 域名 + 签名 URL，三份成本换一个小圆头像 |
@@ -154,13 +154,13 @@
 
 ## 7. 代码指路
 
-- `components/portrait/portrait.js` —— `PALETTES` / 光环层数 / 编号取模
-- `components/term/term.js` —— 取 `copy.termOf()`，`showModal` 单按钮「知道了」
-- `components/duel-result/duel-result.js` —— `toView()`（含首胜 / 首过措辞与衰减说明）
-- `components/login-panel/` —— 邮箱验证码
-- `styles/immortal.wxss` —— `.imm-panel` / `.imm-list` / `.imm-grid` / `.imm-attrs` / `.help-sec` / `.riv-*`
-- `app.wxss` —— `.state` / `.modal` / `.sticky-bar` / `.tag` / `.bar`
-- `tests/layout.test.js` —— 宫格边框、组件 `apply-shared`、`pressable` 覆盖数
+- `components/portrait/portrait.js` 负责 `PALETTES` / 光环层数 / 编号取模。
+- `components/term/term.js` 负责取 `copy.termOf()`，`showModal` 单按钮「知道了」。
+- `components/duel-result/duel-result.js` 负责 `toView()`（含首胜 / 首过措辞与衰减说明）。
+- `components/login-panel/` 负责邮箱验证码。
+- `styles/immortal.wxss` 定义 `.imm-panel` / `.imm-list` / `.imm-grid` / `.imm-attrs` / `.help-sec` / `.riv-*`。
+- `app.wxss` 定义 `.state` / `.modal` / `.sticky-bar` / `.tag` / `.bar`。
+- `tests/layout.test.js` 覆盖宫格边框、组件 `apply-shared`、`pressable` 覆盖数。
 
 ## 8. 待验
 

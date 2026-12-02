@@ -16,7 +16,7 @@
 
 ## 2. 三条总则
 
-| # | 总则 | 为什么 |
+| # | 总则 | 理由 |
 | --- | --- | --- |
 | 1 | 可点 `view` 统一挂 `hover-class="pressable--on"` | 没有按压反馈时，玩家会怀疑「是不是没点上」 |
 | 2 | 所有动画只动 `transform` 与 `opacity` | 低端机红线：动 `width` / `height` / `top` 会触发重排 |
@@ -269,7 +269,7 @@ Node 测试里跑玩法不需要真机音效。
 
 这一批否决几乎全是「听起来更炫、做出来更糟」的活例子：动 `width` / `top` 更顺滑却掉帧，粒子不设上限更热闹却卡死，音效多路叠放更饱满却被说嗡。我对交互的要求是「稳」不是「炫」——这一节记的就是每次想炫一下时，被现实拉回来的理由。
 
-| 方案 | 为什么否掉 |
+| 方案 | 否决理由 |
 | --- | --- |
 | 只给按钮做反馈 | 全站大半可点元素是 `view`，只做按钮等于大多数点击没反馈 |
 | 动 `width` / `top` 做动画 | 触发重排，低端机掉帧 |
@@ -282,17 +282,17 @@ Node 测试里跑玩法不需要真机音效。
 
 ## 9. 代码指路
 
-- `app.wxss:216` —— `.pressable` / `.pressable--on`
+- `app.wxss:216` 定义 `.pressable` / `.pressable--on`。
 - `pages/practice/practice.wxss`（搜索 `.cell--press`、`.cell` 的 `box-shadow`、`@keyframes crestFall`，不写行号）
-- `styles/tokens.wxss` —— 盘面材质段的 `--jade-*` / `--well-vein` / `--well-sheen`
-- `data/visual.js` —— `MOTION` / `SETTLE` / `CREST_HUE`（并蒂引流光两端的纹色真源）/ `FX.cold`（链断冷色）
+- `styles/tokens.wxss` 定义盘面材质段的 `--jade-*` / `--well-vein` / `--well-sheen`。
+- `data/visual.js` 存放 `MOTION` / `SETTLE` / `CREST_HUE`（并蒂引流光两端的纹色真源）/ `FX.cold`（链断冷色）。
 - `pages/practice/fx-layer.js` / `fx-canvas.js` —— `crestColor()` / `link` 事件的 `pairColors` / `pointAt()` / `beam` 光头与终点合环 / `linkKnots()` 与 `knots` / `HITSTOP_MS` 与 `LINK_ARRIVE_S` / `spark` 的收束环与 `delay` / `LINK_GATHER_S` 与 `spark.gather`（收束起拍）/ 光头与余温环的连续加码量 / `lastCrests` 收牌前纹样快照与 `gatherList` 浮牌 / `break` 冷收
 - `pages/practice/practice.wxml` / `practice.wxss` —— `.grid--hitstop0/1` 优先于 `grid--shake`，`@keyframes gridHitstop` 只动 transform
-- `scripts/gen-crest.js` —— `inlayFinish()`：二十六格统一的受光与压暗收口
-- `utils/sfx.js` —— `ASSETS` / `VOICE` / `GLOBAL_GAP` / `setLevel` / `warm` / `stopAll`
-- `scripts/gen-sfx.js` —— wav 合成脚本
-- `pages/practice/practice.js` —— 倒计时 380ms、`measureBoard`、`onPress` / `onRelease`
-- `tests/layout.test.js` —— 按压反馈覆盖、`pressable` 常态类必须存在
+- `scripts/gen-crest.js` 生成 `inlayFinish()`：二十六格统一的受光与压暗收口。
+- `utils/sfx.js` 提供 `ASSETS` / `VOICE` / `GLOBAL_GAP` / `setLevel` / `warm` / `stopAll`。
+- `scripts/gen-sfx.js` 生成 wav 合成脚本。
+- `pages/practice/practice.js` 负责倒计时 380ms、`measureBoard`、`onPress` / `onRelease`。
+- `tests/layout.test.js` 覆盖按压反馈覆盖、`pressable` 常态类必须存在。
 
 ## 10. 待验
 

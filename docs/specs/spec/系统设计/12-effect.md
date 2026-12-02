@@ -78,7 +78,7 @@ const EFFECT_TIER_SCALE = [0, 0.25, 0.5, 0.75, 1, 1];
 
 ## 5. 累加与三处封顶
 
-| 项 | 满额合计 | 封顶 | 谁管 |
+| 项 | 满额合计 | 封顶 | 负责方 |
 | --- | --- | --- | --- |
 | `power` | +20% | 无（乘数） | — |
 | `variance` | +9% | floor 最高 98% | `rollBattle` |
@@ -96,7 +96,7 @@ const EFFECT_TIER_SCALE = [0, 0.25, 0.5, 0.75, 1, 1];
 
 另外三类（`qiSave` / `offline` / `qiCap`）在切磋里本来完全没有出口，现在化作**养息式**：抵掉本场运功 1–3 点灵力，封顶 3 点。它们仍然是「养气」的门，只是终于有了一个在盘面之外也说得通的位置。
 
-## 6. 为什么 `qiCap` 只给心法
+## 6. `qiCap` 只给心法的理由
 
 三个理由：
 
@@ -143,7 +143,7 @@ for each 已习得功法:
 
 特效的诱惑是「多给一点更爽」。下面这些方案都是往这个方向多走了一步的结果——否掉它们，是为了让每一门特效都能用一句话说清自己管什么。
 
-| 方案 | 为什么否掉 |
+| 方案 | 否决理由 |
 | --- | --- |
 | 大成后才生效（旧版） | 中前期所有特效都不存在，玩家自然觉得「练了没感觉」 |
 | 未入门也给 1/8 | 习得 ≠ 会。刚拿到就白给，段位就没有意义 |
@@ -176,11 +176,11 @@ for each 已习得功法:
 
 ## 代码指路
 
-- `data/skills.js` —— 每门的 `effect: { type, value, text }`
-- `utils/game/profs.js` —— `EFFECT_TIER_SCALE` / `effectScaleOf()` / `effectValue()`
-- `utils/game/view.js` —— `effectUnlocked` / `effectPercent` / `effectNoteOf()`
-- `data/economy.js` —— `PRACTICE_SAVE_MAX`（0.5）、`QI_CAP_SKILL_MAX`（0.3）
-- `tests/game.test.js` —— 特效 25% / 75% / 100%
+- `data/skills.js` 存放每门的 `effect: { type, value, text }`。
+- `utils/game/profs.js` 提供 `EFFECT_TIER_SCALE` / `effectScaleOf()` / `effectValue()`。
+- `utils/game/view.js` 提供 `effectUnlocked` / `effectPercent` / `effectNoteOf()`。
+- `data/economy.js` 存放 `PRACTICE_SAVE_MAX`（0.5）、`QI_CAP_SKILL_MAX`（0.3）。
+- `tests/game.test.js` 覆盖特效 25% / 75% / 100%。
 
 ## 待验
 

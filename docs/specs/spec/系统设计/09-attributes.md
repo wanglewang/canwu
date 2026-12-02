@@ -34,7 +34,7 @@
 
 `world.attributes[].role` 是这份说明的真源，人物页直接显示在数值下面——不另写一份解释文案。
 
-## 3. 属性怎么算
+## 3. 属性的计算方式
 
 ```js
 // computeAttributes
@@ -110,7 +110,7 @@ attrs[key] = baseAttributes[key]
 
 没有独立出口。这是刻意的：四项里必须有一项是「纯数值」，否则「堆战力」这件事就没有最直接的抓手。
 
-## 5. 为什么不能都进战力
+## 5. 属性不全部计入战力的理由
 
 | 问题 | 表现 |
 | --- | --- |
@@ -138,7 +138,7 @@ attrs[key] = baseAttributes[key]
 
 选属性的过程其实是在回答一个问题：四项里到底该有几项「只服务战力」。下面这些方案是当时动过心的几条，否掉的理由留着，免得下次又绕回去。
 
-| 方案 | 为什么否掉 |
+| 方案 | 否决理由 |
 | --- | --- |
 | 四项只进战力（旧版） | 见第 5 节 |
 | 属性也受境界衰减 | 玩家会觉得「练了反而退步」 |
@@ -160,11 +160,11 @@ attrs[key] = baseAttributes[key]
 
 ## 代码指路
 
-- `data/world.js` —— `attributes`（含 `role`）、`baseAttributes`、`TIERS[].bonus`
-- `utils/game/` —— `computeAttributes()`、`shenFloorBonus()`（`SHEN_FLOOR_PER = 1/3000`，每 30 点 +1%）、`powerDetail()`
-- `data/economy.js` —— `QI_CAP_PER_LING`、`WU_SAVE_MAX`
+- `data/world.js` 存放 `attributes`（含 `role`）、`baseAttributes`、`TIERS[].bonus`。
+- `utils/game/` 提供 `computeAttributes()`、`shenFloorBonus()`（`SHEN_FLOOR_PER = 1/3000`，每 30 点 +1%）、`powerDetail()`。
+- `data/economy.js` 存放 `QI_CAP_PER_LING`、`WU_SAVE_MAX`。
 - `pages/profile/profile.js` / `.wxml` —— 属性格与第三行 role
-- `tests/game.test.js` —— 四属性 role 存在、真元换算 ×2、身法上限
+- `tests/game.test.js` 覆盖四属性 role 存在、真元换算 ×2、身法上限。
 
 ## 待验
 

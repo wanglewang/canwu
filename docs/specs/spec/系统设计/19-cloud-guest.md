@@ -120,7 +120,7 @@ if (syncingPromise) return syncingPromise;
 
 同步这一层最容易犯的错，是把「技术上能做」当成「该做」。下面每一条都曾经摆上过桌——记下来，是为了下次别再为「较新的那台说得对」这种直觉争论。
 
-| 方案 | 为什么否掉 |
+| 方案 | 否决理由 |
 | --- | --- |
 | 逐次写云（无防抖） | 连续操作打出几十个请求 |
 | 只在写云时才留 pending | 防抖期间切后台会丢写 |
@@ -141,13 +141,13 @@ if (syncingPromise) return syncingPromise;
 
 ## 代码指路
 
-- `utils/store.js` —— `commit` / `saveLocal` / `markPending` / `clearPending` / `flushCloud` / `setGuest` / `resolveConflict` / `getSyncStatus`
-- `utils/cloud-save.js` —— 云端读写与版本
+- `utils/store.js` 提供 `commit` / `saveLocal` / `markPending` / `clearPending` / `flushCloud` / `setGuest` / `resolveConflict` / `getSyncStatus`。
+- `utils/cloud-save.js` 提供云端读写与版本。
 - `utils/cloud.js` / `utils/cloud-social.js` —— 云服务适配与榜单
-- `utils/privacy.js` —— 隐私守卫
-- `app.js` —— `enterGuest()`、冷启动读取 `canwu_guest_v1`
-- `pages/login/` —— 登录页与「先不登录 · 本机玩」
-- `tests/store.test.js` —— 本机/云端合并、pending、游客
+- `utils/privacy.js` 提供隐私守卫。
+- `app.js` 负责 `enterGuest()`、冷启动读取 `canwu_guest_v1`。
+- `pages/login/` 负责登录页与「先不登录 · 本机玩」。
+- `tests/store.test.js` 覆盖本机/云端合并、pending、游客。
 
 ## 待验（必须真机）
 

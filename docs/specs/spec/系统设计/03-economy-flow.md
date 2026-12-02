@@ -170,10 +170,10 @@
 
 ## 代码指路
 
-- `scripts/simulate.js` —— 本篇所有数字的来源；断言分三层（进度 / 耗气 / 对战）
-- `package.json` —— `npm run sim`
-- `data/economy.js` —— 常量
-- `data/world.js` —— `idle` / `daily` / `TIERS`（六档门槛 = 段界关）
+- `scripts/simulate.js` 提供本篇所有数字的来源；断言分三层（进度 / 耗气 / 对战）。
+- `package.json` 定义 `npm run sim`。
+- `data/economy.js` 存放常量。
+- `data/world.js` 存放 `idle` / `daily` / `TIERS`（六档门槛 = 段界关）。
 
 ## 待验
 

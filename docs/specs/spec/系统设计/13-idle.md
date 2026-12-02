@@ -96,7 +96,7 @@ meditate(state)             // 打坐 = 当场调一次 settleOffline
 
 ## 6. 打坐的三条回执
 
-| 情况 | 回执 | 为什么 |
+| 情况 | 回执 | 理由 |
 | --- | --- | --- |
 | 有灵力可收 | `打坐 12 分：灵力 +6（174 满）` | 报清时长、所得、上限 |
 | 灵力已满 | `灵力已满（174 / 174）：再坐也装不下，去参一局，或破境、练真元拓气海。` | 满池**没有第二条产出**可收（闭关不产进度），所以这里要说「满了」并指出路 |
@@ -106,7 +106,7 @@ meditate(state)             // 打坐 = 当场调一次 settleOffline
 
 满池时主页**不摆**「闭关打坐」这一行：没有可收的东西就不给一个收不到的入口。满池这件事由主页那行提示说（「灵力已满 N / M · 去参一局」）。
 
-## 7. 为什么不产进度
+## 7. 不产出进度的理由
 
 旧版闭关每小时给 2.5 点进度（8 小时 20 点，约半局）。现在**一分不给**，原因是关卡制：
 
@@ -148,7 +148,7 @@ meditate(state)             // 打坐 = 当场调一次 settleOffline
 
 挂机这块几乎每条「顺手加上去」的功能都埋着坑——最隐蔽的那次是真机丢了一整晚的收益。下面这些是否掉的来路与当时没料到的后果。
 
-| 方案 | 为什么否掉 |
+| 方案 | 否决理由 |
 | --- | --- |
 | 只有冷启动才结算 | 想收灵力就必须杀进程重开，荒诞 |
 | 打坐与闭关两套算法 | 两个数会对不上（「弹窗说 +6，点打坐给 +5」） |
@@ -173,13 +173,13 @@ meditate(state)             // 打坐 = 当场调一次 settleOffline
 
 ## 代码指路
 
-- `data/world.js` —— `idle`（0.5 / 8）
-- `utils/game/` —— `idlePending()`、`settleOffline()`、`meditate()`、`buffInfo()`；`save()` 里有「不许写 lastSeen」的注释
-- `utils/store.js` —— `init()` 只读档不结算、`settle()` 才是结算入口
-- `app.js` —— `bootstrap()` 在 `hydrate()` 之后调 `store.settle()`
-- `pages/index/index.js` —— `refreshIdle()`（定时刷新那一行）、`maybeShowOffline()`（弹窗两个触发点）
-- `tests/game.test.js` —— 溢出三数、满池打坐不静默、时钟倒退、`save()` 不动 `lastSeen`、闭关不涨进度
-- `tests/store.test.js` —— 「冷启动：闭关灵力在 hydrate 之后才结算，不会被云端档吃掉」
+- `data/world.js` 存放 `idle`（0.5 / 8）。
+- `utils/game/` 提供 `idlePending()`、`settleOffline()`、`meditate()`、`buffInfo()`；`save()` 里有「不许写 lastSeen」的注释。
+- `utils/store.js` 提供 `init()` 只读档不结算、`settle()` 才是结算入口。
+- `app.js` 负责 `bootstrap()` 在 `hydrate()` 之后调 `store.settle()`。
+- `pages/index/index.js` 负责 `refreshIdle()`（定时刷新那一行）、`maybeShowOffline()`（弹窗两个触发点）。
+- `tests/game.test.js` 覆盖溢出三数、满池打坐不静默、时钟倒退、`save()` 不动 `lastSeen`、闭关不涨进度。
+- `tests/store.test.js` 覆盖 「冷启动：闭关灵力在 hydrate 之后才结算，不会被云端档吃掉」。
 
 ## 待验（必须真机）
 

@@ -180,7 +180,7 @@
 
 这批否决其实在回答同一个问题：三个社交页的边界该划在哪。把它们挤在一页、互相开入口、让榜上也出结算卡——都是想「省一步」，结果是把三个清清楚楚的念头搅成一团。我宁可多一页，也不让玩家多一次犹豫。
 
-| 方案 | 为什么否掉 |
+| 方案 | 否决理由 |
 | --- | --- |
 | 切磋与秘境挤在一页 | 首屏得先分清「哪一段是同门」才能点 |
 | 三页互相开「去那页」入口 | 与六宫格重复；指向交给「本页说明」 |
@@ -195,10 +195,10 @@
 - `pages/board/board.wxml` / `.js` —— 三状态、`pickRival`、`battleRival`
 - `pages/battle/battle.wxml` / `.js` —— 七位对手、战力码、镜像战
 - `pages/secret/secret.wxml` / `.js` —— 三处秘境
-- `components/duel-result/` —— 结算卡
-- `utils/cloud-social.js` —— `refreshBoard()` / `pickRival()`
-- `utils/game/` —— `battle()` / `battleRival()` / `battleMirror()` / `battleCode()`
-- `data/economy.js` —— `BATTLE_QI` / `BATTLE_STONE_DECAY` / `FIRST_CLEAR_STONE`
+- `components/duel-result/` 负责结算卡。
+- `utils/cloud-social.js` 提供 `refreshBoard()` / `pickRival()`。
+- `utils/game/` 提供 `battle()` / `battleRival()` / `battleMirror()` / `battleCode()`。
+- `data/economy.js` 存放 `BATTLE_QI` / `BATTLE_STONE_DECAY` / `FIRST_CLEAR_STONE`。
 
 ## 9. 待验
 

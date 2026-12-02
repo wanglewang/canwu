@@ -160,7 +160,7 @@
 
 下面每一条都是主页在「功能首页」和「导航中枢」之间摇摆时，我明确否掉的那一侧。留着它们，是因为主页最容易被「再加一个入口」慢慢腐蚀成一张大杂烩——这些否决理由就是挡住那种腐蚀的挡板。
 
-| 方案 | 为什么否掉 |
+| 方案 | 否决理由 |
 | --- | --- |
 | 主页铺一段说明文字 | 首屏只留「标签 + 数值 + 按钮」，原理进说明页 |
 | 六宫格改回五个 tab | 低频功能占 tab 位，最高频的「修炼」反而藏起来过 |
@@ -171,11 +171,11 @@
 
 ## 12. 代码指路
 
-- `pages/index/index.wxml` —— 十段结构
-- `pages/index/index.js` —— `refresh()`（`hintText` 五级优先）、`refreshIdle()`、`onMeditate`、`onClaimDaily`、`onQuickPractice`
-- `data/navigation.js` —— `TILES` / `openTile()`
-- `utils/game/` —— `getOverview()` / `recommend()` / `idlePending()` / `meditate()` / `claimDaily()`
-- `styles/immortal.wxss` —— `.imm-panel` / `.imm-grid` / `.imm-hint` / `.imm-stats`
+- `pages/index/index.wxml` 负责十段结构。
+- `pages/index/index.js` 负责 `refresh()`（`hintText` 五级优先）、`refreshIdle()`、`onMeditate`、`onClaimDaily`、`onQuickPractice`。
+- `data/navigation.js` 定义 `TILES` / `openTile()`。
+- `utils/game/` 提供 `getOverview()` / `recommend()` / `idlePending()` / `meditate()` / `claimDaily()`。
+- `styles/immortal.wxss` 定义 `.imm-panel` / `.imm-grid` / `.imm-hint` / `.imm-stats`。
 
 ## 13. 待验
 

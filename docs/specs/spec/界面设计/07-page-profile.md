@@ -109,7 +109,7 @@
 | 设置 | — | 音效开关、术语（道号 / 战力码 / 段位）、指南入口、当前账号、导出 / 导入存档、重置 / 退出、客服、隐私政策、版本号 |
 | 诸界 | — | 世界列表（进行中 / 还没开放） |
 
-### 4.1 成就为什么只显示 6 条
+### 4.1 成就只显示 6 条的理由
 
 14 条全铺会占两屏多。默认 6 条（未解锁优先），下面一个「全部成就 / 收起」。
 
@@ -166,7 +166,7 @@
 
 这些否决背后有一个共同的判断：人物页是「身份页」，不是「什么都能塞的控制面板」。每多一个功能挤进首屏，「我是谁」就被稀释一分。把成就铺满首屏、把气海也打上勾叉、把称号全表搬来——都是把别处该干的事抢到自己身上。
 
-| 方案 | 为什么否掉 |
+| 方案 | 否决理由 |
 | --- | --- |
 | 首屏铺 14 条成就 | 占两屏，主角信息被挤下去 |
 | 属性只写数字 | 玩家不知道该练谁 |
@@ -179,11 +179,11 @@
 ## 8. 代码指路
 
 - `pages/profile/profile.wxml` / `.js` —— 道牒、属性格、`breakList`（三类标记）、四个折叠块
-- `components/portrait/` —— 道相
-- `components/term/` —— 术语
-- `utils/game/` —— `getOverview()` / `breakthroughInfo()`（`available` 与 `stoneReady` 分开）/ `getAchievements()` / `battleCode()` / `exportSaveCode()` / `importSaveCode()`
-- `utils/privacy.js` —— `guard()`，昵称与剪贴板的前置
-- `data/world.js` —— `attributes[].role`、四境界 `qiCap`
+- `components/portrait/` 负责道相。
+- `components/term/` 负责术语。
+- `utils/game/` 提供 `getOverview()` / `breakthroughInfo()`（`available` 与 `stoneReady` 分开）/ `getAchievements()` / `battleCode()` / `exportSaveCode()` / `importSaveCode()`。
+- `utils/privacy.js` 提供 `guard()`，昵称与剪贴板的前置。
+- `data/world.js` 存放 `attributes[].role`、四境界 `qiCap`。
 
 ## 9. 待验
 

@@ -75,7 +75,7 @@
 
 统一的是五种评级的名与系数，**不统一指标**。指标必须一句话讲清、写进 `guides.scoring`，并与局内 HUD、结算同源。
 
-| 族 | 指标 | 代表 | 为什么适合它 |
+| 族 | 指标 | 代表 | 适配理由 |
 | --- | --- | --- | --- |
 | **分数族** | 本局总得分 | 刀法 608 / 澄心 363 / 并蒂 1176 / 垒岳 520 / 三秀 7148（未入门段**基准** S 线，段内按关收紧） | 玩法本身有「越打越高」的累积，分数是自然产物 |
 | **比值族** | 已走步数 ÷ 最优步数 | 点灯（正好最优 S）、让路（正好最优 S）、入位（正好 3 推 S） | 玩法有「唯一最优解」，比时间更能衡量「想得对不对」 |
@@ -154,7 +154,7 @@ minigames/index.js  gradeLines(gameId, params, gear)
 
 这些是评级设计里最容易被「行业惯例」带跑的地方。我逐条否掉，理由照旧留全——尤其是 SSS / SS 和「全站统一指标」，它们看起来最像成熟做法，实际上会四处联动、牵一发动全身。
 
-| 方案 | 为什么否掉 |
+| 方案 | 否决理由 |
 | --- | --- |
 | SSS / SS 两段 | 见第 2 节 |
 | 全站统一指标（都用分数） | 星罗烛天诀与移星换斗诀没有「分数」，硬造一个只会变成「步数 × 系数」的伪分数 |
@@ -166,13 +166,13 @@ minigames/index.js  gradeLines(gameId, params, gear)
 
 ## 代码指路
 
-- `minigames/*.js` —— 各门 `lines(params, gear)`
-- `minigames/index.js` —— `gradeLines()`
-- `data/copy.js` —— `GRADE_TITLE`
-- `data/guides.js` —— `goal`（准备页一行）与 `scoring`（说明页）
-- `utils/game/` —— `applyPractice` 里 `wiped` 的判定
-- `tests/minigames.test.js` —— 逐门整局驱动、`lines` 存在性
-- `tests/layout.test.js` —— 局内只报下一条线、评级名真源
+- `minigames/*.js` 存放各门 `lines(params, gear)`。
+- `minigames/index.js` 定义 `gradeLines()`。
+- `data/copy.js` 存放 `GRADE_TITLE`。
+- `data/guides.js` 存放 `goal`（准备页一行）与 `scoring`（说明页）。
+- `utils/game/` 提供 `applyPractice` 里 `wiped` 的判定。
+- `tests/minigames.test.js` 覆盖逐门整局驱动、`lines` 存在性。
+- `tests/layout.test.js` 覆盖局内只报下一条线、评级名真源。
 
 ## 待验
 

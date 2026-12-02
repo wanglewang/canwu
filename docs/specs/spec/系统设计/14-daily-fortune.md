@@ -97,7 +97,7 @@ function checkDaily(state) {
 
 下面每一条都曾经是「看起来挺合理」的提议。我把它留在这里，不是给否决盖章，是记下当时的诱因——下次谁再提，至少知道它当初为什么被放下。
 
-| 方案 | 为什么否掉 |
+| 方案 | 否决理由 |
 | --- | --- |
 | 份例给灵石 | 「不打切磋也能买功法」，切磋变可选项 |
 | 份例满池自动转灵石 | 破坏两条货币线 |
@@ -121,11 +121,11 @@ function checkDaily(state) {
 
 ## 代码指路
 
-- `data/world.js` —— `daily`（target 3 / qi 60 / stone 0）
-- `data/economy.js` —— `DAILY_QI` / `CROSS_QI` / `FORTUNE_SCROLL_RATE`
-- `utils/game/` —— `checkDaily()`（单调日历）、`claimDaily()`（按空位领 / 零空位拒领）、`applyPractice` 的 `cross` 判定与机缘分支
-- `pages/index/` —— 份例入口与「今日之课」
-- `tests/game.test.js` —— 份例仅灵力、按空位领且报出散了多少、零空位拒领、改时间不重复领、机缘不给资源
+- `data/world.js` 存放 `daily`（target 3 / qi 60 / stone 0）。
+- `data/economy.js` 存放 `DAILY_QI` / `CROSS_QI` / `FORTUNE_SCROLL_RATE`。
+- `utils/game/` 提供 `checkDaily()`（单调日历）、`claimDaily()`（按空位领 / 零空位拒领）、`applyPractice` 的 `cross` 判定与机缘分支。
+- `pages/index/` 负责份例入口与「今日之课」。
+- `tests/game.test.js` 覆盖份例仅灵力、按空位领且报出散了多少、零空位拒领、改时间不重复领、机缘不给资源。
 
 ## 待验
 

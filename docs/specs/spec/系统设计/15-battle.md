@@ -113,7 +113,7 @@
 
 十五门功法各炼成一式，一场至多运三式；**选中才生效**，运出去的那几式当场改写战力、波动下限与运功消耗。
 
-### 为什么要有这一节
+### 设置本节的原因
 
 在这之前，功法对切磋的全部影响是一行：
 
@@ -151,7 +151,7 @@ rollBattle(power, c.power, effectValue(state, 'variance'), shenFloorBonus(state)
 
 后三类原先在切磋里完全没有出口。归到「养息」之后它们才有了出场理由：这一场少烧几口气。
 
-### 为什么养息有硬底线
+### 养息设硬底线的理由
 
 `BATTLE_QI = 5`，封顶抵 3，所以 `qiCost ≥ 2`。压到 0 的话，「切磋要运功」这条取舍整条失效——赚灵石就变成白给。这条底线由 `tests/rank.test.js` 的「养息能抵灵力，但抵不穿底线」守着。
 
@@ -168,7 +168,7 @@ rollBattle(power, c.power, effectValue(state, 'variance'), shenFloorBonus(state)
 
 三式这个设计走过来，也踩掉过几条看起来更「省事」的路：
 
-| 方案 | 为什么否掉 |
+| 方案 | 否决理由 |
 | --- | --- |
 | 保持全额自动叠加，三式只是额外加成 | 那三式就成了第四个 buff 栏，功法仍然「没出场」，换皮测试照样通过 |
 | 一门只能运一次、可运 5 式 | 五式意味着没有取舍，玩家会全带 power，守势与养息永远进不了场 |
@@ -180,7 +180,7 @@ rollBattle(power, c.power, effectValue(state, 'variance'), shenFloorBonus(state)
 
 这些不是纸上谈兵的选项——每一条都有人真的提议过，有的还做过原型。我留着它们，是因为「为什么不那么做」往往比「为什么这么做」更解释得清这一页的边界。
 
-| 方案 | 为什么否掉 |
+| 方案 | 否决理由 |
 | --- | --- |
 | 实时 PVP | 要长连接与房间服务，成本远超收益 |
 | 打一场小游戏决定胜负 | 切磋的定位是「算一下」，插一局玩法会让「练功」与「挣钱」两个循环混在一起 |
@@ -199,15 +199,15 @@ rollBattle(power, c.power, effectValue(state, 'variance'), shenFloorBonus(state)
 
 ## 代码指路
 
-- `utils/game/` —— `battle()`、`battleCode()` / `parseBattleCode()` / `battleMirror()`、`battleRival()`、`battleMoves()` / `pickMoves()` / `moveBoard()` / `rollWithMoves()`
-- `data/moves.js` —— 十五式真源（招式名 / 出手时机 / 门规），数值仍取 `data/skills.js` 的 `effect`
-- `components/move-picker/` —— 选择面板（两页共用）
-- `components/duel-result/` —— 结算卡上的「本场运功」三行
-- `data/opponents.js` —— `OPPONENTS`（7 位）与其 `winLine` / `loseLine` / `drop`
-- `pages/battle/` —— 列表、战力码输入、结算
-- `components/duel-result/` —— 共用结算卡
-- `utils/privacy.js` —— 剪贴板守卫
-- `tests/layout.test.js` —— 结算卡金按钮、灵力余量、无人榜时不显示推荐行
+- `utils/game/` 提供 `battle()`、`battleCode()` / `parseBattleCode()` / `battleMirror()`、`battleRival()`、`battleMoves()` / `pickMoves()` / `moveBoard()` / `rollWithMoves()`。
+- `data/moves.js` 存放十五式真源（招式名 / 出手时机 / 门规），数值仍取 `data/skills.js` 的 `effect`。
+- `components/move-picker/` 负责选择面板（两页共用）。
+- `components/duel-result/` 负责结算卡上的「本场运功」三行。
+- `data/opponents.js` 存放 `OPPONENTS`（7 位）与其 `winLine` / `loseLine` / `drop`。
+- `pages/battle/` 负责列表、战力码输入、结算。
+- `components/duel-result/` 负责共用结算卡。
+- `utils/privacy.js` 提供剪贴板守卫。
+- `tests/layout.test.js` 覆盖结算卡金按钮、灵力余量、无人榜时不显示推荐行。
 
 ## 待验
 

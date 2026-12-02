@@ -39,7 +39,7 @@
 
 色值只有一处真源（`styles/tokens.wxss`），这里只写「哪一支归谁」，不抄值——抄了就会过期。
 
-| 色 | 令牌 | 归谁 |
+| 色 | 令牌 | 归属 |
 | --- | --- | --- |
 | 纸 | `--c-imm-bg` / `--c-imm-panel` | 页面底 / 卡片面。底比卡暗一档，靠「纸压纸」的明度差分层级 |
 | 墨褐 | `--c-imm-text` | 正文、卡片标题、面板主文字。不用纯黑 |
@@ -165,7 +165,7 @@
 
 下面每一条都不是纸上推演出来的，是我们在真机上撞过、或者认真想过又主动放弃的路。我把它留在这里，是因为**记下「为什么不」比记下「是什么」更能防止下一个人重犯**。尤其头两条——它们曾经被翻过案，理由还留着，翻案的是那部分已经被现实消解的前提。
 
-| 做法 | 为什么否掉 |
+| 做法 | 否决理由 |
 | --- | --- |
 | 恒定深色 + 唯一旧金强调 | 2024 版就是它。低饱和金在墨底上读作「脏黄」，页面层一支彩色都没有，玩家判定为「丑」 |
 | ~~浅色 / 深色双主题~~ **（已翻案）** | 原理由：「两套都要维护，且所有对比度都是蒙的」。**这条前提是「夜里另做一套设计」**——另做才需要重新标定全部对比度。现在的夜皮肤是同一套色相的提亮：色值只有一份 `--night-*`、对比度标定一次、分工表不动。前提消解，故改为跟随系统两套皮肤（见第 3 节） |
@@ -178,17 +178,17 @@
 
 ## 9. 代码指路
 
-- `styles/tokens.wxss` —— 全部颜色 / 字号 / 间距 / 圆角 / 阴影 / 层级 / 触控 / 动效令牌，**唯一真源**；白天段 = `page{}`，`--night-*` = 夜色原色板，末段 `.pg--t-night` = 逐键引用
-- `utils/theme.js` —— 三档设置（`auto` / `light` / `night`）、档位解析、原生栏与 tabBar 换色；`CHROME` 与 `theme.json` 同值
-- `styles/immortal.wxss:20` —— `.pg--imm` 把 `--c-*` 映射到 `--c-imm-*`（昼夜通用）
-- `styles/scene.wxss:12` —— `.pg--scene` 把同一组 `--c-imm-*` 映到 `var(--night-*)`
-- `data/navigation.js` —— 六宫格的字形与去向（字形一律墨褐，见第 3 节的上色判据）
-- `app.wxss` —— 全局基础层（`.pg` / `.card` / `.btn` / `.state` / `.modal` / `.sticky-bar`）
+- `styles/tokens.wxss` 是全部颜色 / 字号 / 间距 / 圆角 / 阴影 / 层级 / 触控 / 动效令牌，**唯一真源**；白天段 = `page{}`，`--night-*` = 夜色原色板，末段 `.pg--t-night` = 逐键引用。
+- `utils/theme.js` 提供三档设置（`auto` / `light` / `night`）、档位解析、原生栏与 tabBar 换色；`CHROME` 与 `theme.json` 同值。
+- `styles/immortal.wxss:20` 定义 `.pg--imm` 把 `--c-*` 映射到 `--c-imm-*`（昼夜通用）。
+- `styles/scene.wxss:12` 定义 `.pg--scene` 把同一组 `--c-imm-*` 映到 `var(--night-*)`。
+- `data/navigation.js` 存放六宫格的字形与去向（字形一律墨褐，见第 3 节的上色判据）。
+- `app.wxss` 定义全局基础层（`.pg` / `.card` / `.btn` / `.state` / `.modal` / `.sticky-bar`）。
 - `app.js` 的 `theme.watch()` —— 系统切深浅时调一次（只有 `auto` 档跟），并把手选档位重新压回原生栏
 - `pages/profile/profile.js` 的 `onPickTheme()` —— 道牒 → 设置 → 皮肤的三档开关
-- `theme.json` —— 原生导航与 tabBar 的 `@变量`，`light` / `dark` 两段分别与令牌同值
-- `scripts/gen-icons.js` —— tabBar 图标，色值从 `theme.json` 读，一次出昼夜两套
-- `tests/layout.test.js` —— 守着「页面不许画第二个标题」「页面名必须等于宫格入口名」
+- `theme.json` 定义原生导航与 tabBar 的 `@变量`，`light` / `dark` 两段分别与令牌同值。
+- `scripts/gen-icons.js` 生成 tabBar 图标，色值从 `theme.json` 读，一次出昼夜两套。
+- `tests/layout.test.js` 覆盖守着「页面不许画第二个标题」「页面名必须等于宫格入口名」。
 
 ## 10. 待验
 

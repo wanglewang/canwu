@@ -150,7 +150,7 @@ importSaveCode(code)  → normalizeState(JSON.parse(...))
 
 存档上没有「试一试看」这回事，所以下面每一条否决都花过真金白银的教训。它们记的是：当初是什么把一个看起来合理的方案否掉的。
 
-| 方案 | 为什么否掉 |
+| 方案 | 否决理由 |
 | --- | --- |
 | 存成就进度 | 老档与导入存档无法自动获得，要写回填 |
 | 存档加密 | 增加排障成本，且本机存档本来就在玩家手里 |
@@ -167,9 +167,9 @@ importSaveCode(code)  → normalizeState(JSON.parse(...))
 
 ## 代码指路
 
-- `utils/game/` —— `SAVE_VERSION`、`createNewState()`、`migrateState()`、`normalizeState()`、`exportSaveCode()` / `importSaveCode()`
-- `utils/store.js` —— 本机读写、`pending` / `sync` / `sync_error` 键
-- `utils/cloud-save.js` —— 云端读写与版本
-- `tests/game.test.js` —— 存档码往返、迁移补值、v7→v8 每条线都拆对
-- `tests/store.test.js` —— 本机/云端合并、冲突
-- `tests/rank.test.js` —— 老档升到 v8、灵力夹平
+- `utils/game/` 提供 `SAVE_VERSION`、`createNewState()`、`migrateState()`、`normalizeState()`、`exportSaveCode()` / `importSaveCode()`。
+- `utils/store.js` 提供本机读写、`pending` / `sync` / `sync_error` 键。
+- `utils/cloud-save.js` 提供云端读写与版本。
+- `tests/game.test.js` 覆盖存档码往返、迁移补值、v7→v8 每条线都拆对。
+- `tests/store.test.js` 覆盖本机/云端合并、冲突。
+- `tests/rank.test.js` 覆盖老档升到 v8、灵力夹平。

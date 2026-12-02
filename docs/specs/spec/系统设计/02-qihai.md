@@ -24,7 +24,7 @@
 
 容量由三个数决定，各管一件事，谁也替不了谁：
 
-| 要素 | 来源 | 作用 | 为什么是它 |
+| 要素 | 来源 | 作用 | 选用理由 |
 | --- | --- | --- | --- |
 | **境界基数** | `world.realms[].qiCap`：炼气 150 / 筑基 260 / 金丹 420 / 元婴 620 | 主体的量 | 境界本来就该是「容量」的度量。只给战力的话，破境就只是一个数字变大 |
 | **真元 × 2** | 属性面板的真元（`ling`） | 每点 +2 | 给「练真元类功法」一个独立出口。三项属性原本都只进战力，等于练哪门都一样 |
@@ -125,7 +125,7 @@ if (base.resources.qi > cap) base.resources.qi = cap;
 
 每一条否决背后都是一次真实的诱惑：省事的、能讨好玩家的、看起来更「合理」的。我把它们连同被否的理由一起留在这里——**因为气海这个系统的价值，恰恰藏在那些「没做」里**。
 
-| 方案 | 为什么否掉 |
+| 方案 | 否决理由 |
 | --- | --- |
 | 不设上限（旧版） | 挂机时长成为唯一节奏；境界只剩战力一个卖点；「灵力够不够」永远不是问题，于是「回洞府打坐」这个动作也没有存在必要 |
 | 上限只由境界决定 | 真元就只剩「战力加权 1.2」一个用途，与体魄重复 |
@@ -150,12 +150,12 @@ if (base.resources.qi > cap) base.resources.qi = cap;
 
 ## 代码指路
 
-- `data/economy.js` —— `QI_CAP_PER_LING` / `QI_CAP_SKILL_MAX` / `qiCapOf()`
-- `data/world.js` —— `realms[].qiCap`（150/260/420/620）
-- `utils/game/` —— `qiCap(state)`、`idlePending()`（三分数）、`settleOffline()`、`meditate()`、`claimDaily()`、`applyBreakthrough()`、`normalizeState` 末尾夹平
-- `data/skills.js` —— `effect.type === 'qiCap'`（吐纳 10% / 太虚 15%）
-- `pages/index/index.js` —— `refreshIdle()` 的满池分支、`meditate` 回执文案
-- `tests/game.test.js` —— 气海随境界单调、真元换算严格 ×2、溢出三数对得上、满池打坐不静默、破境补满
+- `data/economy.js` 定义 `QI_CAP_PER_LING` / `QI_CAP_SKILL_MAX` / `qiCapOf()`。
+- `data/world.js` 存放 `realms[].qiCap`（150/260/420/620）。
+- `utils/game/` 提供 `qiCap(state)`、`idlePending()`（三分数）、`settleOffline()`、`meditate()`、`claimDaily()`、`applyBreakthrough()`、`normalizeState` 末尾夹平。
+- `data/skills.js` 存放 `effect.type === 'qiCap'`（吐纳 10% / 太虚 15%）。
+- `pages/index/index.js` 负责 `refreshIdle()` 的满池分支、`meditate` 回执文案。
+- `tests/game.test.js` 覆盖气海随境界单调、真元换算严格 ×2、溢出三数对得上、满池打坐不静默、破境补满。
 
 ## 待验（必须真机）
 

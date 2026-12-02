@@ -22,7 +22,7 @@
 
 `data/world.js` 的 `TIERS` 与 `data/levels.js` 的 `STAGES` 是同一把尺子——
 
-| 段位 | 门槛（已走通几关） | 属性倍率 | 这一段给什么 |
+| 段位 | 门槛（已走通几关） | 属性倍率 | 本段内容 |
 | --- | --- | --- | --- |
 | 未入门 | 0 | ×0 | 尚无加成 |
 | 入门 | 10 | ×1 | 属性加成 ×1、特效兑现 25% |
@@ -97,7 +97,7 @@ if (advanced) rec.cleared = cleared + 1;
 这些方案大多不是偷懒，恰恰相反——每一条都能让「熟练度」多干一点活。否掉它们是因为
 **一条刻度一旦同时管两件事，就不再是「你练到哪了」**。理由留在这里，供以后想给它加重时对照。
 
-| 方案 | 为什么否掉 |
+| 方案 | 否决理由 |
 | --- | --- |
 | 进度 × 品阶系数 | 天阶是黄阶 3.2 倍，低阶功法在成长线上被直接淘汰，黄阶十一门成装饰 |
 | 进度 × 难度倍率 | 与「回关折减」重复计一次，且会让「越难越划算」压过「按承诺打」 |
@@ -111,7 +111,7 @@ if (advanced) rec.cleared = cleared + 1;
 | 圆满后归零 | 等于这门功法死了，玩家只能换门 |
 | 参悟也给灵石 / 灵力 | 参悟变成印钞线，两种货币的分工塌掉 |
 
-## 7. 为什么是「一局一关」
+## 7. 采用「一局一关」的理由
 
 **为什么不是按评级给点数：** 点数要落地成「段位」才有意义，于是必须有一条换算表；
 换算表一旦存在，就必然出现「停在哪一关刷最划算」的最优化问题——这正是旧版反复修补的地方
@@ -141,14 +141,14 @@ if (advanced) rec.cleared = cleared + 1;
 
 ## 代码指路
 
-- `utils/game/settle.js` —— `applyPractice()`（`advanced` 的四个条件、五种日志分支、耗气与 buff）
-- `utils/game/profs.js` —— `tierIndexOfCleared()` / `tierInfo()` / `effectScaleOf()` / `computeAttributes()`
-- `data/world.js` —— `TIERS`（六档门槛、名称、属性系数、说明）、`GRADE_FACTOR`、`GRADE_COLOR`
-- `data/levels.js` —— `STAGES` / `STAGE_GATES` / `stageIndexOfCleared()` / `curLevelOf()` / `legacyLevelFromProf()`
-- `data/practice.js` —— `clearedOf()` / `curLevelOf()` / `stageIndexOfCleared()` / `retreatText()`
-- `tests/game.test.js` —— 一局一关、失败 / 回关 / 目标未达成都不推、晋段、走完 1000 关、v5→v10 迁移
-- `tests/rank.test.js` —— 六档门槛 = 段界关、段位取值边界、回关不推进度、段内台阶
-- `scripts/simulate.js` —— 全 C 与全 S 都是 1000 局、两条往回刷曲线卡在第 1 关
+- `utils/game/settle.js` 提供 `applyPractice()`（`advanced` 的四个条件、五种日志分支、耗气与 buff）。
+- `utils/game/profs.js` 提供 `tierIndexOfCleared()` / `tierInfo()` / `effectScaleOf()` / `computeAttributes()`。
+- `data/world.js` 存放 `TIERS`（六档门槛、名称、属性系数、说明）、`GRADE_FACTOR`、`GRADE_COLOR`。
+- `data/levels.js` 定义 `STAGES` / `STAGE_GATES` / `stageIndexOfCleared()` / `curLevelOf()` / `legacyLevelFromProf()`。
+- `data/practice.js` 定义 `clearedOf()` / `curLevelOf()` / `stageIndexOfCleared()` / `retreatText()`。
+- `tests/game.test.js` 覆盖一局一关、失败 / 回关 / 目标未达成都不推、晋段、走完 1000 关、v5→v10 迁移。
+- `tests/rank.test.js` 覆盖六档门槛 = 段界关、段位取值边界、回关不推进度、段内台阶。
+- `scripts/simulate.js` 提供全 C 与全 S 都是 1000 局、两条往回刷曲线卡在第 1 关。
 
 ## 待验
 

@@ -168,5 +168,5 @@ docs/specs/spec/                      需求层：系统承诺什么、设计成
 
 ## 代码指路（本篇）
 
-- `package.json` —— `npm run check` 的四个步骤
-- `docs/specs/spec/00-契约/checklist-puzzle.md` —— 玩法评审清单，新增玩法必读
+- `package.json` 定义 `npm run check` 的四个步骤。
+- `docs/specs/spec/00-契约/checklist-puzzle.md` 提供玩法评审清单，新增玩法必读。

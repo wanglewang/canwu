@@ -56,7 +56,7 @@
 
 **非目标**：本篇不动任何已有数值（评级、进度、五段、耗气）。要动数值的结论一律标「待拍板」。
 
-## 3. 它在说什么
+## 3. 该方案的核心主张
 
 三条主张，加一条原则：
 
@@ -206,7 +206,7 @@ B / C 不改层，所以层恒为 1；`10 × 1/1000 = 0.01 → round = 0`。
 
 ## 9. 不采纳
 
-| 它的方案 | 为什么拒 |
+| 它的方案 | 否决理由 |
 | --- | --- |
 | 精微层（可浮动、F 掉 3~8 层） | 一个数同时当难度旋钮与进度刻度，必须回退，回退即进度倒退。本作已分家：`cleared` 管进度、进度管能力、关与段管参数 |
 | 进度 ×（层 / 1000） | 系数上界 1、门槛不降 = 全员打折。前 10 局差 120 倍，全 C 永久 0 点（§4.1） |
@@ -279,11 +279,11 @@ B / C 不改层，所以层恒为 1；`10 × 1/1000 = 0.01 → round = 0`。
 
 ## 12. 代码指路
 
-- `data/levels.js` —— 1000 关、五段 10/40/150/300/500、一局一关、`stageIndexOfCleared` / `stageOf` / `progressOf` / `tweakParams`
-- `data/practice.js` —— `STAGE_RULES`（10 门；`at` 按段位档索引，不按关卡段位）
-- `utils/game/settle.js` —— `applyPractice()`：由 `cleared` 推关（`stageIndexOfCleared`）、越权夹回、回关 +0、F 作废
-- `docs/specs/spec/系统设计/07-difficulty.md` —— 五段、1000 关、段内递进与规格台阶
-- `docs/specs/constitution/02-十三条设计原则.md` —— 第二节（一个维度只管一件事）、第十一节（阶段新法加规则）
+- `data/levels.js` 存放 1000 关、五段 10/40/150/300/500、一局一关、`stageIndexOfCleared` / `stageOf` / `progressOf` / `tweakParams`。
+- `data/practice.js` 存放 `STAGE_RULES`（10 门；`at` 按段位档索引，不按关卡段位）。
+- `utils/game/settle.js` 提供 `applyPractice()`：由 `cleared` 推关（`stageIndexOfCleared`）、越权夹回、回关 +0、F 作废。
+- `docs/specs/spec/系统设计/07-difficulty.md` 提供五段、1000 关、段内递进与规格台阶。
+- `docs/specs/constitution/02-十三条设计原则.md` 提供第二节（一个维度只管一件事）、第十一节（阶段新法加规则）。
 
 ## 13. 变化方向账：十五门逐门登记
 

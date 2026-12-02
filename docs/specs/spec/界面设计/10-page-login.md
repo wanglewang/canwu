@@ -59,7 +59,7 @@
 | 先不登录 · 本机玩 | `.login-guest`（细描边） | `app.enterGuest()` → `switchTab` 到主页 |
 | 使用邮箱验证码登录 | `.login-alt`（细描边） | 展开 `login-panel`，`bind:signedin` → `afterLogin()` |
 
-### 4.1 游客态做了什么
+### 4.1 游客态的行为范围
 
 `app.enterGuest()` 做四件事：
 
@@ -84,7 +84,7 @@ if (result.status === 'ok' || result.status === 'offline' || result.status === '
 
 **只有真正的失败（`error`）才留在登录页并显示错误。**
 
-## 5. 为什么这一页不用 `.pg`
+## 5. 本页不使用 `.pg` 的理由
 
 ```css
 .login-page {
@@ -152,7 +152,7 @@ console.error('[WorkBuddy Cloud] login failed', JSON.stringify({ stage, message 
 
 登录页的否决几乎都围着两条使命转：能不能进、接不接得上。「不登录不让进」和「游客进度不可迁移」是反面；「用微信绿做按钮」「做成协议勾选框」则是把门面往通用模板靠——那不是我们的墨金体系，也不是微信小程序真实的隐私流程。
 
-| 方案 | 为什么否掉 |
+| 方案 | 否决理由 |
 | --- | --- |
 | 不登录不让进 | 审核不通过，体验也不成立 |
 | 游客进度不可迁移 | 玩家白玩，必须有导出 / 导入这条兜底 |
@@ -165,11 +165,11 @@ console.error('[WorkBuddy Cloud] login failed', JSON.stringify({ stage, message 
 ## 10. 代码指路
 
 - `pages/login/login.wxml` / `.js` / `.wxss`
-- `components/login-panel/` —— 邮箱验证码（`bind:signedin`）
-- `app.js` —— `enterGuest()` / `afterLogin()`
-- `utils/store.js` —— `setGuest()`（含 `clearPending`）、`canwu_guest_v1`
-- `utils/cloud.js` —— `auth.signInWithWechat(code, appid)`
-- `utils/privacy.js` —— 隐私授权守卫
+- `components/login-panel/` 负责邮箱验证码（`bind:signedin`）。
+- `app.js` 负责 `enterGuest()` / `afterLogin()`。
+- `utils/store.js` 提供 `setGuest()`（含 `clearPending`）、`canwu_guest_v1`。
+- `utils/cloud.js` 提供 `auth.signInWithWechat(code, appid)`。
+- `utils/privacy.js` 提供隐私授权守卫。
 
 ## 11. 待验
 

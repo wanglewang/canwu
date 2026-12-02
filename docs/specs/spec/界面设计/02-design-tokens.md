@@ -77,7 +77,7 @@
 
 卡片内可以降到 `--touch-sm`，但必须靠 `.btn-row` 或父行留白补足热区，**两个可点元素间距 ≥ `--sp-2`**。
 
-## 4. 三层颜色是怎么组织的
+## 4. 三层颜色的组织方式
 
 `tokens.wxss` 里其实有三套颜色，不是一套：
 
@@ -99,12 +99,12 @@
 
 光写规范没用，规范会被忘记、被绕开、被「这次特殊」搪塞过去；只有把它写成会失败的断言，才会真的生效。
 
-| 守卫 | 在哪儿 | 查什么 |
+| 守卫 | 位置 | 检查内容 |
 | --- | --- | --- |
 
-- `styles/tokens.wxss` —— 它本来就是色值仓库；
-- `styles/scene.wxss` —— 舞台与盘面的主题色板；
-- `pages/practice/practice.wxss` —— 玩法主题色板。
+- `styles/tokens.wxss` 定义它本来就是色值仓库；
+- `styles/scene.wxss` 定义舞台与盘面的主题色板；
+- `pages/practice/practice.wxss` 负责玩法主题色板。
 
 其余 12 个文件（`app.wxss` / `immortal.wxss` / 九个页面 / `duel-result`）命中即红。
 
@@ -118,7 +118,7 @@ const runtimeVars = new Set(['--acc','--soft','--ink','--bg','--frame','--glow',
 
 它扫所有 wxss 里的 `var(--x)`，只要 `--x` 既不在令牌表里、也不在运行时注入白名单里，就报错。**这是这套体系里最值钱的一条**——变量拼错在小程序里不会报错，只会「那块样式凭空消失」。
 
-## 6. 为什么颜色名分成「裸名」与 `-text`
+## 6. 颜色名分成「裸名」与 `-text` 的理由
 
 ```css
 --c-gold:      #b8933f;   /* 麦芽黄，用于背景与色块 */
@@ -143,7 +143,7 @@ padding: var(--page-top) var(--page-x) calc(var(--page-bottom) + env(safe-area-i
 
 ## 8. 被否决的方案
 
-| 方案 | 为什么否掉 |
+| 方案 | 否决理由 |
 | --- | --- |
 | 用 SCSS 变量 | 小程序原生 wxss 无构建链 |
 | 页面各写一套色值 | 改一次配色要动 20 个文件，必然漏 |
@@ -154,10 +154,10 @@ padding: var(--page-top) var(--page-x) calc(var(--page-bottom) + env(safe-area-i
 
 ## 9. 代码指路
 
-- `styles/tokens.wxss` —— 令牌表本体，文件头注释写明 9 条页面规范
-- `styles/immortal.wxss:20` —— `.pg--imm` 的映射层
-- `app.wxss:3` —— `@import` 三张表（tokens / immortal / scene）
-- `theme.json` —— 原生栏四色，与令牌同值
+- `styles/tokens.wxss` 定义令牌表本体，文件头注释写明 9 条页面规范。
+- `styles/immortal.wxss:20` 定义 `.pg--imm` 的映射层。
+- `app.wxss:3` 定义 `@import` 三张表（tokens / immortal / scene）。
+- `theme.json` 定义原生栏四色，与令牌同值。
 - `tests/layout.test.js` 的裸色值用例（搜索 `tokens`，不写行号）—— 裸色值与令牌引用
 
 ## 10. 待验
