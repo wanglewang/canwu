@@ -178,7 +178,7 @@
 
 ## 8. 代码指路
 
-- `pages/profile/profile.wxml` / `.js` —— 道牒、属性格、`breakList`（三类标记）、四个折叠块
+- `pages/profile/profile.wxml` / `.js` 实现道牒、属性格、`breakList` 三类标记与四个折叠块。
 - `components/portrait/` 负责道相。
 - `components/term/` 负责术语。
 - `utils/game/` 提供 `getOverview()` / `breakthroughInfo()`（`available` 与 `stoneReady` 分开）/ `getAchievements()` / `battleCode()` / `exportSaveCode()` / `importSaveCode()`。

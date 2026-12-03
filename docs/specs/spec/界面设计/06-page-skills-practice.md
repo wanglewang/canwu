@@ -378,9 +378,9 @@ SETTLE.short = [0, 150, 350, 600, 900];     // B / C / F
 
 ## 9. 代码指路
 
-- `pages/skills/skills.wxml` / `.js` —— 两个分区、`lastAt` 排序、`rank` 排序、图鉴弹层、`primaryOf`
-- `pages/practice/practice.wxml`（当前 662 行，行数会随改动漂移，指路以结构为准）—— 三段结构、两套 HUD、两种结算
-- `pages/practice/practice.js`（当前 2137 行，行数会随改动漂移，指路以函数名为准）—— `onStart` / 倒计时 / `buildGame` / `syncBar` / `onAgain` / `onStay` / `onAbandon`
+- `pages/skills/skills.wxml` / `.js` 实现两个分区、`lastAt` 排序、`rank` 排序、图鉴弹层与 `primaryOf`。
+- `pages/practice/practice.wxml`（当前 662 行，行数会随改动漂移，指路以结构为准）实现三段结构、两套 HUD 与两种结算。
+- `pages/practice/practice.js`（当前 2137 行，行数会随改动漂移，指路以函数名为准）包含 `onStart`、倒计时、`buildGame`、`syncBar`、`onAgain`、`onStay` 与 `onAbandon`。
 - `data/practice.js` 存放 `buildParams` / `stageDetail` / `sLineText` / `stageRulesOf` / `tipFor`。
 - `data/visual.js` 存放 `ENABLED` / `settleTimeline`。
 - `data/navigation.js` 定义 `practiceHelpUrl()`。

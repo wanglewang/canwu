@@ -158,7 +158,7 @@ padding: var(--page-top) var(--page-x) calc(var(--page-bottom) + env(safe-area-i
 - `styles/immortal.wxss:20` 定义 `.pg--imm` 的映射层。
 - `app.wxss:3` 定义 `@import` 三张表（tokens / immortal / scene）。
 - `theme.json` 定义原生栏四色，与令牌同值。
-- `tests/layout.test.js` 的裸色值用例（搜索 `tokens`，不写行号）—— 裸色值与令牌引用
+- `tests/layout.test.js` 的裸色值用例（搜索 `tokens`，不写行号）覆盖裸色值与令牌引用。
 
 ## 10. 待验
 
