@@ -359,6 +359,61 @@
     opacity: 0.72;
 }
 
+/* 盘面上方的读数条：评级 / 得分 / 进度成一组。
+   原来的评级是右上角一枚小 pill、得分是角标小字，玩家得在两处之间来回找；
+   现在把三者收在盘正上方一条，一眼读完「我现在几等、拿了多少、还剩多少」。
+   规格刻意压在玉牌之下：牌面字号 34rpx 且带高光，这里评级 40rpx 但无高光，
+   底色也比台面暗——读数负责让人看懂，不负责抢眼。 */
+.readout {
+    display: flex;
+    align-items: center;
+    gap: 18rpx;
+    margin-top: 16rpx;
+    padding: 10rpx 16rpx;
+    border: 1rpx solid var(--c-imm-gold-dim);
+    border-radius: 14rpx;
+    background: rgba(207, 174, 109, 0.06);
+}
+
+.readout__grade {
+    display: flex;
+    align-items: baseline;
+    gap: 8rpx;
+    flex-shrink: 0;
+}
+
+.readout__grade-mark {
+    font-size: 40rpx;
+    font-weight: 700;
+    line-height: 1;
+}
+
+.readout__grade-name {
+    color: var(--c-imm-text-2);
+    font-size: 22rpx;
+    letter-spacing: 2rpx;
+}
+
+.readout__figures {
+    display: flex;
+    align-items: baseline;
+    justify-content: flex-end;
+    flex: 1;
+    gap: 16rpx;
+    font-variant-numeric: tabular-nums;
+}
+
+.readout__score {
+    color: var(--c-imm-text);
+    font-size: 26rpx;
+    font-weight: 600;
+}
+
+.readout__progress {
+    color: var(--c-imm-text-3);
+    font-size: 22rpx;
+}
+
 /* 进度条：轨道吃进内影，填充带一层白光——深底上才不会看成两块纯色积木。 */
 .hud__track {
     overflow: hidden;
@@ -774,14 +829,47 @@
         linear-gradient(112deg, rgba(255, 243, 214, 0) 30%, var(--well-sheen) 48%, rgba(255, 243, 214, 0) 66%),
         radial-gradient(120% 76% at 50% -18%, rgba(255, 243, 214, 0.16), rgba(255, 243, 214, 0) 62%),
         radial-gradient(135% 96% at 50% 120%, rgba(0, 0, 0, 0.5), rgba(0, 0, 0, 0) 64%);
-    /* 一道 1rpx 金线压在最外，外面再裹一圈墨：盘面像嵌进墨里的玉盘，不是浮着的白块。 */
+    /* 一道 1rpx 金线压在最外，外面再裹一圈木框：盘面像嵌进雕花木框里的玉盘，
+       不是浮着的白块。框体走 ::before，只在盘外扩，不盖格子——伪元素盖上去
+       会把整盘压成一片灰，这个坑在旧版踩过一次。 */
     box-shadow:
-        0 0 0 1rpx rgba(207, 174, 109, 0.5),
-        0 0 0 8rpx rgba(5, 10, 9, 0.55),
-        0 26rpx 56rpx rgba(0, 0, 0, 0.55),
+        0 0 0 1rpx var(--frame-carve),
+        0 0 0 5rpx var(--frame-groove),
+        0 0 0 15rpx var(--frame-wood),
+        0 0 0 17rpx var(--frame-carve),
+        0 30rpx 60rpx rgba(0, 0, 0, 0.55),
         inset 0 10rpx 26rpx rgba(0, 0, 0, 0.5),
         inset 0 -2rpx 0 rgba(255, 246, 220, 0.08);
     animation: boardIn 300ms ease-out both;
+}
+
+/* 盘框的云纹角饰：四角各一枚云头，压在木框上、盘面外。
+   用一条带圆角的粗线画 L 形，再让线条从粗细两端过渡，读出云头的卷曲；
+   不用新增节点——四枚纯装饰不承载信息，只动背景不进 DOM。 */
+.grid::before {
+    content: "";
+    position: absolute;
+    top: -20rpx;
+    right: -20rpx;
+    bottom: -20rpx;
+    left: -20rpx;
+    z-index: 3;
+    border-radius: 28rpx;
+    pointer-events: none;
+    background:
+        /* 四角云头：横竖各一道渐细的弧线，交汇处一枚圆点作云眼 */
+        linear-gradient(90deg, var(--frame-cloud) 0, var(--frame-cloud) 30rpx, transparent 30rpx) top left / 30rpx 3rpx no-repeat,
+        linear-gradient(180deg, var(--frame-cloud) 0, var(--frame-cloud) 30rpx, transparent 30rpx) top left / 3rpx 30rpx no-repeat,
+        radial-gradient(circle at 8rpx 8rpx, var(--frame-carve-hi) 0 3rpx, transparent 3.6rpx) top left / 16rpx 16rpx no-repeat,
+        linear-gradient(270deg, var(--frame-cloud) 0, var(--frame-cloud) 30rpx, transparent 30rpx) top right / 30rpx 3rpx no-repeat,
+        linear-gradient(180deg, var(--frame-cloud) 0, var(--frame-cloud) 30rpx, transparent 30rpx) top right / 3rpx 30rpx no-repeat,
+        radial-gradient(circle at 8rpx 8rpx, var(--frame-carve-hi) 0 3rpx, transparent 3.6rpx) top right / 16rpx 16rpx no-repeat,
+        linear-gradient(90deg, var(--frame-cloud) 0, var(--frame-cloud) 30rpx, transparent 30rpx) bottom left / 30rpx 3rpx no-repeat,
+        linear-gradient(0deg, var(--frame-cloud) 0, var(--frame-cloud) 30rpx, transparent 30rpx) bottom left / 3rpx 30rpx no-repeat,
+        radial-gradient(circle at 8rpx 8rpx, var(--frame-carve-hi) 0 3rpx, transparent 3.6rpx) bottom left / 16rpx 16rpx no-repeat,
+        linear-gradient(270deg, var(--frame-cloud) 0, var(--frame-cloud) 30rpx, transparent 30rpx) bottom right / 30rpx 3rpx no-repeat,
+        linear-gradient(0deg, var(--frame-cloud) 0, var(--frame-cloud) 30rpx, transparent 30rpx) bottom right / 3rpx 30rpx no-repeat,
+        radial-gradient(circle at 8rpx 8rpx, var(--frame-carve-hi) 0 3rpx, transparent 3.6rpx) bottom right / 16rpx 16rpx no-repeat;
 }
 
 /* 开局那一沉：只动位移，不动透明度。

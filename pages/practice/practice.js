@@ -715,6 +715,9 @@ Page({
         // 画布事件不是渲染数据，不进 setData；拿出去了再整份挂上屏。
         const events = fr.fxEvents;
         delete fr.fxEvents;
+        // 盘面上方读数条的中文等第：从 vm 的评级字母派生，文案真源在 copy.GRADE_TITLE。
+        // 不另写一张表，也不在 WXML 里查字面量——评级改名只需改真源一处。
+        fr.gradeTitle = copy.GRADE_TITLE[vm.gradeNow] || '';
         self.setData(fr);
         if (events.length) self.emitFx(events);
         self.syncBar();

@@ -314,6 +314,20 @@
 
     <text wx:if="{{vm.banner && !tutorial}}" class="banner mt12" style="{{sceneOn ? 'color:' + stage.glow + ';border-color:' + stage.deep : ''}}">{{vm.banner}}</text>
 
+    <!-- 盘面上方的读数条：评级、得分、进度成一组，是这一屏除盘面外的第二视觉焦点。
+         字段全部取 vm 现成值，不新造数据；中文等第由 render 从 copy.GRADE_TITLE 派生。
+         不显示评级的玩法（连连看教学等）整条收起，不为凑版式摆空读数。 -->
+    <view wx:if="{{!tutorial && vm.extras.showGradeNow}}" class="readout">
+      <view class="readout__grade" style="background:{{gradeNowColor}}">
+        <text class="readout__grade-mark">{{vm.gradeNow}}</text>
+        <text class="readout__grade-name">{{gradeTitle}}</text>
+      </view>
+      <view class="readout__figures">
+        <text class="readout__score">{{vm.scoreText}}</text>
+        <text wx:if="{{vm.progressText}}" class="readout__progress">{{vm.progressText}}</text>
+      </view>
+    </view>
+
     <view wx:if="{{!tutorial && !boardHeld}}" class="pr-hint">
       <text class="tiny">{{vm.hint}}</text>
       <view wx:if="{{guide}}" class="pr-hint__terms"><text class="tiny">{{guide.inline}}</text></view>
