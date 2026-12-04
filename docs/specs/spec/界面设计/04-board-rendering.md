@@ -348,9 +348,9 @@ const ELEMENT_EMBLEM = [23, 25, 26, 22, 24];  // 木 火 土 金 水
 
 - `styles/crest.wxss` 定义 26 格灵纹牌 sprite（base64；`scripts/gen-crest.js` 全 26 格都画：1–8 果器、9–26 甜点 / 海洋 / 灵兽各 6 格）。
 - `styles/emblems.wxss` 定义 26 格卦象 sprite（base64，三个选择器共享）。
-- `styles/scene.wxss:256` 起 —— 舞台格子底盘 + 12 条双类状态
-- `pages/practice/practice.wxss`（搜索 `.cell::before`）—— 纸纹 / `cellEtch` / `.grid--cN`
-- `pages/practice/practice.wxml:283` 起 —— `crest → emblem → label` 渲染链
+- `styles/scene.wxss:256` 起定义舞台格子底盘与 12 条双类状态。
+- `pages/practice/practice.wxss`（搜索 `.cell::before`）定义纸纹、`cellEtch` 与 `.grid--cN`。
+- `pages/practice/practice.wxml:283` 起实现 `crest → emblem → label` 渲染链。
 - `minigames/wuxing.js:14` 存放 `ELEMENT_EMBLEM`。
 - `data/visual.js` 存放 `CREST_HUE`（26 个主色，迸溅取这张表）。
 - `tests/layout.test.js` 覆盖运行时探针逐门扫开局那一帧，确认盘面无汉字。

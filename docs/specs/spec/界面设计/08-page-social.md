@@ -192,9 +192,9 @@
 
 ## 8. 代码指路
 
-- `pages/board/board.wxml` / `.js` —— 三状态、`pickRival`、`battleRival`
-- `pages/battle/battle.wxml` / `.js` —— 七位对手、战力码、镜像战
-- `pages/secret/secret.wxml` / `.js` —— 三处秘境
+- `pages/board/board.wxml` / `.js` 实现三种状态、`pickRival` 与 `battleRival`。
+- `pages/battle/battle.wxml` / `.js` 实现七位对手、战力码与镜像战。
+- `pages/secret/secret.wxml` / `.js` 实现三处秘境。
 - `components/duel-result/` 负责结算卡。
 - `utils/cloud-social.js` 提供 `refreshBoard()` / `pickRival()`。
 - `utils/game/` 提供 `battle()` / `battleRival()` / `battleMirror()` / `battleCode()`。

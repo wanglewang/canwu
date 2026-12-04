@@ -163,7 +163,7 @@ attrs[key] = baseAttributes[key]
 - `data/world.js` 存放 `attributes`（含 `role`）、`baseAttributes`、`TIERS[].bonus`。
 - `utils/game/` 提供 `computeAttributes()`、`shenFloorBonus()`（`SHEN_FLOOR_PER = 1/3000`，每 30 点 +1%）、`powerDetail()`。
 - `data/economy.js` 存放 `QI_CAP_PER_LING`、`WU_SAVE_MAX`。
-- `pages/profile/profile.js` / `.wxml` —— 属性格与第三行 role
+- `pages/profile/profile.js` / `.wxml` 实现属性格与第三行 role。
 - `tests/game.test.js` 覆盖四属性 role 存在、真元换算 ×2、身法上限。
 
 ## 待验

@@ -184,8 +184,8 @@
 - `styles/scene.wxss:12` 定义 `.pg--scene` 把同一组 `--c-imm-*` 映到 `var(--night-*)`。
 - `data/navigation.js` 存放六宫格的字形与去向（字形一律墨褐，见第 3 节的上色判据）。
 - `app.wxss` 定义全局基础层（`.pg` / `.card` / `.btn` / `.state` / `.modal` / `.sticky-bar`）。
-- `app.js` 的 `theme.watch()` —— 系统切深浅时调一次（只有 `auto` 档跟），并把手选档位重新压回原生栏
-- `pages/profile/profile.js` 的 `onPickTheme()` —— 道牒 → 设置 → 皮肤的三档开关
+- `app.js` 的 `theme.watch()` 在系统切深浅时调用一次（只有 `auto` 档跟随），并把手选档位重新压回原生栏。
+- `pages/profile/profile.js` 的 `onPickTheme()` 是道牒 → 设置 → 皮肤的三档开关。
 - `theme.json` 定义原生导航与 tabBar 的 `@变量`，`light` / `dark` 两段分别与令牌同值。
 - `scripts/gen-icons.js` 生成 tabBar 图标，色值从 `theme.json` 读，一次出昼夜两套。
 - `tests/layout.test.js` 覆盖守着「页面不许画第二个标题」「页面名必须等于宫格入口名」。

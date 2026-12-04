@@ -283,11 +283,11 @@ Node 测试里跑玩法不需要真机音效。
 ## 9. 代码指路
 
 - `app.wxss:216` 定义 `.pressable` / `.pressable--on`。
-- `pages/practice/practice.wxss`（搜索 `.cell--press`、`.cell` 的 `box-shadow`、`@keyframes crestFall`，不写行号）
+- `pages/practice/practice.wxss`（搜索 `.cell--press`、`.cell` 的 `box-shadow`、`@keyframes crestFall`，不写行号）定义按压反馈与落子动画。
 - `styles/tokens.wxss` 定义盘面材质段的 `--jade-*` / `--well-vein` / `--well-sheen`。
 - `data/visual.js` 存放 `MOTION` / `SETTLE` / `CREST_HUE`（并蒂引流光两端的纹色真源）/ `FX.cold`（链断冷色）。
-- `pages/practice/fx-layer.js` / `fx-canvas.js` —— `crestColor()` / `link` 事件的 `pairColors` / `pointAt()` / `beam` 光头与终点合环 / `linkKnots()` 与 `knots` / `HITSTOP_MS` 与 `LINK_ARRIVE_S` / `spark` 的收束环与 `delay` / `LINK_GATHER_S` 与 `spark.gather`（收束起拍）/ 光头与余温环的连续加码量 / `lastCrests` 收牌前纹样快照与 `gatherList` 浮牌 / `break` 冷收
-- `pages/practice/practice.wxml` / `practice.wxss` —— `.grid--hitstop0/1` 优先于 `grid--shake`，`@keyframes gridHitstop` 只动 transform
+- `pages/practice/fx-layer.js` / `fx-canvas.js` 实现 `crestColor()`、`link` 事件的 `pairColors`、`pointAt()`、`beam` 的光头与终点合环、`linkKnots()` 与 `knots`、`HITSTOP_MS` 与 `LINK_ARRIVE_S`、`spark` 的收束环与 `delay`、`LINK_GATHER_S` 与 `spark.gather` 的收束起拍、光头与余温环的连续加码量、`lastCrests` 的收牌前纹样快照与 `gatherList` 浮牌，以及 `break` 的冷收。
+- `pages/practice/practice.wxml` / `practice.wxss` 定义 `.grid--hitstop0/1` 优先于 `grid--shake`，并由 `@keyframes gridHitstop` 只动 transform。
 - `scripts/gen-crest.js` 生成 `inlayFinish()`：二十六格统一的受光与压暗收口。
 - `utils/sfx.js` 提供 `ASSETS` / `VOICE` / `GLOBAL_GAP` / `setLevel` / `warm` / `stopAll`。
 - `scripts/gen-sfx.js` 生成 wav 合成脚本。

@@ -187,11 +187,11 @@ wx.setNavigationBarTitle({ title: topic.navTitle || (topic.title + ' · 说明')
 
 ## 9. 代码指路
 
-- `pages/titles/titles.wxml` / `.js` —— 三状态、`onEquip`
-- `pages/log/log.wxml` / `.js` —— 日志倒序 + 诸界折叠
-- `pages/guide/guide.wxml` / `.js` —— 目录 chip、`SECTIONS`（11 章）、`DEMO_TERM`、`action`
-- `pages/help/help.wxml` / `.js` —— 两种来源、全折叠、动态标题、分享落回同册
-- `data/help.js`（565 行）—— 静态主题表 + `practiceTopic()` 现拼
+- `pages/titles/titles.wxml` / `.js` 实现三种状态与 `onEquip`。
+- `pages/log/log.wxml` / `.js` 实现日志倒序与诸界折叠。
+- `pages/guide/guide.wxml` / `.js` 实现目录 chip、十一个章节的 `SECTIONS`、`DEMO_TERM` 与 `action`。
+- `pages/help/help.wxml` / `.js` 实现两种来源、全折叠、动态标题与分享落回同册。
+- `data/help.js`（565 行）存放静态主题表，并由 `practiceTopic()` 现场拼装。
 - `data/copy.js` 是 `TERMS`（术语唯一真源）。
 - `data/navigation.js` 定义 `HELP_TOPICS` / `helpUrl()` / `practiceHelpUrl()`。
 

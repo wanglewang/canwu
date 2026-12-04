@@ -143,7 +143,7 @@ if (syncingPromise) return syncingPromise;
 
 - `utils/store.js` 提供 `commit` / `saveLocal` / `markPending` / `clearPending` / `flushCloud` / `setGuest` / `resolveConflict` / `getSyncStatus`。
 - `utils/cloud-save.js` 提供云端读写与版本。
-- `utils/cloud.js` / `utils/cloud-social.js` —— 云服务适配与榜单
+- `utils/cloud.js` / `utils/cloud-social.js` 提供云服务适配与榜单。
 - `utils/privacy.js` 提供隐私守卫。
 - `app.js` 负责 `enterGuest()`、冷启动读取 `canwu_guest_v1`。
 - `pages/login/` 负责登录页与「先不登录 · 本机玩」。
