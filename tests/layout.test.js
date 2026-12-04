@@ -2294,6 +2294,53 @@ check('灵纹工艺层：二十六格同一道受光收口，图与样式同一�
     'crest 类不是二十六格');
 });
 
+check('国风色板与盘面读数：矿物色不回退、雕花框只装裱、评级得分成组', function () {
+  const gen = read('scripts/gen-crest.js');
+  const visual = require('../data/visual.js');
+  const tokens = read('styles/tokens.wxss');
+  const wxss = read('pages/practice/practice.wxss');
+  const wxml = read('pages/practice/practice.wxml');
+  const js = read('pages/practice/practice.js');
+
+  // 一、色板走国风矿物色，不是原来的糖果色。色值由脚本与色表各存一份，
+  // 两处必须同相，否则迸溅会把甲格的颜色溅到乙格上，而界面上看不出是哪一步错。
+  assert.ok(/朱砂 \/ 胭脂 \/ 藤黄 \/ 石青/.test(gen), '色板注释丢了国风颜料的约定');
+  assert.ok(visual.CREST_HUE[0].toLowerCase() === '#cc3f3a',
+    '灵果的迸溅色退回糖果红了，色表与图案不同相');
+  // 墨线勾边：描边不能退回西式深褐。
+  assert.ok(/const OUTLINE = rgb\('#3a302a'\)/.test(gen), '勾边退回西式深褐了');
+
+  // 四、精细工艺：描边走均匀细线，色块走干净渐变，不做毛笔提按与颜料斑驳。
+  // 「手绘感」靠提按起伏与低频斑驳做旧，放大看线毛糙、色块脏，与精致精细相反；
+  // 精致感来自细而匀的墨线、干净的渐变、逐格的暗结构线，全在通用层收口，
+  // 逐格函数只管形体——回退成逐格手写高光会让奶油与白鹤先糊成一团，项目里踩过。
+  assert.ok(!/brushProfile|pigmentGrain|grainHash/.test(gen), '做旧笔触（提按/斑驳）又回来了');
+  assert.ok(/const EDGE = 1\.5/.test(gen), '描边粗细不是精细档 1.5');
+  assert.ok(/offsetPoly\(pts, o\.edge === undefined \? EDGE : o\.edge\)/.test(gen),
+    '外扩描边没走均匀细线，参数接错了');
+  assert.ok(/function inlayFinish\(cv\)/.test(gen), '轮廓明暗收口没了，色块退回纯平涂');
+  // 逐格暗结构线是精细感的来源，必须还在：白鹤羽轴、龟甲放射纹、蟹壳甲纹、鹿身斑。
+  assert.ok(/羽轴/.test(gen) && /放射/.test(gen) && /甲纹/.test(gen) && /梅花斑/.test(gen),
+    '逐格暗结构线丢了，精细度回退');
+
+  // 二、雕花框的令牌都在 tokens 里，且只做装裱——亮度压在玉牌之下。
+  ['--frame-wood', '--frame-carve', '--frame-carve-hi', '--frame-groove', '--frame-cloud'].forEach(function (k) {
+    assert.ok(tokens.indexOf(k) >= 0, '盘框令牌 ' + k + ' 不在 tokens 真源里');
+  });
+  assert.ok(/\.grid::before/.test(wxss) && /var\(--frame-cloud\)/.test(wxss),
+    '盘框的云纹角饰没挂上');
+  // 框必须画在盘外：负 inset 保证伪元素不盖住格子，否则整盘会被压成一片灰。
+  assert.ok(/\.grid::before[\s\S]{0,200}top:\s*-20rpx/.test(wxss),
+    '盘框伪元素盖到格子上，会把整盘压灰');
+
+  // 三、评级 / 得分 / 进度成一组读数，中文等第取 copy 真源，不写死在 WXML。
+  assert.ok(/class="readout"/.test(wxml), '盘面上方的读数条没了');
+  assert.ok(/readout__grade-mark.*vm\.gradeNow/.test(wxml), '读数条没显示当前评级');
+  assert.ok(/readout__score.*vm\.scoreText/.test(wxml), '读数条没显示得分');
+  assert.ok(/fr\.gradeTitle = copy\.GRADE_TITLE\[vm\.gradeNow\]/.test(js),
+    '中文等第没从 copy.GRADE_TITLE 派生，或写死在别处');
+});
+
 check('15 门盘面图案化：果器纹 / 卦象器物纹 / 数字纸纹三层覆盖，盘上不留汉字', function () {
   const pd = require('../data/practice.js');
   const wxml = read('pages/practice/practice.wxml');
