@@ -14,6 +14,19 @@
 .pg--imm .alert-bar__text { color: var(--c-imm-text); }
 .pg--imm .alert-bar__action { color: var(--c-imm-gold-text); }
 
+/* 主页提示条降级：它是「下一步」的短信号，不是通知。
+   全局 .imm-hint 的色底与左边框把它抬成了通知条的重量，这里去掉底与框，
+   只留一行注脚色小字；◆ 也跟着降成注脚色，不再抢境界卡和主按钮的视线。 */
+.pg--imm .imm-hint {
+    padding: 0;
+    background: none;
+    border-left: 0;
+    color: var(--c-imm-text-3);
+    font-size: var(--fs-caption);
+}
+
+.pg--imm .imm-hint__pin { color: var(--c-imm-text-3); }
+
 /* 突破进度那一行的左字比右侧百分比更重要一点 */
 .imm-strip + .imm-strip { margin-top: var(--sp-2); }
 

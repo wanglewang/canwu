@@ -48,6 +48,8 @@ Page({
     gift: null,
     showExchange: false,
     exchange: null,
+    // 今日机缘：主页那行只开弹窗，叙事在弹窗里读；读不读、读多久都不影响进度。
+    showChance: false,
     copy: copy.UI,
   },
 
@@ -290,12 +292,19 @@ Page({
     if (tile) nav.openTile(getApp(), tile);
   },
 
-  // 今日机缘的落点：复用宫格那张路径表，不另写一份映射（改一处忘一处是本项目反复踩的坑）。
-  // skills 是 tab，得 switchTab；其余按 navigateTo。home 指首屏的闭关行，滚一下就到，
-  // 不跳页——那件事本来就在这一屏，跳走反而远了。
-  onChance: function () {
+  // 今日机缘分两步：点主页那行只开弹窗读叙事，点弹窗里的「前往」才落页。
+  // 这样叙事是按需唤起的内容，不是常驻占位的提示；读完关掉，主页回到干净状态。
+  onChance: function () { this.setData({ showChance: true }); },
+
+  onCloseChance: function () { this.setData({ showChance: false }); },
+
+  // 机缘的落点：复用宫格那张路径表，不另写一份映射（改一处忘一处是本项目反复踩的坑）。
+  // skills 是 tab，得 switchTab；其余按 navigateTo。弹窗对 home 不渲染「前往」——
+  // 那件事本来就在首屏，跳走反而远了，所以闭合弹窗即可，不摆一个点了没反应的按钮。
+  onChanceGo: function () {
     const action = this.data.chance && this.data.chance.action;
-    if (!action || action === 'home') return;
+    if (!action || action === 'home') { this.setData({ showChance: false }); return; }
+    this.setData({ showChance: false });
     if (action === 'skills') { wx.switchTab({ url: '/pages/skills/skills' }); return; }
     const tile = nav.TILES.filter(function (t) { return t.key === action; })[0];
     if (tile) nav.openTile(getApp(), tile);

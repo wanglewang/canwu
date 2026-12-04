@@ -97,6 +97,43 @@ check('洞府页有常驻吸底主按钮，且不再重复 tabBar 的跳转', fu
   assert.ok(!/>看道牒</.test(s), '仍保留与 tabBar 重复的「看道牒」');
 });
 
+// 信息载体：今日机缘是一桩叙事钩子，不是状态摘要。主页只留短信号入口，
+// 整段叙事放进按需唤起的弹窗；提示条同样降为弱小字，不再做成通知条。
+// 这条守的是「摆放时机与载体」，和上面的禁词断言（句子怎么写）不是一层。
+check('今日机缘叙事按需唤起，不常驻主页；提示条是弱载体', function () {
+  const wxml = read('pages/index/index.wxml');
+  const js = read('pages/index/index.js');
+  const css = read('pages/index/index.wxss');
+  const chanceCard = read('data/world.js');
+
+  // 主页常驻行只有标题、短信号与入口文案，不渲染 world.js 里的叙事原文。
+  const row = (wxml.match(/<view wx:if="\{\{chance\}\}"[\s\S]*?<\/view>\s*<\/view>/) || [])[0] || '';
+  assert.ok(row.length > 0 && /bindtap="onChance"/.test(row), '主页机缘入口行不存在');
+  assert.ok(/chanceHint/.test(row), '机缘入口行没有短信号，可能又把叙事铺回去了');
+  assert.ok(!/chance\.text/.test(row), '机缘叙事又常驻到主页入口行了');
+  // 叙事只在弹窗里出现一次，且弹窗由 showChance 控制、可关闭。
+  assert.strictEqual((wxml.match(/\{\{chance\.text\}\}/g) || []).length, 1,
+    '机缘叙事必须且只能在弹窗里出现一次');
+  assert.ok(/wx:if="\{\{showChance && chance\}\}"/.test(wxml), '叙事弹窗没有独立的显示开关');
+  assert.ok(/bindtap="onCloseChance"/.test(wxml), '叙事弹窗没有关闭入口');
+  assert.ok(/DAILY_CHANCES\s*=\s*\[[\s\S]*?text:/.test(chanceCard), '机缘叙事的真源丢了');
+
+  // onChance 只开弹窗，落页由 onChanceGo 承担；两步分开才不会「读了文字就直接跳走」。
+  const start = js.indexOf('onChance: function');
+  const open = js.slice(start, js.indexOf('onCloseChance: function', start));
+  assert.ok(start >= 0 && /showChance: true/.test(open) && !/switchTab|navigateTo|openTile/.test(open),
+    '点机缘入口应当只开弹窗，不能顺手跳页');
+  assert.ok(/onChanceGo: function/.test(js) && /nav\.openTile/.test(js),
+    '机缘弹窗缺少真正的落页动作');
+
+  // 提示条：主页作用域把全局通知条的色底与左边框去掉，只留注脚色小字。
+  const hint = (css.match(/\.pg--imm \.imm-hint \{[\s\S]*?\}/) || [])[0] || '';
+  assert.ok(hint.length > 0, '主页没有覆盖提示条样式');
+  assert.ok(/background:\s*none/.test(hint) && /border-left:\s*0/.test(hint),
+    '提示条仍带通知条的色底或左边框');
+  assert.ok(/var\(--c-imm-text-3\)/.test(hint), '提示条没有降为注脚色');
+});
+
 check('低频信息不占首屏：日志独立成页，诸界与设置默认折叠', function () {
   const index = read('pages/index/index.wxml');
   const profile = read('pages/profile/profile.wxml');
