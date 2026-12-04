@@ -2764,9 +2764,22 @@ check('文案用现代汉语：仿古词不许进玩家文案', function () {
   // 2026-11-17 定下 F 写「失败」、中途退出写「结束」、达成写「完成」，不许再回来。
   const BANNED = ['暂且退去', '留于此处', '再参一局', '容再思量', '略过指引', '另择',
     '本局法度', '本门要略', '尚未', '尚无', '方能', '无从', '自此', '且去', '阖上', '尚需',
-    '走火', '收功', '此局未竟', '还没上榜', '再想想'];
+    '走火', '收功', '此局未竟', '还没上榜', '再想想',
+    // 2026-12 人眼扫页面补进来的四个：静态词表原来只扫三份真源，
+    // world 的提示、对手的 flavor、指南整本和 WXML 写死的按钮全在盲区里，
+    // 「与之过招」「满则不再生」这类仿古句因此活着过了很久。见 reviews/050。
+    '与之', '则不再生', '逢人便说', '不出半分'];
   const blobs = [JSON.stringify([copy.UI, copy.TERMS, copy.SHARE, copy.GRADE_TITLE,
     help.TOPICS, guides.GUIDES])];
+  // 补上盲区：world 的 hint、opponents 的 flavor、指南整本、以及所有 WXML 字面量。
+  // 后两份直接读源码文本（指南的 SECTIONS 没导出，WXML 的文案不进真源），
+  // 这正是「WXML 写死文案」欠账在闸门上的临时兜底，搬进真源后仍保留，防回退。
+  const world = require('../data/world.js');
+  const opponents = require('../data/opponents.js');
+  blobs.push(JSON.stringify(world));
+  blobs.push(JSON.stringify(opponents));
+  blobs.push(read('pages/guide/guide.js'));
+  pageFiles('.wxml').forEach(function (f) { blobs.push(read(f.rel)); });
   // 说明页按功法现拼，十五门都要过一遍（写「每门都」就得逐门验，见 05-待修欠账.md）。
   skillData.SKILLS.forEach(function (s) {
     blobs.push(JSON.stringify(help.practiceTopic({ method: s.method })));
