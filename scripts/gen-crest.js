@@ -21,6 +21,12 @@
 //   ③ 结构线（纹理、分层、羽枝、甲片）叠在形体之上，颜色取主色压暗 20–30%；
 //   ④ 边缘有细描边（统一 1.7 单位），凹形也照样均匀。
 //
+// 2026-12 风格调整：色板从糖果色换成国风颜料色（朱砂 / 胭脂 / 藤黄 / 石青 /
+// 石绿 / 赭石），描边从西式深褐换成带暖的焦墨。只换风格语汇，不动族序、
+// 剪影骨架与序号——data/visual.js 的 CREST_HUE 按同一张色板同步改过，
+// 迸溅色仍与图案同相。矿物色不取发灰的陈色，是因为脚本开头那条「明度够」
+// 的硬约束：灰褐毛色在暖白牌上读不出。
+//
 // 旧版本有一处静默失效：细节层写 fill(..., 1) 想跳过描边，但那个参数是「缩放倍数」，
 // 于是所有细节被画到超采样画布左上角 64×64 的角落里，downsample 之后一格都没留下。
 // 这就是「脚本里写了褶皱 / 糖珠 / 格纹，盘面上却只有两个椭圆」的原因。
@@ -37,7 +43,7 @@ const zlib = require('zlib');
 const ROOT = path.join(__dirname, '..');
 const CELL = 96;           // 每格边长。72rpx 在 3x 屏上约 108 物理像素，96 已接近 1:1，不再发虚
 const SS = 4;              // 超采样倍数
-const EDGE = 1.85;         // 描边粗细（CELL 空间）
+const EDGE = 1.5;          // 描边粗细（CELL 空间）：细而均匀，精致感来自精确，不做毛笔提按
 const BASE_CELLS = 8;      // 前八格是既有果器图
 const THEMES = ['sweet', 'sea', 'beast'];
 
@@ -283,8 +289,13 @@ function paint(cv, pts, spec, clip, zoom) {
   }
 }
 
+// 描边走均匀细线：精致感来自线条的精确与规整，不做毛笔提按。
+// 提按会让边缘出现粗细起伏，放大看像毛糙的手绘线，和「精细」是反着的；
+// 早先沿弧长叠过两组正弦做提按，撤掉后线回归均匀，反而更见工艺。
+
 // 沿顶点把多边形往外推 d：逐顶点求两条边的外法线角平分线。
 // 旧版用「沿质心方向外推」，凹形（海星、珊瑚、孔雀尾）会明显变形；这里按边法线走。
+// widthFn 是可选的逐顶点宽度倍率，当前统一不传——描边走均匀细线。
 function offsetPoly(pts, d) {
   const n = pts.length;
   let area = 0;
@@ -312,22 +323,25 @@ function offsetPoly(pts, d) {
     const n2y = -e2x * sgn;
     let mx = n1x + n2x;
     let my = n1y + n2y;
+    const di = d;
     const ml = Math.sqrt(mx * mx + my * my);
     if (ml < 1e-6) {
-      out.push([p1[0] + n1x * d, p1[1] + n1y * d]);
+      out.push([p1[0] + n1x * di, p1[1] + n1y * di]);
       continue;
     }
     mx /= ml; my /= ml;
     const cosHalf = mx * n1x + my * n1y;
-    let len = d / Math.max(0.35, cosHalf);
-    if (len > d * 3) len = d * 3;
+    let len = di / Math.max(0.35, cosHalf);
+    if (len > di * 3) len = di * 3;
     out.push([p1[0] + mx * len, p1[1] + my * len]);
   }
   return out;
 }
 
 // 描边色：暖褐黑。纯黑会把整盘压死，原图那套果器用的也是这种低饱和深色。
-const OUTLINE = rgb('#4a382c');
+// 墨线：国风勾边取带暖的焦墨，不用西式深褐。仍留一点暖调，
+// 免得纯黑描边盖过图案自己的渐变，也免得在暖白牌上显得脏。
+const OUTLINE = rgb('#3a302a');
 
 // opts: { noEdge, edge, clip }；坐标空间恒为 CELL，内部乘 SS。
 function fill(cv, pts, spec, opts) {
@@ -531,35 +545,39 @@ function orb(cv, cx, cy, rx, ry, base, opts) {
 // ---------- 色板 ----------
 // 明度下限是硬约束：主色要能在 #fbf3dd 上跳出来。
 
+// 国风颜料色板：朱砂 / 胭脂 / 藤黄 / 石青 / 石绿 / 赭石。
+// 换色不换骨架——族序、剪影、序号色表都按原样，这里只换风格语汇。
+// 明度仍守脚本开头那条硬约束：每格主色在暖白牌 #fbf3dd 上要跳得出来，
+// 所以「赭石」「石绿」取偏亮的一档，不取古画里那种发灰的陈色；灰褐一律不上。
 const C = {
-  cream: rgb('#fdf1d8'),
-  cream2: rgb('#f4dfb8'),
-  pink: rgb('#f2a3bd'),
-  pink2: rgb('#dd7f9f'),
-  cherry: rgb('#dc4f52'),
-  cocoa: rgb('#b06a45'),
-  cocoa2: rgb('#8e5335'),
-  mint: rgb('#86d2ac'),
-  lemon: rgb('#f6cf5c'),
-  orange: rgb('#f5a05a'),
-  grape: rgb('#b39ddb'),
-  cone: rgb('#dfa466'),
-  cone2: rgb('#bf8244'),
-  sky: rgb('#8fc9e0'),
-  sky2: rgb('#5ba3c6'),
-  foam: rgb('#e9f7fc'),
-  coral: rgb('#f08a7a'),
-  coral2: rgb('#d4665a'),
-  kelp: rgb('#7ac09a'),
-  kelp2: rgb('#5aa17c'),
-  deep: rgb('#3f7d99'),
-  white: rgb('#e8eff4'),
-  grey: rgb('#cdd3da'),
-  fawn: rgb('#e8c08a'),
-  fawn2: rgb('#d1a069'),
-  rust: rgb('#e08a4a'),
-  ink: rgb('#5a6472'),
-  tofu: rgb('#fff6e6'),
+  cream: rgb('#fbf0d6'),
+  cream2: rgb('#f0d9ad'),
+  pink: rgb('#e08aa8'),
+  pink2: rgb('#c8668a'),
+  cherry: rgb('#cc3f3a'),
+  cocoa: rgb('#a65f3c'),
+  cocoa2: rgb('#85492f'),
+  mint: rgb('#63b48c'),
+  lemon: rgb('#e6b843'),
+  orange: rgb('#e08d45'),
+  grape: rgb('#9b83c4'),
+  cone: rgb('#cf8f4d'),
+  cone2: rgb('#ad6f3a'),
+  sky: rgb('#6bb0cf'),
+  sky2: rgb('#3e86ad'),
+  foam: rgb('#e6f2f8'),
+  coral: rgb('#dc7566'),
+  coral2: rgb('#bf5348'),
+  kelp: rgb('#55a37d'),
+  kelp2: rgb('#418563'),
+  deep: rgb('#2f6a8c'),
+  white: rgb('#e8eef2'),
+  grey: rgb('#c9ced6'),
+  fawn: rgb('#dfb279'),
+  fawn2: rgb('#c48d58'),
+  rust: rgb('#cf7939'),
+  ink: rgb('#4a5563'),
+  tofu: rgb('#fdf4e2'),
 };
 
 // ---------- 前八格：灵果 / 灵梨 / 灵珠 / 灵桃 / 灵橘 / 茶盏 / 灵葫 / 灵芝 ----------
@@ -584,14 +602,14 @@ function baseApple(cv) {
   glow(cv, 66, 74, 8, 10, [255, 255, 255, 255], 0.1);
   // 底部萼影：一道短弧，给圆身一个「坐得住」的底，不与顶部果洼抢主体。
   fill(cv, stroke(arc(48, 87, 11, 4, 0.2, Math.PI - 0.2, 16), 2, 1.4), fade(darker(red, 0.42), 0.3), { noEdge: true, clip: body });
-  fill(cv, stroke([[48, 33], [49, 23], [53, 16]], 2.3, 1.6), rgb('#6b4a2f'), { edge: 1.2 });
+  fill(cv, stroke([[48, 33], [49, 23], [53, 16]], 2.3, 1.6), rgb('#6f452e'), { edge: 1.2 });
   // 柄上一道受光 + 叶脉（一条主脉两条侧脉）。叶脉是「画完了」最直接的信号。
   fill(cv, stroke([[49, 30], [50, 23]], 1.2, 0.8), fade(rgb('#d8b98a'), 0.65), { noEdge: true });
   const leaf = smoothPoly([[52, 20], [63, 12], [76, 17], [64, 27]], 0.24);
-  fill(cv, leaf, lin(52, 12, 76, 27, [[0, rgb('#86bd52')], [0.55, rgb('#68a13c')], [1, rgb('#4b7f2c')]]));
-  fill(cv, stroke([[55, 20], [74, 17]], 1.6, 1), fade(rgb('#3d6b22'), 0.5), { noEdge: true, clip: leaf });
-  fill(cv, stroke([[61, 19.5], [63, 15]], 1.2, 0.8), fade(rgb('#3d6b22'), 0.45), { noEdge: true, clip: leaf });
-  fill(cv, stroke([[68, 18.5], [71, 15.5]], 1.2, 0.8), fade(rgb('#3d6b22'), 0.45), { noEdge: true, clip: leaf });
+  fill(cv, leaf, lin(52, 12, 76, 27, [[0, rgb('#6aa884')], [0.55, rgb('#54966f')], [1, rgb('#387456')]]));
+  fill(cv, stroke([[55, 20], [74, 17]], 1.6, 1), fade(rgb('#2f5d46'), 0.5), { noEdge: true, clip: leaf });
+  fill(cv, stroke([[61, 19.5], [63, 15]], 1.2, 0.8), fade(rgb('#2f5d46'), 0.45), { noEdge: true, clip: leaf });
+  fill(cv, stroke([[68, 18.5], [71, 15.5]], 1.2, 0.8), fade(rgb('#2f5d46'), 0.45), { noEdge: true, clip: leaf });
 }
 
 function basePear(cv) {
@@ -616,8 +634,11 @@ function basePear(cv) {
     fill(cv, circ(d[0], d[1], d[2]), fade(darker(yg, 0.3), 0.35), { noEdge: true });
   });
   // 柄弯一下并加受光，柄根压一道果洼弧：直挺挺一根线是「简笔画」的观感。
-  fill(cv, stroke([[48, 17], [46.5, 11], [50, 6]], 2.4, 1.5), rgb('#6b4a2f'), { edge: 1.2 });
+  fill(cv, stroke([[48, 17], [46.5, 11], [50, 6]], 2.4, 1.5), rgb('#6f452e'), { edge: 1.2 });
   fill(cv, stroke([[48, 15], [47, 10]], 1, 0.7), fade(rgb('#d8b98a'), 0.55), { noEdge: true });
+  // 柄上两道短横纹：木本的质感，压暗不提亮。
+  fill(cv, stroke([[46.6, 13], [48.8, 12.6]], 0.6, 0.5), fade(rgb('#4a3120'), 0.5), { noEdge: true });
+  fill(cv, stroke([[46.8, 9], [49, 8.4]], 0.6, 0.5), fade(rgb('#4a3120'), 0.45), { noEdge: true });
   fill(cv, stroke(arc(48, 17, 7, 3, Math.PI * 0.12, Math.PI * 0.88, 14), 1.8, 1.2),
     fade(darker(yg, 0.34), 0.4), { noEdge: true, clip: body });
 }
@@ -626,7 +647,7 @@ function baseGrape(cv) {
   const gp = rgb('#8e6bb5');
   fill(cv, stroke([[48, 8], [48, 26], [45, 31]], 2.4, 1.6), rgb('#6f4c33'), { edge: 1.2 });
   const leaf = smoothPoly([[48, 20], [62, 12], [76, 18], [62, 27]], 0.24);
-  fill(cv, leaf, lin(48, 12, 76, 27, [[0, rgb('#86bd52')], [1, rgb('#4f8c30')]]));
+  fill(cv, leaf, lin(48, 12, 76, 27, [[0, rgb('#6aa884')], [1, rgb('#418563')]]));
   const balls = [
     [37, 35, 8], [59, 35, 8],
     [30, 47, 8.6], [48, 46, 8.8], [66, 47, 8.6],
@@ -641,8 +662,8 @@ function baseGrape(cv) {
   });
   glow(cv, 34, 42, 10, 7, [255, 255, 255, 255], 0.18);
   // 叶片主脉 + 一条侧脉；梗顶端一个小结。
-  fill(cv, stroke([[50, 21], [72, 19]], 1.5, 1), fade(rgb('#3d6b22'), 0.48), { noEdge: true, clip: leaf });
-  fill(cv, stroke([[59, 20], [62, 15]], 1, 0.7), fade(rgb('#3d6b22'), 0.4), { noEdge: true, clip: leaf });
+  fill(cv, stroke([[50, 21], [72, 19]], 1.5, 1), fade(rgb('#2f5d46'), 0.48), { noEdge: true, clip: leaf });
+  fill(cv, stroke([[59, 20], [62, 15]], 1, 0.7), fade(rgb('#2f5d46'), 0.4), { noEdge: true, clip: leaf });
   fill(cv, circ(48, 8, 1.8), rgb('#6f4c33'), { noEdge: true });
 }
 
@@ -681,12 +702,12 @@ function basePeach(cv) {
   // 双叶：一左一右，压住果顶的两个瓣
   const leafL = smoothPoly([[46, 23], [35, 14], [23, 17], [34, 26]], 0.26);
   const leafR = smoothPoly([[50, 22], [64, 10], [79, 12], [64, 24]], 0.26);
-  fill(cv, leafL, lin(34, 12, 46, 25, [[0, rgb('#8cc456')], [1, rgb('#4f8c30')]]));
-  fill(cv, leafR, lin(50, 12, 77, 25, [[0, rgb('#8cc456')], [1, rgb('#4f8c30')]]));
-  fill(cv, stroke([[34, 18], [45, 23]], 0.8, 0.6), fade(rgb('#3d6b22'), 0.4), { noEdge: true });
-  fill(cv, stroke([[62, 18], [50, 23]], 0.8, 0.6), fade(rgb('#3d6b22'), 0.4), { noEdge: true });
+  fill(cv, leafL, lin(34, 12, 46, 25, [[0, rgb('#7ab394')], [1, rgb('#418563')]]));
+  fill(cv, leafR, lin(50, 12, 77, 25, [[0, rgb('#7ab394')], [1, rgb('#418563')]]));
+  fill(cv, stroke([[34, 18], [45, 23]], 0.8, 0.6), fade(rgb('#2f5d46'), 0.4), { noEdge: true });
+  fill(cv, stroke([[62, 18], [50, 23]], 0.8, 0.6), fade(rgb('#2f5d46'), 0.4), { noEdge: true });
   // 短柄：只露一小截，长了会跟梨混
-  fill(cv, stroke([[48, 24], [48, 17]], 2.2, 1.8), rgb('#6b4a2f'), { edge: 1.2 });
+  fill(cv, stroke([[48, 24], [48, 17]], 2.2, 1.8), rgb('#6f452e'), { edge: 1.2 });
 }
 
 function baseOrange(cv) {
@@ -713,9 +734,9 @@ function baseOrange(cv) {
   }
   glow(cv, 36, 44, 10, 8, [255, 255, 255, 255], 0.35);
   const leaf = smoothPoly([[48, 28], [62, 18], [76, 22], [62, 32]], 0.24);
-  fill(cv, leaf, lin(48, 18, 76, 32, [[0, rgb('#86bd52')], [1, rgb('#4f8c30')]]));
-  fill(cv, stroke([[50, 28], [72, 23]], 1.4, 1), fade(rgb('#3d6b22'), 0.48), { noEdge: true, clip: leaf });
-  fill(cv, stroke([[48, 30], [49, 24]], 2.2, 1.5), rgb('#6b4a2f'), { edge: 1.2 });
+  fill(cv, leaf, lin(48, 18, 76, 32, [[0, rgb('#6aa884')], [1, rgb('#418563')]]));
+  fill(cv, stroke([[50, 28], [72, 23]], 1.4, 1), fade(rgb('#2f5d46'), 0.48), { noEdge: true, clip: leaf });
+  fill(cv, stroke([[48, 30], [49, 24]], 2.2, 1.5), rgb('#6f452e'), { edge: 1.2 });
 }
 
 function baseCup(cv) {
@@ -778,9 +799,9 @@ function baseGourd(cv) {
   // 下腹两道浅竖纹：给球面一点「弧度」，不是一整块平涂。
   fill(cv, stroke(arc(48, 66, 17, 20, Math.PI * 0.62, Math.PI * 0.82, 12), 1.4, 1),
     fade(darker(gd, 0.34), 0.28), { noEdge: true, clip: body });
-  fill(cv, stroke([[48, 15], [48, 6]], 2.2, 1.6), rgb('#6b4a2f'), { edge: 1.2 });
+  fill(cv, stroke([[48, 15], [48, 6]], 2.2, 1.6), rgb('#6f452e'), { edge: 1.2 });
   const leaf = smoothPoly([[50, 12], [62, 6], [74, 11], [61, 18]], 0.24);
-  fill(cv, leaf, lin(50, 6, 74, 18, [[0, rgb('#86bd52')], [1, rgb('#4f8c30')]]));
+  fill(cv, leaf, lin(50, 6, 74, 18, [[0, rgb('#6aa884')], [1, rgb('#418563')]]));
 }
 
 function baseLingzhi(cv) {
@@ -1031,9 +1052,18 @@ function seaCrab(cv) {
       lin(0, y, 0, y + 12, [[0, C.coral], [1, darker(C.coral2, 0.1)]]), { edge: 1.5 });
   }
   fill(cv, shell, rad(33, 39, 42, 34, [[0, lighter(C.coral, 0.28)], [0.48, C.coral], [1, darker(C.coral2, 0.14)]]));
-  // 壳面：两道弧纹 + 三点斑
+  // 壳面：两道弧纹 + 三点斑 + 一层细甲纹。甲纹取压暗的短弧，
+  // 沿壳的横向一排排错开，缩到牌面读得出「这是有质地的壳」而不是一块色。
   fill(cv, arc(48, 38, 17, 8.4, Math.PI * 1.14, Math.PI * 1.86, 14), fade(darker(C.coral2, 0.16), 0.4), { noEdge: true });
   fill(cv, arc(48, 45, 21, 10, Math.PI * 1.2, Math.PI * 1.8, 14), fade(darker(C.coral2, 0.16), 0.3), { noEdge: true });
+  for (let row = 0; row < 3; row += 1) {
+    const y = 41 + row * 7.4;
+    for (let i = 0; i < 6; i += 1) {
+      const x = 29 + i * 7.6 + (row % 2 ? 3.8 : 0);
+      fill(cv, stroke(arc(x, y, 2.6, 1.7, Math.PI * 1.12, Math.PI * 1.88, 8), 0.7, 0.5),
+        fade(darker(C.coral2, 0.2), 0.3), { noEdge: true, clip: shell });
+    }
+  }
   [[36, 57, 2], [60, 57, 2], [48, 61, 1.7]].forEach(function (p) {
     fill(cv, circ(p[0], p[1], p[2]), fade(lighter(C.coral, 0.26), 0.4), { noEdge: true, clip: shell });
   });
@@ -1246,6 +1276,11 @@ function beastTortoise(cv) {
     const cell = hex(h[0], h[1], h[2]);
     fill(cv, cell, fade(lighter(C.kelp, 0.18), 0.3), { noEdge: true, clip: shell });
     fill(cv, stroke(cell.concat([cell[0]]), 1.3, 1.3), line, { noEdge: true, clip: shell });
+    // 甲片放射纹：每片从中心往六个顶点各引一条细线，片内不再是空的。
+    for (let i = 0; i < 6; i += 1) {
+      fill(cv, stroke([[h[0], h[1]], [h[0] + (cell[i][0] - h[0]) * 0.82, h[1] + (cell[i][1] - h[1]) * 0.82]], 0.6, 0.4),
+        fade(darker(C.kelp2, 0.22), 0.32), { noEdge: true, clip: shell });
+    }
   });
   glow(cv, 31, 33, 16, 8, [255, 255, 255, 255], 0.45, { clip: shell });
 }
@@ -1300,13 +1335,25 @@ function beastCrane(cv) {
   });
   // 身体
   fill(cv, ell(46, 53, 20, 14), rad(38, 43, 25, 19, [[0, [255, 255, 255, 255]], [0.55, C.white], [1, darker(C.grey, 0.12)]]));
-  // 翅：三层羽片 + 弧线
+  // 翅：三层羽片 + 弧线。羽片是白色，不能加高光（会与奶油糊成一团），
+  // 只加暗的羽轴与羽枝——颜色取灰压暗，是结构线不是提亮。
   [[38, 54, 15, 9], [40, 60, 12.5, 6.5]].forEach(function (a) {
     fill(cv, ell(a[0], a[1], a[2], a[3]), fade(lighter(C.white, 0.26), 0.75), { noEdge: true });
   });
   for (let i = 0; i < 3; i += 1) {
     fill(cv, stroke(arc(39, 54, 11 + i * 2.6, 7.4 + i * 1.6, -0.45, 1.6, 14), 1, 0.7), fade(darker(C.grey, 0.3), 0.5), { noEdge: true });
   }
+  // 飞羽：三道沿羽片走向的短线。早先试过四道再加羽枝，放大后灰线交叉成一片
+  // 「缝合网格」，白鹤的身子反而显脏；羽枝全撤，只留顺着羽片的三根羽轴。
+  for (let i = 0; i < 3; i += 1) {
+    const y = 52 + i * 3.2;
+    fill(cv, stroke([[30 - i * 0.5, y], [44 - i * 1.4, y - 1.8]], 0.8, 0.5),
+      fade(darker(C.grey, 0.34), 0.38), { noEdge: true });
+  }
+  // 黑尾羽中轴：三片各一道，纯灰改成有骨有肉的羽片。
+  [[[32, 51], [7, 56]], [[32, 54], [6, 65]], [[32, 57], [10, 74]]].forEach(function (f) {
+    fill(cv, stroke(f, 0.8, 0.5), fade(lighter(C.grey, 0.5), 0.35), { noEdge: true });
+  });
   // 颈：S 形，越上越细
   fill(cv, stroke(quad([54, 46], [63, 34], [56, 21], 18), 5.4, 3.6), lin(0, 48, 0, 18, [[0, C.white], [1, [255, 255, 255, 255]]]), { edge: 1.8 });
   // 头
@@ -1366,6 +1413,12 @@ function beastDeer(cv) {
   });
   // 身体
   fill(cv, ell(44, 58, 22, 14), rad(36, 48, 28, 22, [[0, lighter(C.fawn, 0.3)], [0.48, C.fawn], [1, darker(C.fawn2, 0.16)]]));
+  // 梅花斑：五枚暗点沿背脊排布，每枚带一圈更淡的边，是工笔灵兽的辨识细节。
+  // 只加在赭色的身上，不碰浅色的吻与胸。
+  [[32, 54, 2.2], [40, 50, 1.9], [48, 55, 2.1], [36, 62, 1.8], [51, 61, 1.7]].forEach(function (p) {
+    fill(cv, circ(p[0], p[1], p[2] + 1), fade(lighter(C.fawn, 0.22), 0.35), { noEdge: true });
+    fill(cv, circ(p[0], p[1], p[2]), fade(darker(C.fawn2, 0.34), 0.6), { noEdge: true });
+  });
   // 胸
   fill(cv, ell(55, 57, 10, 10), fade(lighter(C.fawn, 0.18), 0.55), { noEdge: true });
   // 颈（前倾）
@@ -1436,6 +1489,7 @@ function downsample(cv) {
 // 这里按 alpha 找轮廓，二十六格共用一次，不为某一格单开画法；阈值取 128 是为了
 // 超采样边缘也能稳定判出来。先前那种「每格自己加一条高光」的做法会让同一盘里
 // 甜点的奶油与灵兽的白鹤亮成一团，反而不如统一收口。
+// 描边走均匀细线、色块走干净的渐变，都靠形体函数与这一层收口，不逐格手写高光。
 function inlayFinish(cv) {
   const d = cv.data;
   const w = cv.w;
