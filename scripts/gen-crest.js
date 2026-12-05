@@ -490,15 +490,46 @@ function smoothPoly(pts, t) {
   return out;
 }
 
-// 统一的眼睛画法：眼白（带一点下缘灰）+ 瞳 + 高光。
-// 所有动物共用一套 —— 眼睛是「有没有画完」最直接的信号，各画各的会立刻显得潦草。
+// 工笔杏眼：细长眼眶 + 上眼睑重墨 + 竖瞳 + 内眼角一点神光。
+// 旧版是白圆眼球加黑圆点，那是最典型的卡通画法：眯眼看每个动物都像玩具。
+// 工笔画眼睛不画完整的圆眼白，而是先勾一条上重下轻的杏核形眼廓，
+// 瞳仁竖而小、上缘被眼睑压住，内眼角留一点高光——神态就从这里出来。
+// 尺寸自适应：r<4 的小眼（鹤、鹿、龟、孔雀）细节会被降采样糊掉，
+// 只保留眼廓、竖瞳与一点高光，不叠加眼睑褶，免得糊成一团黑。
 function eye(cv, cx, cy, r, dark, opts) {
   const d = dark || darker(C.ink, 0.14);
-  fill(cv, circ(cx, cy, r), rad(cx - r * 0.28, cy - r * 0.3, r * 1.5, r * 1.5, [
-    [0, [255, 255, 255, 255]], [0.62, [250, 248, 246, 255]], [1, [206, 202, 202, 255]],
-  ]), Object.assign({ edge: 1.5 }, opts || {}));
-  fill(cv, circ(cx + r * 0.1, cy + r * 0.12, r * 0.54), d, { noEdge: true });
-  fill(cv, circ(cx - r * 0.18, cy - r * 0.22, r * 0.22), fade([255, 255, 255, 255], 0.92), { noEdge: true });
+  const o = opts || {};
+  const big = r >= 4;
+  // 眼廓是杏核形：横向略宽、上下收尖，外眼角微挑。眼底不铺整圈灰边——
+  // 灰边一重就像戴了眼镜框，金蟾那格试过，两个白圈配小瞳立刻又变回卡通。
+  const w = r * 1.1;
+  const h = r * (big ? 0.78 : 0.86);
+  const socket = curve([
+    [cx - w, cy + h * 0.04],
+    [cx - w * 0.5, cy - h * 0.82],
+    [cx + w * 0.36, cy - h * 0.88],
+    [cx + w, cy - h * 0.16],
+    [cx + w * 0.44, cy + h * 0.7],
+    [cx - w * 0.46, cy + h * 0.68],
+  ]);
+  fill(cv, socket, rad(cx - r * 0.2, cy - r * 0.28, r * 1.4, r * 1.4, [
+    [0, [255, 253, 246, 255]], [0.68, [248, 244, 236, 255]], [1, [222, 215, 205, 255]],
+  ]), Object.assign({ edge: big ? 1.15 : 0.9 }, o));
+  // 上眼睑：近乎平直地压过眼廓上缘，尾部微挑。弧度一大就成「哭眼」，
+  // 河豚那格试过，两条下垂弧看着像闭眼。所以控制点只比端点高一点点。
+  const lid = quad([cx - w * 0.92, cy - h * 0.32], [cx, cy - h * 0.98], [cx + w * 0.96, cy - h * 0.42], 12);
+  fill(cv, stroke(lid, big ? 1.3 : 0.9, big ? 0.8 : 0.5), d, { noEdge: true });
+  // 竖瞳：略微放大，上缘仍被眼睑压住一点；瞳大才有神，太小就成惊恐的小黑点。
+  fill(cv, ell(cx + r * 0.08, cy + h * 0.04, r * (big ? 0.5 : 0.52), r * (big ? 0.64 : 0.6)),
+    d, { noEdge: true });
+  // 内眼角神光：一点白，压在瞳孔左上，不在正中。
+  fill(cv, circ(cx - r * 0.18, cy - r * 0.24, r * (big ? 0.22 : 0.26)),
+    fade([255, 255, 255, 255], 0.96), { noEdge: true });
+  // 大眼才加的一道下眼睑淡影，给眼廓一点厚度；小眼省掉，省得糊。
+  if (big) {
+    const low = quad([cx - w * 0.8, cy + h * 0.44], [cx, cy + h * 0.92], [cx + w * 0.8, cy + h * 0.4], 10);
+    fill(cv, stroke(low, 0.6, 0.35), fade(darker(C.ink, 0.2), 0.26), { noEdge: true });
+  }
 }
 
 // 过点的平滑闭合曲线（Catmull-Rom）。果器这类「圆润得看不出折角」的形体用它：
@@ -836,35 +867,55 @@ const BASE8 = [baseApple, basePear, baseGrape, basePeach, baseOrange, baseCup, b
 
 // ---------- 三套主题，各六格（族序：圆 / 方 / 伞锥 / 竖长 / 簇 / 尖） ----------
 
-// 甜点 · 0 圆润：马卡龙。上下两片圆壳（各是半个椭圆）+ 中间夹心 + 裙边褶皱。
-// 两片都画整椭圆会读成汉堡：关键是壳朝外的那一面圆、朝夹心的那一面平。
+// 甜点 · 0 圆润：马卡龙。上下两片圆壳 + 露出的奶油夹心 + 一圈细密的裙边。
+// 旧版夹心是一条深紫色的宽带，两片壳被压成一个粉椭圆，读成糖果或药片；
+// 现在夹心收成浅奶油色，壳沿各长一排小裙褶，壳面补气孔与糖粉——
+// 近看是马卡龙，缩到牌面仍是一枚圆润的粉饼。
 function sweetMacaron(cv) {
-  const pinL = lighter(C.pink, 0.18);
-  const jam = darker(C.pink2, 0.26);
-  // 夹心：一条**深色**窄带，比壳宽 2 各伸出一线。
-  // 试过奶白夹心 —— 在 96px 上只剩两三像素，跟两片壳糊成一整块粉。
-  fill(cv, rrect(18, 47.4, 60, 9.6, 3.8), lin(18, 0, 78, 0, [[0, lighter(jam, 0.16)], [0.45, jam], [1, darker(jam, 0.14)]]));
-  fill(cv, [[26, 51], [70, 51], [70, 52.2], [26, 52.2]], fade([255, 255, 255, 255], 0.24), { noEdge: true });
-  // 下壳
-  fill(cv, arc(48, 57, 30, 15, 0, Math.PI, 34), rad(38, 62, 36, 26, [[0, pinL], [0.5, C.pink], [1, darker(C.pink2, 0.16)]]));
-  // 下壳裙边：向上鼓进夹心，不描边 —— 每瓣都描一圈会变成一排虚线
-  for (let i = 0; i < 11; i += 1) {
-    const x = 22 + i * 5.2;
-    fill(cv, ell(x, 57.4, 3, 2.6), lin(0, 54, 0, 60, [[0, lighter(C.pink, 0.12)], [1, darker(C.pink, 0.04)]]), { noEdge: true });
+  const shellL = lighter(C.pink, 0.26);
+  const shellD = darker(C.pink2, 0.16);
+  const cream = lighter(C.cream, 0.1);
+  const jam = darker(C.pink2, 0.28);
+
+  // 下壳：朝外的一面圆、朝夹心的一面平，避免上下都画整椭圆读成汉堡。
+  const bottom = arc(48, 53, 30, 15, 0, Math.PI, 34).concat([[78, 53], [18, 53]]);
+  fill(cv, bottom, rad(38, 59, 36, 26, [[0, shellL], [0.52, C.pink], [1, shellD]]));
+  // 下壳裙褶：每瓣不描边，只靠一深一浅的渐变鼓出来；描边会变成一排虚线。
+  for (let i = 0; i < 10; i += 1) {
+    const x = 22 + i * 5.8;
+    fill(cv, ell(x, 53.4, 3.1, 2.4), lin(0, 51, 0, 56, [[0, lighter(C.pink, 0.14)], [1, shellD]]), { noEdge: true });
+    fill(cv, stroke([[x - 2.1, 55], [x, 55.8], [x + 2.1, 55]], 0.5, 0.5), fade(shellD, 0.38), { noEdge: true });
   }
-  // 上壳
-  fill(cv, arc(48, 48, 31, 16, Math.PI, Math.PI * 2, 34), rad(37, 42, 38, 28, [[0, lighter(C.pink, 0.3)], [0.44, C.pink], [1, darker(C.pink2, 0.08)]]));
-  fill(cv, arc(48, 48, 30, 15, 0.1, Math.PI - 0.1, 22), lin(0, 41, 0, 48, [[0, fade(darker(C.pink2, 0.16), 0)], [1, fade(darker(C.pink2, 0.16), 0.5)]]), { noEdge: true });
-  // 上壳裙边：向下鼓
-  for (let i = 0; i < 11; i += 1) {
-    const x = 22 + i * 5.2;
-    fill(cv, ell(x, 48, 3, 2.4), lin(0, 45.6, 0, 50.4, [[0, lighter(C.pink, 0.2)], [1, C.pink]]), { noEdge: true });
+  // 夹心：奶油色波浪带，下面一线果酱压出层次。
+  const wavy = [];
+  for (let i = 0; i <= 16; i += 1) {
+    const x = 19 + i * 3.7;
+    wavy.push([x, 48.6 + Math.sin(i * 1.15) * 0.9]);
   }
-  glow(cv, 36, 39, 13, 5.2, [255, 255, 255, 255], 0.5);
-  glow(cv, 62, 44, 6, 2.4, [255, 255, 255, 255], 0.18);
-  // 糖粒
-  [[30, 37, 1.3], [44, 34.6, 1.1], [56, 37, 1.3], [62, 41, 1]].forEach(function (p) {
-    fill(cv, circ(p[0], p[1], p[2]), fade([255, 255, 255, 255], 0.66), { noEdge: true });
+  for (let i = 16; i >= 0; i -= 1) {
+    const x = 19 + i * 3.7;
+    wavy.push([x, 52.4 + Math.sin(i * 1.15 + 0.6) * 0.8]);
+  }
+  fill(cv, wavy, lin(19, 0, 77, 0, [[0, cream], [0.5, lighter(cream, 0.08)], [1, darker(cream, 0.12)]]), { edge: 1.1 });
+  fill(cv, [[20, 52], [76, 52], [76, 52.9], [20, 52.9]], fade(jam, 0.55), { noEdge: true });
+
+  // 上壳：圆顶压在夹心上，底沿只到中线，仍与下壳合成圆润剪影。
+  const top = arc(48, 48, 30, 16, Math.PI, Math.PI * 2, 34).concat([[78, 48], [18, 48]]);
+  fill(cv, top, rad(38, 40, 36, 28, [[0, lighter(C.pink, 0.34)], [0.44, C.pink], [1, shellD]]));
+  // 上壳裙褶向下鼓，与下壳的交错排开，才不会读成一条拉链。
+  for (let i = 0; i < 10; i += 1) {
+    const x = 24.5 + i * 5.4;
+    fill(cv, ell(x, 48.2, 3, 2.2), lin(0, 46, 0, 50, [[0, lighter(C.pink, 0.2)], [1, C.pink]]), { noEdge: true });
+  }
+  // 壳面气孔与糖粉压在壳内，不跑到夹心上。
+  for (let i = 0; i < 18; i += 1) {
+    const x = 26 + (i * 31) % 45;
+    const y = 36 + (i * 17) % 10;
+    fill(cv, circ(x, y, i % 3 === 0 ? 0.9 : 0.6), fade(shellD, i % 3 === 0 ? 0.34 : 0.2), { noEdge: true, clip: top });
+  }
+  glow(cv, 36, 39, 13, 5.4, [255, 255, 255, 255], 0.46, { clip: top });
+  [[30, 37, 1.2], [44, 34.6, 1], [56, 37, 1.2], [63, 41, 0.9]].forEach(function (p) {
+    fill(cv, circ(p[0], p[1], p[2]), fade([255, 255, 255, 255], 0.72), { noEdge: true });
   });
 }
 
@@ -939,41 +990,91 @@ function sweetCone(cv) {
 
 // 甜点 · 3 竖长：棒棒糖。真螺旋 + 糖纸褶 + 柄。
 function sweetLolli(cv) {
-  fill(cv, rrect(44, 50, 8, 44, 3.4), lin(44, 0, 52, 0, [[0, C.tofu], [0.5, C.cream], [1, darker(C.cream2, 0.2)]]));
+  // 柄：先画缠绕的糖纸再压在糖球下。斜纹让柄有「卷起来的纸」的质感，
+  // 而不是一根纯白棍。
+  const stick = rrect(44, 50, 8, 44, 3.4);
+  fill(cv, stick, lin(44, 0, 52, 0, [[0, C.tofu], [0.45, C.cream], [1, darker(C.cream2, 0.22)]]));
+  for (let i = 0; i < 7; i += 1) {
+    const y = 53 + i * 5.6;
+    fill(cv, [[44, y], [52, y - 2.4], [52, y - 0.8], [44, y + 1.6]],
+      fade(darker(C.cream2, 0.28), 0.42), { noEdge: true, clip: stick });
+  }
   const ball = circ(48, 35, 20);
-  fill(cv, ball, rad(40, 27, 27, 27, [[0, lighter(C.pink, 0.26)], [0.48, C.pink], [1, darker(C.pink2, 0.14)]]));
-  // 三条螺旋臂：从圆心出发，随半径扭转约一整圈
-  const arms = [0.4, 0.4 + Math.PI * 2 / 3, 0.4 + Math.PI * 4 / 3];
-  arms.forEach(function (a) {
-    const p = ribbon(48, 35, 2, 18.6, a, -0.36, 0.9, 2.1, 26);
-    fill(cv, p, fade(C.tofu, 0.92), { noEdge: true, clip: ball });
+  // 糖球底子：左上有玻璃高光、右下压深，边缘留一圈更亮的「糖壳」。
+  fill(cv, ball, rad(40, 25, 30, 30, [[0, lighter(C.pink, 0.34)], [0.44, C.pink], [0.82, darker(C.pink2, 0.1)], [1, darker(C.pink2, 0.22)]]));
+  fill(cv, stroke(arc(48, 35, 18.6, 18.6, Math.PI * 0.62, Math.PI * 1.42, 22), 1.5, 0.8),
+    fade(lighter(C.pink, 0.5), 0.55), { noEdge: true, clip: ball });
+  // 螺旋：四条旋臂，粉白相间，每条带一道贴边的暗影。
+  // 旧版三条同色同宽的白带缩到牌面糊成一圈漩涡，看不出「螺旋」。
+  const arms = [0.35, 0.35 + Math.PI / 2, 0.35 + Math.PI, 0.35 + Math.PI * 1.5];
+  arms.forEach(function (a, i) {
+    const band = ribbon(48, 35, 2.6, 18.4, a, -0.4, 1.5, 3.1, 28);
+    fill(cv, band, i % 2 === 0 ? fade(C.tofu, 0.95) : fade(lighter(C.pink, 0.42), 0.9),
+      { noEdge: true, clip: ball });
+    const shade = ribbon(48, 35, 2.6, 18.4, a - 0.085, -0.4, 0.5, 1, 28);
+    fill(cv, shade, fade(darker(C.pink2, 0.24), 0.34), { noEdge: true, clip: ball });
   });
-  fill(cv, circ(48, 35, 3.6), rad(46.6, 33.6, 6, 6, [[0, C.tofu], [1, lighter(C.pink, 0.2)]]), { noEdge: true });
-  glow(cv, 39, 26, 8, 5, [255, 255, 255, 255], 0.62, { clip: ball });
-  // 糖纸褶（柄头）
+  // 旋心：一圈糖壳高光围住芯，不是简单一个白点。
+  fill(cv, circ(48, 35, 4.2), rad(46.4, 33.4, 6.4, 6.4, [[0, C.tofu], [0.6, lighter(C.pink, 0.24)], [1, darker(C.pink2, 0.12)]]), { noEdge: true });
+  fill(cv, circ(47, 33.8, 1.5), fade([255, 255, 255, 255], 0.85), { noEdge: true });
+  glow(cv, 39, 25, 9, 6, [255, 255, 255, 255], 0.68, { clip: ball });
+  // 糖纸褶（柄头）：三道折痕，让纸有束口。
   fill(cv, [[42, 50], [54, 50], [57, 46], [39, 46]], C.tofu);
-  fill(cv, [[45, 46], [51, 46], [53, 50], [43, 50]], fade(C.pink2, 0.4), { noEdge: true });
+  fill(cv, [[45, 46], [51, 46], [53, 50], [43, 50]], fade(C.pink2, 0.45), { noEdge: true });
+  [[44, 47, 42, 50], [48, 46.4, 48, 50], [52, 47, 54, 50]].forEach(function (q) {
+    fill(cv, stroke([q.slice(0, 2), q.slice(2)], 0.6, 0.6), fade(darker(C.pink2, 0.3), 0.4), { noEdge: true });
+  });
   fill(cv, [[44, 90], [52, 90], [54, 94], [42, 94]], C.cream2);
 }
 
-// 甜点 · 4 成簇：一把糖豆。球感 + 落影 + 糖霜。
+// 甜点 · 4 成簇：一把糖衣豆。五粒豆错落堆成小丘，每粒有中缝、糖霜与玻璃高光。
+// 旧版是五个正圆叠在一起，缩到牌面像五只气球；改成略扁的豆形并压出中缝，
+// 才能一眼读成「一把糖」，而且仍守住成族那团簇的剪影。
 function sweetBeans(cv) {
   const beans = [
-    [28, 66, 12.5, C.mint],
-    [60, 68, 12, C.lemon],
-    [44, 58, 12.5, C.orange],
-    [29, 39, 9.5, C.cherry],
-    [58, 38, 9.5, C.pink],
+    [48, 28, 10.5, 7.6, C.lemon, -0.26],
+    [32, 44, 11, 7.8, C.orange, 0.3],
+    [64, 44, 11, 7.8, C.lemon, -0.3],
+    [40, 60, 11.4, 8, C.lemon, 0.24],
+    [58, 60, 11.2, 8, C.pink, -0.24],
   ];
+  // 豆形按各自的倾角旋转，五粒互相压住一点；正圆加等距摆放会读成五只气球。
+  const shape = function (b) {
+    const co = Math.cos(b[5]);
+    const si = Math.sin(b[5]);
+    const out = [];
+    for (let k = 0; k < 14; k += 1) {
+      const t = k / 14 * Math.PI * 2;
+      const px = Math.cos(t) * b[2];
+      const py = Math.sin(t) * b[3];
+      out.push([b[0] + px * co - py * si, b[1] + px * si + py * co]);
+    }
+    return out;
+  };
   beans.forEach(function (b) {
-    fill(cv, ell(b[0] + 1.4, b[1] + b[2] * 0.86, b[2] * 0.92, b[2] * 0.26), fade(darker(b[3], 0.5), 0.16), { noEdge: true });
+    fill(cv, ell(b[0] + 0.8, b[1] + b[3] * 0.82, b[2] * 0.86, b[3] * 0.3),
+      fade(darker(b[4], 0.5), 0.18), { noEdge: true });
   });
-  beans.forEach(function (b) {
-    orb(cv, b[0], b[1], b[2], b[2], b[3], { hi: 0.5 });
-  });
-  // 糖霜点
-  [[26, 56, 1.4], [50, 58, 1.4], [40, 46, 1.3], [60, 58, 1.2], [37, 32, 1.1]].forEach(function (p) {
-    fill(cv, circ(p[0], p[1], p[2]), fade([255, 255, 255, 255], 0.8), { noEdge: true });
+  beans.forEach(function (b, idx) {
+    const body = shape(b);
+    fill(cv, body, rad(b[0] - b[2] * 0.4, b[1] - b[3] * 0.5, b[2] * 1.6, b[3] * 1.7, [
+      [0, lighter(b[4], 0.34)], [0.5, b[4]], [1, darker(b[4], 0.22)],
+    ]), { edge: 1.2 });
+    // 中缝顺着豆的长轴略斜，像糖衣在模子里合上的痕。
+    const co = Math.cos(b[5]);
+    const si = Math.sin(b[5]);
+    const p1 = [b[0] - b[2] * 0.72 * co, b[1] - b[2] * 0.72 * si];
+    const pm = [b[0] + b[2] * 0.05 * co, b[1] + b[2] * 0.05 * si];
+    const p2 = [b[0] + b[2] * 0.72 * co, b[1] + b[2] * 0.72 * si];
+    fill(cv, stroke(quad(p1, pm, p2, 8), 1.1, 0.9),
+      fade(darker(b[4], 0.34), 0.6), { noEdge: true, clip: body });
+    // 糖霜只撒一侧，全撒会让豆面发白、主色跳不出来。
+    [[-0.4, -0.35], [0.1, -0.55], [0.45, -0.15]].forEach(function (q, k) {
+      fill(cv, circ(b[0] + q[0] * b[2], b[1] + q[1] * b[3], k === 1 ? 1.1 : 0.8),
+        fade([255, 255, 255, 255], 0.7), { noEdge: true, clip: body });
+    });
+    glow(cv, b[0] - b[2] * 0.32, b[1] - b[3] * 0.35, b[2] * 0.5, b[3] * 0.34,
+      [255, 255, 255, 255], idx === 0 ? 0.5 : 0.36, { clip: body });
   });
 }
 
@@ -1118,45 +1219,69 @@ function seaJelly(cv) {
   glow(cv, 62, 31, 6, 4, [255, 255, 255, 255], 0.18, { clip: cap });
 }
 
-// 海洋 · 3 竖长：鱿鱼。尖筒身 + 顶鳍 + 带吸盘的触手。
+// 海洋 · 3 竖长：鱿鱼。尖筒身 + 顶部软鳍 + 侧向杏眼 + 八腕带吸盘。
+// 旧版两只三角鳍加正面大眼，放大读成火箭或猫头鹰；鳍收成贴身的菱形软片，
+// 眼挪到头部两侧并缩小，腕从短颈垂下、末梢两腕更长——这才是鱿鱼的读法。
 function seaSquid(cv) {
-  const sqL = lighter(C.kelp, 0.3);
-  const sqD = darker(C.kelp2, 0.14);
-  // 触手先画，被筒身压住根部
-  for (let i = 0; i < 6; i += 1) {
-    const x0 = 31 + i * 5.6;
-    const len = 32 + (i % 3) * 6;
+  const sqL = lighter(C.kelp, 0.32);
+  const sqM = C.kelp;
+  const sqD = darker(C.kelp2, 0.16);
+
+  // 腕：六短两长。先画后压，根都藏在头下，末梢两腕带桨状鳍。
+  const arms = [];
+  for (let i = 0; i < 8; i += 1) {
+    const x0 = 35 + i * 3.8;
+    const long = i === 2 || i === 5;
+    const len = long ? 40 : 28 + (i % 3) * 4;
     const p = [];
-    for (let k = 0; k <= 7; k += 1) {
-      const t = k / 7;
-      p.push([x0 + Math.sin(t * 2.4 + i * 1.1) * (2 + t * 3), 46 + t * len]);
+    for (let k = 0; k <= 8; k += 1) {
+      const t = k / 8;
+      const sway = Math.sin(t * 3.1 + i * 0.9) * (1.6 + t * 3.4);
+      p.push([x0 + sway, 50 + t * len]);
     }
-    fill(cv, stroke(p, 2.9, 0.7), lin(0, 46, 0, 46 + len, [[0, C.kelp], [1, sqD]]), { edge: 1.25 });
-    for (let k = 1; k <= 3; k += 1) {
-      fill(cv, circ(x0 + Math.sin(k * 0.8 + i) * 2.4, 54 + k * len / 4.2, 0.85), fade(sqD, 0.8), { noEdge: true });
-    }
+    arms.push({ p: p, long: long });
   }
-  // 双鳍：菱形，长在筒身最上两角（鱿鱼的鳍在「头顶」，这是它与鱼、章鱼最省事的分界）
-  // 鳍要「尖」：钝圆的一片会读成一顶兜帽，把筒身穿成盾牌
-  const finL = smoothPoly([[43, 16], [18, 12], [31, 28]], 0.1);
-  const finR = smoothPoly([[53, 16], [78, 12], [65, 28]], 0.1);
-  fill(cv, finL, lin(41, 10, 20, 28, [[0, sqL], [1, darker(C.kelp2, 0.02)]]));
-  fill(cv, finR, lin(55, 10, 76, 28, [[0, sqL], [1, darker(C.kelp2, 0.02)]]));
-  // 筒身：上尖、下收成短颈
+  arms.forEach(function (a) {
+    fill(cv, stroke(a.p, a.long ? 2.7 : 2.5, 0.8),
+      lin(0, 50, 0, 90, [[0, sqM], [1, sqD]]), { edge: 1.1 });
+    // 吸盘：沿腕成对小点，越往末梢越小。
+    for (let k = 2; k <= 6; k += 1) {
+      const q = a.p[k];
+      [-1, 1].forEach(function (s) {
+        fill(cv, circ(q[0] + s * 0.9, q[1], k > 4 ? 0.55 : 0.75), fade(sqD, 0.75), { noEdge: true });
+      });
+    }
+    if (a.long) {
+      const tip = a.p[a.p.length - 1];
+      fill(cv, ell(tip[0], tip[1] + 2, 2.6, 4), sqL, { edge: 0.8 });
+    }
+  });
+
+  // 顶部软鳍：贴着筒身两侧的一片菱形，不做大三角，免得读成火箭尾翼。
+  const finL = smoothPoly([[42, 18], [24, 20], [33, 31], [40, 28]], 0.22);
+  const finR = smoothPoly([[54, 18], [72, 20], [63, 31], [56, 28]], 0.22);
+  fill(cv, finL, lin(42, 16, 26, 30, [[0, sqL], [1, darker(C.kelp2, 0.02)]]));
+  fill(cv, finR, lin(54, 16, 70, 30, [[0, sqL], [1, darker(C.kelp2, 0.02)]]));
+
+  // 筒身：上尖下宽，底缘收成短颈，整体仍是竖长剪影。
   const body = curve([
-    [48, 8], [55, 13], [61, 23], [64, 34],
-    [63, 44], [59, 48], [48, 49],
-    [37, 48], [33, 44], [32, 34],
-    [35, 23], [41, 13],
+    [48, 7], [54, 12], [59, 21], [62, 32],
+    [62, 41], [58, 47], [48, 49],
+    [38, 47], [34, 41], [34, 32],
+    [37, 21], [42, 12],
   ]);
-  fill(cv, body, rad(41, 24, 32, 34, [[0, sqL], [0.46, C.kelp], [1, sqD]]));
-  // 中缝与侧棱
-  fill(cv, stroke([[48, 14], [48, 48]], 0.7, 1.6), fade(sqD, 0.34), { noEdge: true });
-  fill(cv, stroke([[38, 20], [36, 44]], 1, 0.7), fade(sqL, 0.3), { noEdge: true });
-  // 眼：长在筒身中段两侧，比旧版低一点，留出尖顶
-  eye(cv, 40, 35, 5.4, darker(C.deep, 0.14));
-  eye(cv, 56, 35, 5.4, darker(C.deep, 0.14));
-  glow(cv, 40, 20, 9, 7, [255, 255, 255, 255], 0.44);
+  fill(cv, body, rad(40, 24, 30, 34, [[0, sqL], [0.46, sqM], [1, sqD]]));
+  // 背脊中缝与两侧受光边
+  fill(cv, stroke([[48, 13], [48, 45]], 0.7, 1.5), fade(sqD, 0.36), { noEdge: true });
+  fill(cv, stroke([[39, 20], [38, 42]], 1, 0.7), fade(sqL, 0.3), { noEdge: true });
+  // 筒身细斑：顺中缝两侧各几枚，不像鱼鳞，只做表皮质感。
+  [[44, 22], [53, 26], [43, 32], [52, 37]].forEach(function (q) {
+    fill(cv, circ(q[0], q[1], 1.1), fade(sqD, 0.36), { noEdge: true, clip: body });
+  });
+  // 头两侧的杏眼：比旧版低、比旧版小，眼距拉开，正面看不再是猫头鹰。
+  eye(cv, 39, 40, 4.2, darker(C.deep, 0.14));
+  eye(cv, 57, 40, 4.2, darker(C.deep, 0.14));
+  glow(cv, 41, 19, 8, 6, [255, 255, 255, 255], 0.42, { clip: body });
 }
 
 // 海洋 · 4 成簇：珊瑚。主干 + 三分叉 + 顶端花球 + 枝上小孔。
@@ -1193,23 +1318,37 @@ function seaStar(cv) {
     pts.push([48 + Math.cos(a) * r, 50 + Math.sin(a) * r]);
   }
   const body = smoothPoly(pts, 0.34);
-  fill(cv, body, rad(39, 40, 36, 36, [[0, lighter(C.orange, 0.28)], [0.45, C.orange], [1, darker(C.orange, 0.18)]]));
-  // 五个角各压一道浅槽，避免读成一块饼
+  fill(cv, body, rad(39, 38, 38, 38, [[0, lighter(C.orange, 0.3)], [0.42, C.orange], [0.8, darker(C.orange, 0.12)], [1, darker(C.orange, 0.22)]]));
+  // 每条腕：一道亮中脊 + 两侧各一道暗沟 + 沿沟的管足小点。
+  // 旧版每腕只压一道浅槽，缩到牌面还是一块五角饼；中脊把腕「立」起来。
   for (let i = 0; i < 5; i += 1) {
     const a = -Math.PI / 2 + i / 5 * Math.PI * 2;
-    fill(cv, stroke([[48, 50], [48 + Math.cos(a) * 26, 50 + Math.sin(a) * 26]], 3.4, 0.8),
-      fade(darker(C.orange, 0.14), 0.22), { noEdge: true, clip: body });
+    const ux = Math.cos(a); const uy = Math.sin(a);
+    const px = -uy; const py = ux;
+    fill(cv, stroke([[48 + ux * 9, 50 + uy * 9], [48 + ux * 28, 50 + uy * 28]], 1.9, 0.7),
+      fade(lighter(C.orange, 0.42), 0.5), { noEdge: true, clip: body });
+    [-1, 1].forEach(function (s) {
+      fill(cv, stroke([[48 + ux * 10 + px * s * 3.4, 50 + uy * 10 + py * s * 3.4],
+        [48 + ux * 26 + px * s * 2, 50 + uy * 26 + py * s * 2]], 1.2, 0.6),
+        fade(darker(C.orange, 0.24), 0.34), { noEdge: true, clip: body });
+      for (let k = 0; k < 4; k += 1) {
+        const t = 13 + k * 4;
+        fill(cv, circ(48 + ux * t + px * s * 4.2, 50 + uy * t + py * s * 4.2, 0.9),
+          fade(darker(C.orange, 0.3), 0.42), { noEdge: true, clip: body });
+      }
+    });
   }
-  // 中心盘
-  fill(cv, circ(48, 50, 8), rad(45, 47, 11, 11, [[0, [255, 232, 206, 255]], [1, darker(C.orange, 0.02)]]));
-  // 角上的小丘
-  for (let i = 0; i < 5; i += 1) {
-    const a = -Math.PI / 2 + i / 5 * Math.PI * 2;
-    fill(cv, circ(48 + Math.cos(a) * 22, 50 + Math.sin(a) * 22, 1.6), fade(darker(C.orange, 0.24), 0.5), { noEdge: true });
-    const b = a + Math.PI / 5;
-    fill(cv, circ(48 + Math.cos(b) * 15, 50 + Math.sin(b) * 15, 1.2), fade(darker(C.orange, 0.22), 0.4), { noEdge: true });
+  // 中心盘：外圈压暗成环，内里一圈放射短点，读成海星的口盘而不是贴上去的圆。
+  fill(cv, circ(48, 50, 10), rad(45, 47, 13, 13, [[0, darker(C.orange, 0.08)], [0.7, lighter(C.orange, 0.1)], [1, darker(C.orange, 0.14)]]));
+  fill(cv, circ(48, 50, 7.4), rad(46, 48, 10, 10, [[0, [255, 238, 214, 255]], [1, lighter(C.orange, 0.06)]]));
+  for (let i = 0; i < 10; i += 1) {
+    const a = i / 10 * Math.PI * 2;
+    fill(cv, circ(48 + Math.cos(a) * 5, 50 + Math.sin(a) * 5, 0.85),
+      fade(darker(C.orange, 0.34), 0.5), { noEdge: true });
   }
-  glow(cv, 38, 36, 13, 9, [255, 255, 255, 255], 0.3);
+  // 高光必须 clip 在星形内：海星是凹形，不裁的话光斑会漏到左上臂外的空处，
+  // 牌面上看到的就是一块凭空的白。
+  glow(cv, 38, 34, 13, 9, [255, 255, 255, 255], 0.34, { clip: body });
 }
 
 // 灵兽 · 0 圆润：金蟾。球身 + 突眼 + 疣点 + 蹼。
@@ -1232,11 +1371,12 @@ function beastToad(cv) {
     fill(cv, circ(p[0], p[1], p[2]), darker(C.fawn2, 0.1), { noEdge: true });
     fill(cv, circ(p[0] - p[2] * 0.3, p[1] - p[2] * 0.35, p[2] * 0.42), fade([255, 255, 255, 255], 0.45), { noEdge: true });
   });
-  // 眼睑底座（蟾的眼在头顶鼓起）+ 眼
-  fill(cv, circ(35, 33, 10.6), rad(32, 29, 13, 13, [[0, lighter(C.fawn, 0.2)], [1, darker(C.fawn2, 0.14)]]));
-  fill(cv, circ(61, 33, 10.6), rad(58, 29, 13, 13, [[0, lighter(C.fawn, 0.2)], [1, darker(C.fawn2, 0.14)]]));
-  eye(cv, 35, 33, 7.4);
-  eye(cv, 61, 33, 7.4);
+  // 眼睑底座（蟾的眼在头顶鼓起）。底座只比眼球大一点点——
+  // 旧版底座半径 10.6 配 7.4 的眼，缩到牌面就是两个大白圈套小瞳，像戴了眼镜。
+  fill(cv, circ(35, 33, 8.4), rad(32, 30, 10.6, 10.6, [[0, lighter(C.fawn, 0.2)], [1, darker(C.fawn2, 0.14)]]));
+  fill(cv, circ(61, 33, 8.4), rad(58, 30, 10.6, 10.6, [[0, lighter(C.fawn, 0.2)], [1, darker(C.fawn2, 0.14)]]));
+  eye(cv, 35, 33, 6.4);
+  eye(cv, 61, 33, 6.4);
   // 嘴
   fill(cv, stroke(quad([39, 51], [48, 57.5], [57, 51], 12), 1.2, 1.2), fade(darker(C.fawn2, 0.42), 0.85), { noEdge: true });
   fill(cv, circ(35, 55, 1.8), fade(lighter(C.pink, 0.3), 0.35), { noEdge: true });

@@ -791,7 +791,16 @@ check('晋段会记进日志并排在最新一条：打一局的进境可回看'
   const id = 'jian';
   s.skills[id].unlocked = true;
   s.skills[id].cleared = 9; // 第 10 关走通即入「入门」
-  const r = game.applyPractice(s, id, 'S', { level: 10, score: 100 });
+  // 机缘是同一次结算里另一条事件，抽中时会排在晋段之后。这条用例验的是晋段日志本身，
+  // 不是机缘的随机顺序，所以先关掉随机再走；否则同一份代码会时不时假红。
+  const realRandom = Math.random;
+  Math.random = function () { return 1; };
+  let r;
+  try {
+    r = game.applyPractice(s, id, 'S', { level: 10, score: 100 });
+  } finally {
+    Math.random = realRandom;
+  }
   assert.strictEqual(r.promoted, true, '走通段末关却没报晋段');
   assert.strictEqual(r.stageAfterName, '入门', '晋段后的段名不对');
   assert.ok(s.log.length > 0 && s.log[0].kind === 'stage', '晋段没排到日志最上面');

@@ -178,6 +178,8 @@ const UI = {
     labels: {
         boardSpec: '本段盘面',
         boardChange: '本关变化',
+        // 并蒂引盘上读数的小标签：评级格换成剩余息时，先说「剩余」再摆秒息数。
+        remaining: '剩余',
         todayDone: '今日已参悟',
         dailyLeft: '还差',
         times: '次',

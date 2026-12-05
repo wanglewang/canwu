@@ -232,6 +232,9 @@ function makeVm(cols, cellCount, status, hint) {
       // 局内评级徽章：只有「档位会一直往上爬」的玩法才值得显。按用时反推档位的玩法
       // （探禁）开局必是 S，摆出来就是骗人，那种玩法自己关掉。
       showGradeNow: true,
+      // 盘面上方的成组读数有第二种形态：按「收干净时剩几息」评级的玩法不能摆当前评级，
+      // 就把剩余息放到评级原来的位置，得分与进度照旧成组。并蒂引开这一档，三秀用评级档。
+      showTimeReadout: false,
       showCombo: false,
       showSwipe: false,
       showPad: false,

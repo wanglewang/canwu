@@ -394,6 +394,16 @@
     letter-spacing: 2rpx;
 }
 
+/* 并蒂引的读数走时间档：它按收干净那一刻剩几息评级，开局摆「当前评级」必然是 S，
+   所以把评级格换成剩余息。版式与三秀同一条，只换读数的语义；颜色全部走令牌。 */
+.readout__grade--time {
+    color: var(--c-imm-gold-text);
+}
+
+.readout__grade--time .readout__grade-name {
+    color: var(--c-imm-text-2);
+}
+
 .readout__figures {
     display: flex;
     align-items: baseline;

@@ -2301,6 +2301,9 @@ check('国风色板与盘面读数：矿物色不回退、雕花框只装裱、�
   const wxss = read('pages/practice/practice.wxss');
   const wxml = read('pages/practice/practice.wxml');
   const js = read('pages/practice/practice.js');
+  const common = read('minigames/common.js');
+  const link = read('minigames/link.js');
+  const copySrc = read('data/copy.js');
 
   // 一、色板走国风矿物色，不是原来的糖果色。色值由脚本与色表各存一份，
   // 两处必须同相，否则迸溅会把甲格的颜色溅到乙格上，而界面上看不出是哪一步错。
@@ -2322,6 +2325,28 @@ check('国风色板与盘面读数：矿物色不回退、雕花框只装裱、�
   // 逐格暗结构线是精细感的来源，必须还在：白鹤羽轴、龟甲放射纹、蟹壳甲纹、鹿身斑。
   assert.ok(/羽轴/.test(gen) && /放射/.test(gen) && /甲纹/.test(gen) && /梅花斑/.test(gen),
     '逐格暗结构线丢了，精细度回退');
+  // 五、工笔杏眼：眼睛不许退回白圆眼球加黑圆点的卡通画法。眼廓用杏核曲线、
+  // 上眼睑重墨、竖瞳、内眼角神光四件缺一不可；小眼尺寸自适应避免糊。
+  assert.ok(/工笔杏眼/.test(gen) && /杏核形/.test(gen), '工笔杏眼的约定丢了');
+  assert.ok(/const socket = curve\(/.test(gen) && /const lid = quad\(/.test(gen),
+    '眼廓或上眼睑没了，退回卡通圆眼');
+  assert.ok(/const big = r >= 4/.test(gen), '小眼尺寸自适应没了，鹤鹿龟会糊成黑点');
+  // 六、重画的三格：棒棒糖的粉白双色螺旋、海星的中脊与管足、海星高光必须裁进星形。
+  assert.ok(/粉白相间/.test(gen) && /i % 2 === 0 \? fade\(C\.tofu/.test(gen),
+    '棒棒糖的双色螺旋退回单色漩涡了');
+  assert.ok(/亮中脊/.test(gen) && /管足小点/.test(gen), '海星的结构线丢了，退回五角饼');
+  assert.ok(/glow\(cv, 38, 34, 13, 9, \[255, 255, 255, 255\], 0\.34, \{ clip: body \}\)/.test(gen),
+    '海星高光没裁进星形，左臂外会漏一块白');
+
+  // 七、057 逐格重画的三格：马卡龙要有浅奶油夹心与两排裙褶，糖衣豆要旋转成豆形并压中缝，
+  // 鱿鱼要收掉火箭尾翼式的三角鳍，把杏眼挪到头两侧并长出八腕吸盘。
+  assert.ok(/奶油夹心/.test(gen) && /const wavy = \[\]/.test(gen) && /壳面气孔与糖粉/.test(gen),
+    '马卡龙退回深色夹心的粉椭圆了');
+  assert.ok(/糖衣豆/.test(gen) && /const shape = function \(b\)/.test(gen) && /中缝/.test(gen),
+    '糖衣豆退回五个正圆气球了');
+  assert.ok(/八腕/.test(gen) && /吸盘/.test(gen) && /头两侧的杏眼/.test(gen)
+    && /eye\(cv, 39, 40, 4\.2/.test(gen),
+    '鱿鱼退回三角鳍加正面大眼的火箭造型了');
 
   // 二、雕花框的令牌都在 tokens 里，且只做装裱——亮度压在玉牌之下。
   ['--frame-wood', '--frame-carve', '--frame-carve-hi', '--frame-groove', '--frame-cloud'].forEach(function (k) {
@@ -2339,6 +2364,21 @@ check('国风色板与盘面读数：矿物色不回退、雕花框只装裱、�
   assert.ok(/readout__score.*vm\.scoreText/.test(wxml), '读数条没显示得分');
   assert.ok(/fr\.gradeTitle = copy\.GRADE_TITLE\[vm\.gradeNow\]/.test(js),
     '中文等第没从 copy.GRADE_TITLE 派生，或写死在别处');
+
+  // 四、成组读数不得挑门：并蒂引按剩余息评级，开局摆「当前评级」必是 S，
+  // 但仍要和三秀一样在盘面上方摆一条，只是把评级格换成剩余息、进度格换成已收对数。
+  assert.ok(/showTimeReadout: false/.test(common), 'vm.extras 没有时间档读数的默认位');
+  assert.ok(/vm\.extras\.showGradeNow = false/.test(link)
+    && /vm\.extras\.showTimeReadout = true/.test(link),
+    '并蒂引要么把假评级摆回来了，要么没开时间档读数');
+  assert.ok(/vm\.extras\.showGradeNow \|\| vm\.extras\.showTimeReadout/.test(wxml),
+    '时间档读数没挂上盘面，读数条仍只认评级档');
+  assert.ok(/readout__grade--time/.test(wxml) && /readout__grade--time/.test(wxss),
+    '时间档读数没有自己的样式落点');
+  assert.ok(/readout__grade-name.*copy\.labels\.remaining/.test(wxml)
+    && /readout__grade-mark.*vm\.progressText/.test(wxml),
+    '剩余息没顶到评级原来的位置，或标签写死在 WXML 里');
+  assert.ok(/remaining: '剩余'/.test(copySrc), '读数标签没进 copy 文案真源');
 });
 
 check('15 门盘面图案化：果器纹 / 卦象器物纹 / 数字纸纹三层覆盖，盘上不留汉字', function () {

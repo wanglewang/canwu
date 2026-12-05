@@ -267,6 +267,9 @@ function create(ctx) {
   // 评级只看「收干净时剩几息」，而倒计时一开始就是满的——摆一个「当前评级」必然是 S，
   // 那是骗人（common.js 里按用时评级的玩法都关掉这一格）。
   vm.extras.showGradeNow = false;
+  // 但盘面上方不能因此空着：三秀那一条成组读数在本门同步摆出来，只是把评级格换成剩余息。
+  // 得分与已收对数仍走 vm 现成字段，不为这一门另造一套读数。
+  vm.extras.showTimeReadout = true;
   vm.hint = vm.costText;
 
   const bag = C.TimerBag();
