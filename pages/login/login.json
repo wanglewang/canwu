@@ -1,5 +1,6 @@
 {
   "usingComponents": {
+    "info": "../../components/info/info",
     "login-panel": "../../components/login-panel/login-panel"
   },
   "navigationBarTitleText": "登录"

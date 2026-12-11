@@ -8,7 +8,8 @@
 //
 // 一局一盘：四条方向键把全盘往那个方向挤，同数相撞合成双倍，空出来的格子里补一块新的。
 // 合出本段的目标块即完成；盘满又推不动了就是失败 F（无路可走，不是「打得糙」）。
-// 评级看最大那一块合到多大，倍率之外不再看别的；得分（合并值累加）只用来破纪录。
+// 判定只有两条：合出本段的目标块就是走通，盘满推不动就是失败。
+// 得分（合并值累加）只用来破纪录，不再折成档位。
 
 const C = require('./common.js');
 const K = require('./teach-kit.js');
@@ -16,10 +17,10 @@ const K = require('./teach-kit.js');
 // 目标块按档递进：一块 128 大约三四十手，1024 要一路合到底。
 const TARGETS = [128, 256, 256, 512, 1024];
 
-function linesOf(p) {
+// 本段的目标块：只有这一个数，抵达即走通。
+function targetOf(p) {
   const depth = Math.max(0, Math.min(4, (p && p.depth) || 0));
-  const goal = Math.max(8, p && p.target ? p.target : TARGETS[depth]);
-  return [goal, Math.max(8, goal / 2), Math.max(8, goal / 4)];
+  return Math.max(8, p && p.target ? p.target : TARGETS[depth]);
 }
 
 function create(ctx) {
@@ -28,8 +29,7 @@ function create(ctx) {
   const cols = Math.max(3, Math.min(6, p.cols || 4));
   const rows = Math.max(3, Math.min(6, p.rows || 4));
   const n = cols * rows;
-  const lim = linesOf(p);
-  const target = lim[0];
+  const target = targetOf(p);
   // 起手块数按档递增：少一格空地，同数就更难凑到一处，高档不是只把目标数字改大。
   const startTiles = Math.max(2, Math.min(5, p.startTiles || 2));
   // 起手给 4 的概率：越往后越少白送 4。这是这一门在章内唯一能连续收紧的量——
@@ -112,7 +112,6 @@ function create(ctx) {
     vm.combo = best;
     vm.comboText = best ? '最大一块 ' + best : '';
     vm.goal = best >= target ? '已合出目标块' : '再合到 ' + target + ' 就完成';
-    vm.gradeNow = best >= lim[0] ? 'S' : best >= lim[1] ? 'A' : best >= lim[2] ? 'B' : 'C';
     vm.hint = '四向滑动 · ' + costText;
   }
 
@@ -185,35 +184,26 @@ function create(ctx) {
     return true;
   }
 
-  function finishOnce(grade, summary) {
+  function finishOnce(failed, summary) {
     if (done) return;
     done = true;
     bag.clear();
     vm.phase = 'done';
-    vm.status = grade === 'F' ? '推不动了' : '合成了';
-    vm.gradeNow = grade;
-    vm.banner = grade === 'S' ? (theme.praise || '') : '';
+    vm.status = failed ? '推不动了' : '合成了';
     render();
-    ctx.finish({ grade: grade, score: Math.max(0, score), summary: summary, notes: notesOf(grade) });
+    ctx.finish({ passed: !failed, score: Math.max(0, score), summary: summary, notes: notesOf(failed) });
   }
 
-  function notesOf(grade) {
+  function notesOf(failed) {
     const notes = [];
-    if (grade === 'F') {
+    if (failed) {
       notes.push('盘满且相邻没有同数，这一步之后再推也合不动了。');
       notes.push('下一局先把大块留在一角，别让它被小块围死。');
       return notes;
     }
     notes.push('合出 ' + best + ' 一块，用了 ' + moves + ' 手。');
-    if (grade !== 'S') notes.push('本段 S 要合出 ' + lim[0] + ' 一块，还差 ' + (lim[0] - best) + '。');
+    
     return notes;
-  }
-
-  function gradeOf() {
-    if (best >= lim[0]) return 'S';
-    if (best >= lim[1]) return 'A';
-    if (best >= lim[2]) return 'B';
-    return 'C';
   }
 
   function move(dir) {
@@ -250,13 +240,13 @@ function create(ctx) {
     }
     if (promoted) {
       C.flash(vm, '合出 ' + target + ' · 完成', 'gold');
-      finishOnce(gradeOf(), '合出 ' + best + ' 一块 · ' + moves + ' 手');
+      finishOnce(false, '合出 ' + best + ' 一块 · ' + moves + ' 手');
       return;
     }
     if (stuck()) {
       C.flash(vm, '推不动了 · 盘满无同数', 'bad');
       paint();
-      finishOnce('F', '盘满且无同数，推不动');
+      finishOnce(true, '盘满且无同数，推不动');
       return;
     }
     render();
@@ -298,24 +288,9 @@ function create(ctx) {
   return C.fillController({
     start: start,
     move: move,
-    abandon: function () { finishOnce('F', '中途结束'); },
+    abandon: function () { finishOnce(true, '中途结束'); },
     destroy: function () { bag.clear(); },
   });
-}
-
-function lines(p) {
-  const lim = linesOf(p);
-  return {
-    rule: '按最大那一块合到多大评级（本段起手 '
-      + Math.max(2, Math.min(5, (p && p.startTiles) || 2)) + ' 块 · 合出目标块即完成）',
-    items: [
-      'S：合出 ' + lim[0] + ' 一块',
-      'A：合出 ' + lim[1] + ' 一块',
-      'B：合出 ' + lim[2] + ' 一块',
-      'C：没合到 ' + lim[2] + ' 一块',
-    ],
-    fail: '盘满且相邻没有同数、再也推不动 → 失败 F，这一局没有收益',
-  };
 }
 
 // 首局手把手：底行两块同数肩并肩，往左一推就合成一块。
@@ -403,7 +378,6 @@ module.exports = {
   id: 'merge',
   name: '滑格相合',
   create: create,
-  lines: lines,
   teach: teach,
   TARGETS: TARGETS,
 };

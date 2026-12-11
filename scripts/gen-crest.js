@@ -314,9 +314,15 @@ function offsetPoly(pts, d) {
     let e1y = p1[1] - p0[1];
     let e2x = p2[0] - p1[0];
     let e2y = p2[1] - p1[1];
-    const l1 = Math.sqrt(e1x * e1x + e1y * e1y) || 1;
-    const l2 = Math.sqrt(e2x * e2x + e2y * e2y) || 1;
-    e1x /= l1; e1y /= l1; e2x /= l2; e2y /= l2;
+    let l1 = Math.sqrt(e1x * e1x + e1y * e1y);
+    let l2 = Math.sqrt(e2x * e2x + e2y * e2y);
+    // 零长边（相邻顶点重合）没有法线：旧写法让角平分线的余弦落到 0，被下限 0.35 一顶，
+    // 这个点就被推出 4 像素多，在轮廓上留一根尖刺。零长边沿用另一条边的方向。
+    if (l1 < 1e-6) { e1x = p2[0] - p1[0]; e1y = p2[1] - p1[1]; l1 = Math.sqrt(e1x * e1x + e1y * e1y); }
+    if (l2 < 1e-6) { e2x = p1[0] - p0[0]; e2y = p1[1] - p0[1]; l2 = Math.sqrt(e2x * e2x + e2y * e2y); }
+    const l1n = l1 || 1;
+    const l2n = l2 || 1;
+    e1x /= l1n; e1y /= l1n; e2x /= l2n; e2y /= l2n;
     const n1x = e1y * sgn;
     const n1y = -e1x * sgn;
     const n2x = e2y * sgn;
@@ -571,6 +577,70 @@ function orb(cv, cx, cy, rx, ry, base, opts) {
   ]), o);
   glow(cv, cx - rx * 0.38, cy - ry * 0.44, rx * 0.34, ry * 0.24, [255, 255, 255, 255],
     o.hi === undefined ? 0.42 : o.hi, o.clip ? { clip: o.clip } : {});
+}
+
+// ---------- 体积与材质 ----------
+// 光源固定在左上：受光面提亮并偏暖，背光面压暗并偏冷，最外沿回一线反光。
+// lighter / darker 只在明度上动、冷暖不分，形体才一直像充了气的色块；
+// 暖受光、冷背光是让形体「转过去」的最省力的一步。
+function warm(c, t) {
+  const l = lighter(c, t);
+  return [Math.min(255, l[0] + 12 * t), Math.min(255, l[1] + 5 * t), Math.max(0, l[2] - 14 * t), 255];
+}
+
+function cool(c, t) {
+  const d = darker(c, t);
+  return [Math.max(0, d[0] - 14 * t), Math.max(0, d[1] - 5 * t), Math.min(255, d[2] + 20 * t), 255];
+}
+
+// 形体渐变：亮心落在左上边缘附近，右下缘压到最冷，最外一圈略回亮当反光。
+function lit(cx, cy, rx, ry, base, k) {
+  const s = k === undefined ? 1 : k;
+  return rad(cx - rx * 0.75, cy - ry * 0.75, rx * 2.3, ry * 2.3, [
+    [0, warm(base, 0.3 * s)], [0.3, base], [0.8, cool(base, 0.3 * s)],
+    [0.93, cool(base, 0.36 * s)], [1, cool(base, 0.15 * s)],
+  ]);
+}
+
+// 硬边高光：糖衣、樱桃这类光硬的表面，高光有清楚的边，不是一团柔光。
+function sheen(cv, pts, a, clip) {
+  fill(cv, pts, fade([255, 252, 244, 255], a), { noEdge: true, clip: clip });
+}
+
+// 月牙带：同心的两段弧拼成，做光滑曲面上的带状高光。
+function crescent(cx, cy, r1, r2, a0, a1, n) {
+  return arc(cx, cy, r1, r1, a0, a1, n).concat(arc(cx, cy, r2, r2, a1, a0, n));
+}
+
+// 糖衣球：体积渐变 + 左上两枚硬高光 + 右下缘一线反光。糖豆、樱桃、糖珠共用。
+// 硬高光一主一次、次高光错开约 120 度，是上光糖果的标志；柔斑做不到这一点。
+// body 可由调用方传入（旋转过的豆形），不传就按轴对齐椭圆自己长。
+function candy(cv, cx, cy, rx, ry, base, o, body) {
+  const k = o || {};
+  const b = body || ell(cx, cy, rx, ry);
+  fill(cv, b, lit(cx, cy, rx, ry, base), { edge: k.edge });
+  fill(cv, stroke(arc(cx, cy, rx * 0.86, ry * 0.86, Math.PI * 0.12, Math.PI * 0.6, 14), 0.9, 0.4),
+    fade(lighter(base, 0.5), 0.6), { noEdge: true, clip: b });
+  // 高光半径设下限：糖珠只有 1.5px 大，按比例算高光会小于一个像素、等于没画。
+  const m = Math.max(Math.min(rx, ry) * 0.2, 0.6);
+  sheen(cv, ell(cx - rx * 0.38, cy - ry * 0.44, m, m * 0.72), 0.92, b);
+  sheen(cv, circ(cx + rx * 0.3, cy + ry * 0.52, m * 0.38), 0.55, b);
+  return b;
+}
+
+// 旋转椭圆：叶片、奶油滴、倾斜的糖衣豆。
+function rotEll(cx, cy, rx, ry, ang, n) {
+  const out = [];
+  const m = n || 32;
+  const co = Math.cos(ang);
+  const si = Math.sin(ang);
+  for (let i = 0; i < m; i += 1) {
+    const a = i / m * Math.PI * 2;
+    const px = Math.cos(a) * rx;
+    const py = Math.sin(a) * ry;
+    out.push([cx + px * co - py * si, cy + px * si + py * co]);
+  }
+  return out;
 }
 
 // ---------- 色板 ----------
@@ -867,164 +937,285 @@ const BASE8 = [baseApple, basePear, baseGrape, basePeach, baseOrange, baseCup, b
 
 // ---------- 三套主题，各六格（族序：圆 / 方 / 伞锥 / 竖长 / 簇 / 尖） ----------
 
+// ---------- 甜点六格：统一左上光源的体积渲染 + 材质区分 ----------
+// 058 及以前每格都是「均匀渐变 + 柔斑高光」，冷暖不分、材质不分，形体像充了气的色块。
+// 这一版统一走 lit / sheen / candy / scoop：糖衣有硬边高光，奶油是哑光软光，糖纸有折面。
+
 // 甜点 · 0 圆润：马卡龙。上下两片圆壳 + 露出的奶油夹心 + 一圈细密的裙边。
 // 旧版夹心是一条深紫色的宽带，两片壳被压成一个粉椭圆，读成糖果或药片；
 // 现在夹心收成浅奶油色，壳沿各长一排小裙褶，壳面补气孔与糖粉——
 // 近看是马卡龙，缩到牌面仍是一枚圆润的粉饼。
 function sweetMacaron(cv) {
-  const shellL = lighter(C.pink, 0.26);
-  const shellD = darker(C.pink2, 0.16);
-  const cream = lighter(C.cream, 0.1);
   const jam = darker(C.pink2, 0.28);
 
   // 下壳：朝外的一面圆、朝夹心的一面平，避免上下都画整椭圆读成汉堡。
-  const bottom = arc(48, 53, 30, 15, 0, Math.PI, 34).concat([[78, 53], [18, 53]]);
-  fill(cv, bottom, rad(38, 59, 36, 26, [[0, shellL], [0.52, C.pink], [1, shellD]]));
-  // 下壳裙褶：每瓣不描边，只靠一深一浅的渐变鼓出来；描边会变成一排虚线。
-  for (let i = 0; i < 10; i += 1) {
-    const x = 22 + i * 5.8;
-    fill(cv, ell(x, 53.4, 3.1, 2.4), lin(0, 51, 0, 56, [[0, lighter(C.pink, 0.14)], [1, shellD]]), { noEdge: true });
-    fill(cv, stroke([[x - 2.1, 55], [x, 55.8], [x + 2.1, 55]], 0.5, 0.5), fade(shellD, 0.38), { noEdge: true });
+  const bottom = arc(48, 54, 31, 15, 0, Math.PI, 34).concat([[79, 54], [17, 54]]);
+  fill(cv, bottom, lit(48, 61, 31, 15, C.pink));
+  // 下壳裙褶：每瓣不描边，一暖一冷的渐变把褶鼓出来；描边会变成一排虚线。
+  for (let i = 0; i < 11; i += 1) {
+    const x = 20.5 + i * 5.5;
+    fill(cv, ell(x, 54.4, 3.1, 2.4), lin(0, 52, 0, 57, [[0, warm(C.pink, 0.18)], [1, cool(C.pink, 0.14)]]), { noEdge: true });
+    fill(cv, stroke([[x - 2.1, 56], [x, 56.8], [x + 2.1, 56]], 0.5, 0.5), fade(cool(C.pink2, 0.2), 0.42), { noEdge: true });
   }
-  // 夹心：奶油色波浪带，下面一线果酱压出层次。
-  const wavy = [];
-  for (let i = 0; i <= 16; i += 1) {
-    const x = 19 + i * 3.7;
-    wavy.push([x, 48.6 + Math.sin(i * 1.15) * 0.9]);
-  }
-  for (let i = 16; i >= 0; i -= 1) {
-    const x = 19 + i * 3.7;
-    wavy.push([x, 52.4 + Math.sin(i * 1.15 + 0.6) * 0.8]);
-  }
-  fill(cv, wavy, lin(19, 0, 77, 0, [[0, cream], [0.5, lighter(cream, 0.08)], [1, darker(cream, 0.12)]]), { edge: 1.1 });
-  fill(cv, [[20, 52], [76, 52], [76, 52.9], [20, 52.9]], fade(jam, 0.55), { noEdge: true });
+  // 下壳近底的接触影压一线冷暗，最外沿再回一线反光：圆饼才坐得住、转得过去。
+  fill(cv, stroke(arc(48, 54, 25, 11, Math.PI * 0.14, Math.PI * 0.86, 18), 1.2, 0.8),
+    fade(cool(C.pink2, 0.24), 0.34), { noEdge: true, clip: bottom });
+  fill(cv, stroke(arc(48, 54, 29.4, 13.8, Math.PI * 0.24, Math.PI * 0.76, 18), 1, 0.4),
+    fade(lighter(C.pink, 0.42), 0.4), { noEdge: true, clip: bottom });
 
-  // 上壳：圆顶压在夹心上，底沿只到中线，仍与下壳合成圆润剪影。
-  const top = arc(48, 48, 30, 16, Math.PI, Math.PI * 2, 34).concat([[78, 48], [18, 48]]);
-  fill(cv, top, rad(38, 40, 36, 28, [[0, lighter(C.pink, 0.34)], [0.44, C.pink], [1, shellD]]));
+  // 夹心：奶油挤出来的波浪边——上沿七瓣、下沿六瓣，瓣是圆弧不是三角波（正弦采样太疏会成锯齿）。
+  // 宽度与下壳齐平：比壳宽会从壳缝里探出方角，比壳窄又会在两端露出两个方形豁口。
+  const cream = lighter(C.cream, 0.1);
+  const fx0 = 17.5;
+  const fw = 61;
+  const wavy = [];
+  for (let i = 0; i < 7; i += 1) {
+    arc(fx0 + fw / 7 * (i + 0.5), 48.9, fw / 14, 1.7, Math.PI, Math.PI * 2, 6).forEach(function (q) { wavy.push(q); });
+  }
+  wavy.push([fx0 + fw, 52.2]);
+  for (let i = 5; i >= 0; i -= 1) {
+    arc(fx0 + fw / 6 * (i + 0.5), 52.2, fw / 12, 1.5, 0, Math.PI, 6).forEach(function (q) { wavy.push(q); });
+  }
+  wavy.push([fx0, 48.9]);
+  fill(cv, wavy, lin(fx0, 0, fx0 + fw, 0, [[0, warm(cream, 0.3)], [0.45, cream], [1, cool(cream, 0.24)]]), { edge: 1.1 });
+  const inFill = { noEdge: true, clip: wavy };
+  fill(cv, [[20, 52.7], [76, 52.7], [76, 53.7], [20, 53.7]], fade(jam, 0.5), inFill);
+  // 夹心果酱的一点反光：沿下沿的细线加两枚米粒大的高光，让夹心读起来有厚度。
+  [[32, 52.3, 1.6], [58, 52.3, 1.2]].forEach(function (p) {
+    fill(cv, ell(p[0], p[1], p[2], 0.5), fade([255, 255, 255, 255], 0.5), inFill);
+  });
+  // 奶油的挤花痕与香草籽：几道极浅的短弧加五粒深色小点，夹心才是「馅」不是色带。
+  for (let i = 0; i < 12; i += 1) {
+    const x = 25 + i * 4.1;
+    fill(cv, stroke([[x - 1.6, 50], [x, 51.2], [x + 1.6, 50]], 0.5, 0.5), fade(cool(cream, 0.3), 0.3), inFill);
+  }
+  [[27, 49.6], [35, 50.8], [45, 49.2], [57, 50.6], [68, 49.8]].forEach(function (p) {
+    fill(cv, ell(p[0], p[1], 0.7, 0.45), fade(C.cocoa2, 0.62), inFill);
+  });
+
+  // 上壳：与下壳同宽，圆顶压在夹心上。窄一像素都会让夹心端面从壳缝里探出一个小台阶。
+  // 受光比下壳强，但压一档，免得壳顶泛白。
+  const top = arc(48, 47, 31, 15.5, Math.PI, Math.PI * 2, 34).concat([[79, 47], [17, 47]]);
+  fill(cv, top, lit(48, 47, 31, 15.5, C.pink, 0.74));
   // 上壳裙褶向下鼓，与下壳的交错排开，才不会读成一条拉链。
   for (let i = 0; i < 10; i += 1) {
-    const x = 24.5 + i * 5.4;
-    fill(cv, ell(x, 48.2, 3, 2.2), lin(0, 46, 0, 50, [[0, lighter(C.pink, 0.2)], [1, C.pink]]), { noEdge: true });
+    const x = 23 + i * 5.4;
+    fill(cv, ell(x, 47.2, 2.9, 2.2), lin(0, 45, 0, 49, [[0, warm(C.pink, 0.22)], [1, C.pink]]), { noEdge: true });
   }
   // 壳面气孔与糖粉压在壳内，不跑到夹心上。
-  for (let i = 0; i < 18; i += 1) {
-    const x = 26 + (i * 31) % 45;
-    const y = 36 + (i * 17) % 10;
-    fill(cv, circ(x, y, i % 3 === 0 ? 0.9 : 0.6), fade(shellD, i % 3 === 0 ? 0.34 : 0.2), { noEdge: true, clip: top });
+  for (let i = 0; i < 20; i += 1) {
+    const x = 25 + (i * 31) % 46;
+    const y = 34 + (i * 17) % 11;
+    fill(cv, circ(x, y, i % 3 === 0 ? 0.9 : 0.6), fade(cool(C.pink2, 0.16), i % 3 === 0 ? 0.34 : 0.2), { noEdge: true, clip: top });
   }
-  glow(cv, 36, 39, 13, 5.4, [255, 255, 255, 255], 0.46, { clip: top });
+  // 光滑壳面的月牙高光带：有清楚的内缘，是曲面反光的形状，柔斑给不出这条边。
+  const band = arc(48, 47, 23, 12.3, Math.PI * 1.18, Math.PI * 1.5, 16)
+    .concat(arc(48, 47, 19.5, 10.4, Math.PI * 1.5, Math.PI * 1.18, 16));
+  sheen(cv, band, 0.34, top);
   [[30, 37, 1.2], [44, 34.6, 1], [56, 37, 1.2], [63, 41, 0.9]].forEach(function (p) {
     fill(cv, circ(p[0], p[1], p[2]), fade([255, 255, 255, 255], 0.72), { noEdge: true });
   });
 }
 
-// 甜点 · 1 方框：方蛋糕。顶面透视 + 侧面分层 + 裱花 + 樱桃。
+// 甜点 · 1 方框：方蛋糕。带垂滴的奶油盖 + 分层侧面 + 饼干底 + 挤花 + 樱桃。
 function sweetCake(cv) {
-  const L = 20, R = 76, T = 42, B = 83;
-  // 侧面：海绵 + 果酱 + 海绵。三条横带，缩到牌面也还读得出「切开的蛋糕」。
-  fill(cv, [[L, T], [R, T], [R, B], [L, B]], lin(L, 0, R, 0, [
-    [0, lighter(C.cream, 0.16)], [0.5, C.cream], [1, darker(C.cream2, 0.2)],
-  ]));
-  fill(cv, [[L, 60], [R, 60], [R, 67], [L, 67]], lin(0, 60, 0, 67, [[0, lighter(C.pink, 0.16)], [1, C.pink2]]), { noEdge: true });
-  fill(cv, [[L, 61], [R, 61], [R, 62.2], [L, 62.2]], fade([255, 255, 255, 255], 0.3), { noEdge: true });
-  fill(cv, [[L, 67], [R, 67], [R, 68.2], [L, 68.2]], fade(darker(C.cream2, 0.3), 0.42), { noEdge: true });
+  const L = 20, R = 76, T = 42, B = 84;
+
+  // 侧面：横向冷暖渐变把方柱转出体积——左受光偏暖、右背光偏冷。
+  fill(cv, [[L, T], [R, T], [R, B], [L, B]],
+    lin(L, 0, R, 0, [[0, warm(C.cream, 0.26)], [0.42, C.cream], [1, cool(C.cream, 0.28)]]));
+  // 果酱夹层：三条横带里最重的一条，缩到牌面也还读得出「切开的蛋糕」。
+  fill(cv, [[L, 60], [R, 60], [R, 67], [L, 67]],
+    lin(L, 0, R, 0, [[0, warm(C.pink, 0.3)], [0.42, C.pink], [1, cool(C.pink2, 0.22)]]), { noEdge: true });
+  fill(cv, [[L, 61], [R, 61], [R, 62.2], [L, 62.2]], fade([255, 255, 255, 255], 0.34), { noEdge: true });
+  fill(cv, [[L, 67], [R, 67], [R, 68.2], [L, 68.2]], fade(cool(C.cream2, 0.3), 0.5), { noEdge: true });
+  // 海绵气孔：上下两层各一排。
   for (let i = 0; i < 12; i += 1) {
     const x = L + 5 + (i * 37) % 44;
-    const y = 46 + (i * 23) % 12;
-    fill(cv, circ(x, y, 1.05), fade(darker(C.cream2, 0.32), 0.45), { noEdge: true });
+    const y = 48 + (i * 23) % 11;
+    fill(cv, circ(x, y, 0.85), fade(cool(C.cream2, 0.3), 0.46), { noEdge: true });
   }
-  for (let i = 0; i < 10; i += 1) {
+  for (let i = 0; i < 12; i += 1) {
     const x = L + 6 + (i * 29) % 42;
-    const y = 71 + (i * 17) % 10;
-    fill(cv, circ(x, y, 1.15), fade(darker(C.cream2, 0.28), 0.4), { noEdge: true });
+    const y = 70 + (i * 17) % 7;
+    fill(cv, circ(x, y, 0.95), fade(cool(C.cream2, 0.28), 0.42), { noEdge: true });
   }
-  fill(cv, [[R - 6, T], [R, T], [R, B], [R - 6, B]], fade(darker(C.cream2, 0.32), 0.26), { noEdge: true });
-  // 奶油盖：一块比蛋糕体各宽 2、圆角收边的厚片压在上面。
-  // 走过两版都不成：完整菱形透视缩到牌面像「白布剪了个 V 口」，
-  // 一排各有描边的垂滴像「CCCO」——问题都出在「一条边画了太多次描边」。
-  const cap = rrect(L - 2, T - 9, (R - L) + 4, 15, 6.4);
-  fill(cv, cap, lin(0, T - 9, 0, T + 6, [[0, C.tofu], [0.58, C.cream], [1, darker(C.tofu, 0.18)]]));
-  fill(cv, ell(37, T - 4.6, 12, 3.2), fade([255, 255, 255, 255], 0.5), { noEdge: true, clip: cap });
-  // 盖沿投在蛋糕体上的浅影
-  fill(cv, [[L + 1, T + 4], [R - 1, T + 4], [R - 1, T + 7.4], [L + 1, T + 7.4]], fade(darker(C.cream2, 0.36), 0.28), { noEdge: true });
-  // 撒糖
-  [[34, T - 5, 1.4, C.pink], [44, T - 7, 1.2, C.lemon], [57, T - 4, 1.3, C.mint], [65, T - 7, 1.1, C.cherry]].forEach(function (q) {
-    fill(cv, circ(q[0], q[1], q[2]), q[3], { noEdge: true });
-    fill(cv, circ(q[0] - q[2] * 0.3, q[1] - q[2] * 0.3, q[2] * 0.4), fade([255, 255, 255, 255], 0.7), { noEdge: true });
+  // 饼干底：比海绵深一档的焙色，带碎粒。
+  fill(cv, [[L, 78], [R, 78], [R, B], [L, B]],
+    lin(L, 0, R, 0, [[0, warm(C.cone, 0.3)], [0.42, C.cone], [1, cool(C.cone, 0.3)]]), { noEdge: true });
+  fill(cv, [[L, 78], [R, 78], [R, 79.2], [L, 79.2]], fade(cool(C.cone2, 0.2), 0.5), { noEdge: true });
+  for (let i = 0; i < 16; i += 1) {
+    const x = L + 3 + (i * 37) % 52;
+    const y = 80.2 + (i * 23) % 3.2;
+    fill(cv, circ(x, y, 0.6), fade(cool(C.cone2, 0.2), 0.5), { noEdge: true });
+  }
+
+  // 盖投在侧面上的影：先铺一条自上而下渐隐的冷暗带，盖和垂滴落上去后只在垂滴之间露出。
+  fill(cv, [[L, T], [R, T], [R, T + 9], [L, T + 9]],
+    lin(0, T, 0, T + 9, [[0, fade(cool(C.cream2, 0.3), 0.36)], [1, fade(cool(C.cream2, 0.3), 0)]]), { noEdge: true });
+
+  // 奶油盖与垂滴合成一个轮廓、只描一次边。走过的弯路：完整菱形透视像「白布剪了个 V 口」，
+  // 一排各有描边的垂滴像「CCCO」——都是同一条边描了太多次。
+  // 垂滴底沿走连续的余弦波浪：峰与谷都圆、每滴左右对称。逐滴画半圆会让谷底带出斜尖角。
+  const sy = T - 2;
+  const n = 5;
+  const span = (R - L + 4) / n;
+  const cap = arc(L + 4.4, T - 4.6, 6.4, 6.4, Math.PI, Math.PI * 1.5, 8)
+    .concat(arc(R - 4.4, T - 4.6, 6.4, 6.4, Math.PI * 1.5, Math.PI * 2, 8));
+  cap.push([R + 2, sy]);
+  for (let x = R + 2; x >= L - 2; x -= 0.5) {
+    const u = (R + 2 - x) / span;
+    const i = Math.min(n - 1, Math.floor(u));
+    // 余弦瓣：峰与谷两处切线都水平。正弦瓣在谷底斜率最大，滴与滴之间会拼出尖谷。
+    cap.push([x, sy + (i % 2 === 0 ? 7.4 : 5.6) * (1 - Math.cos(Math.PI * 2 * (u - i))) / 2]);
+  }
+  fill(cv, cap, lin(0, T - 11, 0, sy + 7, [[0, warm(C.tofu, 0.3)], [0.5, C.tofu], [1, cool(C.cream, 0.14)]]));
+  // 每滴的右半压一道冷暗，垂滴之间才有前后。
+  for (let i = 0; i < n; i += 1) {
+    const cx0 = L - 2 + span * (i + 0.5);
+    fill(cv, ell(cx0 + span * 0.22, sy + 2.4, span * 0.3, 4.2), fade(cool(C.cream, 0.3), 0.34), { noEdge: true, clip: cap });
+  }
+  // 盖顶一道横向带状高光。
+  fill(cv, rrect(L + 2, T - 9.4, 52, 3, 1.4), fade([255, 255, 255, 255], 0.55), { noEdge: true, clip: cap });
+
+  // 挤花：沿盖面排两朵小旋（中间让给樱桃），每朵是一枚亮瓣加两道暗缝。
+  [32, 64].forEach(function (x) {
+    fill(cv, ell(x, T - 3.4, 6.6, 3.6), rad(x - 2.4, T - 5, 7.4, 4.6, [
+      [0, warm(C.tofu, 0.3)], [0.5, C.tofu], [1, cool(C.cream, 0.2)],
+    ]), { noEdge: true, clip: cap });
+    fill(cv, stroke([[x - 3.8, T - 2.6], [x, T - 4.6], [x + 3.8, T - 2.6]], 1, 0.6),
+      fade(cool(C.cream2, 0.22), 0.5), { noEdge: true });
+    fill(cv, stroke([[x - 2.2, T - 4.4], [x, T - 5.6], [x + 2.2, T - 4.4]], 0.8, 0.5),
+      fade(cool(C.cream2, 0.22), 0.36), { noEdge: true });
   });
-  // 樱桃
-  fill(cv, circ(48, T - 15, 6.4), rad(45.4, T - 17.6, 8.8, 8.8, [[0, lighter(C.cherry, 0.36)], [0.55, C.cherry], [1, darker(C.cherry, 0.28)]]));
-  fill(cv, stroke(quad([50, T - 20.4], [54, T - 27], [61, T - 29], 10), 1.4, 1.1), C.kelp, { noEdge: true });
-  fill(cv, circ(45.6, T - 17.4, 1.8), fade([255, 255, 255, 255], 0.75), { noEdge: true });
+  // 撒糖
+  [[25, T - 7.6, 1.3, C.pink], [39, T - 8, 1.1, C.lemon], [58, T - 8, 1.1, C.mint], [71, T - 7.4, 1.3, C.lemon]].forEach(function (q) {
+    candy(cv, q[0], q[1], q[2], q[2], q[3]);
+  });
+
+  // 樱桃梗与叶
+  fill(cv, stroke(quad([50.6, 22.6], [53.5, 13], [61.5, 11.5], 10), 1.4, 1.1), cool(C.kelp, 0.05), { noEdge: true });
+  const leaf = rotEll(56.5, 14.2, 5.6, 2.5, -0.52);
+  fill(cv, leaf, lit(56.5, 14.2, 5.6, 2.5, C.kelp), { edge: 0.9 });
+  fill(cv, stroke([[52.4, 15.6], [56.5, 14.2], [60.6, 12.8]], 0.5, 0.3),
+    fade(cool(C.kelp2, 0.1), 0.5), { noEdge: true, clip: leaf });
+  // 樱桃坐在盖上的落影，再落樱桃本体。
+  fill(cv, ell(48.8, 33.8, 6.2, 1.5), fade(cool(C.cherry, 0.4), 0.3), { noEdge: true, clip: cap });
+  candy(cv, 48, 27.6, 6.6, 6.2, C.cherry);
+  fill(cv, ell(48.2, 21.9, 2, 0.9), fade(cool(C.cherry, 0.4), 0.5), { noEdge: true });
 }
 
-// 甜点 · 2 伞锥：冰淇淋。锥体格纹 + 双球 + 融化边。
+// 冰淇淋球：哑光体积 + 勺刮纹 + 一点湿润反光。奶油类表面光软，不能用糖衣的硬高光。
+function scoop(cv, cx, cy, rx, ry, base) {
+  const body = ell(cx, cy, rx, ry);
+  fill(cv, body, lit(cx, cy, rx, ry, base));
+  // 勺刮纹：一条亮弧下面紧贴一条暗弧，读成球面上一道刮出来的棱。
+  const ax = cx;
+  const ay = cy + ry * 0.9;
+  fill(cv, stroke(arc(ax, ay, rx * 1.15, ry * 1.25, Math.PI * 1.3, Math.PI * 1.72, 12), 1.3, 0.5),
+    fade(lighter(base, 0.4), 0.42), { noEdge: true, clip: body });
+  fill(cv, stroke(arc(ax, ay, rx * 0.94, ry * 1.02, Math.PI * 1.3, Math.PI * 1.72, 12), 1.1, 0.4),
+    fade(cool(base, 0.26), 0.3), { noEdge: true, clip: body });
+  glow(cv, cx - rx * 0.36, cy - ry * 0.44, rx * 0.4, ry * 0.28, [255, 255, 255, 255], 0.5, { clip: body });
+  sheen(cv, ell(cx - rx * 0.4, cy - ry * 0.5, rx * 0.13, ry * 0.09), 0.7, body);
+  return body;
+}
+
+// 甜点 · 2 伞锥：冰淇淋。华夫锥 + 融化垂滴 + 三只带刮纹的球 + 糖珠。
 function sweetCone(cv) {
   const cone = tri(23, 50, 73, 50, 48, 92);
-  fill(cv, cone, lin(23, 0, 73, 0, [[0, lighter(C.cone, 0.22)], [0.5, C.cone], [1, darker(C.cone2, 0.12)]]));
+  fill(cv, cone, lit(48, 70, 25, 22, C.cone));
   for (let i = -3; i < 4; i += 1) {
     const off = i * 8;
-    fill(cv, [[23 + off, 50], [28 + off, 50], [54 + off, 92], [49 + off, 92]], fade(C.cone2, 0.42), { noEdge: true, clip: cone });
-    fill(cv, [[73 - off, 50], [68 - off, 50], [42 - off, 92], [48 - off, 92]], fade(C.cone2, 0.42), { noEdge: true, clip: cone });
+    fill(cv, [[23 + off, 50], [27 + off, 50], [53 + off, 92], [49 + off, 92]], fade(C.cone2, 0.58), { noEdge: true, clip: cone });
+    fill(cv, [[73 - off, 50], [69 - off, 50], [43 - off, 92], [47 - off, 92]], fade(C.cone2, 0.58), { noEdge: true, clip: cone });
+    // 每道格纹的受光边留一线浅色，交叉格才立得起来，不是平面斜线。
+    fill(cv, [[27 + off, 50], [28.4 + off, 50], [54.4 + off, 92], [53 + off, 92]], fade(lighter(C.cone, 0.24), 0.32), { noEdge: true, clip: cone });
   }
-  // 锥底受光留白：整块渐变从左上到右下，锥尖不能跟锥口一样亮
-  fill(cv, [[23, 50], [73, 50], [72, 54], [24, 54]], fade(darker(C.cone2, 0.3), 0.35), { noEdge: true, clip: cone });
-  // 融化的奶油：先画，被球压住中间，只在两侧垂下来
-  for (let i = 0; i < 4; i += 1) {
-    const x = 34 + i * 9.4;
-    const k = i % 2 === 0 ? 1 : 0.72;
-    fill(cv, ell(x, 50, 5, 4.6 * k), lin(0, 46, 0, 56, [[0, C.cream], [1, darker(C.cream2, 0.18)]]));
+  // 锥口厚边：一线受光加一线暗，锥口才有卷起来的厚度。
+  fill(cv, [[23, 50], [73, 50], [72.2, 53.6], [23.8, 53.6]], fade(cool(C.cone2, 0.15), 0.55), { noEdge: true, clip: cone });
+  fill(cv, [[23, 50], [73, 50], [72.6, 51.2], [23.4, 51.2]], fade([255, 255, 255, 255], 0.22), { noEdge: true, clip: cone });
+
+  // 融化的奶油：沿锥口的横带与带下三滴合成一个轮廓、只描一次边，滴是上宽下圆的水滴，
+  // 长短不齐。一根根独立的椭圆读成三根柱子，横带的描边还会把滴根横切一刀。
+  const drops = [[34, 5, 6.4], [47, 5.6, 8.2], [60, 4.8, 5.4]];
+  const my = 51.5;
+  const melt = [[21, 47], [75, 47], [75, my]];
+  for (let i = drops.length - 1; i >= 0; i -= 1) {
+    const d = drops[i];
+    const bx = d[0] + d[2] / 2;
+    const tip = [d[0], my + d[1 + 1]];
+    melt.push([bx, my]);
+    quad([bx, my], [bx, my + d[2] * 0.72], tip, 8).forEach(function (q) { melt.push(q); });
+    quad(tip, [d[0] - d[2] / 2, my + d[2] * 0.72], [d[0] - d[2] / 2, my], 8).forEach(function (q) { melt.push(q); });
   }
-  // 三球：后薄荷、左粉、前奶油（前面的压住后两个的下缘，接缝才不散）
-  orb(cv, 63, 31, 13.6, 12.8, C.mint, { hi: 0.5 });
-  orb(cv, 30, 33, 12.6, 11.8, C.cream, { hi: 0.5 });
-  orb(cv, 47, 36, 15.4, 14.4, C.pink, { hi: 0.48 });
-  // 糖珠
-  [[35, 22, 1.8, C.cherry], [50, 16, 1.6, C.lemon], [65, 22, 1.6, C.cherry], [44, 40, 1.4, C.grape]].forEach(function (p) {
-    fill(cv, circ(p[0], p[1], p[2] + 0.6), darker(p[3], 0.25), { noEdge: true });
-    fill(cv, circ(p[0], p[1], p[2]), p[3], { noEdge: true });
-    fill(cv, circ(p[0] - p[2] * 0.3, p[1] - p[2] * 0.35, p[2] * 0.42), fade([255, 255, 255, 255], 0.8), { noEdge: true });
+  melt.push([21, my]);
+  fill(cv, melt, lin(21, 0, 75, 0, [[0, warm(C.cream, 0.3)], [0.45, C.tofu], [1, cool(C.cream, 0.24)]]));
+  drops.forEach(function (d) {
+    fill(cv, ell(d[0] + d[2] * 0.2, my + 2.2, d[2] * 0.3, d[2] * 0.36), fade(cool(C.cream, 0.3), 0.34), { noEdge: true, clip: melt });
+  });
+
+  // 三球：后薄荷、左奶油、前粉。每球底部压一道暗弧当接影，三球才分层不糊成一团。
+  scoop(cv, 63, 31, 13.6, 12.8, C.mint);
+  fill(cv, stroke(arc(63, 43.8, 9, 2.6, 0.12, Math.PI - 0.12, 14), 1, 0.7),
+    fade(cool(C.mint, 0.4), 0.42), { noEdge: true });
+  scoop(cv, 30, 33, 12.6, 11.8, C.cream);
+  fill(cv, stroke(arc(30, 44.8, 8.4, 2.4, 0.12, Math.PI - 0.12, 14), 1, 0.7),
+    fade(cool(C.cream2, 0.3), 0.42), { noEdge: true });
+  // 前球：先画一道压在后两球上的暗影，再落球，接缝就有前后。
+  fill(cv, ell(47, 37, 16.2, 14.8), fade(cool(C.pink2, 0.4), 0.32), { noEdge: true });
+  scoop(cv, 47, 36, 15.4, 14.4, C.pink);
+  // 糖霜：三球面上各点几粒细白点，冰淇淋表面才有冰晶感而不是纯色球。
+  [[58, 26, 0.9], [66, 33, 0.8], [26, 30, 0.9], [34, 37, 0.7], [44, 29, 1], [52, 33, 0.8], [48, 43, 0.7]].forEach(function (p) {
+    fill(cv, circ(p[0], p[1], p[2]), fade([255, 255, 255, 255], 0.68), { noEdge: true });
+  });
+  // 糖珠：上光的糖衣，硬高光。
+  [[35, 24, 2.1, C.cherry], [52, 24, 2, C.lemon], [65, 22, 2, C.cherry], [44, 41, 1.9, C.grape]].forEach(function (p) {
+    candy(cv, p[0], p[1], p[2], p[2], p[3]);
   });
 }
 
-// 甜点 · 3 竖长：棒棒糖。真螺旋 + 糖纸褶 + 柄。
+// 甜点 · 3 竖长：棒棒糖。玻璃糖壳的螺旋球 + 缠绕柄 + 糖纸褶。
 function sweetLolli(cv) {
-  // 柄：先画缠绕的糖纸再压在糖球下。斜纹让柄有「卷起来的纸」的质感，
-  // 而不是一根纯白棍。
-  const stick = rrect(44, 50, 8, 44, 3.4);
-  fill(cv, stick, lin(44, 0, 52, 0, [[0, C.tofu], [0.45, C.cream], [1, darker(C.cream2, 0.22)]]));
-  for (let i = 0; i < 7; i += 1) {
-    const y = 53 + i * 5.6;
-    fill(cv, [[44, y], [52, y - 2.4], [52, y - 0.8], [44, y + 1.6]],
-      fade(darker(C.cream2, 0.28), 0.42), { noEdge: true, clip: stick });
+  // 柄：先画缠绕的糖纸再压在糖球下。斜纹让柄有「卷起来的纸」的质感。
+  const stick = rrect(44, 50, 8, 43, 3.4);
+  fill(cv, stick, lin(44, 0, 52, 0, [[0, warm(C.tofu, 0.2)], [0.45, C.tofu], [1, cool(C.cream, 0.26)]]));
+  for (let i = 0; i < 9; i += 1) {
+    const y = 52 + i * 4.4;
+    fill(cv, [[44, y], [52, y - 2.4], [52, y - 0.7], [44, y + 1.7]],
+      fade(cool(C.cream2, 0.24), 0.55), { noEdge: true, clip: stick });
+    // 缠绕的受光边压一道浅线，斜纹才读成卷纸而不是楼梯。
+    fill(cv, [[44, y + 1.7], [52, y - 0.7], [52, y], [44, y + 2.4]],
+      fade(lighter(C.cream, 0.1), 0.4), { noEdge: true, clip: stick });
   }
   const ball = circ(48, 35, 20);
-  // 糖球底子：左上有玻璃高光、右下压深，边缘留一圈更亮的「糖壳」。
-  fill(cv, ball, rad(40, 25, 30, 30, [[0, lighter(C.pink, 0.34)], [0.44, C.pink], [0.82, darker(C.pink2, 0.1)], [1, darker(C.pink2, 0.22)]]));
+  // 糖球底子：左上受光偏暖、右下背光偏冷，边缘留一圈更亮的「糖壳」。
+  fill(cv, ball, lit(48, 35, 20, 20, C.pink));
   fill(cv, stroke(arc(48, 35, 18.6, 18.6, Math.PI * 0.62, Math.PI * 1.42, 22), 1.5, 0.8),
     fade(lighter(C.pink, 0.5), 0.55), { noEdge: true, clip: ball });
   // 螺旋：四条旋臂，粉白相间，每条带一道贴边的暗影。
-  // 旧版三条同色同宽的白带缩到牌面糊成一圈漩涡，看不出「螺旋」。
   const arms = [0.35, 0.35 + Math.PI / 2, 0.35 + Math.PI, 0.35 + Math.PI * 1.5];
   arms.forEach(function (a, i) {
     const band = ribbon(48, 35, 2.6, 18.4, a, -0.4, 1.5, 3.1, 28);
     fill(cv, band, i % 2 === 0 ? fade(C.tofu, 0.95) : fade(lighter(C.pink, 0.42), 0.9),
       { noEdge: true, clip: ball });
     const shade = ribbon(48, 35, 2.6, 18.4, a - 0.085, -0.4, 0.5, 1, 28);
-    fill(cv, shade, fade(darker(C.pink2, 0.24), 0.34), { noEdge: true, clip: ball });
+    fill(cv, shade, fade(cool(C.pink2, 0.2), 0.34), { noEdge: true, clip: ball });
   });
   // 旋心：一圈糖壳高光围住芯，不是简单一个白点。
-  fill(cv, circ(48, 35, 4.2), rad(46.4, 33.4, 6.4, 6.4, [[0, C.tofu], [0.6, lighter(C.pink, 0.24)], [1, darker(C.pink2, 0.12)]]), { noEdge: true });
+  fill(cv, circ(48, 35, 4.2), rad(46.4, 33.4, 6.4, 6.4, [[0, C.tofu], [0.6, lighter(C.pink, 0.24)], [1, cool(C.pink2, 0.1)]]), { noEdge: true });
   fill(cv, circ(47, 33.8, 1.5), fade([255, 255, 255, 255], 0.85), { noEdge: true });
-  glow(cv, 39, 25, 9, 6, [255, 255, 255, 255], 0.68, { clip: ball });
+  // 糖壳反光：左上一枚月牙硬高光，右下缘回一线冷亮——玻璃糖壳才有的光泽。
+  sheen(cv, crescent(48, 35, 17, 14.2, Math.PI * 1.1, Math.PI * 1.36, 12), 0.7, ball);
+  sheen(cv, circ(34, 22, 1.7), 0.9, ball);
+  fill(cv, stroke(arc(48, 35, 18.4, 18.4, Math.PI * 0.1, Math.PI * 0.42, 14), 1.2, 0.5),
+    fade(lighter(C.pink, 0.5), 0.5), { noEdge: true, clip: ball });
   // 糖纸褶（柄头）：三道折痕，让纸有束口。
-  fill(cv, [[42, 50], [54, 50], [57, 46], [39, 46]], C.tofu);
+  fill(cv, [[42, 50], [54, 50], [57, 46], [39, 46]], lin(39, 0, 57, 0, [[0, warm(C.tofu, 0.2)], [0.5, C.tofu], [1, cool(C.cream, 0.2)]]));
   fill(cv, [[45, 46], [51, 46], [53, 50], [43, 50]], fade(C.pink2, 0.45), { noEdge: true });
   [[44, 47, 42, 50], [48, 46.4, 48, 50], [52, 47, 54, 50]].forEach(function (q) {
-    fill(cv, stroke([q.slice(0, 2), q.slice(2)], 0.6, 0.6), fade(darker(C.pink2, 0.3), 0.4), { noEdge: true });
+    fill(cv, stroke([q.slice(0, 2), q.slice(2)], 0.6, 0.6), fade(cool(C.pink2, 0.2), 0.4), { noEdge: true });
   });
-  fill(cv, [[44, 90], [52, 90], [54, 94], [42, 94]], C.cream2);
 }
 
 // 甜点 · 4 成簇：一把糖衣豆。五粒豆错落堆成小丘，每粒有中缝、糖霜与玻璃高光。
@@ -1032,19 +1223,19 @@ function sweetLolli(cv) {
 // 才能一眼读成「一把糖」，而且仍守住成族那团簇的剪影。
 function sweetBeans(cv) {
   const beans = [
-    [48, 28, 10.5, 7.6, C.lemon, -0.26],
-    [32, 44, 11, 7.8, C.orange, 0.3],
-    [64, 44, 11, 7.8, C.lemon, -0.3],
-    [40, 60, 11.4, 8, C.lemon, 0.24],
-    [58, 60, 11.2, 8, C.pink, -0.24],
+    [48, 27, 12, 8.6, C.lemon, -0.26],
+    [30, 43, 12.6, 9, C.orange, 0.3],
+    [66, 43, 12.6, 9, C.lemon, -0.3],
+    [39, 61, 13, 9.2, C.lemon, 0.24],
+    [59, 61, 12.8, 9.1, C.pink, -0.24],
   ];
   // 豆形按各自的倾角旋转，五粒互相压住一点；正圆加等距摆放会读成五只气球。
   const shape = function (b) {
     const co = Math.cos(b[5]);
     const si = Math.sin(b[5]);
     const out = [];
-    for (let k = 0; k < 14; k += 1) {
-      const t = k / 14 * Math.PI * 2;
+    for (let k = 0; k < 24; k += 1) {
+      const t = k / 24 * Math.PI * 2;
       const px = Math.cos(t) * b[2];
       const py = Math.sin(t) * b[3];
       out.push([b[0] + px * co - py * si, b[1] + px * si + py * co]);
@@ -1052,14 +1243,13 @@ function sweetBeans(cv) {
     return out;
   };
   beans.forEach(function (b) {
-    fill(cv, ell(b[0] + 0.8, b[1] + b[3] * 0.82, b[2] * 0.86, b[3] * 0.3),
-      fade(darker(b[4], 0.5), 0.18), { noEdge: true });
+    fill(cv, ell(b[0] + 1, b[1] + b[3] * 0.9, b[2] * 0.9, b[3] * 0.3),
+      fade(cool(b[4], 0.5), 0.26), { noEdge: true });
   });
-  beans.forEach(function (b, idx) {
-    const body = shape(b);
-    fill(cv, body, rad(b[0] - b[2] * 0.4, b[1] - b[3] * 0.5, b[2] * 1.6, b[3] * 1.7, [
-      [0, lighter(b[4], 0.34)], [0.5, b[4]], [1, darker(b[4], 0.22)],
-    ]), { edge: 1.2 });
+  beans.forEach(function (b) {
+    // 接影：沿本粒轮廓偏下铺一圈冷暗再落豆，后落的豆才压得住先落的。
+    fill(cv, shape([b[0] + 0.8, b[1] + 1.6].concat(b.slice(2))), fade(cool(b[4], 0.45), 0.34), { noEdge: true });
+    const body = candy(cv, b[0], b[1], b[2], b[3], b[4], { edge: 1.2 });
     // 中缝顺着豆的长轴略斜，像糖衣在模子里合上的痕。
     const co = Math.cos(b[5]);
     const si = Math.sin(b[5]);
@@ -1067,46 +1257,64 @@ function sweetBeans(cv) {
     const pm = [b[0] + b[2] * 0.05 * co, b[1] + b[2] * 0.05 * si];
     const p2 = [b[0] + b[2] * 0.72 * co, b[1] + b[2] * 0.72 * si];
     fill(cv, stroke(quad(p1, pm, p2, 8), 1.1, 0.9),
-      fade(darker(b[4], 0.34), 0.6), { noEdge: true, clip: body });
+      fade(cool(b[4], 0.34), 0.6), { noEdge: true, clip: body });
     // 糖霜只撒一侧，全撒会让豆面发白、主色跳不出来。
-    [[-0.4, -0.35], [0.1, -0.55], [0.45, -0.15]].forEach(function (q, k) {
-      fill(cv, circ(b[0] + q[0] * b[2], b[1] + q[1] * b[3], k === 1 ? 1.1 : 0.8),
+    [[0.2, -0.2], [0.5, 0.1]].forEach(function (q, k) {
+      fill(cv, circ(b[0] + q[0] * b[2], b[1] + q[1] * b[3], k === 0 ? 0.85 : 0.65),
         fade([255, 255, 255, 255], 0.7), { noEdge: true, clip: body });
     });
-    glow(cv, b[0] - b[2] * 0.32, b[1] - b[3] * 0.35, b[2] * 0.5, b[3] * 0.34,
-      [255, 255, 255, 255], idx === 0 ? 0.5 : 0.36, { clip: body });
   });
 }
 
-// 甜点 · 5 带尖：糖纸包的一颗糖。两端糖纸褶 + 中间条纹糖体。
+// 甜点 · 5 带尖：糖纸包的一颗糖。两端折面糖纸 + 弧形条纹糖体。
 // 这格换过三版「三角蛋糕」，都读成钟 / 帐篷：三角形的顶角一旦被奶油盖平，
 // 剪影就只剩一个上窄下宽的梯形。改成横向的糖纸尖，与其余五格的竖向剪影也拉开了。
 function sweetSlice(cv) {
   const body = ell(48, 52, 20, 15.6);
-  // 左右糖纸
-  [[-1, 30, 11], [1, 66, 85]].forEach(function (t) {
+  // 左右糖纸：尖角从开叉的燕尾收成合拢的扭结。
+  [[-1, 30, 14], [1, 66, 82]].forEach(function (t) {
     const s2 = t[0];
     const inner = t[1];
     const outer = t[2];
-    const pts = [[inner, 43], [outer, 31], [outer + s2 * 3, 52], [outer, 73], [inner, 61]];
-    fill(cv, pts, lin(inner, 0, outer, 0, [[0, lighter(C.pink, 0.24)], [0.55, C.pink], [1, darker(C.pink2, 0.12)]]));
-    // 褶线
-    for (let i = 0; i < 3; i += 1) {
-      const y0 = 40 + i * 8;
-      fill(cv, stroke([[inner, y0], [outer + s2 * 1.5, 34 + i * 11]], 0.9, 0.7),
-        fade(darker(C.pink2, 0.2), 0.45), { noEdge: true });
-    }
+    const tipX = outer + s2 * 1.5;
+    const pts = [[inner, 44], [outer, 38], [tipX, 52], [outer, 66], [inner, 60]];
+    fill(cv, pts, lin(inner, 0, outer, 0, [[0, lighter(C.pink, 0.24)], [0.55, C.pink], [1, darker(C.pink2, 0.16)]]));
+    // 折面：上半受光偏暖、下半背光偏冷，糖纸才有折过去的面，而不是两片平涂的翅膀。
+    const up = [[inner, 43.6], [outer, 38], [tipX, 52], [inner, 52.6]];
+    const dn = [[inner, 52.6], [tipX, 52], [outer, 66], [inner, 60.4]];
+    fill(cv, up, lin(inner, 0, outer, 0, [[0, warm(C.pink, 0.34)], [1, C.pink]]), { noEdge: true, clip: pts });
+    fill(cv, dn, lin(inner, 0, outer, 0, [[0, C.pink], [1, cool(C.pink2, 0.24)]]), { noEdge: true, clip: pts });
+    // 中折痕：暗线在上、亮线紧贴其下，折脊才立得起来。
+    fill(cv, stroke([[inner, 52.6], [tipX, 52]], 0.7, 0.5), fade(cool(C.pink2, 0.3), 0.55), { noEdge: true });
+    fill(cv, stroke([[inner, 53.9], [tipX - s2 * 0.6, 53.4]], 0.5, 0.4), fade(lighter(C.pink, 0.4), 0.5), { noEdge: true });
+    // 两个折面内各一条浅褶。
+    fill(cv, stroke([[inner + s2 * 3, 46.5], [outer - s2 * 0.5, 43.5]], 0.8, 0.5),
+      fade(cool(C.pink2, 0.2), 0.4), { noEdge: true, clip: pts });
+    fill(cv, stroke([[inner + s2 * 3, 58], [outer - s2 * 0.5, 61]], 0.8, 0.5),
+      fade(cool(C.pink2, 0.2), 0.34), { noEdge: true, clip: pts });
   });
+
   // 糖体
-  fill(cv, body, rad(39, 42, 26, 22, [[0, lighter(C.pink, 0.3)], [0.45, C.pink], [1, darker(C.pink2, 0.14)]]));
-  // 斜条纹
-  for (let i = -1; i < 2; i += 1) {
-    const off = i * 14;
-    fill(cv, [[22 + off, 74], [29 + off, 74], [47 + off, 30], [40 + off, 30]], fade(C.tofu, 0.9), { noEdge: true, clip: body });
-  }
-  glow(cv, 38, 42, 9, 6, [255, 255, 255, 255], 0.5);
-  // 中间的糖纸拧花
-  fill(cv, ell(48, 52, 3, 16), fade(darker(C.pink2, 0.16), 0.22), { noEdge: true });
+  fill(cv, body, lit(48, 52, 20, 15.6, C.pink));
+  // 弧形条纹：以远处一点为心画同心弧带，条纹像绕着球面弯过去，不是贴在椭圆上的直带。
+  [[68, 74.5], [77, 83.5], [86.5, 93]].forEach(function (r) {
+    const band = arc(96, -14, r[0], r[0], 1.94, 2.46, 14).concat(arc(96, -14, r[1], r[1], 2.46, 1.94, 14));
+    fill(cv, band, fade(C.tofu, 0.92), { noEdge: true, clip: body });
+    fill(cv, stroke(arc(96, -14, r[0], r[0], 1.98, 2.42, 12), 0.6, 0.5),
+      fade(cool(C.pink2, 0.2), 0.3), { noEdge: true, clip: body });
+  });
+  // 糖衣高光与右下反光。
+  sheen(cv, crescent(48, 52, 15.5, 12.8, Math.PI * 1.16, Math.PI * 1.4, 12), 0.62, body);
+  sheen(cv, circ(36.5, 41.5, 1.5), 0.9, body);
+  fill(cv, stroke(arc(48, 52, 17.6, 13.6, Math.PI * 0.14, Math.PI * 0.46, 12), 1, 0.4),
+    fade(lighter(C.pink, 0.5), 0.5), { noEdge: true, clip: body });
+  // 两端拧口：各三道短褶。
+  [[-1, 30], [1, 66]].forEach(function (t) {
+    [-1, 0, 1].forEach(function (k) {
+      fill(cv, stroke([[t[1], 52 + k * 6.5], [t[1] + t[0] * 3.4, 52 + k * 7.6]], 0.7, 0.5),
+        fade(cool(C.pink2, 0.3), 0.5), { noEdge: true });
+    });
+  });
 }
 
 // 海洋 · 0 圆润：河豚。球感 + 一圈短刺 + 大眼 + 浅肚。
@@ -1759,14 +1967,21 @@ function main() {
   }
   fs.writeFileSync(path.join(tmpDir, 'crest-onboard.png'), encodePng(pw, ph, board.data));
 
-  // 3 倍放大稿：检查边缘与细节（只看后 18 格的三套主题）
-  const Z = 3;
-  const zw = 18 * CELL * Z + 19 * 6;
+  // 放大稿：默认看后 18 格的三套主题。设 CREST_ZOOM=sweet|sea|beast 可把一套主题单独放到 6 倍，
+  // 再带 :起-止（如 sweet:0-2）只看其中几格；只影响这张不入库的验收图，不影响精灵图。
+  const zq = (process.env.CREST_ZOOM || '').split(':');
+  const only = THEMES.indexOf(zq[0]);
+  const zr = only < 0 || !zq[1] ? null : zq[1].split('-').map(Number);
+  const Z = only < 0 ? 3 : 6;
+  const zFrom = (only < 0 ? 0 : only * 6) + (zr ? zr[0] : 0);
+  const zCount = only < 0 ? 18 : (zr ? zr[1] - zr[0] + 1 : 6);
+  const zw = zCount * CELL * Z + (zCount + 1) * 6;
   const zh = CELL * Z + 12;
   const zoom = makeCanvas(zw, zh);
   fill(zoom, [[0, 0], [zw, 0], [zw, zh], [0, zh]], rgb('#0d2420'), { noEdge: true });
-  for (let i = 0; i < 18; i += 1) {
-    const ox = 6 + i * (CELL * Z + 6);
+  for (let j = 0; j < zCount; j += 1) {
+    const i = zFrom + j;
+    const ox = 6 + j * (CELL * Z + 6);
     const oy = 6;
     fill(zoom, [[ox, oy], [ox + CELL * Z, oy], [ox + CELL * Z, oy + CELL * Z], [ox, oy + CELL * Z]], rgb('#fbf3dd'), { noEdge: true });
     const ci = BASE_CELLS + i;

@@ -1,0 +1,20 @@
+<view wx:if="{{visible && tip}}" class="tour">
+  <!-- 最底一层透明接管「点别处」；高亮框与气泡浮在它上面，点击不被挡。 -->
+  <view class="tour__outside" bindtap="onMaskTap"></view>
+
+  <!-- 高亮框直接吃掉这一处点击：玩家点到的就是引导让他点的控件位置。
+       更外层不铺遮罩，别处照常可点；点空处则由下面的透明层结束引导。 -->
+  <view class="tour__spot" style="{{spotStyle}}" bindtap="onNext">
+    <view class="tour__ring"></view>
+    <view class="tour__hand">▸</view>
+  </view>
+
+  <view class="tour__bubble" style="{{bubbleStyle}}" catchtap="noop">
+    <text class="tour__count">{{index + 1}} / {{total}}</text>
+    <text class="tour__tip">{{tip}}</text>
+    <view class="tour__actions">
+      <text class="tour__skip" bindtap="onSkip">跳过</text>
+      <text class="tour__next" bindtap="onNext">{{isLast ? '知道了' : '下一步 ›'}}</text>
+    </view>
+  </view>
+</view>

@@ -41,6 +41,8 @@ function toast(title) {
 
 Page({
   data: {
+    // 首次进准备页的分步引导，步骤文案真源在 data/copy.js。
+    tourSteps: copy.TOURS.practice,
     themeTone: 'light',
     mode: 'practice',
     showDifficulty: true,
@@ -118,7 +120,6 @@ Page({
     copy: copy.UI,
     vm: null,
     chargeWidth: 0,
-    gradeNowColor: '#8a8f83',
     heartList: [],
     meterPercent: 0,
     countdown: 0,
@@ -221,10 +222,23 @@ Page({
     this.lastTouchY = 0;
     this.theme = themes.themeOf('forge', 'click');
     this.twist = '';
-    this.mode = query && query.mode === 'breakthrough' ? 'breakthrough' : 'practice';
+    // 三种模式：practice 正常参悟 / breakthrough 冲关 / duel 破记录竞技。
+    // duel 是独立的一条线：打对方那一关的盘面，只比成绩、不推进度。
+    this.mode = query && query.mode === 'breakthrough' ? 'breakthrough'
+      : (query && query.mode === 'duel' ? 'duel' : 'practice');
+    // 竞技参数是一次性的，进页即取即清：回准备屏再来一局就退回普通参悟。
+    this.duel = this.mode === 'duel' ? navParams.takeDuel() : null;
+    if (this.mode === 'duel' && (!this.duel || !this.duel.skillId)) {
+      toast('挑战信息已失效，请从仙榜重新发起');
+      this.invalidEntry = true;
+      this.leaveTimer = setTimeout(function () { wx.navigateBack(); }, 900);
+      return;
+    }
     // 分享深链 / 手工链接可能不带 skillId：用上次对着练的那门兜底。
     // 读写都收在 utils/nav-params.js，页面不再直写 globalData 字段名。
     this.skillId = navParams.skillIdOf(query);
+    // 竞技以 challenge 指定的门为准，不信 query 的 skillId。
+    if (this.mode === 'duel') this.skillId = this.duel.skillId;
     sfx.warm();
 
     if (this.mode === 'breakthrough') {
@@ -237,13 +251,23 @@ Page({
       }
     }
     const s = skillData.getSkill(this.skillId);
-    if (this.mode === 'practice' && (!s || !store.get().skills[this.skillId] || !store.get().skills[this.skillId].unlocked)) {
+    if (this.mode !== 'breakthrough' && (!s || !store.get().skills[this.skillId] || !store.get().skills[this.skillId].unlocked)) {
       toast('暂未习得这门功法');
       this.invalidEntry = true;
       this.leaveTimer = setTimeout(function () { wx.navigateBack(); }, 900);
       return;
     }
-    this.setData({ mode: this.mode, showDifficulty: this.mode === 'practice' });
+    this.setData({
+      mode: this.mode,
+      showDifficulty: this.mode === 'practice',
+      // 竞技局把对手那一行摆在准备屏，玩家一眼看清「打谁的哪一关、要超过什么」。
+      duel: this.mode === 'duel' ? {
+        name: this.duel.rivalName,
+        skillName: s ? s.name : '',
+        level: this.duel.level,
+        score: this.duel.score,
+      } : null,
+    });
     this.refresh();
     this.buildGame();
   },
@@ -322,7 +346,8 @@ Page({
     if (!this.inRound() || this.roundClosed) return;
     this.roundClosed = true;
     const skillId = this.skillId;
-    if (!skillId || this.mode === 'breakthrough') return;
+    // 竞技局不写「最近练过」：打别人的关练的是比试，不是这一门的修行进度。
+    if (!skillId || this.mode === 'breakthrough' || this.mode === 'duel') return;
     this.markTouched();
   },
 
@@ -344,7 +369,7 @@ Page({
   // 把这一门顶到列表最前，那是噪声，不是「最近练过」。progress 全部由 0 起涨
   // （计时型按已用时间、步数型按步数、收格型按格数），开局未动时为 0。
   markTouched: function () {
-    if (this.mode === 'breakthrough' || this.data.tutorial) return;
+    if (this.mode === 'breakthrough' || this.mode === 'duel' || this.data.tutorial) return;
     if (!this.skillId || !this.data.started) return;
     // 已经出结算的局，钟早就在 applyPractice / 结束那一路写过了。
     if (this.data.showResult) return;
@@ -439,8 +464,13 @@ Page({
     const cleared = practiceData.clearedOf(rec);
     // 本门当前关 = 已通 + 1；走完 1000 关停在 1000。回打游标由选关器持有。
     const curNo = practiceData.curLevelOf(rec);
-    const level = this.picker.resolveLevel(curNo);
-    const levelMax = curNo;
+    // 竞技局打的是对方那一关，走的是独立盘面：不经回关游标，也不受自己进度夹回。
+    // 这正是它与普通参悟的分界——普通局只能打当前关或回关，竞技局可以直取对方关号。
+    const isDuel = this.mode === 'duel';
+    const level = isDuel
+      ? levelData.clampLevel(this.duel.level)
+      : this.picker.resolveLevel(curNo);
+    const levelMax = isDuel ? level : curNo;
     const stageIdx = levelData.stageOfLevel(level);
     const stageDef = practiceData.STAGES[stageIdx];
     const stageInfo = practiceData.stageDetail(method, stageIdx);
@@ -454,7 +484,7 @@ Page({
     const canStart = qiNow >= qiCost;
     const costText = '耗灵力 ' + qiCost + ' · 余 ' + qiNow + ' / ' + qiMax;
     const best = state.records ? state.records[skill.id] : null;
-    const bestText = best ? '本门最佳 ' + best.score + ' 分 · ' + best.grade : '';
+    const bestText = best ? '本门最佳 ' + best.score + ' 分' : '';
 
     // 这一局是不是「换门」由存档里的上一门决定，和结算用的是同一条判定。
     const crossNow = !!state.lastPractice.skillId && state.lastPractice.skillId !== skill.id;
@@ -500,12 +530,11 @@ Page({
     // 下一段给什么：只写「还差 114」，玩家不知道练到那一步能得到什么。
     // 好处就在 world.TIERS[].desc 里（属性加成 / 本门新法），原样搬一句，不另编。
     const nextTier = info.maxed ? null : worldData.TIERS[info.index + 1];
-    // S 线只写在准备页：局内只报「还差几分」，这里给出本档门槛与评级口径。
-    // 分数线（三连互换）与盘数线（阵灯推演）都由 practiceData 同源生成，换段跟着变。
-    const sLine = practiceData.sLineText(method, level);
-    // 本关目标单独成行：sLine 讲的是「几成手数能拿哪档」，
+    // 本关档位简介只写在准备页：盘面 / 手数 / 余量都由 practiceData 同源生成，换段跟着变。
+    const levelLine = practiceData.levelBrief(method, level);
+    // 本关目标单独成行：简介讲的是「这一局怎么打」，
     // 不写「这一局要收几株 / 连几次」，玩家就不知道自己在赶什么。
-    // 按本关参数现算，和局内 meter、评级卡共用 matchGoalLine 一处真源。
+    // 按本关参数现算，和局内 meter 共用 matchGoalLine 一处真源。
     const roundGoalText = method && method.game === 'match'
       ? practiceData.matchGoalLine(practiceData.buildParamsAt(method, level)) : '';
     // 开局卡那一行：整篇规则在说明页，首屏只留「这一局做什么」。
@@ -635,7 +664,7 @@ Page({
       stageBoardBrief: stageInfo.brief,
       // 局内只报短版：整句罚时与 S 线留在准备页，盘上这一行要一眼读完。
       stageBoardShort: stageInfo.short,
-      goalText: sLine,
+      goalText: levelLine,
       roundGoalText: roundGoalText,
       rankLabel: tier.label,
       rankChar: tier.name,
@@ -654,6 +683,19 @@ Page({
       archive: archive,
       swapList: swapList,
     });
+
+    // 竞技局覆盖准备屏的标题与规则：这是「打谁的哪一关」，不是「自己走到哪」。
+    // 只改文案，不动盘面参数与耗气——那些上面已经按对方关号算好了。
+    if (isDuel) {
+      const d = this.duel;
+      this.setData({
+        title: '破记录 · ' + d.rivalName,
+        subtitle: '打他「' + skill.name + '」第 ' + d.level + ' 关 · 超过 ' + d.score + ' 分',
+        ruleText: '用这一关的盘面比一场：分数比对方高就算破。这一局不推进你的关卡，破了给灵石。',
+        levelSub: '对方第 ' + d.level + ' 关 · 你已走通 ' + cleared + ' 关',
+        retreatText: '',
+      });
+    }
   },
 
   buildGame: function () {
@@ -672,11 +714,13 @@ Page({
     let tip = '长按蓄力，松手停在红线之间';
     let tier = 0;
 
-    if (this.mode === 'practice') {
+    // 竞技局与普通参悟共用同一套盘面：同样按功法与关号生成，区别只在结算与进度账。
+    // 这一支若漏掉 duel，竞技局会静默落到默认的 charge 小游戏上，看着能进局、其实打错了盘面。
+    if (this.mode === 'practice' || this.mode === 'duel') {
       const skill = skillData.getSkill(this.skillId);
       const method = practiceData.getMethod(skill.method);
       gameId = method.game;
-      // 一关一副参数，按本关所在段 + 段内进度现算。
+      // 一关一副参数，按本关所在段 + 段内进度现算。竞技局用的是对方关号（refresh 已写进 this.data.level）。
       params = practiceData.buildParamsAt(method, this.data.level);
       methodName = method.name;
       // 代价句里的罚息随段变（三连互换），不能用写死在功法表里的那一句。
@@ -715,9 +759,6 @@ Page({
         // 画布事件不是渲染数据，不进 setData；拿出去了再整份挂上屏。
         const events = fr.fxEvents;
         delete fr.fxEvents;
-        // 盘面上方读数条的中文等第：从 vm 的评级字母派生，文案真源在 copy.GRADE_TITLE。
-        // 不另写一张表，也不在 WXML 里查字面量——评级改名只需改真源一处。
-        fr.gradeTitle = copy.GRADE_TITLE[vm.gradeNow] || '';
         self.setData(fr);
         if (events.length) self.emitFx(events);
         self.syncBar();
@@ -766,16 +807,16 @@ Page({
     this.settleTimers = [];
   },
 
-  // 结算五段演出：S/A 满 1.8 秒，B/C/F 压到 900ms；全程不用逐帧 setData。
+  // 结算五段演出：走通满 1.8 秒，失败压到 900ms；全程不用逐帧 setData。
   // 大字文案与时间线都从 settle-view 取，页面只负责按点挂 settlePhase。
-  startSettle: function (rv, grade) {
+  startSettle: function (rv, passed) {
     this.clearSettleTimers();
-    const spec = settleView.startPatch(rv, grade, this.data.percent);
+    const spec = settleView.startPatch(rv, passed, this.data.percent);
     const self = this;
     this.setData(spec.patch);
-    // 评级落定那一下从盘心绽开：S 满天星爆、A 四成、B/C 只有一圈环——评级差在屏幕上要看得见。
+    // 结果落定那一下从盘心绽开：走通一团圆，失败只留一圈环。
     // 暗场那层压在画布上面，所以这一团要大过平时两三倍，隔着暗场还亮。
-    this.emitFx([this.settleFxEvent(grade)]);
+    this.emitFx([this.settleFxEvent(passed)]);
     for (let i = 1; i < spec.timeline.length; i += 1) {
       const id = setTimeout(function () {
         if (self.pageAlive && self.data.showResult) self.setData({ settlePhase: i });
@@ -1252,9 +1293,9 @@ Page({
 
   // ---------- 粒子画布 ----------
   // 结算那团星爆的事件：金色打头、族色居中、暖白收尾，三种颜色轮着来。
-  settleFxEvent: function (grade) {
+  settleFxEvent: function (passed) {
     return {
-      type: 'settle', grade: grade, x: 50, y: 50,
+      type: 'settle', passed: passed, x: 50, y: 50,
       color: this.data.stage.glow, colors: [visual.FX.gold, this.data.stage.glow, visual.FX.warm],
     };
   },
@@ -1530,7 +1571,9 @@ Page({
   // 拿结果、给触感与音效、挂状态、起演出。
   onFinish: function (res) {
     if (!this.pageAlive) return;
-    const grade = res.grade || 'C';
+    // 评级已退役：玩法层仍用旧字段报结果，这里只留走通 / 失败两种口径。
+    const passed = res.passed === undefined ? String(res.grade || '').toUpperCase() !== 'F' : !!res.passed;
+    res.passed = passed;
     const rv = settleView.buildResult(res, {
       mode: this.mode,
       aborting: this.aborting,
@@ -1538,30 +1581,31 @@ Page({
       level: this.data.level,
       stageBoardShort: this.data.stageBoardShort,
       levelChange: this.data.levelChange,
+      // 竞技局的对手纪录：结算要拿它比评级与分数，并记下破没破。
+      duel: this.mode === 'duel' ? this.duel : null,
     });
     if (rv.rejected) {
       toast(rv.message || '这一局没能结算');
       this.onQuitToPrep();
       return;
     }
-    if (wx.vibrateShort && (grade === 'S' || grade === 'A')) {
-      try { wx.vibrateShort({ type: grade === 'S' ? 'heavy' : 'light' }); } catch (e) { /* 部分环境不支持震动 */ }
+    if (wx.vibrateShort && passed) {
+      try { wx.vibrateShort({ type: 'light' }); } catch (e) { /* 部分环境不支持震动 */ }
     }
-    // 结算音按评级分层：S 有自己的四音上行，A 沿用 clear，B/C 平收，F 下行。
-    // 映射只在 sfx.js 一处，页面不拼文件名。
-    sfx.play(sfx.gradeSound(grade));
+    // 结算音只分走通与失败：评级层级的四种音效已随评级一起退役。
+    sfx.play(sfx.resultSound(passed));
     this.clearCountdown();
     // 这一局已经打完：结算卡上的返回不该再被问「本局作废」。
     this.disarmLeaveGuard();
     this.setData({
       showResult: true, result: rv,
-      recordBrief: settleView.briefOf(rv, grade),
+      recordBrief: settleView.briefOf(rv),
       started: false, boardHeld: false,
     });
     this.syncBar();
     this.refresh();
-    if (this.data.sceneOn) this.startSettle(rv, grade);
-    else this.emitFx([this.settleFxEvent(grade)]);
+    if (this.data.sceneOn) this.startSettle(rv, passed);
+    else this.emitFx([this.settleFxEvent(passed)]);
   },
 
   // 结算金按钮：再来一局（冲关结算仍回洞府——那一盘没有「下一局」可续）。
@@ -1573,6 +1617,12 @@ Page({
     if (rv.kind === 'breakthrough' || this.mode === 'breakthrough') {
       this.disarmLeaveGuard();
       wx.switchTab({ url: '/pages/index/index' });
+      return;
+    }
+    // 竞技局没有「原地再来」：对手参数是一次性的，回榜单才能重新挑人与功法。
+    if (rv.kind === 'duel' || this.mode === 'duel') {
+      this.disarmLeaveGuard();
+      wx.navigateBack();
       return;
     }
     this.onAgain();

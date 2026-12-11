@@ -93,6 +93,32 @@
     line-height: 1.7;
 }
 
+/* 竞技局横幅：一眼看清「跟谁比、打哪关、要过多少」。
+   左侧一道竖线把它与普通的功法简介区分开，颜色走墨金，不另起一套色板。 */
+.duel-banner {
+    margin-top: var(--sp-4);
+    padding: var(--sp-3) var(--sp-4);
+    border-left: 4rpx solid var(--c-imm-gold-dim);
+    background: var(--c-imm-panel);
+    border-radius: var(--r-sm);
+    display: flex;
+    flex-direction: column;
+}
+.duel-banner__title {
+    color: var(--c-imm-gold-text);
+    font-size: var(--fs-body);
+}
+.duel-banner__sub {
+    color: var(--c-imm-text-2);
+    font-size: var(--fs-body-sm);
+    margin-top: var(--sp-2);
+}
+.duel-banner__note {
+    color: var(--c-imm-text-3);
+    font-size: var(--fs-caption);
+    margin-top: var(--sp-2);
+}
+
 /* 换门：一行靠右的小字链，与标题抢位置的入口越少越好。 */
 .pr-links {
     display: flex;
@@ -375,33 +401,27 @@
     background: rgba(207, 174, 109, 0.06);
 }
 
-.readout__grade {
+/* 读数条左侧那一格：只报「剩余」——并蒂引报剩余息，其余门报剩余档位。
+   评级退役后，原本并排的「当前评级」格与「时间档」格合成这一格，
+   所以 --time 修饰符一起撤掉，不再有第二种语义要区分。 */
+.readout__field {
     display: flex;
     align-items: baseline;
     gap: 8rpx;
     flex-shrink: 0;
+    color: var(--c-imm-gold-text);
 }
 
-.readout__grade-mark {
+.readout__field-mark {
     font-size: 40rpx;
     font-weight: 700;
     line-height: 1;
 }
 
-.readout__grade-name {
+.readout__field-name {
     color: var(--c-imm-text-2);
     font-size: 22rpx;
     letter-spacing: 2rpx;
-}
-
-/* 并蒂引的读数走时间档：它按收干净那一刻剩几息评级，开局摆「当前评级」必然是 S，
-   所以把评级格换成剩余息。版式与三秀同一条，只换读数的语义；颜色全部走令牌。 */
-.readout__grade--time {
-    color: var(--c-imm-gold-text);
-}
-
-.readout__grade--time .readout__grade-name {
-    color: var(--c-imm-text-2);
 }
 
 .readout__figures {
@@ -1234,9 +1254,17 @@
    c10 还必须连 board--mines / grid--compact 的规则一起压过：那两套 .grid--c10
    一个给落石的 408rpx 窄槽、一个给三秀的 76rpx 矮格，权重都是两类。这里写三类。 */
 .board--link.grid--c4 .cell { height: 118rpx; height: min(118rpx, calc((100vh - 720rpx) / 6)); }
+.board--link.grid--c5 .cell { height: 118rpx; height: min(118rpx, calc((100vh - 720rpx) / 6)); }
 .board--link.grid--c6 .cell { height: 118rpx; height: min(118rpx, calc((100vh - 720rpx) / 6)); }
 .board--link.grid--c7 .cell { height: 112rpx; height: min(112rpx, calc((100vh - 720rpx) / 6)); }
-.board--link.grid--c8 .cell { height: 118rpx; height: min(118rpx, calc((100vh - 720rpx) / 6)); }
+/* 八列先六行（301 关）后七行（401 关），高度按更紧的七行留，免得换盘后溢出屏幕。 */
+.board--link.grid--c8 .cell { height: 104rpx; height: min(104rpx, calc((100vh - 720rpx) / 7)); }
+/* 九列六行只在大成之后出现：宽度走通用 c9，高度按六行平分，纹样仍是 22rpx。 */
+.board--link.grid--c9 .cell {
+  height: 104rpx;
+  height: min(104rpx, calc((100vh - 720rpx) / 6));
+  font-size: 22rpx;
+}
 /* 10 列七行：三秀的 `.grid--c10.grid--compact` 是三类、写在文件后段，
    两类写法的 board--link 压不过它，必须补第三类 grid--compact 一起写。 */
 .board--link.grid--c10.grid--compact,

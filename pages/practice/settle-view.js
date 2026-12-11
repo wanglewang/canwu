@@ -7,7 +7,6 @@
 
 const store = require('../../utils/store.js');
 const engine = require('../../utils/game.js');
-const worldData = require('../../data/world.js');
 const copy = require('../../data/copy.js');
 const visual = require('../../data/visual.js');
 
@@ -15,9 +14,8 @@ const visual = require('../../data/visual.js');
 // （境界不够 / 灵石不够），调用方 toast 后回准备屏，不读空结果的字段。
 // ctx: { mode, aborting, level, stageBoardShort, levelChange }
 function buildResult(res, ctx) {
-  const grade = res.grade || 'C';
-  const color = worldData.GRADE_COLOR[grade] || '#8a8f83';
-  const gradeTitle = copy.GRADE_TITLE[grade] || '';
+  // 评级已整体退役。页面只送「走通 / 失败」两种结果，旧调用残留的 grade 仅作兼容。
+  const passed = res.passed === undefined ? String(res.grade || '').toUpperCase() !== 'F' : !!res.passed;
   const mode = ctx.mode;
   let rv;
 
@@ -26,24 +24,19 @@ function buildResult(res, ctx) {
   //   ② 玩法自己判负（阵溃 / 心神耗尽 / 时辰到没通完）→ 是一局打完的结果，
   //      按失败结算：零收益（进度 / 灵力 / 灵石 / 加成都不给）。
   // 突破局只有一种 F：气机一乱，走 ①。
-  if (grade === 'F' && (ctx.aborting || mode === 'breakthrough')) {
+  if (!passed && (ctx.aborting || mode === 'breakthrough')) {
     let btFail = null;
     if (mode === 'breakthrough') {
       // 冲关不成也是花钱的：布阵的灵石散掉一半，得在结算里如实说。
-      btFail = store.commitCritical(function (s) { return engine.applyBreakthrough(s, 'F'); });
+      btFail = store.commitCritical(function (s) { return engine.applyBreakthrough(s, false); });
       // 灵石不够 / 境界已满时引擎拒绝结算，返回的只有 ok:false 与 msg。
       // 不拦会在结算卡里写出「散了 undefined 枚」。
       if (btFail && btFail.ok === false) return { rejected: true, message: btFail.msg };
     }
     rv = {
       kind: 'abandon',
-      // 大字位只放得下一个字，又不能写「F」——那是打崩的评级，玩家自己退的不算。
-      // 破折号 = 本局没有成绩，与下面「本局作废」是同一句话。
-      grade: '—',
       aborted: true,
-      gradeColor: '#8a8f83',
-      // 玩家自己退的，不写「失败」——大字已经是破折号，副标题只需说清这一局不算数。
-      gradeTitle: '本局作废',
+      passed: false,
       headline: mode === 'breakthrough' ? '突破失败' : '中途结束',
       subline: mode === 'breakthrough'
         ? '气机散了，根基没伤，再来一次。'
@@ -61,13 +54,11 @@ function buildResult(res, ctx) {
       secondary: mode === 'breakthrough' ? copy.UI.actions.goSkills : copy.UI.actions.back,
     };
   } else if (mode === 'breakthrough') {
-    const r = store.commitCritical(function (s) { return engine.applyBreakthrough(s, grade); });
+    const r = store.commitCritical(function (s) { return engine.applyBreakthrough(s, true); });
     if (r && r.ok === false) return { rejected: true, message: r.msg };
     rv = {
       kind: 'breakthrough',
-      grade: grade,
-      gradeColor: color,
-      gradeTitle: gradeTitle,
+      passed: true,
       headline: '突破 · ' + r.realmName,
       subline: '境界加成提高，战力上限打开。',
       summary: res.summary,
@@ -85,12 +76,50 @@ function buildResult(res, ctx) {
       primary: copy.UI.actions.backHome,
       secondary: copy.UI.actions.goSkills,
     };
+  } else if (mode === 'duel') {
+    // 破记录切磋：打对方那一关的盘面，走独立的 applyDuel——只比分、只发灵石，
+    // 一行都不碰 applyPractice，所以关卡进度、参悟次数、段位全部原样不动。
+    const d = ctx.duel || {};
+    const r = store.commitCritical(function (s) {
+      return engine.applyDuel(s, {
+        skillId: ctx.skillId,
+        level: ctx.level,
+        passed: passed,
+        score: res.score || 0,
+        rivalId: d.rivalId,
+        rivalName: d.rivalName,
+        rivalScore: d.score,
+      });
+    });
+    if (r && r.ok === false) return { rejected: true, message: r.msg };
+    const lines = [
+      { k: '本场得分', v: r.score + ' 分' },
+      { k: '对方纪录', v: r.rivalScore + ' 分' },
+      { k: '灵力', v: '−' + r.qiCost + ' · 余 ' + r.qiAfter + ' / ' + r.qiMax },
+    ];
+    if (r.stone > 0) lines.push({ k: '破纪录', v: '灵石 +' + r.stone + ' · 余 ' + r.stoneAfter });
+    return {
+      kind: 'duel',
+      passed: passed,
+      headline: r.firstBreak ? '破了纪录' : (r.win ? '又赢一场' : '未破纪录'),
+      subline: r.firstBreak
+        ? '超过「' + (d.rivalName || '道友') + '」在《' + r.skillName + '》的成绩，得一笔灵石。'
+        : (r.win ? '这一场你赢了，纪录已经在你名下。' : '这次没超过对方，随时可以再来。'),
+      summary: res.summary,
+      lines: lines,
+      notes: ['这一场只比分、不计入门关卡：你的 ' + r.skillName + ' 仍旧走通 ' + r.cleared + ' 关。'],
+      titles: (r.newTitles || []).map(function (t) { return t.name; }),
+      // 竞技局的金按钮回榜重新挑人，次按钮留本门静室再比一场。
+      // 不写「再来一局」——那会跳过选对手，直接重打同一个人的同一门。
+      primary: copy.UI.sections.duelBackBoard,
+      secondary: copy.UI.sections.duelAgain,
+    };
   } else {
     const skillId = ctx.skillId;
     const lv = ctx.level;
     const r = store.commitCritical(function (s) {
-      return engine.applyPractice(s, skillId, grade, {
-        level: lv, score: res.score || 0, goalMissed: res.goalMissed,
+      return engine.applyPractice(s, skillId, passed ? 'C' : 'F', {
+        level: lv, score: res.score || 0, goalMissed: res.goalMissed, passed: passed,
       });
     });
     // 引擎拒绝开局时不带结算字段：地阶功法在筑基期能进静室、能打完，
@@ -144,8 +173,7 @@ function buildResult(res, ctx) {
           ? Math.max(0, (res.score || 0) - res.goalBonus) + ' + 余手折 ' + res.goalBonus
           : String(res.score || 0) },
       ];
-    // 失败没给加成：这行留着会让玩家以为「崩了还蹭到了 30 分钟加速」。
-    if (!r.wiped) lines.push({ k: '挂机加速', v: '×' + r.buffMultiplier.toFixed(1) + ' · 30 分钟' });
+    // 评级退役后不再有「按档位发挂机加速」这件事，结算卡也不摆这一行。
     // 战力是阶梯值：只跟段位系数与境界加成走，段位不跳它就一分不动。
     // 所以不能只报「这局涨了多少战力」（大多数局都是 0，等于每局告诉玩家白练），
     // 要连「离下一境还差多少」一起报——玩家心里的目标一直是境界，不是某一门的段位。
@@ -174,8 +202,8 @@ function buildResult(res, ctx) {
     const notes = Array.isArray(res.notes) ? res.notes.slice() : [];
     // 失败不是「成绩差」，是没走完：先把理由摆在最前，玩家才知道这一局到底栽在哪。
     // 灵力不退是这套经济的硬规则——起手就烧了，崩掉的只是这一局的进度与加成。
-    if (grade === 'F') {
-      notes.unshift('本局未走完，本门不推进度，挂机加成也不给；'
+    if (!passed) {
+      notes.unshift('本局未走完，本门不推进度；'
         + '起手烧掉的 ' + r.qiCost + ' 点灵力不退。');
     }
     // 没做成目标不是失败，但也不是过关：说清「这一关不推、也不算失败、重打不算回关」，
@@ -225,12 +253,8 @@ function buildResult(res, ctx) {
     if (r.dailyReady) notes.push('今日参悟已满，回洞府可领份例。');
     rv = {
       kind: 'practice',
-      grade: grade,
-      gradeColor: color,
-      // 失败时 headline 与 gradeTitle 都会写「失败」，标题行会重复两遍；
-      // 这里让副标题改说「本局未完成」，把「为什么一分不给」留在 notes 里。
-      gradeTitle: grade === 'F' ? '本局未完成' : gradeTitle,
-      headline: grade === 'F'
+      passed: passed,
+      headline: !passed
         ? '失败'
         : (r.promoted ? '晋段 · ' + r.stageAfterName : '参悟完成'),
       subline: r.methodName + ' · ' + res.summary,
@@ -262,26 +286,26 @@ function buildResult(res, ctx) {
 
 // 收起结算后准备页顶部那一行「上局战绩」：写短、写准，随时能把明细叫回来重看。
 // 中途结束 / 失败各自一个词，别再拼「这一局没走完」那种一读就断的短语。
-function briefOf(rv, grade) {
+function briefOf(rv) {
   if (!rv.canStay) return '';
   const gain = rv.advanced ? '走通第 ' + rv.clearedAfter + ' 关'
     : (rv.goalMissed ? '目标未达成' : (rv.levelBelowCap ? '回关' : ''));
-  const briefTitle = rv.kind === 'abandon' ? '结束' : (grade === 'F' ? '失败' : rv.gradeTitle);
-  return '上局 · ' + (briefTitle || '') + (gain ? ' · ' + gain : '');
+  const briefTitle = rv.kind === 'abandon' ? '结束' : (rv.passed ? '走通' : '失败');
+  return '上局 · ' + briefTitle + (gain ? ' · ' + gain : '');
 }
 
-// 结算五段演出：S/A 满 1.8 秒，B/C/F 压到 900ms；全程不用逐帧 setData。
+// 结算五段演出：走通用满 1.8 秒，失败压到 900ms；全程不用逐帧 setData。
 // 返回可直接 setData 的补丁；时间线只从 visual.settleTimeline 取，不在这里另写一份。
-function startPatch(rv, grade, percent) {
+function startPatch(rv, passed, percent) {
   // 大数字只报一件事：这一局把本门往前推了几关。推不动就写「未推进」，
   // 不写 +0——+0 读起来像算错，玩家会以为是数值出了 bug。
   const gain = rv.advanced ? '+1' : '—';
   const gainLabel = rv.advanced ? '关' : (rv.wiped ? '本局作废' : (rv.goalMissed ? '目标未达成' : '未推进'));
   return {
-    timeline: visual.settleTimeline(grade),
+    timeline: visual.settleTimeline(passed),
     patch: {
       settlePhase: 0,
-      settleFull: visual.SETTLE.fullGrades.indexOf(grade) >= 0,
+      settleFull: !!passed,
       settleGain: gain,
       settleGainLabel: gainLabel,
       settlePercent: percent,

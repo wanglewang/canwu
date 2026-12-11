@@ -8,7 +8,7 @@
 //
 // 一局一盘：盘面按难度给规格（4×4 / 6×6 / 9×9），宫格与待填数由本段注入。
 // 填满且全对即完成；填错一格罚 10 秒（数落错了地方，得回头改），时辰到还没填完是失败 F。
-// 评级只看用时（含罚时）：S / A / B 三条线由 data/practice.js 的 SUDOKU_LEVELS 按档给，
+// 得分看用时（含罚时）：剩 1 秒 10 分、另加 200 保底。评级已退役，只留结论与分数，
 // 准备页与说明页照同一份数写，局内只报下一条线。
 
 const C = require('./common.js');
@@ -134,11 +134,6 @@ function create(ctx) {
   const n = size * size;
   const holes = Math.max(1, Math.min(n - 2, p.holes || Math.round(n * 0.45)));
   const timeLimit = Math.max(60, p.timeLimit || 180);
-  const lines = [
-    Math.max(10, p.tS || 60),
-    Math.max(20, p.tA || 90),
-    Math.max(30, p.tB || 130),
-  ];
   const costText = ctx.tip || '一格填错罚 ' + WRONG_PENALTY + ' 秒';
 
   const bag = C.TimerBag();
@@ -288,30 +283,23 @@ function create(ctx) {
     vm.progress = C.pct(filled, n);
     vm.progressText = '已填 ' + filled + ' / ' + n;
     vm.scoreText = '用时 ' + used() + ' 秒';
-    vm.goal = C.paceGoal(used(), lines, '填错 ' + wrong + ' 格');
-    vm.gradeNow = used() <= lines[0] ? 'S' : used() <= lines[1] ? 'A' : used() <= lines[2] ? 'B' : 'C';
-    vm.hint = costText + ' · 本段 ' + size + '×' + size + ' · ' + lines[0] + ' 秒内 S';
+    // 走通条件是「填满且全对」；时辰只报还剩多少，不再报三条线。
+    vm.goal = '还剩 ' + Math.max(0, timeLimit - used()) + ' 秒'
+      + (wrong ? ' · 填错 ' + wrong + ' 格' : '');
+    vm.hint = costText + ' · 本段 ' + size + '×' + size;
   }
 
-  function gradeOf() {
-    if (used() <= lines[0]) return 'S';
-    if (used() <= lines[1]) return 'A';
-    if (used() <= lines[2]) return 'B';
-    return 'C';
-  }
-
-  function finishOnce(grade, summary) {
+  // 只有两种结局：填满且全对（走通），或时辰到还没填完（失败）。用时只进得分。
+  function finishOnce(failed, summary) {
     if (done) return;
     done = true;
     bag.clear();
     vm.phase = 'done';
-    vm.status = grade === 'F' ? '时辰到' : '填满';
-    vm.gradeNow = grade;
-    vm.banner = grade === 'S' ? (theme.praise || '') : '';
+    vm.status = failed ? '时辰到' : '填满';
     render();
     ctx.finish({
-      grade: grade,
-      score: grade === 'F' ? 0 : Math.max(0, (lines[2] - used()) * 10 + 200),
+      passed: !failed,
+      score: failed ? 0 : Math.max(0, (timeLimit - used()) * 10 + 200),
       summary: summary,
       notes: notesOf(),
     });
@@ -324,23 +312,22 @@ function create(ctx) {
 
   function notesOf() {
     const notes = [];
-    if (used() <= lines[0]) notes.push('用时 ' + used() + ' 秒，进了 S 线（' + lines[0] + ' 秒）。');
-    else if (used() <= lines[1]) notes.push('用时 ' + used() + ' 秒 · S 线是 ' + lines[0] + ' 秒，差 ' + (used() - lines[0]) + ' 秒。');
-    else if (used() <= lines[2]) notes.push('用时 ' + used() + ' 秒 · A 线是 ' + lines[1] + ' 秒。');
-    else notes.push('用时 ' + used() + ' 秒，已过 B 线（' + lines[2] + ' 秒）。');
+    notes.push('用时 ' + used() + ' 秒。');
+    
+    
+    
     if (wrong) notes.push('填错 ' + wrong + ' 格，罚了 ' + penalty + ' 秒：错数不改，最后还是要回头补。');
     return notes;
   }
 
   function finishOk() {
-    const grade = gradeOf();
     C.flash(vm, '填满 · 用 ' + used() + ' 秒', 'gold');
-    finishOnce(grade, summaryOf(n, n, used()));
+    finishOnce(false, summaryOf(n, n, used()));
   }
 
   function finishTimeUp() {
     C.flash(vm, '时辰到 · 没填完', 'bad');
-    finishOnce('F', '时辰到，还剩 ' + (n - filledCount()) + ' 格没填');
+    finishOnce(true, '时辰到，还剩 ' + (n - filledCount()) + ' 格没填');
   }
 
   function place(v) {
@@ -425,23 +412,9 @@ function create(ctx) {
       const v = parseInt(dir, 10);
       if (v >= 1) place(v);
     },
-    abandon: function () { finishOnce('F', '中途结束'); },
+    abandon: function () { finishOnce(true, '中途结束'); },
     destroy: function () { bag.clear(); },
   });
-}
-
-function lines(p) {
-  const t = [Math.max(10, (p && p.tS) || 60), Math.max(20, (p && p.tA) || 90), Math.max(30, (p && p.tB) || 130)];
-  return {
-    rule: '按用时评级（含填错的罚时；填满且全对才算完成）',
-    items: [
-      'S：' + t[0] + ' 秒内填满',
-      'A：' + t[1] + ' 秒内',
-      'B：' + t[2] + ' 秒内',
-      'C：超过 ' + t[2] + ' 秒才填满',
-    ],
-    fail: '时辰到还没填完 → 失败 F，这一局没有收益',
-  };
 }
 
 // 把一盘题面补成完整解。题面本身保证唯一解，所以随便怎么填都填到同一个答案。
@@ -546,7 +519,6 @@ module.exports = {
   id: 'sudoku',
   name: '九宫填数',
   create: create,
-  lines: lines,
   teach: teach,
   makePuzzle: makePuzzle,
   solveGrid: solveGrid,

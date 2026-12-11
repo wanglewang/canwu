@@ -49,7 +49,7 @@ function base(spec) {
   e.showHint = false;
   e.showReset = false;
   e.showUndo = false;
-  e.showGradeNow = false;
+  e.showReadout = false;
   e.showProgress = false;
   e.showCharge = false;
   e.showCombo = false;

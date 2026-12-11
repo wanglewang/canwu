@@ -243,35 +243,15 @@ const SOUNDS = {
     return b;
   },
 
-  // 圆满：两音上行，间隔拉开，不叠成和弦
-  clear: function () {
-    const b = blank(0.62);
-    tone(b, {
-      freq: 392, dur: 0.4, amp: 0.26, attack: 0.02,
-      partials: [[1, 1, 0.16], [2, 0.1, 0.07]],
-    });
-    tone(b, {
-      at: 0.2, freq: 523.25, dur: 0.42, amp: 0.24, attack: 0.02,
-      partials: [[1, 1, 0.17], [2, 0.1, 0.07]],
-    });
-    return b;
-  },
-
-  // 收束：一个音平收，比 clear 更轻
+  // 收束：走通那一局只这一声，一个音平收，比命中音更轻。
+  // 原来这里还有一支 clear（圆满上行）与一支 settleS（S 结算四音），随评级退役一起删了：
+  // 结算只剩走通与失败，多一支「打得更好」的音等于把字母档从声音里偷偷请回来。
   settle: function () {
     const b = blank(0.42);
     tone(b, {
       freq: 349.23, dur: 0.42, amp: 0.3, attack: 0.02,
       partials: [[1, 1, 0.18], [2, 0.1, 0.08]],
     });
-    return b;
-  },
-
-  // S 结算：比 A 的 clear 多一级上行，最后那个音留长一点当收尾。
-  // 评级差要听得出来，但不能变成第二首曲子——只有四个音、同一套木铃音色。
-  settleS: function () {
-    const b = blank(0.9);
-    arp(b, [523.25, 659.25, 783.99, 1046.5], { step: 0.13, dur: 0.5, amp: 0.25, decay: 0.22 });
     return b;
   },
 

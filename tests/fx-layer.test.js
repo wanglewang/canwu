@@ -72,7 +72,7 @@ const NO_SCENE = { sceneOn: false, haptic: {} };
     assert.deepStrictEqual(p.holdCells, []);
     assert.deepStrictEqual(p.burstList, []);
     assert.strictEqual(vibrations.length, 0, '没有任何信号却震了');
-    assert.strictEqual(p.gradeNowColor, require('../data/world.js').GRADE_COLOR.C);
+    assert.strictEqual(p.gradeNowColor, undefined, '评级已退役，派生字段不该再带评级色');
     ok('裸 vm 一帧：派生字段齐全，无副作用');
   }
 

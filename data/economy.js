@@ -121,6 +121,13 @@ function qiCapOf(realmBase, ling, skillBonus) {
 // 它补的是「今天练过了」这件事，不是白送一笔钱。
 const DAILY_QI = 60;
 
+// ---------------------------------------------------------------- 今日三课
+// 把散着的日常动作串成一条有进度的阶梯：参悟一局、赢一场切磋或探一处秘境、领份例。
+// 三步全做成额外给一笔灵石。它从切磋/秘境这条线出，不进参悟的账——
+// 参悟仍然是纯支出，任务只是把「今天玩过了」结算成一份看得见的回报。
+// 20 枚约等于一场中段切磋，够换一门黄阶功法的一小半，不至于让「做日常」变成主业。
+const DAILY_QUEST_STONE = 20;
+
 // ---------------------------------------------------------------- 兑换：灵石 → 灵力
 // 一枚灵石换 100 点灵力。兑换只有这一向，反向不开（理由见文件头）。
 //
@@ -205,6 +212,7 @@ module.exports = {
   QI_CAP_SKILL_MAX: QI_CAP_SKILL_MAX,
   qiCapOf: qiCapOf,
   DAILY_QI: DAILY_QI,
+  DAILY_QUEST_STONE: DAILY_QUEST_STONE,
   BATTLE_QI: BATTLE_QI,
   BATTLE_STONE_DECAY: BATTLE_STONE_DECAY,
   FIRST_CLEAR_STONE: FIRST_CLEAR_STONE,

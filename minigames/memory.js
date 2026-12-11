@@ -34,9 +34,6 @@ const REVERSE_ROUND = 3;   // 逆诵：第 3 轮起，且只看奇数轮
 const REVERSE_TIER = 3;    // 逆诵：大成解锁（TIERS[3]）
 const REPEAT_ROUND = 5;    // 叠印：第 5 轮起
 const REPEAT_TIER = 4;     // 叠印：圆满解锁（TIERS[4]，与 STAGE_RULES at:4 对齐）
-// 评级按「理论满分的百分比」给，不写死分数。
-// 高难档轮数多、满分自然高，写死分数会让绝境比简单更容易拿 S。
-const GRADE_RATIO = { S: 0.78, A: 0.50, B: 0.26 };
 
 function create(ctx) {
   const p = ctx.params || {};
@@ -87,13 +84,6 @@ function create(ctx) {
 
   function roundLen(r) { return Math.min(grid, startLen + r - 1); }
 
-  // 理论满分：一轮不错、连对一路攒满时的总分。实际门槛按它的百分比取。
-  const fullScore = fullScoreOf(grid, startLen, maxRound);
-  const lim = gradeLimits(fullScore);
-  const sLimit = lim.s;
-  const aLimit = lim.a;
-  const bLimit = lim.b;
-
   function roundMs(len) { return 600 + len * perNote; }
 
   // 连对加成：稳的人靠这个吃饭。第一轮 1.0，每多连一轮 +15%，封顶 +45%。
@@ -107,22 +97,17 @@ function create(ctx) {
     return Math.max(RUSH_MIN, Math.min(RUSH_MAX, raw));
   }
 
-  function gradeNow() {
-    return C.gradeBy(score, sLimit, aLimit, bLimit);
-  }
-
   function syncHud() {
     vm.timeText = '第 ' + Math.min(round, maxRound) + ' / ' + maxRound + ' 轮' + (reversed ? ' · 逆诵' : '');
     vm.scoreText = '得分 ' + score;
     vm.progress = C.pct(round - 1, maxRound);
     vm.progressText = (round - 1) + ' / ' + maxRound + ' 轮';
-    vm.gradeNow = gradeNow();
     vm.comboText = streak >= 2
       ? '连对 ×' + streak + ' · 分 ×' + (streakMul()).toFixed(2)
       : '';
     vm.hearts = { value: lives, max: maxLives };
-    const remainScore = (sLimit - score);
-    vm.goal = C.goalFor(vm.gradeNow, remainScore, '分');
+    // 走通条件只有一条：把全部轮次背完。目标句因此只报还剩几轮，不报分数差。
+    vm.goal = round > maxRound ? '' : '还剩 ' + (maxRound - round + 1) + ' 轮';
   }
 
   function stopTick() {
@@ -133,7 +118,7 @@ function create(ctx) {
     if (flashTimer !== null) { bag.off(flashTimer); flashTimer = null; }
   }
 
-  function finishOnce(summary, forced) {
+  function finishOnce(summary, failed) {
     if (done) return;
     done = true;
     bag.clear();
@@ -141,11 +126,9 @@ function create(ctx) {
     stopFlash();
     accepting = false;
     vm.phase = 'done';
-    vm.status = '参悟已毕';
-    const grade = forced || gradeNow();
-    vm.banner = grade === 'S' ? (theme.praise || '倒背如流') : '';
+    vm.status = failed ? '心神已折' : '参悟已毕';
     render();
-    ctx.finish({ grade: grade, score: score, summary: summary });
+    ctx.finish({ passed: !failed, score: score, summary: summary });
   }
 
   // ---------------------------------------------------------------- 闪烁
@@ -255,7 +238,7 @@ function create(ctx) {
     vm.comboText = '';
     if (lives <= 0) {
       // 心神折尽＝这一局没背完：失败，不是「分低」。
-      finishOnce('口诀散在第 ' + round + ' 轮 · 得分 ' + score, 'F');
+      finishOnce('口诀散在第 ' + round + ' 轮 · 得分 ' + score, true);
       return;
     }
     vm.status = theme.miss || '气机一乱';
@@ -357,41 +340,11 @@ function create(ctx) {
     start: start,
     tap: tap,
     longpress: longpress,
-    abandon: function () { finishOnce('中途结束', 'F'); },
+    abandon: function () { finishOnce('中途结束', true); },
     destroy: function () { bag.clear(); },
   });
 }
 
-// 理论满分：一轮不错、连对一路攒满时的总分。门槛按它的百分比取。
-function fullScoreOf(grid, startLen, maxRound) {
-  let sum = 0;
-  for (let r = 1; r <= maxRound; r += 1) {
-    const mul = 1 + Math.min(STREAK_CAP, STREAK_STEP * Math.max(0, r - 2));
-    sum += 10 * Math.min(grid, startLen + r - 1) * mul;
-  }
-  return Math.round(sum);
-}
-
-function gradeLimits(fullScore) {
-  return {
-    s: Math.round(fullScore * GRADE_RATIO.S),
-    a: Math.round(fullScore * GRADE_RATIO.A),
-    b: Math.round(fullScore * GRADE_RATIO.B),
-  };
-}
-
-function lines(p) {
-  const grid = (p && p.grid) || 9;
-  const startLen = (p && p.startLen) || 2;
-  const maxRound = (p && p.maxRound) || 7;
-  const fs = fullScoreOf(grid, startLen, maxRound);
-  const lim = gradeLimits(fs);
-  return {
-    rule: '按本局总分（理论满分 ' + fs + ' 分，按它的比例取线）',
-    items: ['S ≥ ' + lim.s + ' 分', 'A ≥ ' + lim.a + ' 分', 'B ≥ ' + lim.b + ' 分', '其余为 C'],
-    fail: '心神全折（口诀散掉、这一局没背完）→ 失败 F，这一局没有收益',
-  };
-}
 
 // 引导按段走。要教的是「顺序是答案」——不是「哪些格亮过」，所以每一盘里所有格
 // 都会亮过一次，只有按先后点回去才算对；点反了不罚，只把句子再说一遍、重来一次。
@@ -508,4 +461,4 @@ function createTeach(ctx) {
 
 const teach = { create: createTeach };
 
-module.exports = { id: 'memory', name: '记序复现', create: create, lines: lines, teach: teach };
+module.exports = { id: 'memory', name: '记序复现', create: create, teach: teach };

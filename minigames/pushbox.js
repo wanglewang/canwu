@@ -43,7 +43,7 @@ const LEVELS = [
     '#.p..#',
     '######',
   ],
-  // 四推：路被墙角收窄，推错方向得绕一圈补回来，绕不回来就只能复位（复位过最高 A）。
+  // 四推：路被墙角收窄，推错方向得绕一圈补回来，绕不回来就只能复位（复位记 3 推）。
   [
     '######',
     '#....#',
@@ -218,7 +218,7 @@ function insideCell(inner, p) {
 // 判定刻意比真实局面**宽松**——只认石壁，把别的石箱、人要怎么绕都当成不存在。
 // 宽松都推不到，真实局面就更推不到，所以标出来的每一格都是真的死：
 // 宁可漏标，绝不冤标。冤标的代价比漏标大得多——玩家会照着暗纹绕开一条本来能走的路。
-// 推进死位的箱子再也推不出来，这一局只能复位（复位过最高 A）。
+// 推进死位的箱子再也推不出来，这一局只能复位（复位记 3 推）。
 function deadCellsOf(level) {
   const g = parse(level);
   const cols = g.cols;
@@ -514,7 +514,7 @@ function create(ctx) {
   if (stage >= 3) {
     for (let i = 0; i < dead.length; i += 1) deadAt[dead[i]] = true;
   }
-  const costText = ctx.tip || '推错可退一步，推数照算；复位后本盘最高 A';
+  const costText = ctx.tip || '推错可退一步，推数照算；复位记 3 推';
 
   const vm = C.makeVm(cols, n, '把每块石箱推到阵位上', costText);
   vm.extras.compact = true;
@@ -536,8 +536,10 @@ function create(ctx) {
   let steps = 0;
   let history = [];
   let failed = false;
-  // 复位过就本盘封顶 A（与阵灯推演、滑块让路同一条规矩）。
-  // 复位把推数清零、图又是固定的，不封顶的话「推一步→复位→再推」能白试出最优解。
+  // 复原本局：盘面回开局，但这一趟重推记 3 推（与阵灯推演、滑块让路同一口径）。
+  // 图是固定的、复位又本来会把推数清零，不记这笔的话「推一步→复位→再推」能白试出最优解。
+  const RESET_STEPS = 3;
+  // 复位过没有：只为结算说明里那句「记了 3 推」留个痕，代价本身记在推数里。
   let resetUsed = false;
   let done = false;
   let started = false;
@@ -620,19 +622,6 @@ function create(ctx) {
     };
   }
 
-  // 评级只认推数，不认用时。借过外力（复位本盘）就封顶到 A——
-  // S 是同一条推演路径上一次没推错的结果，靠清账重来拿到的不算。
-  function gradeOf() {
-    if (failed) return 'F';
-    let g;
-    if (pushes <= optimal) g = 'S';
-    else if (pushes <= optimal + 2) g = 'A';
-    else if (pushes <= optimal * 2) g = 'B';
-    else g = 'C';
-    if (g === 'S' && resetUsed) return 'A';
-    return g;
-  }
-
   function syncHud() {
     const ok = placed();
     vm.timeText = '余 ' + Math.max(0, capPushes - pushes) + ' 推';
@@ -640,32 +629,32 @@ function create(ctx) {
     vm.progressText = '入位 ' + ok + ' / ' + g.goals.length;
     vm.scoreText = '已推 ' + pushes + ' 次';
     vm.goal = '已推 ' + pushes + ' 次 · 最优 ' + optimal + ' 次 · 预算 ' + capPushes + ' 次';
-    vm.gradeNow = gradeOf();
     vm.hint = costText + ' · 已走 ' + steps + ' 步';
   }
 
-  function finishOnce(grade, summary) {
+  // 只有两种结局：全部入位（走通），或推数预算用尽还没入完（推不动了）。
+  // 推了几次只进得分与复盘说明。
+  function finishOnce(failedNow, summary) {
     if (done) return;
     done = true;
     vm.phase = 'done';
-    vm.status = grade === 'F' ? '推不动了' : '入位';
-    vm.gradeNow = grade;
-    vm.banner = grade === 'S' ? (theme.praise || '') : '';
+    vm.status = failedNow ? '推不动了' : '入位';
     render();
-    ctx.finish({ grade: grade, score: failed ? 0 : Math.max(0, (capPushes - pushes) * 20 + 200), summary: summary, notes: notesOf() });
+    ctx.finish({ passed: !failedNow, score: failedNow ? 0 : Math.max(0, (capPushes - pushes) * 20 + 200), summary: summary, notes: notesOf() });
   }
 
   function notesOf() {
     const notes = [];
     if (failed) {
       notes.push('推数预算 ' + capPushes + ' 次走完，还有 ' + (g.goals.length - placed()) + ' 处阵位空着。');
-      notes.push('这一图最优 ' + optimal + ' 次；石箱顶进角落就早点复位重来，别硬推（复位过最高只到 A）。');
+      notes.push('这一图最优 ' + optimal + ' 次；石箱顶进角落就早点复位重来，别硬推（复位记 ' + RESET_STEPS + ' 推）。');
       return notes;
     }
+    if (resetUsed) notes.push('本局复位过一次，那 3 推已经记进推数。');
     const gap = pushes - optimal;
     if (gap <= 0) notes.push('正好推 ' + optimal + ' 次，一次没多。');
-    else if (gap <= 2) notes.push('比最优多推 ' + gap + ' 次（最优 ' + optimal + ' 次）· S 要一次不多。');
-    else if (pushes <= optimal * 2) notes.push('推了 ' + pushes + ' 次，最优 ' + optimal + ' 次 · A 线是多两次以内。');
+    else if (gap <= 2) notes.push('比最优多推 ' + gap + ' 次（最优 ' + optimal + ' 次），离最优很近。');
+    else if (pushes <= optimal * 2) notes.push('推了 ' + pushes + ' 次，最优 ' + optimal + ' 次，多出来的推数值得找一找。');
     else notes.push('推了 ' + pushes + ' 次，超过最优的两倍（' + optimal * 2 + ' 次）。');
     return notes;
   }
@@ -675,7 +664,7 @@ function create(ctx) {
     if (pushes >= capPushes && placed() < g.goals.length) {
       failed = true;
       C.flash(vm, '推数用尽 · 没能入位', 'bad');
-      finishOnce('F', '推数用尽，石箱未全入位');
+      finishOnce(true, '推数用尽，石箱未全入位');
       return true;
     }
     return false;
@@ -726,7 +715,7 @@ function create(ctx) {
     syncHud();
     if (placed() >= g.goals.length) {
       C.flash(vm, '全部入位 · ' + pushes + ' 推', 'gold');
-      finishOnce(gradeOf(), '入位 · 用 ' + pushes + ' 推（最优 ' + optimal + ' 推）');
+      finishOnce(false, '入位 · 用 ' + pushes + ' 推（最优 ' + optimal + ' 推）');
       return;
     }
     if (checkFail()) return;
@@ -777,32 +766,20 @@ function create(ctx) {
     reset: function () {
       if (done || vm.phase !== 'playing') return;
       restore();
+      // 复位不是免费重抽：盘面回开局，但这一趟重推要记进推数预算。
+      pushes = RESET_STEPS;
       resetUsed = true;
-      vm.status = '盘面复位 · 本盘最高 A';
-      C.flash(vm, '盘面复位 · 本盘最高 A', 'good');
+      syncHud();
+      vm.status = '盘面复位 · 记 ' + RESET_STEPS + ' 推';
+      C.flash(vm, '盘面复位 · 记 ' + RESET_STEPS + ' 推', 'good');
       render();
     },
-    abandon: function () { finishOnce('F', '中途结束'); },
+    abandon: function () { finishOnce(true, '中途结束'); },
   });
 }
 
 // 说明页与准备页要的是「本段的图大概多难」。图每局现抽，所以这里给区间不给具体数——
 // 局内 HUD 报的是这一张图自己的最优（生成时就解出来了），两个数不冲突也不重复。
-function lines(p) {
-  const spec = specOf(p);
-  return {
-    rule: '按已推次数与本图最优推数比（走多少步不算）',
-    items: [
-      'S：正好本图最优（本段 ' + spec.minOpt + '～' + spec.maxOpt + ' 推 · ' + spec.boxes + ' 处阵位）',
-      'A：多 2 次以内',
-      'B：不超过最优的两倍',
-      'C：超过两倍才全部入位',
-      '撤销不退推数；复位过本盘，最高只到 A',
-    ],
-    fail: '推数预算用尽还没全部入位 → 失败 F，这一局没有收益',
-  };
-}
-
 // 引导按段走。首局一箱一位，人正好站在箱子左边：要教的是「只能推、不能拉」，
 // 所以第一下是走一步站到箱子背后，第二下才推上阵位。
 //
@@ -947,7 +924,6 @@ module.exports = {
   id: 'pushbox',
   name: '推石入位',
   create: create,
-  lines: lines,
   teach: teach,
   solve: solve,
   deadCellsOf: deadCellsOf,

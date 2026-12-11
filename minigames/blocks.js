@@ -202,10 +202,6 @@ function create(ctx) {
     ],
   };
 
-  const lim = gradeLimits(p);
-  const sLimit = lim.s;
-  const aLimit = lim.a;
-  const bLimit = lim.b;
 
   const bag = C.TimerBag();
   let board = new Array(n).fill(0);
@@ -344,28 +340,26 @@ function create(ctx) {
     vm.combo = combo;
     // 级数是这一门的「难度自述」：它跟着化层往上走，也让「刚才为什么变快」有出处。
     vm.comboText = '第 ' + level + ' 级' + (b2b ? ' · 连四' : '');
-    vm.gradeNow = C.gradeBy(score, sLimit, aLimit, bLimit);
-    vm.goal = C.goalFor(vm.gradeNow, Math.max(0, sLimit - score), '分');
+    // 这一门唯一的失手是「堆到顶」：目标句因此只提醒别堆满，不报价差。
+    vm.goal = '别让灵石堆到顶';
     const into = lines % perLevel;
     vm.meter = { label: '距下一级', value: into, max: perLevel };
     vm.hint = vm.costText;
   }
 
-  function finishOnce(grade, summary) {
+  function finishOnce(failed, summary) {
     if (done) return;
     done = true;
     clearLockTimer();
     bag.clear();
     vm.phase = 'done';
-    vm.status = '参悟已毕';
-    vm.gradeNow = grade;
-    vm.banner = grade === 'S' ? (theme.praise || '层层皆化') : '';
+    vm.status = failed ? '堆到顶了' : '参悟已毕';
     render();
-    ctx.finish({ grade: grade, score: Math.max(0, score), summary: summary });
+    ctx.finish({ passed: !failed, score: Math.max(0, score), summary: summary });
   }
 
   function finish() {
-    finishOnce(C.gradeBy(score, sLimit, aLimit, bLimit),
+    finishOnce(false,
       '化 ' + lines + ' 层 · 落 ' + pieces + ' 石 · 到第 ' + level + ' 级');
   }
 
@@ -395,7 +389,7 @@ function create(ctx) {
       piece = null;
       paint();
       syncHud();
-      finishOnce('C', '灵石堆到了顶 · 化 ' + lines + ' 层');
+      finishOnce(true, '灵石堆到了顶 · 化 ' + lines + ' 层');
       return false;
     }
     return true;
@@ -553,30 +547,9 @@ function create(ctx) {
   return C.fillController({
     start: start,
     move: move,
-    abandon: function () { finishOnce('F', '中途结束'); },
+    abandon: function () { finishOnce(true, '中途结束'); },
     destroy: function () { clearLockTimer(); bag.clear(); },
   });
-}
-
-// 评级只看得分。S 线由章节表（practice.BLOCK_LEVELS）注入，按本段实测标定。
-function gradeLimits(p) {
-  const s = (p && p.sLine) || 3000;
-  return { s: s, a: Math.ceil(s * 0.60), b: Math.ceil(s * 0.32) };
-}
-
-function lines(p) {
-  const lim = gradeLimits(p);
-  const per = Math.max(3, Math.round((p && p.linesPerLevel) || 10));
-  const start = Math.max(1, Math.round((p && p.startLevel) || 1));
-  const g = gravityOf(start);
-  return {
-    rule: '按本局得分：化层越多、一次多化越多、级数越高，分越高',
-    items: [
-      'S ≥ ' + lim.s + ' 分', 'A ≥ ' + lim.a + ' 分', 'B ≥ ' + lim.b + ' 分', '其余为 C',
-      '起手第 ' + start + ' 级（每格 ' + (g / 1000).toFixed(2) + ' 秒），每化 ' + per + ' 层进一级',
-      '一次化 1 / 2 / 3 / 4 层按 100 / 300 / 500 / 800 × 级数给分，连续两次四层 ×1.5，速降每格 +2',
-    ],
-  };
 }
 
 // 首局手把手：最底一行只差一格，一块石正落在缺口上方。
@@ -671,7 +644,7 @@ function createTeach(ctx) {
 const teach = { create: createTeach };
 
 module.exports = {
-  id: 'blocks', name: '落石垒基', create: create, lines: lines, teach: teach,
+  id: 'blocks', name: '落石垒基', create: create, teach: teach,
   rotateCells: rotateCells, clearLines: clearLines, fullRows: fullRows,
   cellsFit: cellsFit, planRotation: planRotation,
   gravityOf: gravityOf, levelOf: levelOf, clearScore: clearScore, bagOf: bagOf,

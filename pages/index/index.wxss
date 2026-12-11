@@ -36,3 +36,31 @@
     font-size: var(--fs-caption);
     text-align: right;
 }
+
+/* 今日三课的完成标记：空心圆 = 未做，实心带勾 = 已做。
+   勾用两条边框转出的折线画，不写字形字符——安卓会把 ✓ 渲染成彩色 emoji。 */
+.quest-mark {
+    width: 32rpx;
+    height: 32rpx;
+    margin-right: var(--sp-3);
+    border: 2rpx solid var(--c-imm-line);
+    border-radius: 50%;
+    box-sizing: border-box;
+    flex-shrink: 0;
+}
+.quest-mark--done {
+    background: var(--c-imm-jade);
+    border-color: var(--c-imm-jade);
+    position: relative;
+}
+.quest-mark--done::after {
+    content: '';
+    position: absolute;
+    left: 9rpx;
+    top: 5rpx;
+    width: 8rpx;
+    height: 15rpx;
+    border-right: 3rpx solid var(--c-imm-panel);
+    border-bottom: 3rpx solid var(--c-imm-panel);
+    transform: rotate(45deg);
+}

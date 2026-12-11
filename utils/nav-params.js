@@ -27,6 +27,27 @@ function skillIdOf(query) {
   return (query && query.skillId) || lastSkill() || '';
 }
 
+// 一次性传参：发起破记录切磋前先写好对手那一关的信息，参悟页 onLoad 读完即清。
+// 走 globalData 而不是 query：竞技参数里有对方关号与分数，拼在 URL 上既长又难看，
+// 而且从分享深链进来时这些参数就不该生效（那是回放，不是同一次挑战）。
+function setDuel(duel) {
+  const g = gd();
+  g.duel = duel && duel.rivalId ? {
+    rivalId: String(duel.rivalId).slice(0, 32),
+    rivalName: String(duel.rivalName || '道友').slice(0, 12),
+    skillId: String(duel.skillId || ''),
+    level: Math.max(1, Math.floor(Number(duel.level) || 1)),
+    score: Math.max(0, Math.floor(Number(duel.score) || 0)),
+  } : null;
+}
+
+function takeDuel() {
+  const g = gd();
+  const d = g.duel;
+  g.duel = null;   // 读完即清：回准备屏再来一局，不该还挂在竞技模式里
+  return d || null;
+}
+
 // 一次性传参：切到功法页前先写去向，功法页 takeSkillsTab() 读完即清。
 function setSkillsTab(tab) { gd().skillsTab = tab || ''; }
 function takeSkillsTab() {
@@ -43,6 +64,8 @@ module.exports = {
   setLastSkill: setLastSkill,
   lastSkill: lastSkill,
   skillIdOf: skillIdOf,
+  setDuel: setDuel,
+  takeDuel: takeDuel,
   setSkillsTab: setSkillsTab,
   takeSkillsTab: takeSkillsTab,
 };

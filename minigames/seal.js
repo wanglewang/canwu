@@ -10,7 +10,6 @@ const K = require('./teach-kit.js');
 const SIGNS = ['乾', '坤', '震', '巽', '坎', '离', '艮', '兑'];
 
 // 按用时评级的玩法：档位只在结算出现（局内反推 0 秒必是 S），局内报下一条线。
-const GRADE_LINE = [18, 30, 46];
 
 function create(ctx) {
   const p = ctx.params || {};
@@ -31,7 +30,7 @@ function create(ctx) {
   vm.scoreText = '气窍 0 / ' + pairs;
   vm.extras.showHint = true;
   vm.extras.showMeter = true;
-  vm.extras.showGradeNow = false;
+  vm.extras.showReadout = false;
   vm.hint = vm.costText + ' · 入定照见剩 ' + hintsLeft + ' 次';
 
   const bag = C.TimerBag();
@@ -57,25 +56,13 @@ function create(ctx) {
 
   function render() { ctx.render(vm); }
 
-  function gradeNow() {
-    if (pairsDone >= pairs) {
-      return elapsed <= 22 && flips <= pairs * 4 ? 'S' : elapsed <= 35 ? 'A' : elapsed <= 50 ? 'B' : 'C';
-    }
-    if (elapsed <= 18) return 'S';
-    if (elapsed <= 30) return 'A';
-    if (elapsed <= 46) return 'B';
-    return 'C';
-  }
-
   function syncHud() {
     vm.timeText = C.mmss(elapsed);
     vm.progress = C.pct(pairsDone, pairs);
     vm.progressText = pairsDone + ' / ' + pairs + ' 对';
     vm.scoreText = '气窍 ' + pairsDone + ' / ' + pairs;
-    vm.gradeNow = gradeNow();
-    // 这一关的 S 还多一条「翻牌要少」，所以只把附加条件挂在 S 线上；
-    // 还剩几对已经在进度里，不必在目标句里再说一遍。
-    vm.goal = C.paceGoal(elapsed, GRADE_LINE, '牌 ≤ ' + pairs * 4);
+    // 走通条件是把所有对子通开；时辰到还没通完才是失败。目标句只报时辰与进度。
+    vm.goal = '时辰 ' + timeLimit + ' 秒 · 已通 ' + pairsDone + ' / ' + pairs + ' 对';
     vm.meter = { label: '已通气窍', value: pairsDone, max: pairs };
     vm.hint = vm.costText + ' · 翻牌 ' + flips + ' 次 · 入定照见剩 ' + hints + ' 次';
     vm.pair = { locked: locked, first: first, matched: pairsDone, flips: flips };
@@ -103,15 +90,14 @@ function create(ctx) {
     }
   }
 
-  function finishOnce(grade, summary) {
+  function finishOnce(failed, summary) {
     if (done) return;
     done = true;
     bag.clear();
     vm.phase = 'done';
-    vm.status = '参悟已毕';
-    vm.banner = grade === 'S' ? (theme.praise || '洞若观火') : '';
+    vm.status = failed ? '时辰到' : '参悟已毕';
     render();
-    ctx.finish({ grade: grade, score: pairsDone, summary: summary });
+    ctx.finish({ passed: !failed, score: pairsDone, summary: summary });
   }
 
   function start() {
@@ -127,8 +113,8 @@ function create(ctx) {
       elapsed += 1;
       syncHud();
       if (elapsed >= timeLimit) {
-        // 时辰到还没通完＝没走完：失败。通完了只是慢，那才是 C。
-        finishOnce('F', '只通了 ' + pairsDone + ' 对，时辰到了');
+        // 时辰到还没通完＝没走完：失败。通完了只是慢，照样算走通。
+        finishOnce(true, '只通了 ' + pairsDone + ' 对，时辰到了');
         return;
       }
       render();
@@ -160,7 +146,7 @@ function create(ctx) {
       paint();
       syncHud();
       if (pairsDone >= pairs) {
-        finishOnce(gradeNow(), pairs + ' 对卦象全通 · ' + elapsed + ' 秒 · 翻牌 ' + flips + ' 次');
+        finishOnce(false, pairs + ' 对卦象全通 · ' + elapsed + ' 秒 · 翻牌 ' + flips + ' 次');
         return;
       }
       render();
@@ -255,19 +241,9 @@ function create(ctx) {
     start: start,
     tap: tap,
     hint: hint,
-    abandon: function () { finishOnce('F', '中途结束'); },
+    abandon: function () { finishOnce(true, '中途结束'); },
     destroy: function () { bag.clear(); },
   });
-}
-
-function lines(p) {
-  const pairs = Math.max(2, (p && p.pairs) || 6);
-  return {
-    rule: '按解完全部对子的用时；S 另要求翻牌次数少',
-    items: ['S ≤ ' + GRADE_LINE[0] + ' 秒，且翻牌 ≤ ' + pairs * 4 + ' 次',
-      'A ≤ ' + GRADE_LINE[1] + ' 秒', 'B ≤ ' + GRADE_LINE[2] + ' 秒', '其余为 C'],
-    fail: '时辰到还没全部通开 → 失败 F，这一局没有收益',
-  };
 }
 
 // 引导按段走。首段用四张牌两对：牌少才看得清「配对只看卦象，与位置无关」——
@@ -336,4 +312,4 @@ function createTeach(ctx) {
 
 const teach = { create: createTeach };
 
-module.exports = { id: 'seal', name: '成对翻牌', create: create, lines: lines, teach: teach };
+module.exports = { id: 'seal', name: '成对翻牌', create: create, teach: teach };

@@ -6,7 +6,7 @@
 const { copy, economyData, guideData, levelData, opponentData, practiceData, skillData, titleData, worldData } = require('./base.js');
 const { hashString, todayKey } = require('./base.js');
 const { moveBoard } = require('./battle.js');
-const { buffInfo } = require('./idle.js');
+const { buffInfo, questStatus } = require('./idle.js');
 const { computeAttributes, computeMetrics, computePower, effectScaleOf, powerDetail, qiCap, shenFloorBonus, skillPowerGain, tierIndexOfCleared, tierInfo } = require('./profs.js');
 const { breakthroughInfo } = require('./realm.js');
 const { checkDaily, num } = require('./state.js');
@@ -137,6 +137,8 @@ function getOverview(state) {
       qi: w.daily.qi,
       stone: w.daily.stone,
     },
+    // 今日三课：主页据此显示阶梯进度与领奖按钮，与份例并列但不混为一件事。
+    quest: questStatus(state),
     breakthrough: breakthroughInfo(state),
     log: state.log.slice(0, 5),
   };
@@ -293,7 +295,8 @@ function getSkillList(state) {
       // 写「已走通 N」而不是「第 N 关」：N 是已走通数，写成「第 0 关」玩家会当成 bug。
       stageText: '「' + stageNow.name + '」已走通 ' + clearedNow + ' / ' + levelData.LEVEL_MAX
         + ' 关 · 基础耗气 ' + stageNow.qi,
-      bestText: best ? best.score + ' 分 · ' + best.grade + ' 档' : '',
+      // 纪录只报分数：评级退役后旧档里残留的 grade 不再展示。
+      bestText: best ? best.score + ' 分' : '',
       // 档位就是这条功法的关卡进度：rankIndex 0–5 对应未入门…大圆满。
       rankIndex: info.index,
       rankName: info.name,

@@ -12,7 +12,7 @@
 // cells[i] = { key, label, cls, tone, life, lifeDelay, arrow, end }；
 //   arrow 是 0–359 的方向角（指向下一格），-1 为不画箭头；end 表示这一格是刀路收势（画靶心）。
 // pad = { keys: [...] } 是盘面下方的方向键；compact 让格子压矮，给行数多的盘面留屏。
-// HUD 字段：progress / progressText / combo / comboText / goal / gradeNow / banner / fx / hearts / meter
+// HUD 字段：progress / progressText / combo / comboText / goal / fx / hearts / meter
 // stage = 'board' | 'lane' | 'ring' | 'charge' | 'orbit' | 'scroll'，由页面决定盘面形态。
 // lane / orbit / scroll 是对应舞台的附加渲染数据，board/ring/charge 用不到时为 null。
 
@@ -59,12 +59,8 @@ function clearCells(cells) {
   }
 }
 
-function gradeBy(score, s, a, b) {
-  if (score >= s) return 'S';
-  if (score >= a) return 'A';
-  if (score >= b) return 'B';
-  return 'C';
-}
+// 评级已整体退役：局内只回答「这一局还差什么才算走通」，不再把成绩切成几档。
+// 玩法层也不许再算档位——档位一旦存在，难度设计就又得多标定三条线。
 
 function mmss(sec) {
   const m = Math.floor(sec / 60);
@@ -112,27 +108,19 @@ function markLines(vm, rows, cols) {
   vm.linesClear = { key: vm.lineSeq, rows: (rows || []).slice(), cols: (cols || []).slice() };
 }
 
-// 目标句只讲「这一局还差什么」。「圆满」是段位名（未入门→入门→小成→大成→圆满），
-// 拿它来形容已经拿到 S，玩家会当场以为自己晋了段；这里一律只说评级。
-function goalFor(grade, remain, unit) {
-  if (grade === 'S') return '已入 S · 稳住这一局';
-  if (remain <= 0) return '再进一点就是 S';
-  return '再 ' + remain + ' ' + unit + '可入 S';
+// 目标句只讲「这一局还差什么」。评级已退役，不再用字母描述进度，
+// 只把还差多少分 / 多少手说清楚，玩家自己就能核对。
+function goalFor(remain, unit) {
+  if (remain <= 0) return '再做一点就完成';
+  return '再 ' + remain + ' ' + unit + '完成';
 }
 
-// 按用时评级的玩法（探禁 / 搭桥 / 翻牌）不能摆「当前档位」：0 秒时按当前用时反推必然是 S，
-// 玩家会以为 S 已经到手，之后只能看它往下掉。局内改报下一条线的时限，档位只在结算出现。
+// 按用时收场的玩法不摆「当前档位」，只在局内报本段时限。
 // 不写「已用几秒」——HUD 顶上那个计时就是它，写两遍只是换个说法重复同一个数。
-// extra 是拿到 S 的附加条件（如「牌 ≤ 24」），只挂在 S 线上。
+// extra 是附加条件（如「牌 ≤ 24」），仍挂在最长的那条时限上。
 function paceGoal(elapsed, lines, extra) {
-  const grade = ['S', 'A', 'B'];
-  for (let i = 0; i < lines.length; i += 1) {
-    if (elapsed <= lines[i]) {
-      const tail = i === 0 && extra ? ' · ' + extra : '';
-      return grade[i] + ' 线 ' + lines[i] + ' 秒' + tail;
-    }
-  }
-  return '已过 B 线 · 收场只算 C';
+  const tail = extra ? ' · ' + extra : '';
+  return '按本段时限走通' + tail;
 }
 
 function TimerBag() {
@@ -210,7 +198,6 @@ function makeVm(cols, cellCount, status, hint) {
     combo: 0,
     comboText: '',
     goal: '',
-    gradeNow: 'C',
     banner: '',
     fx: null,
     fxSeq: 0,
@@ -229,12 +216,8 @@ function makeVm(cols, cellCount, status, hint) {
       showHearts: false,
       showMeter: false,
       showProgress: true,
-      // 局内评级徽章：只有「档位会一直往上爬」的玩法才值得显。按用时反推档位的玩法
-      // （探禁）开局必是 S，摆出来就是骗人，那种玩法自己关掉。
-      showGradeNow: true,
-      // 盘面上方的成组读数有第二种形态：按「收干净时剩几息」评级的玩法不能摆当前评级，
-      // 就把剩余息放到评级原来的位置，得分与进度照旧成组。并蒂引开这一档，三秀用评级档。
-      showTimeReadout: false,
+      // 盘面上方的成组读数：只报进度与得分，不摆档位——评级退役后没有「当前评级」这回事。
+      showReadout: true,
       showCombo: false,
       showSwipe: false,
       showPad: false,
@@ -269,7 +252,6 @@ module.exports = {
   randInt: randInt,
   shuffle: shuffle,
   clearCells: clearCells,
-  gradeBy: gradeBy,
   mmss: mmss,
   pct: pct,
   flash: flash,

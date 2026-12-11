@@ -55,7 +55,10 @@ function breakthroughInfo(state) {
   };
 }
 
-function applyBreakthrough(state, grade) {
+function applyBreakthrough(state, passed) {
+  // 评级已退役：参数从「档位」改成「过没过」。为了让旧调用（传 'S' / 'F'）不炸，
+  // 字符串一律按「是不是 F」翻译成布尔——F 是失败，其余都算过。
+  const failed = passed === false || String(passed).toUpperCase() === 'F';
   const info = breakthroughInfo(state);
   if (info.maxed || !info.available) return { ok: false, msg: '现在还不到突破的时候' };
   const w = worldData.getWorld(state.worldId);
@@ -71,7 +74,7 @@ function applyBreakthrough(state, grade) {
       lackStone: cost - state.resources.stone,
     };
   }
-  if (grade === 'F') {
+  if (failed) {
     // 冲关不成，灵石散了些，阵基还在：退回一半。
     // 全额不退会让一次失手掏空积蓄，全退又等于「失败无代价」。
     const refund = Math.round(cost * economyData.BREAKTHROUGH_REFUND);
@@ -96,7 +99,7 @@ function applyBreakthrough(state, grade) {
   state.resources.qi = capAfter;
   addLog(state, '突破至「' + w.realms[state.realmIndex].name + '」，气海拓至 ' + capAfter, 'realm');
   return {
-    ok: true, hit: true, grade: grade,
+    ok: true, hit: true,
     realmName: w.realms[state.realmIndex].name,
     // 灵石是花出去的：页面显示「−60」，不是「+60」。
     stoneCost: cost,
@@ -197,7 +200,7 @@ function battleRival(state, rival, moveIds) {
   const power = fight.power;
   const rolls = fight.rolls;
   const win = rolls.playerRoll >= rolls.enemyRoll;
-  if (!state.daily) state.daily = { date: todayKey(Date.now()), count: 0, claimed: false, battleWins: 0 };
+  if (!state.daily) state.daily = { date: todayKey(Date.now()), count: 0, claimed: false, battleWins: 0, questClaimed: false, duelWins: 0 };
   const winsBefore = Math.floor(num(state.daily.battleWins, 0));
   const stoneFactor = win ? economyData.battleStoneFactor(winsBefore) : 0;
   const stone = win ? Math.round(8 * stoneFactor) : 0;
@@ -225,7 +228,6 @@ function battleRival(state, rival, moveIds) {
 function achievementMetric(key, state) {
   switch (key) {
     case 'practiceCount': return state.stats.practiceCount;
-    case 'gradeS': return state.stats.gradeS;
     case 'comboCount': return state.stats.comboCount;
     case 'tierUps': return state.stats.tierUps;
     case 'dailyClaimed': return state.stats.dailyClaimed;

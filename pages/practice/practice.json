@@ -1,6 +1,8 @@
 {
   "navigationBarTitleText": "参悟",
   "usingComponents": {
+    "guide-tour": "../../components/guide-tour/guide-tour",
+    "info": "../../components/info/info",
     "term": "../../components/term/term"
   }
 }

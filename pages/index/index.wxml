@@ -92,7 +92,32 @@
       </view>
     </view>
 
-    <view class="imm-grid">
+    <!-- 今日三课：把散着的日常动作串成一条阶梯。三步全做成额外给灵石，
+         没做也不扣——这里给的是牵引，不是签到威胁。 -->
+    <view wx:if="{{quest}}" class="imm-list">
+      <view class="imm-row">
+        <view class="imm-row__body">
+          <text class="imm-row__name">{{copy.sections.questTitle}}</text>
+          <text class="imm-row__sub">{{quest.doneCount}} / {{quest.total}} · {{copy.sections.questHint}}</text>
+        </view>
+        <text wx:if="{{quest.claimed}}" class="imm-chip imm-chip--jade">{{copy.states.claimed}}</text>
+      </view>
+      <view wx:for="{{quest.steps}}" wx:key="key" class="imm-row">
+        <view class="quest-mark {{item.done ? 'quest-mark--done' : ''}}"></view>
+        <view class="imm-row__body">
+          <text class="imm-row__name">{{item.label}}</text>
+        </view>
+      </view>
+      <view wx:if="{{quest.ready}}" class="imm-row pressable" hover-class="pressable--on" bindtap="onClaimQuest">
+        <view class="imm-row__body">
+          <text class="imm-row__name">{{copy.sections.questDone}}</text>
+          <text class="imm-row__sub">{{copy.sections.questReward}}</text>
+        </view>
+        <text class="imm-row__value">{{copy.actions.claim}} ›</text>
+      </view>
+    </view>
+
+    <view class="imm-grid" data-tour="home-tiles">
       <view class="imm-tile" wx:for="{{tiles}}" wx:key="key">
         <view class="imm-tile__inner pressable" hover-class="pressable--on" data-key="{{item.key}}" bindtap="onTile">
           <text class="imm-tile__glyph">{{item.glyph}}</text>
@@ -103,7 +128,7 @@
   </block>
 
   <view wx:if="{{viewState === 'ready' && ov}}" class="sticky-bar">
-    <button class="imm-btn imm-btn--block" bindtap="onQuickPractice">{{quickLabel}}</button>
+    <button class="imm-btn imm-btn--block" data-tour="home-start" bindtap="onQuickPractice">{{quickLabel}}</button>
   </view>
 
   <view class="mask" wx:if="{{showOffline && offline}}">
@@ -190,6 +215,8 @@
   </view>
 
   <view class="pg__foot">
-    <text class="text-link text-link--muted pressable" hover-class="pressable--on" bindtap="onGoHelp">本页说明 ›</text>
+    <text class="text-link text-link--muted pressable" hover-class="pressable--on" data-tour="home-help" bindtap="onGoHelp">本页说明 ›</text>
   </view>
+
+  <guide-tour tour-key="home" steps="{{tourSteps}}" />
 </view>

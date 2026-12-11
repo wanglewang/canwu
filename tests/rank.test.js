@@ -14,7 +14,6 @@ const game = require('../utils/game.js');
 const practice = require('../data/practice.js');
 const skills = require('../data/skills.js');
 const world = require('../data/world.js');
-const index = require('../minigames/index.js');
 const L = require('../data/levels.js');
 
 const ROOT = path.join(__dirname, '..');
@@ -138,8 +137,29 @@ check('段位取值：走通段界关才算进下一段，超过 1000 关不越�
   assert.strictEqual(game.tierIndexOfCleared(99999), 5, '越界不该越到第七档');
 });
 
-check('评级倍率只剩 buff 档位用途：不进熟练度，也不进资源', function () {
-  assert.deepStrictEqual(world.GRADE_FACTOR, { S: 1.5, A: 1.2, B: 1.0, C: 0.6, F: 0 });
+// 功法特效按档位兑现：这一条曾经只由 `scripts/verify.js` 的静态断言守着，
+// 那个脚本在 563c18b 被删除后没有任何测试接手——文档写着「有守卫」，其实是空的。
+// 期望值写成算式而不是再抄一份数组：抄一份就等于给这张表留了第二个真源。
+check('功法特效逐档兑现：六档与段界关同源，首档不给、末档满额', function () {
+  // 未入门这一档是硬的 0：刚习得、还没走通一关，本条特效不该先白给。
+  assert.strictEqual(game.effectScaleOf(0), 0, '未入门就给了特效');
+  const expectScale = function (i) { return i === 0 ? 0 : Math.min(1, i / 4); };
+  const gates = [0].concat(L.STAGE_GATES);
+  let prev = -1;
+  for (let i = 0; i < gates.length; i += 1) {
+    const got = game.effectScaleOf(gates[i]);
+    const want = expectScale(i);
+    assert.strictEqual(got, want,
+      '走通 ' + gates[i] + ' 关（第 ' + (i + 1) + ' 档）特效该兑现 ' + want + '，实为 ' + got);
+    assert.ok(got >= prev, '第 ' + (i + 1) + ' 档的特效比例比上一档还低');
+    prev = got;
+  }
+  assert.strictEqual(game.effectScaleOf(99999), 1, '越界的关数把特效翻到满额之外');
+});
+
+check('评级倍率整体退役：走通与失败之外没有第二档收益', function () {
+  assert.strictEqual(world.GRADE_FACTOR, undefined, '评级倍率表还在');
+  assert.strictEqual(world.GRADE_COLOR, undefined, '评级颜色表还在');
   // 资源产出从参悟里整体撤出后，这条倍率不再有第二个出口。
   assert.strictEqual(world.MAX_MULTIPLIER, undefined, 'MAX_MULTIPLIER 已随资源产出退役');
   assert.strictEqual(world.REALM_DECAY, undefined, 'REALM_DECAY 已换成「超上限耗气 ×1.5」');
@@ -313,7 +333,7 @@ check('失败：F 算一局，但整局作废——气照烧、灵石不动、�
   const qiBefore = s.resources.qi;
   const stoneBefore = s.resources.stone;
   const r = game.applyPractice(s, 'jingxin', 'F', { score: 0 });
-  assert.strictEqual(r.gradeFactor, 0, '失败倍率不是 0');
+  assert.strictEqual(r.passed, false, '失败没被标成没过');
   assert.strictEqual(r.wiped, true, '失败没被标记成整局作废');
   assert.strictEqual(r.advanced, false, '失败推进了进度');
   assert.strictEqual(s.skills.jingxin.cleared, 40, '失败把进度写进存档了');
@@ -450,7 +470,16 @@ check('关卡换算只剩老档迁移用：六级锚各自对应 1/41/81/121/161
 // 「段末要求更短的解」，方向是往简单走的，台阶数好看、难度反而倒退。把假台阶去掉之后
 // 只剩十级，这里据实给 10：「做不到每段都动就据实写沿用上一段」，别为了让数字好看
 // 去动一个方向相反的旋钮。
-const STEP_FLOOR = { lights: 10 };
+// 下限是「不再倒退」的护栏，不是难度指标。阵灯与勘禁的难度写在盘面与禁制这类离散量上，
+// 一档几十关里只有十几级台阶是正常的；勘禁那条禁区系数（30% 收 S 线）在评级退役时删了，
+// 台阶从 199 掉到 11，下限据实下修到 11——它守住的是「段内还得有台阶」，不是「原来有多少」。
+//
+// 勘禁为什么只有 11 级：段内唯一能收紧的可见量是禁制数，而它被两道闸门夹住——
+// 不许压过下一段的基准（否则换段时雷数变少，就是明摆着的倒退），也不许压过本盘两成密度
+// （6×6 上 8 颗是 22%，那就成了无处下脚）。6×6 全段只有 5 → 7 两颗的余地，8×8 是 10 → 12，
+// 10×10 是 18 → 20，12×12 是 24 → 26。这一门的真台阶在四次段界上（盘面、心神、推理辅助全换），
+// 段内只做「同一张盘逐关变密」。
+const STEP_FLOOR = { lights: 10, mines: 11 };
 
 check('一关一段：段内只往难走，每门规格台阶不少于本条门的下限', function () {
   // 「规格台阶」= 相邻两关参数真的不同。规格类玩法（阵灯 3×3→5×5、辨魁 8→16 批）
@@ -466,8 +495,9 @@ check('一关一段：段内只往难走，每门规格台阶不少于本条门�
         if (keys.length) changed += 1;
         for (const k of ['duration', 'timeLimit', 'flashMs', 'gapMs', 'flipMs', 'dropMs', 'msPerNote', 'capFactor', 'budgetSlack']) {
           if (typeof p[k] !== 'number' || typeof prev[k] !== 'number') continue;
-          // 段界「回弹」是换盘面的代价（九宫 4×4→6×6 要多给读盘时间），只在段内要求单调。
+          // 段界或并蒂换盘台阶的「回弹」是换盘面的代价，只在同一个台阶内要求单调。
           if (L.stageOfLevel(lv) !== L.stageOfLevel(lv - 1)) continue;
+          if (m.game === 'link' && practice.linkBoardAt(lv) !== practice.linkBoardAt(lv - 1)) continue;
           assert.ok(p[k] <= prev[k], m.id + ' 第 ' + lv + ' 关的 ' + k + ' 反而放宽了');
         }
       }
@@ -632,21 +662,21 @@ check('关卡越界夹回，段内第几关与段内进度都对得上', functio
   assert.strictEqual(L.progressOf(1000), 1);
 });
 
-check('滑块让路：预算系数随档收紧，但永不压到 C 线以下', function () {
+check('滑块让路：预算系数随档收紧，但预算永不低于最优步数的两倍', function () {
   // 这一门的两条轴是「最优步数」与「预算系数」。
   //
   // 以前预算系数固定 2.4，档越高最优步数越长、预算也跟着变宽——「越难容错越大」，
   // 方向是反的。现在系数随档收紧，但有一条硬约束：不能压到 2 以下。
   //
-  // C 线是「超过最优两倍才脱身」。预算若小于两倍最优，玩家还没走到两倍就先判
-  // 「困住了」——C 这一档永远拿不到，评级表里那行评语等于删掉。那不是变难，是断档。
+  // 这一门的失败线就是「预算走完还没入位」。预算若小于两倍最优，稍一犹豫就被判
+  // 困住——那不是变难，是把容错掐成了零。所以收紧归收紧，两倍这条地板不许破。
   const DIFFS = ['novice', 'entry', 'minor', 'major', 'full'];
   let prev = null;
   const seen = [];
   for (const key of DIFFS) {
     const lv = practice.klotskiLevelOf(key);
     assert.strictEqual(typeof lv.capFactor, 'number', key + ' 没给预算系数：模块里那句 p.capFactor || 2.8 会永远走兜底');
-    assert.ok(lv.capFactor >= 2, key + ' 的预算系数 ' + lv.capFactor + ' 压到两倍最优以下，C 这一档不存在了');
+    assert.ok(lv.capFactor >= 2, key + ' 的预算系数 ' + lv.capFactor + ' 压到两倍最优以下，容错被掐成零');
     if (prev !== null) assert.ok(lv.capFactor < prev, key + ' 的预算比上一档还宽（越难容错越大）');
     prev = lv.capFactor;
     seen.push(lv.capFactor);
@@ -784,10 +814,16 @@ check('难度档缩放不碰盘面尺寸，且各档参数确有区分', functio
     const easy = practice.buildParams(m, 'novice');
     const hard = practice.buildParams(m, 'full');
     if (internalGames.indexOf(m.game) >= 0) {
+      // 评级退役后没有「线」可比了，这几门的难度直接住在玩法模块自己的规格表里：
+      // 比两档取到的那一行，同盘 / 同目标 / 同轮数就是真没区分度。
       const mod = require('../minigames/' + m.game + '.js');
-      const a = mod.lines(easy, 'entry').items.join('');
-      const b = mod.lines(hard, 'minor').items.join('');
-      assert.notStrictEqual(a, b, m.id + ' 的评级线不随难度档收紧');
+      const rowOf = function (game, depth) {
+        if (game === 'merge') return JSON.stringify(mod.TARGETS[depth]);
+        if (game === 'biggest') return JSON.stringify([mod.COUNTS[depth], mod.ROUNDS[depth]]);
+        return JSON.stringify(mod.LEVELS[depth]);   // schulte / pushbox
+      };
+      assert.notStrictEqual(rowOf(m.game, easy.depth), rowOf(m.game, hard.depth),
+        m.id + ' 两档取到的规格完全一样，难度没有区分度');
       continue;
     }
     let changed = false;
@@ -810,14 +846,16 @@ check('顺序点格：五档两两不同，同盘面的那两档必须差一条�
   const keys = ['novice', 'entry', 'minor', 'major', 'full'];
   const seen = keys.map(function (k) {
     const p = practice.buildParams(method, k);
-    return { key: k, text: schulte.lines(p).items.join('|'), row: schulte.LEVELS[p.depth] };
+    // 评级退役后没有说明页的「三条线」可比，判据直接落在规格行上：
+    // 同一行规格（尺寸 + 退场规则 + 罚时）就是同一局。
+    return { key: k, text: JSON.stringify(schulte.LEVELS[p.depth]), row: schulte.LEVELS[p.depth] };
   });
   const uniq = {};
   seen.forEach(function (s) { uniq[s.text] = true; });
-  assert.strictEqual(Object.keys(uniq).length, 5, '五档里有说明页一字不差的档');
+  assert.strictEqual(Object.keys(uniq).length, 5, '五档里有规格一字不差的档');
   for (let i = 1; i < seen.length; i += 1) {
     assert.notStrictEqual(seen[i].text, seen[i - 1].text,
-      seen[i].key + ' 的说明页与 ' + seen[i - 1].key + ' 完全相同');
+      seen[i].key + ' 的规格与 ' + seen[i - 1].key + ' 完全相同');
     if (seen[i].row.size !== seen[i - 1].row.size) continue;
     assert.notStrictEqual(seen[i].row.fade, seen[i - 1].row.fade,
       seen[i - 1].key + ' → ' + seen[i].key + ' 同盘面、同退场规则：这两档只差秒表');
@@ -882,16 +920,15 @@ check('换承重轴的两门：变的是复杂度与盘面，不是时间', func
 });
 
 check('九宫填数与滑块让路的档位表逐档变难', function () {
+  // 评级线撤掉之后，这两门的档差只剩两条硬轴：要填的格数、最优步数区间，
+  // 外加一条「时限得留够，别把玩家逼成猜」的下限。S / A / B 三条时间线随评级一起删了。
   let prevHoles = 0;
-  let prevS = 0;
   for (const d of practice.STAGES) {
     const lv = practice.sudokuLevelOf(d.key);
     assert.ok(lv.size >= 4, d.name + ' 的盘面规格不合法');
     assert.ok(lv.holes > prevHoles, d.name + ' 要填的格数没有增加');
-    assert.ok(lv.tS > prevS, d.name + ' 的 S 线没有收紧');
-    assert.ok(lv.timeLimit > lv.tB, d.name + ' 的时限比 B 线还紧，填得慢就没有 C 了');
+    assert.ok(lv.timeLimit >= 60, d.name + ' 的时限只有 ' + lv.timeLimit + ' 秒，逼人猜');
     prevHoles = lv.holes;
-    prevS = lv.tS;
     const kl = practice.klotskiLevelOf(d.key);
     assert.ok(kl.maxOpt >= kl.minOpt, d.name + ' 的最优步数区间反了');
   }
@@ -903,13 +940,13 @@ check('九宫填数与滑块让路的档位表逐档变难', function () {
   }
 });
 
-check('阵灯推演：两条轴递进，相邻两档不会两条轴都一样，余量压不破 B 档', function () {
+check('阵灯推演：两条轴递进，相邻两档不会两条轴都一样，余量有硬下限', function () {
   let prev = null;
   for (const d of practice.STAGES) {
     const lv = practice.lightsLevelOf(d.key);
-    // 余量 < 5 时 A 线（多 2 步）与 B 线（余量 − 2）重合成一条，B 这一档就消失了。
-    // 这是「收紧类参数有硬下限」在这一门的具体数字，改余量前先问：五档还齐吗？
-    assert.ok(lv.slack >= 5, d.name + ' 的步数余量把 B 档压没了：' + lv.slack);
+    // 余量小于 5 意味着「最优 +2」与「最优 +余量」两条容错线合成一条，
+    // 玩家一超步就直接判负。这是「收紧类参数有硬下限」在这一门的具体数字。
+    assert.ok(lv.slack >= 5, d.name + ' 的步数余量把容错掐没了：' + lv.slack);
     assert.ok(lv.hi >= lv.min, d.name + ' 的最优步数区间反了');
     if (prev) {
       assert.ok(lv.size > prev.size || lv.min > prev.hi,
@@ -1124,7 +1161,7 @@ check('九套经典 + 洞微勘禁诀默认已习得，藏经阁只留非经典'
 // 这一组是「简单 / 普通 / 困难 / 极难 / 绝境」到底有没有真的分档的常驻守卫。
 // scripts/difficulty-audit.js 是给人看的只读报告，这里才是 npm run check 会跑的断言。
 
-check('三连互换：五档整表同管盘面、时辰、罚息与 S 线，不再只改分数线', function () {
+check('三连互换：五档整表同管盘面、时辰与罚息，不再只改一个数', function () {
   const lv = practice.MATCH_LEVELS;
   assert.strictEqual(lv.length, 5, '五档表不是五档');
   for (let i = 1; i < lv.length; i += 1) {
@@ -1139,9 +1176,8 @@ check('三连互换：五档整表同管盘面、时辰、罚息与 S 线，不�
     assert.ok(lv[i].missCost >= lv[i - 1].missCost, '第 ' + (i + 1) + ' 档罚息反而轻了');
     assert.ok(lv[i].hintCost >= lv[i - 1].hintCost && lv[i].shuffleCost >= lv[i - 1].shuffleCost,
       '第 ' + (i + 1) + ' 档辅助代价反而轻了');
-    // S 线不再是一张绝对分表：它 = 每手均分 × 可用手数 × 折算系数，按本盘产出现算。
-    // perMove 只是把「一手」换算成分数的尺度，不再是评级的目标值。
-    assert.ok(lv[i].perMove > 0, '第 ' + (i + 1) + ' 档没有每手均分：S 线没有换算尺度');
+    // perMove 是把「一手」换算成分数的尺度，用来定这一档的得分水位；它不再是评级目标值。
+    assert.ok(lv[i].perMove > 0, '第 ' + (i + 1) + ' 档没有每手均分：得分水位没有换算尺度');
     assert.ok(lv[i].seals >= lv[i - 1].seals, '第 ' + (i + 1) + ' 档封印反而少了');
     assert.ok(lv[i].shuffleCap <= lv[i - 1].shuffleCap, '第 ' + (i + 1) + ' 档免费重排反而更多');
     // 每档都必须有目标。这一门是「做成即收工」，没有目标的档就没有终点条件——
@@ -1157,7 +1193,7 @@ check('三连互换：五档整表同管盘面、时辰、罚息与 S 线，不�
   const method = practice.getMethod('harvest');
   assert.strictEqual(method.tip, practice.tipFor(method, 'novice'),
     '功法表里的兜底代价句和简单档罚息分叉了');
-  const util = [];
+  const lvNo = { novice: 1, entry: 11, minor: 51, major: 201, full: 501 };
   keys.forEach(function (k, i) {
     const p = practice.buildParams(method, k);
     assert.strictEqual(p.cols, lv[i].cols, k + ' 的盘面列没送进玩法层');
@@ -1166,34 +1202,22 @@ check('三连互换：五档整表同管盘面、时辰、罚息与 S 线，不�
     assert.strictEqual(p.duration, lv[i].duration, k + ' 的时辰没送进玩法层');
     assert.strictEqual(p.missCost, lv[i].missCost, k + ' 的罚息没送进玩法层');
     assert.strictEqual(p.seals, lv[i].seals, k + ' 的封印格没送进玩法层');
-    // 关级 S 线（玩家真照着打的那个数）与 buildParamsAt 同源，不再另算一套。
-    assert.strictEqual(practice.sLineOf(method, { novice: 1, entry: 11, minor: 51, major: 201, full: 501 }[k]),
-      practice.buildParamsAt(method, { novice: 1, entry: 11, minor: 51, major: 201, full: 501 }[k]).sLine,
-      k + ' 的 S 线不是同一份真源');
-    // 三条线同源，而且每条都钉在「用掉几成时辰」上——不是彼此的固定倍数。
-    // 写成「A = S × 0.68」那种派生，时辰一收紧三条线会一起漂，标定就对不上。
-    const lines = practice.gradeLinesOf(p);
-    assert.strictEqual(p.sLine, lines.s, k + ' 的 S 线不是 gradeLinesOf 给的');
-    assert.ok(lines.s > lines.a && lines.a > lines.b, k + ' 的三条线没拉开');
-    const base = p.perMove * Math.floor(p.duration / practice.MATCH_MOVE_SEC);
-    ['s', 'a', 'b'].forEach(function (g) {
-      const x = practice.MATCH_GRADE_X[g];
-      const want = Math.round(base * (practice.MATCH_CLEAR_K - (practice.MATCH_CLEAR_K - 1) * x));
-      assert.ok(Math.abs(lines[g] - want) <= 1,
-        k + ' 的 ' + g + ' 线没按用时比例算：' + lines[g] + ' vs ' + want);
-    });
-    util.push(lines.s / base);
-    assert.ok(practice.tipFor(method, k).indexOf('评级降 ' + lv[i].missCost + ' 手当量') >= 0,
-      k + ' 的代价句还在写别的档的降档权重');
-    assert.ok(practice.sLineText(method, { novice: 1, entry: 11, minor: 51, major: 201, full: 501 }[k])
-      .indexOf('做成目标即收工') >= 0,
+    assert.strictEqual(p.goalType, lv[i].goalType, k + ' 的本局目标没送进玩法层');
+    // 评级退役后这一门只剩「做成目标即收工」一条终点。准备页必须把它说出来：
+    // 玩家看不到分数线了，唯一能据以规划的就是这句终点说明。
+    assert.ok(practice.levelBrief(method, lvNo[k]).indexOf('做成目标即收工') >= 0,
       k + ' 的准备页没说清终点是怎么算的');
+    assert.ok(practice.tipFor(method, k).indexOf('扣 ' + lv[i].missCost + ' 手当量分') >= 0,
+      k + ' 的代价句还在写别的档的扣分权重');
+    // 参悟走到哪一关，准备页与局内读的是同一份参数：段首关必须已经收过那一刀
+    // （段内按关收紧，段首关比段基准更紧），所以这里查方向，不查相等。
+    assert.ok(practice.buildParamsAt(method, lvNo[k]).duration <= p.duration,
+      k + ' 的段首关比段基准还松：段内收紧没生效');
   });
-  // 「每一段都要求同样强度的操作」= 五档的 S 线折算系数同值。
-  // 这一条比「五档分数线各不相同」重要：它守的是「一局要打成什么样」这件事不许随段变。
-  const sFactor = practice.MATCH_CLEAR_K - (practice.MATCH_CLEAR_K - 1) * practice.MATCH_GRADE_X.s;
-  assert.ok(util.every(function (u) { return Math.abs(u - sFactor) < 0.02; }),
-    '五档的 S 线折算系数不一致：' + util.map(function (u) { return u.toFixed(2); }).join('/'));
+  // 五档的准备句两两不同：档差要玩家看得见，不能五档共用一句。
+  assert.strictEqual(new Set(keys.map(function (k) {
+    return practice.levelBrief(method, lvNo[k]);
+  })).size, 5, '五档的准备页文案有重复：档差没写出来');
   // 代价句按档变，不许五档共用一句写死的「降 2 手当量」。
   assert.strictEqual(new Set(keys.map(function (k) { return practice.tipFor(method, k); })).size, 3);
   assert.strictEqual(practice.tipFor(practice.getMethod('forge'), 'novice'),
@@ -1225,7 +1249,7 @@ check('时辰尺子与四门补的档位参数都只收紧不放宽，且玩法�
   assert.ok(detail.changes.length >= 2, '绝境档的难度说明没写出两处收紧');
 });
 
-check('十五门五档都至少两个可见参数在变，且评级线或盘面规格给出对照', function () {
+check('十五门五档都至少两个可见参数在变，且准备页能给出对照', function () {
   const keys = ['novice', 'entry', 'minor', 'major', 'full'];
   const internal = practice.INTERNAL_PARAM_KEYS;   // 与 difficulty-audit.js 同一份，不许各抄
   for (const m of practice.PRACTICE_METHODS) {
@@ -1239,18 +1263,19 @@ check('十五门五档都至少两个可见参数在变，且评级线或盘面�
     });
     assert.ok(vary.length >= 2,
       m.id + '（' + practice.GAME_LABELS[m.game] + '）五档只有 ' + vary.length + ' 个可见参数在变：' + vary.join(','));
+    // 评级线撤了，能拿来对照的只剩两种东西：盘面规格真的换了，或者准备页那句话
+    // 逐档不同（它读的是本关参数，所以「文案不同」本身就是参数确实在变的证据）。
     const variants = new Set(ps.map(function (p, i) {
-      return (index.MODULES[m.game].lines(p, practice.STAGES[practice.stageIndexLike(keys[i])].gear).items || []).join('|');
+      return practice.stageDetail(m, keys[i]).brief + '|' + practice.levelBrief(m, keys[i]);
     })).size;
     const boardChanged = vary.some(function (k) { return /size|holes|minSteps|hiSteps|budgetSlack|level/.test(k); });
     assert.ok(variants > 1 || boardChanged,
-      m.id + ' 的说明页五档写同一行，玩家没法对照');
+      m.id + ' 的准备页五档写同一行，玩家没法对照');
   }
 });
 
 check('灵纹连线：五档换盘换纹种，每对预算只减不增，准备页与局内同一份时辰', function () {
   const m = practice.getMethod('linkpair');
-  const link = require('../minigames/link.js');
   const keys = ['novice', 'entry', 'minor', 'major', 'full'];
   const ps = keys.map(function (k) { return practice.buildParams(m, k); });
   // 档差的判据不是「秒表差几秒」，是这一档换了哪种盘、纹种多了几种。
@@ -1273,9 +1298,10 @@ check('灵纹连线：五档换盘换纹种，每对预算只减不增，准备�
     const brief = practice.stageDetail(m, keys[i]).brief;
     assert.ok(brief.indexOf(ps[i].duration + ' 息') >= 0, keys[i] + ' 准备页写的时辰与局内分叉了');
     assert.ok(/每对 /.test(brief), keys[i] + ' 准备页没写「一对平均给几息」');
-    const g = link.gradeLefts(ps[i].duration);
-    assert.ok(g.s > g.a && g.a > g.b && g.b > 0, keys[i] + ' 的评级线挤在一起，C 带没了');
-    assert.ok(link.lines(ps[i]).fail, keys[i] + ' 缺失败线：C 与 F 得是两个结论');
+    // 评级撤了以后，这一门只剩一条失败线：时辰到还没收干净。
+    // 剩几息只管得分，不再切成四档——所以这里查的是「说明页写没写出这条失败线」。
+    assert.ok(/失败/.test(require('../data/guides.js').guideOf('link').scoring),
+      keys[i] + ' 的说明页没写清什么算失败');
   }
   // 一条 1–1000 的长线：每对预算只减不增；界面报得出的关数必须等于参数真变的关数
   //（旧版靠 flashMs 报「199 关真的变了」，其中一百多关只是提示短了 10ms）。
@@ -1326,19 +1352,17 @@ check('灵纹连线：五档换盘换纹种，每对预算只减不增，准备�
   }
   assert.strictEqual(changed, reported, '逐关真变 ' + changed + ' 关、界面可报 ' + reported + ' 关，两者对不上');
   // 这张表是「段内那根轴真的有在动」的唯一硬证据：纹样每 5 关一套 → 195 条，
-  // 每对预算按整秒取整跳变 → 58 条（段内自己一条直线之后从 54 涨到 59，再剪掉
-  // 第 501 关那条跨段的 2.81 → 2.80：段界每对预算是连续的，那条是取整抖动）。
-  // 改纹样周期 / 预算曲线 / 对数（取整粒度），这里必须跟着改，不顺带改就是文档与代码各说一套。
+  // 每对预算按整秒取整跳变 → 65 条；盘面台阶从两次加到七次（换盘那一关不报跨段预算抖动）。
+  // 改纹样周期 / 预算曲线 / 台阶表，这里必须跟着改，不顺带改就是文档与代码各说一套。
   assert.deepStrictEqual(tally,
-    { chapter: 4, cols: 2, kinds: 2, turns: 1, theme: 195, perPair: 58 },
+    { chapter: 4, cols: 7, kinds: 2, turns: 1, theme: 195, perPair: 65 },
     '分项账本变了：总览 §5 的拆解要同批改');
-  // 六项合计 262 条 + 末关那条「圆满」= 263 条，落在 246 关上（有 15 关报了多条）。
+  // 六项合计 274 条，落在 257 关上（有 17 关报了多条）。
   // 关数、条数、拆解是三个不同的数，写成「加起来正好 438」就是一笔假账。
-  // 布纹偏斜退役后少了一项（原七项），段内每对预算自己走一条直线 → perPair 54→59。
-  assert.strictEqual(Object.keys(tally).reduce(function (a, k) { return a + tally[k]; }, 0), 262,
-    '分项条目数变了（六项 262 + 末关 1 = 263 条）');
-  assert.strictEqual(reported, 246, '有东西可报的关数变了（末关那条「本门最后一关」是终点总结，不计入）');
-  assert.strictEqual(multi, 15, '一关报多条的次数变了（每对预算逐关收紧后，与纹样换套撞同一关的机会变多）');
+  assert.strictEqual(Object.keys(tally).reduce(function (a, k) { return a + tally[k]; }, 0), 274,
+    '分项条目数变了（六项 274 条）');
+  assert.strictEqual(reported, 256, '有东西可报的关数变了（末关那条「本门最后一关」是终点总结，不计入）');
+  assert.strictEqual(multi, 18, '一关报多条的次数变了（每对预算逐关收紧后，与纹样换套撞同一关的机会变多）');
   assert.ok(changed >= 30, '规格台阶掉到 ' + changed + ' 级');
   assert.strictEqual(m.tip, practice.tipFor(m, 'novice'), '功法表的兜底代价句与简单档分叉了');
   assert.ok(!/flashMs/.test(JSON.stringify(m.params)), '种子参数里还有 flashMs');

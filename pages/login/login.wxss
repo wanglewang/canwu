@@ -59,12 +59,11 @@
 
 .btn-wechat::after { border: none; }
 
-.login-hint {
-    display: block;
-    margin-top: var(--sp-4);
-    text-align: center;
-    font-size: var(--fs-note);
-    color: var(--c-imm-text-2);
+/* 登录说明收成一枚问号，位置仍贴着主按钮，想看时点开读全文。 */
+.login-explain {
+    display: flex;
+    justify-content: center;
+    margin-top: var(--sp-2);
 }
 
 /* 次入口做成细描边按钮，和金色主按钮形成「主 / 次」两支；
@@ -121,18 +120,6 @@
 }
 
 .login-email { margin-top: var(--sp-8); }
-
-/* 说明块做成一块墨面板 + 细描边，避免整页看上去只是几行字 */
-.login-note {
-    margin-top: var(--sp-8);
-    padding: var(--sp-6) var(--sp-8);
-    border: 1rpx solid var(--c-imm-line);
-    border-radius: var(--r-lg);
-    background-color: var(--c-imm-panel);
-    font-size: var(--fs-note);
-    line-height: var(--lh-loose);
-    color: var(--c-imm-text-2);
-}
 
 .login-error {
     display: block;

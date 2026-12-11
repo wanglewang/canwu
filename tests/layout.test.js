@@ -300,8 +300,8 @@ check('两种 F 分开处置：结束作废，失败照常结算', function () {
   assert.ok(/this\.aborting = false/.test(js), '新一局没清掉结束标记');
   assert.ok(/self\.aborting = true/.test(js), '玩家结束时没置位，结算分不出是哪种 F');
   // 2026-11 起判定与文案搬进 settle-view.js（ctx.aborting 由页面传入），页面只负责置位与传入。
-  assert.ok(/grade === 'F' && \((this|ctx)\.aborting \|\| (this\.)?mode === 'breakthrough'\)/.test(js),
-    '所有 F 都被当成结束，失败拿不到结算');
+  assert.ok(/!passed && \((ctx)\.aborting \|\| mode === 'breakthrough'\)/.test(js),
+    '所有失败都被当成结束，失败拿不到结算');
   assert.ok(/aborting: this\.aborting/.test(js), '页面没把 aborting 传给结算视图，结算分不出是哪种 F');
   assert.ok(/本局未走完，本门不推进度/.test(js), '失败结算没写清「进度不推」');
   assert.ok(/点灵力不退/.test(js), '失败结算没写清灵力不退');
@@ -312,25 +312,23 @@ check('两种 F 分开处置：结束作废，失败照常结算', function () {
   assert.ok(/本局作废，不计所得；起手耗去的灵力不退/.test(js), '结束确认框没写清代价');
 });
 
-check('说明页写清本档四条线：C / B / A / S 各自要什么', function () {
-  // 玩家问过「每个小游戏怎么才能拿 C、B、A、S」——以前只有一句「按总分评」，
-  // 门槛数字埋在玩法文件里，局内还只看得到下一条线。现在由各玩法 lines() 统一给出。
+check('说明页只讲怎么算走通，不再摆出四档评级线', function () {
+  // 评级整体退役后，玩家要问的是「这一局怎么算过、怎么算没过」。
   const help = require('../data/help.js');
   const pd = require('../data/practice.js');
   for (const m of pd.PRACTICE_METHODS) {
     const t = help.practiceTopic({ method: m.id, stage: 'minor' });
     const sec = t.sections.filter(function (x) { return x.key === 'score'; })[0];
-    assert.ok(sec, m.id + ' 的说明页没有评级节');
+    assert.ok(sec, m.id + ' 的说明页没有走通口径');
+    assert.strictEqual(sec.title, '怎么算走通', m.id + ' 的说明页还在叫「怎么评级」');
     const text = sec.lines.join(' ');
-    assert.ok(/本段「小成」/.test(text), m.id + ' 没写清是哪一段的门槛');
-    ['S', 'A', 'B', 'C'].forEach(function (g) {
-      assert.ok(text.indexOf(g) >= 0, m.id + ' 的四条线缺 ' + g);
-    });
+    assert.ok(!/S 线|A 线|B 线|四成|S、A|评级/.test(text), m.id + ' 的说明页还在讲评级：' + text);
+    assert.ok(text.length > 10, m.id + ' 的走通口径太短');
   }
-  // 链接没带档时按简单档给，不许留空或写「见局内」。
+  // 链接没带档时也要有一句完整口径，不许留空或写「见局内」。
   const plain = help.practiceTopic({ method: 'tanlei' });
   const line = plain.sections.filter(function (x) { return x.key === 'score'; })[0].lines.join(' ');
-  assert.ok(/本段「未入门」/.test(line), '没带段位时没回落到第一段');
+  assert.ok(line.indexOf('诀窍：') >= 0, '没带段位时走通口径缺了诀窍');
 });
 
 check('说明页每一行都是给人读的话：不冒 NaN、不丢句', function () {
@@ -425,7 +423,7 @@ check('局内音效有资源、有开关、跟着判定浮字走', function () {
   const practice = readPracticePage();
   const profile = read('pages/profile/profile.wxml');
   for (const f of ['tap', 'hit', 'miss', 'gold', 'chain2', 'chain3', 'chain5', 'combo5', 'combo10', 'combo20',
-    'tick', 'go', 'clear', 'settle', 'settleS', 'fail']) {
+    'tick', 'go', 'settle', 'fail']) {
     assert.ok(new RegExp('\\b' + f + ':\\s*\\{').test(sfx), 'sfx 缺少音效：' + f);
     assert.ok(fs.existsSync(path.join(ROOT, 'assets/sfx', f + '.wav')), '缺少音效文件 assets/sfx/' + f + '.wav');
   }
@@ -433,7 +431,7 @@ check('局内音效有资源、有开关、跟着判定浮字走', function () {
   // 必须是真实代码行：注释掉调用后源码里还有同样一串字，普通字符串搜索会被骗过去。
   assert.ok(/^\s*if \(vm\.fx\.tone === 'gold'\) playAfter\(sfx\.chainSound\(chainN\)/m.test(practice), '连锁升级没有接分层音效');
   assert.ok(/^\s*playAfter\(sfx\.milestoneSound\(combo\)/m.test(practice), '里程碑没有接分层音效');
-  assert.ok(/^\s*sfx\.play\(sfx\.gradeSound\(grade\)\);/m.test(practice), '结算音没有按评级分层');
+  assert.ok(/^\s*sfx\.play\(sfx\.resultSound\(passed\)\);/m.test(practice), '结算音没有按走通与失败分层');
   assert.ok(/sfx\.warm\(\)/.test(practice), '进入参悟页没有预热音频上下文');
   assert.ok(/onToggleSfx/.test(profile), '道牒页缺少音效开关');
 });
@@ -509,8 +507,8 @@ check('视觉标准落在唯一真源，样板阶段只对刀法·开锋破军�
   assert.ok(v.isOn('forge') && !v.isOn('seal'), '沉浸舞台开关没按主题生效');
   assert.ok(v.MOTION.particles <= v.MOTION.particleCap && v.MOTION.particleCap <= 12, '粒子超预算');
   assert.ok(v.MOTION.loops <= 3, '常驻循环动画超预算');
-  assert.strictEqual(v.settleTimeline('S')[4], 1800, 'S 级结算不是 1.8 秒');
-  assert.strictEqual(v.settleTimeline('C')[4], 900, 'B/C/F 结算没压到 900ms');
+  assert.strictEqual(v.settleTimeline(true)[4], 1800, '走通结算不是 1.8 秒');
+  assert.strictEqual(v.settleTimeline(false)[4], 900, '失败结算没压到 900ms');
   assert.ok(/@import\s+"\.\/styles\/scene\.wxss"/.test(read('app.wxss')), '场景样式没有全局引入');
 });
 
@@ -540,7 +538,7 @@ check('结算五段演出可跳过，且只替换样板玩法的弹窗', functio
   }
   assert.ok(/bindtap="onSkipSettle"/.test(s), '演出没有跳过入口');
   assert.ok(/onSkipSettle: function/.test(js) && /startSettle: function/.test(js), '演出时序没有落地');
-  assert.ok(/visual\.settleTimeline\(grade\)/.test(js), '没有按评级选满/短演出');
+  assert.ok(/visual\.settleTimeline\(passed\)/.test(js), '没有按走通与失败选满/短演出');
   const settleAt = s.indexOf('class="settle"');
   const oldModal = s.indexOf('wx:elif="{{showResult && result}}"');
   assert.ok(settleAt > 0 && oldModal > settleAt, '旧结算卡没有作为非样板玩法的 wx:elif 分支保留');
@@ -550,7 +548,9 @@ check('结算五段演出可跳过，且只替换样板玩法的弹窗', functio
 check('舞台动画只动 transform / opacity，不超循环预算', function () {
   const css = read('styles/scene.wxss');
   const blocks = css.match(/@keyframes\s+[\w-]+\s*\{[\s\S]*?\n\}/g) || [];
-  assert.ok(blocks.length >= 10, '关键帧数量不对');
+  // 下限是「舞台动画别被删空」的守卫。原来写 10，评级圆章的 gradeDrop / gradeCrack /
+  // goldSweep 三条随评级一起删掉后实际是 9，所以门槛跟着落到 9——不许再往下掉。
+  assert.ok(blocks.length >= 9, '关键帧数量不对：' + blocks.length + ' 条，舞台动画被删空了');
   for (const b of blocks) {
     assert.ok(!/\b(left|top|right|bottom|width|height|background|box-shadow|filter)\s*:/.test(b),
       '关键帧里出现会触发重排 / 重绘的属性：' + b.slice(0, 40));
@@ -662,24 +662,14 @@ check('探禁特效不挡数字：翻片半秒内收、环随列数缩不越格'
   assert.ok(/life:\s*440/.test(reveal), '翻片 life 没跟 CSS 时长对齐');
 });
 
-check('洞微勘禁诀局内只讲「在追哪一档」：不摆当前评级，HUD 不重复计数', function () {
+check('洞微勘禁诀：局内只报剩余格数与进度，不摆档位', function () {
   const m = read('minigames/mines.js');
   const g = read('data/guides.js');
   const w = read('pages/practice/practice.wxml');
-  // 评级只看用时，按当前用时反推出来的档，开局那一刻必是 S。摆进 HUD 等于告诉玩家
-  // 「已经拿到 S 了」，之后只能看它一路往下掉。局内改成只报下一档的时限。
-  assert.ok(/showGradeNow = false/.test(m), '洞微勘禁诀又把「当前评级」摆回 HUD 了');
-  // 时间线跟着盘面格数走（12×12 的 S 线是 100 秒而不是 25 秒），所以第二个实参
-  // 可能是 GRADE_LINE 也可能是本盘算出来的 line；两者都算「给了下一档的时限」。
-  assert.ok(/C\.paceGoal\(elapsed,\s*(GRADE_LINE|line)\)/.test(m), '局内没给「下一档还差几秒」');
-  // 同样的反推逻辑不止探禁一家：搭桥、翻牌也按用时评级。凡是这类玩法都不许摆当前档位。
-  for (const name of ['seal']) {
-    const src = read('minigames/' + name + '.js');
-    assert.ok(/showGradeNow = false/.test(src), 'minigames/' + name + '.js 还在 HUD 上摆按用时反推的档位');
-    assert.ok(/C\.paceGoal\(elapsed, GRADE_LINE/.test(src), 'minigames/' + name + '.js 没给「下一档还差几秒」');
-  }
-  assert.ok(m.indexOf("'还剩 '") < 0, 'HUD 又用「还剩 N 格」重复「已探 X / Y」');
-  assert.ok(/不必靠猜/.test(m), '提示区没讲「此盘不必猜」');
+  // 评级已整体退役：局内没有「当前档位」这回事，也不能再出现按用时反推的档位。
+  assert.ok(!/gradeNow|GRADE_LINE|paceGoal/.test(m), '洞微勘禁诀还留着档位或评级线');
+  // 目标句只报「还剩几格」之外的进度差，不重复「已探 X / Y」——那一行在 progressText 里。
+  assert.ok(/还剩 ' \+ Math\.max\(0, safeTotal - opened\)/.test(m), '局内没给「还剩几格」的进度句');
   // 扫雷原生词一律换题材词：旗 → 阵钉（盘面上的 ⚑ 只是个记号，不落汉字）。
   assert.ok(!/插旗|旗数/.test(m + g), '还在用「插旗 / 旗数」，扫雷既视感没洗掉');
   assert.ok(/阵钉/.test(m) && /阵钉/.test(g), '阵钉没进玩法与说明');
@@ -909,7 +899,9 @@ check('「圆满」是段位名：任何玩法都不许拿它讲评级', functio
     const code = s.split('\n').filter(function (line) { return !/^\s*\/\//.test(line); }).join('\n');
     assert.ok(!/已入圆满/.test(code), 'minigames/' + name + ' 又用段位名讲「已拿到 S」');
   }
-  assert.ok(/已入 S/.test(read('minigames/common.js')), '目标句没统一走「已入 S」');
+  const common = read('minigames/common.js');
+  assert.ok(!/已入 S|可入 S/.test(common), '目标句又把「已入 S」摆回来了');
+  assert.ok(/再做一点就完成/.test(common), '目标句没有统一的走通口径');
 });
 
 check('「息」有解释：HUD、香炷与罚时都按它走，名词速查里查得到', function () {
@@ -1114,6 +1106,24 @@ check('导航栏标题简洁统一，tab 页不重复 tabBar，配色交给主�
   const helpJs = read('pages/help/help.js');
   assert.ok(/setNavigationBarTitle/.test(helpJs), '说明页没有把主题写进导航栏');
   assert.ok(!/help-topic/.test(read('pages/help/help.wxml')), '说明页又画了页内标题');
+});
+
+// 每页都要同步皮肤：onLoad 一次（首屏就得上对色调）、onShow 一次（从别页回来时
+// 玩家可能在设置里换过档）。这条原本只由 `scripts/verify.js` 静态守着，那个脚本
+// 在 563c18b 被删后没人接手，于是「每页 syncPage」成了没人验的承诺。
+check('每页都在 onLoad 与 onShow 里同步皮肤', function () {
+  const appCfg = require('../app.json');
+  const pages = appCfg.pages;
+  assert.ok(pages.length >= 12, '页面清单少了：' + pages.length + ' 页');
+  for (const page of pages) {
+    const js = read(page + '.js');
+    assert.ok(/onLoad/.test(js), page + ' 没有 onLoad');
+    assert.ok(/onShow/.test(js), page + ' 没有 onShow');
+    // 允许 `theme.syncPage(this)` 与 `pageTheme.syncPage(this)` 两种取名。
+    const hits = (js.match(/syncPage\s*\(\s*this\s*\)/g) || []).length;
+    assert.ok(hits >= 2,
+      page + ' 只调了 ' + hits + ' 次 syncPage，onLoad 与 onShow 各要有一次');
+  }
 });
 
 check('设计令牌覆盖色彩 / 字号 / 间距 / 圆角 / 层级 / 触控 / 动效 / 安全区', function () {
@@ -1412,17 +1422,17 @@ check('三连互换：局内 hint 必须留住代价句，不许被纯计数覆�
   const m = read('minigames/match.js');
   const pd = require('../data/practice.js');
   const tip = pd.getMethod('harvest').tip;
-  assert.ok(/降 \d+ 手当量/.test(tip), '准备页代价句没写清降多少：' + tip);
+  assert.ok(/扣 \d+ 手当量分/.test(tip), '准备页代价句没写清扣多少：' + tip);
   assert.ok(/const costText = ctx\.tip \|\|/.test(m), '局内没接住准备页的代价句');
   assert.ok(/vm\.hint = costText \+/.test(m), 'syncHud 又把 hint 冲成纯计数了');
   assert.ok(!/vm\.hint = '照畦/.test(m), 'hint 又变回提示按钮的说明');
   const page = readPracticePage();
   assert.ok(/tip = practiceData\.tipFor\(/.test(page), '准备页没把按档代价句传给玩法');
   assert.ok(!/tip: method\.tip/.test(page), '参悟页还有一处写死的功法表代价句没跟着档走');
-  // 降档权重按档变，代价句不能还是那句写死的「降 2 手当量」。
-  assert.ok(/降 1 手当量/.test(pd.tipFor(pd.getMethod('harvest'), 'novice'))
-    && /降 3 手当量/.test(pd.tipFor(pd.getMethod('harvest'), 'full')),
-    '代价句没跟着本档降档权重走');
+  // 扣分权重按档变，代价句不能还是那句写死的「扣 2 手当量」。
+  assert.ok(/扣 1 手当量分/.test(pd.tipFor(pd.getMethod('harvest'), 'novice'))
+    && /扣 3 手当量分/.test(pd.tipFor(pd.getMethod('harvest'), 'full')),
+    '代价句没跟着本档扣分权重走');
 });
 
 check('「错换」已统一为「无效互换」：玩家可见文件不留旧词', function () {
@@ -1438,39 +1448,17 @@ check('「错换」已统一为「无效互换」：玩家可见文件不留旧�
   assert.ok(/无效互换/.test(read('minigames/match.js')), '局内 HUD 没用新词');
 });
 
-check('三连互换：S 线与提示按钮名各只有一份真源', function () {
+check('三连互换：目标文案与提示按钮名各只有一份真源', function () {
   const pd = require('../data/practice.js');
   const method = pd.getMethod('harvest');
-  // S 线不是一张写死的分表，而是「用掉几成时辰」从本关参数现算：
-  // 每手均分 × 可用手数 × 折算系数。要守的是「同源」与「折算系数恒定」。
-  const LV = { novice: 1, entry: 11, minor: 51, major: 201, full: 501 };
-  const keys = Object.keys(LV);
-  const sFactor = pd.MATCH_CLEAR_K - (pd.MATCH_CLEAR_K - 1) * pd.MATCH_GRADE_X.s;
-  const utils = [];
-  for (const k of keys) {
-    const p = pd.buildParams(method, k);
-    assert.strictEqual(pd.sLineOf(method, LV[k]), pd.buildParamsAt(method, LV[k]).sLine, k + ' 的 S 线不是同一份真源');
-    const base = p.perMove * Math.floor(p.duration / pd.MATCH_MOVE_SEC);
-    const want = Math.round(base * sFactor);
-    assert.ok(Math.abs(p.sLine - want) <= 1, k + ' 的 S 线没按用时比例算');
-    utils.push(p.sLine / base);
-  }
-  assert.ok(utils.every(function (u) { return Math.abs(u - sFactor) < 0.02; }),
-    '五档 S 线的折算系数不一致：' + utils.map(function (u) { return u.toFixed(2); }).join('/'));
-  assert.strictEqual(pd.sLineOf(pd.getMethod('linkpair'), 1), 0, '非三消玩法不该有 S 线');
-  const minorP = pd.buildParams(method, 'minor');
-  assert.strictEqual(minorP.sLine,
-    Math.round(minorP.perMove * Math.floor(minorP.duration / pd.MATCH_MOVE_SEC) * sFactor),
-    '段级 S 线没按「每手均分 × 可用手数 × 折算系数」算');
-  // 门槛只能出现在 gradeLimits 一处：create 里只许调它，不许再自己写 620 / 150 这种数。
-  assert.ok(/lim = gradeLimits\(p\)/.test(read('minigames/match.js')),
-    'match.js 又把 S 线写死在玩法层');
-  assert.ok(/return gradeLinesOf\(/.test(read('minigames/match.js')),
-    'match.js 的 gradeLimits 没走数据层的 gradeLinesOf（三条线必须同源）');
-  assert.ok(/goalText/.test(read('pages/practice/practice.wxml')), '准备页没显示本档 S 线');
-  assert.ok(/goalText: sLine/.test(readPracticePage()), '准备页没从同源数生成 S 线文案');
-  // S 线只说「几成手数拿哪档」，不等于这一局要做什么。五段目标都要带数量上屏，
-  // 并与局内 meter / 评级卡共用 matchGoalLine——准备页写 18 株、局内判定 15 株就是骗人。
+  // 评级退役后，这一门只剩「本局目标」一条会写数字的线：五段目标都要带数量上屏，
+  // 并与局内 meter 共用 matchGoalLine——准备页写 18 株、局内判定 15 株就是骗人。
+  const pdSrc = read('data/practice.js');
+  const matchSrc = read('minigames/match.js');
+  assert.ok(!/MATCH_GRADE_X|gradeLinesOf|sLineOf/.test(pdSrc),
+    'data/practice.js 还留着三连互换的评级线');
+  assert.ok(!/gradeLimits|gradeLinesOf|MATCH_GRADE_X/.test(matchSrc),
+    'match.js 还按评级线判档');
   const goalLines = [1, 11, 51, 201, 501].map(function (lv) {
     return pd.matchGoalLine(pd.buildParamsAt(method, lv));
   });
@@ -1483,14 +1471,17 @@ check('三连互换：S 线与提示按钮名各只有一份真源', function ()
     '准备页没渲染本局目标那一行');
   assert.ok(/roundGoalText: roundGoalText/.test(pgJs) && /practiceData\.matchGoalLine\(/.test(pgJs),
     '准备页没从目标真源取文案');
-  assert.ok(/practiceData\.matchGoalLine\(p\)/.test(read('minigames/match.js')),
-    '评级卡又拼了一份目标文案');
+  // 局内那张「评级卡」随评级一起撤了；留下的是计数型目标句（goalText）与进度条。
+  assert.ok(/function goalText\(\)/.test(matchSrc) && /goalText\(\)/.test(matchSrc),
+    '局内目标句不见了，玩家看不出这一局要收多少');
+  assert.ok(!/gradeBy|gradeNow|gradeLimits|showGradeNow/.test(matchSrc), 'match.js 还留着评级代码');
   assert.ok(/vm\.extras\.showMeter = true/.test(read('minigames/match.js')),
     '局内目标进度条被 showMeter 挡着，目标算出来却不上屏');
   const gd = require('../data/guides.js').guideOf('match');
   const rules = gd.scoring + gd.steps.join('');
-  assert.ok(/做成即收工/.test(rules), '评级口径没写清「做成即收工」');
-  assert.ok(!/控制无效互换次数|同时控制/.test(rules), '把无效互换错写成 S 档附加条件');
+  assert.ok(/做成即收工/.test(rules), '目标口径没写清「做成即收工」');
+  assert.ok(!/控制无效互换次数|同时控制/.test(rules), '把无效互换错写成拿 S 的附加条件');
+  assert.ok(!/S 档|S 线|评级/.test(rules), '玩法说明里还留着评级口径');
   assert.strictEqual(pd.hintLabelOf('match'), '照畦', '提示按钮名没和局内、名词速查统一');
   assert.ok(/hintLabel: practiceData\.hintLabelOf\(gameId\)/.test(readPracticePage()),
     '页面又把提示按钮名硬编码成三元');
@@ -1545,7 +1536,7 @@ check('阵灯推演：代价句按阶段出现，盘面只画图形不写汉字'
   const gd = require('../data/guides.js').guideOf('lights');
   assert.ok(/● \/ ○/.test(gd.terms.map(function (t) { return t.name; }).join('')), '名词速查没讲图形');
   assert.ok(gd.inline.indexOf('忌') < 0, '速记又提前写死门');
-  assert.ok(/比最优多走了几步/.test(gd.scoring), '评级口径没写清按「比最优多走几步」比');
+  assert.ok(/比(本盘)?最优多走了几步/.test(gd.scoring), '走通口径没写清按「比最优多走几步」比');
   assert.ok(/阵溃/.test(gd.scoring), '评级口径没写清阵溃');
 });
 
@@ -1575,8 +1566,9 @@ check('境界超限：文案只从 copy.js 出，讲清加价的是耗气而不�
   const above = copy.decayText('above', '元婴');
   assert.ok(/人物境界已超/.test(above) && /耗气 ×1\.5/.test(above), '没说清加价落在耗气上');
   assert.ok(/照样能练/.test(above), '超过上限那条没写明「还能练」，会被读成这门作废了');
-  assert.ok(/进度照推/.test(above) && /属性加成照拿/.test(above) && /评级门槛不变/.test(above),
-    '没排除属性与评级的误解');
+  assert.ok(/进度照推/.test(above) && /属性加成照拿/.test(above),
+    '没排除属性与进度的误解');
+  assert.ok(!/评级/.test(above), '超上限文案又提评级了');
   // 未到门槛是硬门槛：这里只能说「修不动」，不许再写 ×1.5——那是加价，不是禁练。
   const below = copy.decayText('below', '金丹');
   assert.ok(/修不动/.test(below), '未到门槛没写清是硬门槛');
@@ -1593,21 +1585,14 @@ check('「练不了」只由学习门槛决定：收益上限不许拿去拦人'
   assert.ok(/realmReady/.test(js), '藏经阁分区的排序没按学习门槛判断');
 });
 
-check('评级中文名只有一份真源，且避开段位词', function () {
+check('评级机制整体退役：评级名与分档倍率都不再留真源', function () {
   const copy = require('../data/copy.js');
-  const titles = copy.GRADE_TITLE;
-  const tierNames = ['未入门', '入门', '小成', '大成', '圆满', '大圆满'];
-  for (const g of ['S', 'A', 'B', 'C', 'F']) {
-    assert.ok(titles[g], '缺 ' + g + ' 的评级名');
-    for (const t of tierNames) {
-      assert.notStrictEqual(titles[g], t, g + ' 的评级名撞了段位名「' + t + '」');
-    }
-  }
-  assert.ok(!/const GRADE_TITLE|GRADE_TITLE: GRADE_TITLE/.test(read('data/world.js')),
-    'world.js 还留着第二份评级名');
+  assert.strictEqual(copy.GRADE_TITLE, undefined, '评级中文名表还在');
+  assert.ok(!/GRADE_TITLE|GRADE_FACTOR|GRADE_COLOR/.test(read('data/copy.js')), '文案层还留着评级常量');
+  assert.ok(!/GRADE_TITLE|GRADE_FACTOR|GRADE_COLOR/.test(read('data/world.js')), '世界数据还留着评级常量');
   assert.ok(!/gradeName = \{/.test(readPracticePage()), '参悟页还自写一套评级名');
-  assert.ok(/copy\.GRADE_TITLE/.test(readPracticePage()), '参悟页没走评级名真源');
-  assert.ok(/copy\.GRADE_TITLE/.test(readEngine()), 'utils/game/ 没走评级名真源');
+  assert.ok(!/copy\.GRADE_TITLE/.test(readPracticePage()), '参悟页还在读评级名');
+  assert.ok(!/copy\.GRADE_TITLE/.test(readEngine()), 'utils/game/ 还在读评级名');
 });
 
 check('15 套玩法的代价句在局内真的看得见（运行时探针）', function () {
@@ -2057,7 +2042,7 @@ check('阵灯破阵：四路反馈齐备、破阵即结算、规则写进游戏�
   assert.ok(/cell--solved/.test(lights) && /@keyframes solvedGlow/.test(wxss), '整盘一次性泛金没落地');
   assert.strictEqual(themes.themeOf('arrayEye', 'lights').solved, '破阵', '破阵文案没进主题真源');
   const said = guides.GUIDES.lights.steps.join('') + guides.GUIDES.lights.scoring;
-  assert.ok(/一步不多是 S/.test(said), '说明没讲 S 口径');
+  assert.ok(/比(本盘)?最优多走了几步/.test(said), '说明没讲按最优步数记分');
   assert.ok(/阵溃/.test(said), '说明没讲阵溃');
   assert.ok(/复原本局/.test(said), '说明没讲复原本局的代价');
   for (const f of ['data/practice.js', 'minigames/theme.js', 'data/guides.js']) {
@@ -2084,12 +2069,13 @@ check('阵灯推演：盘面规格与步数预算同源、阵眼术语收敛、H
     '玩法层没拿到按档注入的盘面规格、最优区间与余量');
   assert.ok(/p\.size/.test(lights) && !/const LIGHTS_LEVELS|const LIGHTS_TARGETS/.test(lights),
     'lights.js 又抄了一份档位表');
-  assert.ok(/本段 3×3 盘 · 最优 2～3 步 · 最多多走 7 步/.test(pd.sLineText(method, 'novice')),
+  assert.ok(/本段 3×3 盘 · 最优 2～3 步 · 最多多走 7 步/.test(pd.levelBrief(method, 'novice')),
     '准备页没写出本档规格、最优区间与余量');
   // 预算不再是写死的参数：它是「本盘最优 + 余量」，在玩法层现算。表里若又出现 cap，
   // 说明那两处迟早会脱钩（旧表预算是最优的 3–4.5 倍，文档却写着「够 A、不够乱点」）。
   assert.ok(!/cap:/.test(JSON.stringify(pd.LIGHTS_LEVELS)), '档位表又写回了绝对步数预算');
-  assert.ok(/goalText: sLine/.test(readPracticePage()), '准备页的 S 线没走同源文案');
+  assert.ok(/goalText: .*levelBrief/.test(readPracticePage()) || /practiceData\.levelBrief\(/.test(readPracticePage()),
+    '准备页的规格说明没走同源文案');
 
   // 「阵眼」只留给提示技能：开局横幅、印章、风味与特效不再混用这个词。
   assert.ok(themes.themeOf('arrayEye', 'lights').banner.indexOf('阵眼') < 0,
@@ -2108,13 +2094,13 @@ check('阵灯推演：盘面规格与步数预算同源、阵眼术语收敛、H
     'HUD 又把「已亮几盏 / 进度条」摆回来了（教学盘也不许）');
   const duel = lights.slice(lights.indexOf('function create(ctx)'), lights.indexOf('// 五档的宽窄写在这里'));
   assert.ok(/extras\.showProgress = false/.test(duel), '对局进度条没关');
-  assert.ok(/extras\.showGradeNow = false/.test(duel), '局内评级徽章没关');
+  assert.ok(/extras\.showReadout = false/.test(duel), '对局读数条没关（这一门只有步数对照）');
   assert.ok(!/本盘最少/.test(lights), 'HUD 还摆着容易误读的「本盘最少 N 步」');
   const gd = require('../data/guides.js').guideOf('lights');
   const terms = gd.terms.map(function (t) { return t.name; }).join('');
   assert.ok(/最优 N 步/.test(terms), '名词速查没讲最优步数');
-  assert.ok(/比最优多走了几步/.test(gd.scoring), '没讲清按「比最优多走几步」评级');
-  assert.ok(!/不参与评级/.test(gd.scoring), '还在说步数不参与评级，现在它就是评级依据');
+  assert.ok(/比(本盘)?最优多走了几步/.test(gd.scoring), '没讲清按「比最优多走几步」记分');
+  assert.ok(!/评级/.test(gd.scoring), '还在说步数与评级的关系');
 });
 
 check('阵灯推演：翻转范围微光是一次性动画，不占常驻预算', function () {
@@ -2220,19 +2206,19 @@ check('首局手把手：盘上引导而不是全屏弹窗，跳过有入口、�
 
   // 教学盘不该出现评级、重置与结束：那是一局才有的压力。
   const lights = read('minigames/lights.js');
-  assert.ok(/showGradeNow = false/.test(lights) && /showReset = false/.test(lights), '教学盘还挂着正式局的控件');
+  assert.ok(/showReadout = false/.test(lights) && /showReset = false/.test(lights), '教学盘还挂着正式局的控件');
   assert.ok(/不计步/.test(lights), '教学盘没写清不计步');
   assert.ok(/!tutorial/.test(wxml), '局内 HUD 没被教学态挡掉');
 });
 
-check('阵灯推演：结算说清「为什么不是 S」，用了辅助如实说明', function () {
+check('阵灯推演：结算说清走了几步与最优差多少，用了辅助如实说明', function () {
   const lights = read('minigames/lights.js');
   const js = readPracticePage();
-  assert.ok(/function gradeNotes/.test(lights), '没有评级依据');
-  assert.ok(/正好走最优/.test(lights) && /S 要一步不差/.test(lights), '没写清 S 的条件');
-  assert.ok(/最高只到 A/.test(lights), '用了辅助没说封顶');
+  assert.ok(/function reviewNotes/.test(lights), '没有结算依据');
+  assert.ok(/正好走最优/.test(lights) && /比最优多走/.test(lights), '没写清步数与最优的差');
+  assert.ok(!/S 要一步不差|最高只到 A/.test(lights), '结算说明还在讲评级档位');
   assert.ok(/阵溃：/.test(lights) && /最优只要/.test(lights), '阵溃没给下一步');
-  assert.ok(/notes: gradeNotes\(\)/.test(lights), '评级依据没交给结算');
+  assert.ok(/notes: reviewNotes\(\)/.test(lights), '结算依据没交给结算卡');
   assert.ok(/Array\.isArray\(res\.notes\)/.test(js), '结算没接玩法层的说明');
 });
 
@@ -2294,13 +2280,12 @@ check('灵纹工艺层：二十六格同一道受光收口，图与样式同一�
     'crest 类不是二十六格');
 });
 
-check('国风色板与盘面读数：矿物色不回退、雕花框只装裱、评级得分成组', function () {
+check('国风色板与盘面读数：矿物色不回退、雕花框只装裱、读数成组', function () {
   const gen = read('scripts/gen-crest.js');
   const visual = require('../data/visual.js');
   const tokens = read('styles/tokens.wxss');
   const wxss = read('pages/practice/practice.wxss');
   const wxml = read('pages/practice/practice.wxml');
-  const js = read('pages/practice/practice.js');
   const common = read('minigames/common.js');
   const link = read('minigames/link.js');
   const copySrc = read('data/copy.js');
@@ -2348,6 +2333,38 @@ check('国风色板与盘面读数：矿物色不回退、雕花框只装裱、�
     && /eye\(cv, 39, 40, 4\.2/.test(gen),
     '鱿鱼退回三角鳍加正面大眼的火箭造型了');
 
+  // 八、甜点六格的结构：每格都要有实质结构，不是调色加深。
+  assert.ok(/夹心果酱的一点反光/.test(gen) && /下壳近底的接触影/.test(gen),
+    '马卡龙的夹心厚度与落地感丢了');
+  assert.ok(/挤花：沿盖面排两朵小旋/.test(gen), '方蛋糕退回光板奶油盖了');
+  assert.ok(/三球面上各点几粒细白点/.test(gen) && /每道格纹的受光边/.test(gen),
+    '冰淇淋的冰晶感与立体格纹丢了');
+  assert.ok(/i < 9; i \+= 1/.test(gen) && /缠绕的受光边压一道浅线/.test(gen),
+    '棒棒糖柄的缠绕纹退回稀疏楼梯了');
+  assert.ok(/12, 8\.6, C\.lemon/.test(gen) && /12\.6, 9, C\.orange/.test(gen) && /k < 24/.test(gen),
+    '糖衣豆退回偏小偏空的一簇，或豆形又变回有棱角的十四边形');
+  assert.ok(/折面：上半受光偏暖/.test(gen) && /合拢的扭结/.test(gen),
+    '糖包糖纸丢了折面，退回蝴蝶结式的两片平涂翅膀');
+
+  // 九、甜点的体积渲染：统一左上光源、冷暖分明、材质有别。回退成「均匀渐变 + 柔斑」，
+  // 形体就又像充了气的色块——058 及以前正是卡在这里。
+  ['function warm(', 'function cool(', 'function lit(', 'function sheen(', 'function candy(', 'function scoop('].forEach(function (k) {
+    assert.ok(gen.indexOf(k) >= 0, '体积与材质工具缺了 ' + k);
+  });
+  assert.ok(/最外沿回一线反光/.test(gen) && /硬高光一主一次/.test(gen) && /奶油类表面光软/.test(gen),
+    '体积工具的冷暖、硬高光与哑光约定被改掉了');
+  // 描边外扩的零长边修复：轮廓里相邻顶点重合时，旧写法会把该点推出四像素多，留一根尖刺。
+  assert.ok(/零长边（相邻顶点重合）没有法线/.test(gen) && /if \(l1 < 1e-6\)/.test(gen),
+    'offsetPoly 的零长边修复被撤了，带重复顶点的轮廓会长尖刺');
+  // 一次描边的复合轮廓：垂滴、融化滴都要和主体合成一个多边形，分开描边会互相切断。
+  assert.ok(/奶油盖与垂滴合成一个轮廓/.test(gen) && /余弦瓣/.test(gen) && /盖投在侧面上的影/.test(gen),
+    '方蛋糕的垂滴盖退回逐滴描边、尖谷，或丢了盖影');
+  assert.ok(/带下三滴合成一个轮廓/.test(gen) && /const melt = /.test(gen),
+    '冰淇淋的融化滴退回一根根独立的柱子');
+  assert.ok(/宽度与下壳齐平/.test(gen) && /与下壳同宽/.test(gen),
+    '马卡龙三层端面不对齐了：夹心会探出方角或露出豁口');
+  assert.ok(/弧形条纹：以远处一点为心画同心弧带/.test(gen), '糖包条纹退回贴在椭圆上的直带');
+
   // 二、雕花框的令牌都在 tokens 里，且只做装裱——亮度压在玉牌之下。
   ['--frame-wood', '--frame-carve', '--frame-carve-hi', '--frame-groove', '--frame-cloud'].forEach(function (k) {
     assert.ok(tokens.indexOf(k) >= 0, '盘框令牌 ' + k + ' 不在 tokens 真源里');
@@ -2358,26 +2375,22 @@ check('国风色板与盘面读数：矿物色不回退、雕花框只装裱、�
   assert.ok(/\.grid::before[\s\S]{0,200}top:\s*-20rpx/.test(wxss),
     '盘框伪元素盖到格子上，会把整盘压灰');
 
-  // 三、评级 / 得分 / 进度成一组读数，中文等第取 copy 真源，不写死在 WXML。
+  // 三、剩余 / 得分 / 进度成一组读数，评级徽章已整体退役。
   assert.ok(/class="readout"/.test(wxml), '盘面上方的读数条没了');
-  assert.ok(/readout__grade-mark.*vm\.gradeNow/.test(wxml), '读数条没显示当前评级');
+  assert.ok(/readout__field-mark.*vm\.progressText/.test(wxml), '读数条没显示剩余');
   assert.ok(/readout__score.*vm\.scoreText/.test(wxml), '读数条没显示得分');
-  assert.ok(/fr\.gradeTitle = copy\.GRADE_TITLE\[vm\.gradeNow\]/.test(js),
-    '中文等第没从 copy.GRADE_TITLE 派生，或写死在别处');
+  assert.ok(!/vm\.gradeNow|readout__grade/.test(wxml), '评级徽章或评级样式又回到了 WXML');
 
-  // 四、成组读数不得挑门：并蒂引按剩余息评级，开局摆「当前评级」必是 S，
-  // 但仍要和三秀一样在盘面上方摆一条，只是把评级格换成剩余息、进度格换成已收对数。
-  assert.ok(/showTimeReadout: false/.test(common), 'vm.extras 没有时间档读数的默认位');
-  assert.ok(/vm\.extras\.showGradeNow = false/.test(link)
-    && /vm\.extras\.showTimeReadout = true/.test(link),
-    '并蒂引要么把假评级摆回来了，要么没开时间档读数');
-  assert.ok(/vm\.extras\.showGradeNow \|\| vm\.extras\.showTimeReadout/.test(wxml),
-    '时间档读数没挂上盘面，读数条仍只认评级档');
-  assert.ok(/readout__grade--time/.test(wxml) && /readout__grade--time/.test(wxss),
-    '时间档读数没有自己的样式落点');
-  assert.ok(/readout__grade-name.*copy\.labels\.remaining/.test(wxml)
-    && /readout__grade-mark.*vm\.progressText/.test(wxml),
-    '剩余息没顶到评级原来的位置，或标签写死在 WXML 里');
+  // 四、读数条不得挑门：并蒂引按剩余息读，其余门报剩余档位，都要摆一条，
+  // 只是进度格按本门口径换成已收对数或计量值。
+  assert.ok(/showReadout: true/.test(common), 'vm.extras 没有读数条的默认位');
+  assert.ok(!/vm\.extras\.showReadout = false/.test(link), '并蒂引把读数条关掉了，剩余息就看不见');
+  assert.ok(/vm\.extras\.showReadout/.test(wxml), '读数条没挂上盘面');
+  assert.ok(/readout__field\b/.test(wxml) && /readout__field\b/.test(wxss),
+    '读数格没有样式落点');
+  assert.ok(/readout__field-name.*copy\.labels\.remaining/.test(wxml)
+    && /readout__field-mark.*vm\.progressText/.test(wxml),
+    '剩余没顶到读数格里，或标签写死在 WXML 里');
   assert.ok(/remaining: '剩余'/.test(copySrc), '读数标签没进 copy 文案真源');
 });
 
@@ -2400,6 +2413,11 @@ check('15 门盘面图案化：果器纹 / 卦象器物纹 / 数字纸纹三层�
   // 运行时探针：开局那一帧，凡是 label 还留着汉字的格子，必须已经有 emblem 顶上去；
   // 数字 / 形状盘允许纯文字，但绝不能是汉字。华容道块与五行环灯同理。
   const han = /[一-龥]/;
+  // 承诺的另一半（062 补）：符号一律 CSS 画。要守的是「会走彩色渲染」的这批 Dingbat——
+  // ✦ ✿ ❋ ✧ 在部分安卓上被系统换成彩色字形，所以不许拿它们当盘子里的 label。
+  // 刻意保留的文本字形不进这个集：✕（禁制）⚑（阵钉）★ ☆（难易星）☰ ☷（卦符）☉（引路灯）。
+  // 那几枚字形在 Android 上没有彩色变体，且它们本身就是盘面语义，不是装饰。
+  const riskyGlyph = /[\u2726\u2727\u273F\u274B]/;
   for (const m of pd.PRACTICE_METHODS) {
     const M = require('../minigames/' + m.game + '.js');
     let vm = null;
@@ -2412,6 +2430,9 @@ check('15 门盘面图案化：果器纹 / 卦象器物纹 / 数字纸纹三层�
     for (const cell of vm.cells || []) {
       if (han.test(cell.label || '') && !cell.emblem) {
         assert.fail(m.game + ' 盘面还有没被图案盖住的汉字：' + cell.label);
+      }
+      if (riskyGlyph.test(cell.label || '') && !cell.crest && !cell.emblem) {
+        assert.fail(m.game + ' 盘面还拿彩色符号当字形，该由 CSS / 图案画：' + cell.label);
       }
     }
     for (const b of (vm.klotski && vm.klotski.blocks) || []) {
@@ -2611,7 +2632,7 @@ check('三连互换按剪影族取图、按段换一整副纹样', function () {
   }
 });
 
-check('并蒂引满盘：一格缺口都不许有、对数是格数一半、段内恒定', function () {
+check('并蒂引满盘：一格缺口都不许有、对数是格数一半、台阶内恒定', function () {
   const L = require('../minigames/link.js');
   const ld = require('../data/levels.js');
   const pd = require('../data/practice.js');
@@ -2619,29 +2640,38 @@ check('并蒂引满盘：一格缺口都不许有、对数是格数一半、段�
 
   // 一、盘面是一整块矩形：不许再带空位表，也不许留「盘形」这根假轴
   //     （参数在动而盘上什么都没变，比没有这根轴更糟）。
-  for (let st = 0; st < ld.STAGES.length; st += 1) {
-    const range = ld.stageRange(st);
-    let pairs = -1;
-    for (let lv = range.from; lv <= range.to; lv += 1) {
+  // 台阶内对数恒定：换盘那一关由 linkDurationAt 拿上一台阶的实际每对封顶，
+  // 玩家不会读到「每对时辰忽然宽了一点」。台阶之间换盘正是我们要的模式变化。
+  const phases = pd.LINK_PHASES;
+  for (let i = 0; i < phases.length; i += 1) {
+    const from = phases[i].from;
+    const to = i + 1 < phases.length ? phases[i + 1].from - 1 : ld.LEVEL_MAX;
+    const pairs = (phases[i].cols * phases[i].rows) / 2;
+    for (let lv = from; lv <= to; lv += 1) {
       const q = pd.buildParamsAt(method, lv);
       assert.ok(!('gaps' in q), '第 ' + lv + ' 关的参数还带着空位表——盘上会有缺口');
       assert.ok(!('layout' in q), '第 ' + lv + ' 关的参数还带着盘形轴——盘上没有东西会跟着变');
       assert.strictEqual((q.cols * q.rows) % 2, 0, '第 ' + lv + ' 关整盘是奇数格，配不成对');
-      if (pairs < 0) pairs = (q.cols * q.rows) / 2;
-      // 对数一变，floor(每对预算 × 对数) 就会在那一关把每对预算顶高 0.03 息，
-      // 界面上写成「每对时辰 5.42 → 5.45」——玩家读到的是这一关变松了。
       assert.strictEqual(pd.linkPairsAt(lv, q.cols, q.rows), pairs,
-        '第 ' + lv + ' 关的对数和本段别的关不一样——每对预算会被取整顶回松的一档');
+        '第 ' + lv + ' 关的对数和本台阶别的关不一样——每对预算会被取整顶回松的一档');
     }
   }
 
-  // 二、段间几何台阶：前三段行数六、列数 4；大成 7×6；圆满 10×7（行数第一次变七）。
+  // 二、台阶与段界都要换东西：前 50 关就有两次真变化，段界也各有一条规则。
   const specOf = function (lv) { return pd.buildParamsAt(method, lv); };
-  assert.deepStrictEqual([1, 100, 300, 700].map(function (lv) {
-    const q = specOf(lv);
-    return q.cols + '×' + q.rows;
-  }), ['4×6', '4×6', '7×6', '10×7'],
-    '段间盘面几何没按 4 / 7 / 10 列走，或圆满的行数不再是七');
+  const changedAt = [];
+  for (let lv = 2; lv <= ld.LEVEL_MAX; lv += 1) {
+    const a = specOf(lv - 1);
+    const b = specOf(lv);
+    if (a.cols !== b.cols || a.rows !== b.rows || a.kinds !== b.kinds || a.turns !== b.turns) changedAt.push(lv);
+  }
+  assert.ok(changedAt.length >= 8, '一千关里真换规则的台阶不足八次：' + changedAt.join(','));
+  assert.ok(changedAt[0] <= 10, '前十关没有一次真规则变化，玩家会以为这门只有一种盘');
+  for (const boundary of [11, 51, 201, 501]) {
+    assert.ok(changedAt.indexOf(boundary) >= 0, '段界第 ' + boundary + ' 关没有换规则');
+  }
+  assert.ok(Math.max.apply(null, changedAt.slice(1).map(function (x, i) { return x - changedAt[i]; })) <= 150,
+    '相邻两次真变化隔了超过一百五十关：' + changedAt.join(','));
 
   // 三、玩法层开出来就是满盘：没有透空格，牌数 = 对数 × 2。
   const base = ld.stageRange(1).from;
@@ -2774,28 +2804,26 @@ check('文档明细表与代码同源：门数、effect 门面词、F 列', func
       '12-effect 的表格里没有「' + k.effect.text + '」（' + k.name + '），文档停在旧门面词上');
   }
 
-  // 05-grade 的 F 列：「—」表示这门没有失败态。要跟各玩法 lines().fail 实测对得上。
-  const gradeDoc = read('docs/specs/spec/系统设计/05-grade.md');
-  const noFailInDoc = [];
-  const hasFailInDoc = [];
-  for (const k of skills.SKILLS) {
-    const line = gradeDoc.split('\n').find(function (l) { return l.indexOf('| ' + k.name + ' |') === 0; });
-    assert.ok(line, '05-grade 的十五门对照表里没有 ' + k.name);
-    const cells = line.split('|').map(function (v) { return v.trim(); });
-    // | 功法 | 指标 | S | A | B | C | F | → cells[0] 与 [1] 是空串
-    const f = cells[cells.length - 2];
-    (f === '—' ? noFailInDoc : hasFailInDoc).push(k.name);
-  }
+  // 评级退役后，结算只剩「走通 / 失败」。失败条件只有一处真源：data/practice.js 的
+  // FAIL_TEXT。这里守两件事：十五门一门不落都登记了（漏一门等于玩家不知道什么算输），
+  // 且说明页对每一门都写了「什么算失败」——没有失败态的门 null，说明里也不许凭空造一个。
+  const noFail = [];
+  const hasFail = [];
   for (const k of skills.SKILLS) {
     const m = practice.getMethod(k.method);
-    const mod = require(path.join(ROOT, 'minigames/' + m.game + '.js'));
-    const lines = mod.lines(practice.buildParamsAt(m, 1), {});
-    const hasFail = lines.fail !== undefined && lines.fail !== null && lines.fail !== '';
-    const docSaysNoFail = noFailInDoc.indexOf(k.name) >= 0;
-    assert.strictEqual(docSaysNoFail, !hasFail,
-      k.name + '：文档 F 列说' + (docSaysNoFail ? '「—」' : '有失败态') + '，而 lines().fail ' + (hasFail ? '有值' : '没给'));
+    const t = practice.failTextOf(m.game);
+    assert.ok(t !== undefined, 'FAIL_TEXT 里没有 ' + m.game + '（' + k.name + '）');
+    const gd = require(path.join(ROOT, 'data/guides.js')).guideOf(m.game);
+    const saysFail = /失败/.test(gd.scoring);
+    if (t === null || t === '') {
+      noFail.push(k.name);
+      assert.ok(!saysFail, k.name + '：FAIL_TEXT 说这一门没有失败态，说明页却写了「失败」');
+    } else {
+      hasFail.push(k.name);
+      assert.ok(saysFail, k.name + '：这一门有失败态（' + t + '），说明页没写出来');
+    }
   }
-  assert.ok(noFailInDoc.length > 0 && hasFailInDoc.length > 0, 'F 列的解析没读到东西');
+  assert.ok(noFail.length > 0 && hasFail.length > 0, '失败态的解析没读到东西');
 
   // 已删的门不许再当例子出现。历史叙述另算：讲「改版前」「旧名」「已删」的行必须能提它，
   // 否则历史记录会变成假话——所以逐行看，命中历史语境就放过这一行。
@@ -3127,11 +3155,72 @@ check('落位与命中动效带回弹挤压，不靠透明度起跳', function (
   assert.ok(!/opacity/.test(press[1]), '按压靠透明度，关动效就没反馈了');
 });
 
+// 说明文字收进问号后最容易出的两种回归：一是把「这一局做什么、要付多少」
+// 一起藏了，玩家开局前无从判断；二是解释文案在页面里抄成两份，问号里一份、
+// 常驻一份，改一处忘一处。两种都要挡住。
+check('说明文字按需披露：解释收进问号，目标与代价仍常驻', function () {
+  const info = read('components/info/info.wxml');
+  assert.ok(/<slot>\s*<\/slot>/.test(info), '问号组件没有 slot：解释文案会被抄成第二份');
+  assert.ok(/wx:if="\{\{open\}\}"/.test(info), '问号组件没有按需开关，文字仍是常驻');
+  const infoJs = read('components/info/info.js');
+  assert.ok(/copy\.UI\.actions\.confirm/.test(infoJs),
+    '问号组件的确认词没走文案真源');
+  assert.ok(/styleIsolation:\s*'apply-shared'/.test(infoJs),
+    '问号组件没开 apply-shared：浮层按钮拿不到全局 .imm-btn 样式');
+  assert.ok(/min-width:\s*var\(--touch-xs\)/.test(read('components/info/info.wxss')),
+    '纯问号态没有横向热区，圆点只有 28rpx');
+
+  const p = read('pages/practice/practice.wxml');
+  assert.ok(/<info[\s\S]*?\{\{stageBoardBrief\}\}/.test(p), '盘面细节没收进问号');
+  assert.ok(/<info[\s\S]*?\{\{stageChange\}\}/.test(p), '本段变化没收进问号');
+  assert.ok(/<info[\s\S]*?\{\{guide\.inline\}\}/.test(p), '局内速记没收进问号');
+  assert.ok(/<text class="body mt8">\{\{ruleText\}\}<\/text>/.test(p),
+    '本局目标被一起藏了：不知道做什么就开局等于假节省');
+  assert.ok(/\{\{decayTip\}\}/.test(p) && /\{\{retreatText\}\}/.test(p),
+    '耗气加价或回关折减不再常驻');
+
+  for (const name of ['battle', 'secret', 'login', 'practice']) {
+    assert.ok(/components\/info\/info/.test(read('pages/' + name + '/' + name + '.json')),
+      name + ' 没注册问号组件');
+  }
+});
+
+// 界面引导最容易出的两种回退：一是步骤写在数据里但页面锚点没了，引导静默失效；
+// 二是把引导做成全屏黑遮罩，把「提示」变成「拦路」。两种都要挡住。
+check('界面引导按锚点分步高亮，步骤与页面锚点一一对上', function () {
+  const js = read('components/guide-tour/guide-tour.js');
+  const wxml = read('components/guide-tour/guide-tour.wxml');
+  assert.ok(/data-tour=/.test(js), '引导没有按 data-tour 锚点定位，改皮肤就会指错控件');
+  assert.ok(/guide\.mark/.test(js), '引导看完没记进度，每进一次页都重播');
+  assert.ok(/triggerEvent\('finish'\)/.test(js), '引导结束没通知页面');
+  assert.ok(!/mask/.test(wxml), '引导又铺了全屏遮罩，打断探索');
+  assert.ok(/跳过/.test(wxml), '引导没有跳过入口，玩家被困在流程里');
+
+  const tours = require('../data/copy.js').TOURS;
+  const pageOf = { home: 'index', practice: 'practice' };
+  for (const key of Object.keys(tours)) {
+    const page = pageOf[key];
+    assert.ok(page, key + ' 没有对应页面映射');
+    const p = read('pages/' + page + '/' + page + '.wxml');
+    const json = read('pages/' + page + '/' + page + '.json');
+    assert.ok(/components\/guide-tour\/guide-tour/.test(json), page + ' 没注册引导组件');
+    assert.ok(/<guide-tour/.test(p), page + ' 没挂引导组件');
+    for (const step of tours[key]) {
+      assert.ok(step.tip && step.tip.length <= 15,
+        key + ' 有一句提示超过十五字：' + step.tip);
+      assert.ok(p.indexOf('data-tour="' + step.anchor + '"') >= 0,
+        key + ' 的锚点 ' + step.anchor + ' 在页面里不存在，引导会静默失效');
+    }
+  }
+});
+
 // README 里抄了本文件的项数，抄错不红就等于文档可以随便漂移。
 // 这条算上自己：跑完它之后 passed 才递增到文档里写的那个数。
+// 正则必须锁在同一行：README 的目录树里前后还有别的测试文件也写着「（N 项）」，
+// 跨行匹配会先吃到 game.test.js 那一行，报出来的差数是别人的项数（曾经踩过）——读起来像本文件丢了 76 条。
 check('README 里的布局断言项数与本文件实际条数一致', function () {
   const doc = read('README.md');
-  const match = /layout\.test\.js[\s\S]*?（(\d+) 项）/.exec(doc);
+  const match = /layout\.test\.js[^\n]*?（(\d+) 项）/.exec(doc);
   assert.ok(match, 'README 里找不到 layout.test.js 的项数');
   const stated = Number(match[1]);
   assert.strictEqual(stated, passed + 1,

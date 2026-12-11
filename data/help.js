@@ -20,8 +20,7 @@ const skillData = require('./skills.js');
 const worldData = require('./world.js');
 const economyData = require('./economy.js');
 const themes = require('../minigames/theme.js');
-// 评级门槛由玩法自己算（见各 minigames/*.js 的 lines()），说明页只负责摆出来。
-const minigames = require('../minigames/index.js');
+// 评级已整体退役，说明页不再读玩法分档线。
 
 // 状态词是同一把尺子，切磋与秘境两个主题都要讲：写成一份常量，两边引用。
 // 抄成两份的话，改了一处、另一处就会教出另一套说法。
@@ -99,6 +98,15 @@ const TOPICS = {
                     '主页「今日机缘」每天换一桩可顺手做的修仙小事：换门练一局、去切磋、收一池灵力、探一处秘境，或翻翻日志与说明。',
                     '它只是提醒你今天还有哪里可去，不给灵力、不给灵石，也不算任务：今天没做，明天照常出新的一条，不会清零、不扣什么。',
                     '它和另外三件容易混的事不同——「今日之课」是推荐你现在练哪门；「机缘」是参悟时小概率拾到残卷；「份例」是当天练满三局可领的灵力。',
+                ],
+            },
+            {
+                key: 'quest',
+                title: '今日三课',
+                lines: [
+                    '主页把三件日常串成一条阶梯：参悟一局、切磋或探秘境一场、领今日份例。做完一件勾一件，三件都做成，额外得一笔灵石。',
+                    '这笔灵石从切磋与秘境那条线出，参悟仍然是纯支出。奖励一天只领一次，已经领了会标「今日已领」。',
+                    '三课只是牵引，不是签到：今天没做不扣灵石、不清进度，明天照常刷新。破记录那类竞技局不算进三课的切磋那一件。',
                 ],
             },
             {
@@ -262,13 +270,14 @@ const TOPICS = {
 
     board: {
         title: '战力仙榜',
-        lead: '我排第几，谁跟我最接近。',
+        lead: '我排第几，谁跟我最接近，哪门谁走得最远。',
         sections: [
             {
                 key: 'rank',
-                title: '名次怎么来',
+                title: '三档名次怎么来',
                 lines: [
-                    '按战力从高到低排，榜单只显示前十，自己不在前十就标「暂未上榜」。',
+                    '战力档按战力从高到低排；类别档按这一类的各门关数之和排；功法档按单门走通的关数排。',
+                    '三档共用同一批战绩行，切换时只在本地重排，自己不在前十就标「暂未上榜」。',
                     '每次进榜都会把自己的战绩写一次，写着「我」的那行就是自己。',
                 ],
             },
@@ -278,6 +287,16 @@ const TOPICS = {
                 lines: [
                     '按钮挑的是榜上战力与你最接近的一位，打的是他的镜像，不用同时在线。',
                     '胜负仍带 ±15% 波动，赢了拿灵石。',
+                ],
+            },
+            {
+                key: 'duel',
+                title: '破记录',
+                lines: [
+                    '每行的「破记录」列出这位道友练过的门，以及他每门走通的关数与留下的最好成绩。这个成绩记的是整门最高分，不一定出自最深那一关。',
+                    '挑一门进那一关的盘面比一场：分数比对手留下的最好成绩高，就算破纪录。第一次破给一笔灵石，当天破得越多给得越少；之后再去是守擂，不重复发钱。',
+                    '竞技只比分，不推进你的关卡，也不算进今日份例的次数。它要烧灵力，和参悟同一把尺子。',
+                    '榜单只取战力靠前的一批道友，想破的人若不在榜上，就暂时约不到。',
                 ],
             },
         ],
@@ -436,23 +455,16 @@ function practiceTopic(opts) {
                 lines: guide.terms.map(function (t) { return t.name + '：' + t.desc; }),
             });
         }
-        // 评级不能只说「按总分评」。S/A/B/C 各自要多少，由这一档的实际门槛给出，
-        // 与局内 HUD、结算同源（各玩法 exports 的 lines()）。
-        const scoreLines = [guide.scoring];
-        const gradeLines = method
-            ? minigames.gradeLines(gameId, practiceData.buildParams(method, stageIdx), stageDef.gear)
-            : null;
-        if (gradeLines) {
-            scoreLines.push('本段「' + stageDef.name + '」的门槛：');
-            gradeLines.items.forEach(function (it) { scoreLines.push(it); });
-            // 有失败态的玩法要单独写清「最差那档」：C 是「做糙了」，F 是「没走完」，
-            // 两个都是差，但玩家该知道掉到哪一档、代价是多少。
-            if (gradeLines.fail) scoreLines.push(gradeLines.fail);
-        }
-        scoreLines.push('诀窍：' + guide.tip);
+        // 只讲「怎么算走通、怎么算失败」与得分口径；评级分档线已随评级一起退役。
+        const detail = method ? practiceData.stageDetail(method, stageIdx) : null;
+        const scoreLines = [
+            '本段「' + stageDef.name + '」：' + (detail ? detail.brief : stageDef.desc),
+            guide.scoring,
+            '诀窍：' + guide.tip,
+        ];
         sections.push({
             key: 'score',
-            title: '怎么评级',
+            title: '怎么算走通',
             lines: scoreLines,
         });
     }
@@ -474,7 +486,7 @@ function practiceTopic(opts) {
             title: isStepGame ? '手数与思考限时' : '计时',
             lines: isStepGame ? [
                 '本门按「手」计：每局手数固定，成功换一次花一手，手数用尽还没做成目标就不算走通。',
-                '每手落子后有 ' + practiceData.MATCH_STEP_SEC + ' 秒思考时间，重新计满；一直不落子才算超时扣 1 手。失误、照畦、重排不扣手，只降评级；挪苗另花 1 手并降评级。',
+                '每手落子后有 ' + practiceData.MATCH_STEP_SEC + ' 秒思考时间，重新计满；一直不落子才算超时扣 1 手。失误、照畦、重排不扣手，只按手当量扣分；挪苗另花 1 手并扣分。',
             ] : [
                 '本门以「息」计时，一息即一秒。',
                 '罚时写「秒」，与息是同一个单位：罚 10 秒就是罚 10 息。局内香炷、倒计时也照此。',
@@ -514,7 +526,7 @@ function practiceTopic(opts) {
             + ' ×（换门 0.92）。结算卡会把这几项逐条写出来，可以照着自己复算。');
         diffLines.push('进度只由「走通」给：失败、没做成目标、回关、已走完 1000 关，都不推。'
             + '一局只推一关，而且只推本门当前那一关——所以从零到走完，本门至少要打一千局。'
-            + '打得好不好不影响进度快慢，只影响评级与那半小时的挂机加成。');
+            + '走通就是走通，不再按打得好不好分档，也没有随档位变化的挂机加成。');
         diffLines.push('想找手感可以回关：退回去的关照样能打，但这一局不推进度，耗气也照本段基数算。'
             + '回关不是刷分的第二条路，是看盘、找手感、冲本门最佳成绩的地方。');
         sections.push({ key: 'difficulty', title: '段位 · 关卡 · 耗气', lines: diffLines });

@@ -110,14 +110,13 @@ function ON(extra) {
       { type: 'spark', x: 50, y: 50, color: '#fff' },
       { type: 'ring', x: 50, y: 50, color: '#fff', r1: 0.9, dots: 3 },
       { type: 'line', x0: 0, y0: 50, x1: 100, y1: 50, n: 10, colors: ['#fff'] },
-      { type: 'settle', grade: 'S', x: 50, y: 50, color: '#fff', colors: ['#fff', '#eee'] },
-      { type: 'settle', grade: 'A', x: 50, y: 50, color: '#fff', colors: ['#fff'] },
-      { type: 'settle', grade: 'B', x: 50, y: 50, color: '#fff', colors: ['#fff'] },
+      { type: 'settle', passed: true, x: 50, y: 50, color: '#fff', colors: ['#fff', '#eee'] },
+      { type: 'settle', passed: false, x: 50, y: 50, color: '#fff', colors: ['#fff'] },
     ];
     types.forEach(function (ev) {
       const fx = makeCap(120);
       const n = fx.emit(ev, { w: 300, h: 300, cell: 50, ox: 10, oy: 10 });
-      assert.ok(n > 0, ev.type + '/' + (ev.grade || '') + ' 一粒都没出');
+      assert.ok(n > 0, ev.type + ' 一粒都没出');
       assert.strictEqual(fx.count(), n, 'count 应等于 emit 的返回值');
     });
     assert.strictEqual(fxc.SHAPES.slice().sort().join(','), 'beam,dot,glow,petal,ring,shard,streak', '形状表变了');
@@ -259,24 +258,23 @@ function ON(extra) {
     ok('draw：墨点普通合成、碎屑 / 斩光 / 花瓣各有画法，画完还原 ctx，空帧只清屏');
   }
 
-  // ---- 结算星爆：S 满天、A 四成、B/C 只有一圈环；额度不够先清场再放 ----
+  // ---- 结算星爆：走通一团圆，失败只留一圈环；额度不够先清场再放 ----
   {
-    const s = makeCap(120); s.emit({ type: 'settle', grade: 'S', x: 50, y: 50, color: '#fff', colors: ['#fff', '#eee'] }, null);
-    const a = makeCap(120); a.emit({ type: 'settle', grade: 'A', x: 50, y: 50, color: '#fff', colors: ['#fff', '#eee'] }, null);
-    const b = makeCap(120); b.emit({ type: 'settle', grade: 'B', x: 50, y: 50, color: '#fff', colors: ['#fff'] }, null);
-    assert.ok(s.count() > a.count() && a.count() > b.count(), '评级差要看得见：S ' + s.count() + ' / A ' + a.count() + ' / B ' + b.count());
-    assert.strictEqual(b.count(), 1, 'B / C 只该有一圈环');
-    // 低档机 S 也得放得下，且不超过 24
+    const s = makeCap(120); s.emit({ type: 'settle', passed: true, x: 50, y: 50, color: '#fff', colors: ['#fff', '#eee'] }, null);
+    const b = makeCap(120); b.emit({ type: 'settle', passed: false, x: 50, y: 50, color: '#fff', colors: ['#fff'] }, null);
+    assert.ok(s.count() > b.count(), '走通与失败要看得见：走通 ' + s.count() + ' / 失败 ' + b.count());
+    assert.strictEqual(b.count(), 1, '失败只该有一圈环');
+    // 低档机走通也得放得下，且不超过 24
     const low = makeCap(24);
-    low.emit({ type: 'settle', grade: 'S', x: 50, y: 50, color: '#fff', colors: ['#fff'] }, null);
-    assert.ok(low.count() > 10 && low.count() <= 24, '低档机 S 星爆应在 11–24 粒：' + low.count());
+    low.emit({ type: 'settle', passed: true, x: 50, y: 50, color: '#fff', colors: ['#fff'] }, null);
+    assert.ok(low.count() > 10 && low.count() <= 24, '低档机走通应在 11–24 粒：' + low.count());
     // 最后一手刚炸完就收工：额度 < 20 时清掉残屑给结算让位
     const tight = makeCap(30);
     tight.emit({ type: 'gold', x: 10, y: 10, color: '#fff', colors: ['#fff'] }, null);
     assert.ok(tight.count() >= 20, '前置：先让盘上有残屑');
-    tight.emit({ type: 'settle', grade: 'A', x: 50, y: 50, color: '#fff', colors: ['#fff'] }, null);
+    tight.emit({ type: 'settle', passed: true, x: 50, y: 50, color: '#fff', colors: ['#fff'] }, null);
     assert.ok(tight.count() <= 30, '结算超上限了：' + tight.count());
-    ok('结算星爆：S > A > B/C，低档机放得下，残屑给结算让位');
+    ok('结算星爆：走通一团、失败一环，低档机放得下，残屑给结算让位');
   }
 
   // ---- 特效层画布分支：粒子全交给 fxEvents，DOM 三张表清空——同一团粒子不许画两遍 ----
@@ -439,10 +437,8 @@ function ON(extra) {
     assert.strictEqual(sfx.chainSound(9), 'chain5', '五层以上应封顶在 chain5');
     assert.strictEqual(sfx.milestoneSound(7), null, '非里程碑不该响里程碑音');
     assert.strictEqual(sfx.milestoneSound(10), 'combo10');
-    assert.strictEqual(sfx.gradeSound('S'), 'settleS');
-    assert.strictEqual(sfx.gradeSound('A'), 'clear');
-    assert.strictEqual(sfx.gradeSound('C'), 'settle');
-    assert.strictEqual(sfx.gradeSound('F'), 'fail');
+    assert.strictEqual(sfx.resultSound(true), 'settle', '走通没响结算音');
+    assert.strictEqual(sfx.resultSound(false), 'fail', '失败没响失败音');
 
     const L = makeLayer();
     const played = [];

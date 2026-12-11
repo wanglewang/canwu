@@ -41,23 +41,6 @@ function crestOf(v, theme) {
 // 是死线，走完的局永远至少 A；更糟的是局内 HUD 只看分数，会在还差三对时宣布
 // 「已入 S · 稳住这一局」，结算却给 F（失败）。分数现在只记连收手感，评级改看剩余息：
 // 倒计时就摆在 HUD 上，玩家自己算得出「再快几息能进 S」。
-const GRADE_LEFT = [0.32, 0.16, 0.04];   // S / A / B：收干净时至少剩本局时辰的 32% / 16% / 4%
-
-function gradeLefts(duration) {
-  return {
-    s: Math.ceil(duration * GRADE_LEFT[0]),
-    a: Math.ceil(duration * GRADE_LEFT[1]),
-    b: Math.ceil(duration * GRADE_LEFT[2]),
-  };
-}
-
-function gradeByLeft(left, duration) {
-  const g = gradeLefts(duration);
-  if (left >= g.s) return 'S';
-  if (left >= g.a) return 'A';
-  if (left >= g.b) return 'B';
-  return 'C';
-}
 
 // 最多几次转折：生成端按段注入（前三段 2、大成与圆满 1）。1 折是可达性门槛，
 // 把「每对可连量」实测压掉约四成——盘面没变，找对的难度真上去了。
@@ -253,7 +236,6 @@ function create(ctx) {
   const shuffleCost = typeof p.shuffleCost === 'number' ? Math.max(0, Math.round(p.shuffleCost)) : 0;
   const hintCap = typeof p.hints === 'number' ? Math.max(1, Math.round(p.hints)) : 99;
   const pairs = (n - openCount) / 2;
-  const leftLine = gradeLefts(duration);
 
   // 局内 tip 是代价/规则真源，折数写在这里而不是写死「两次」：大成起收紧到一次，
   // tip 必须跟着变，否则玩家照着「两次」的点法去点，只会一直看到「连不上」。
@@ -264,12 +246,8 @@ function create(ctx) {
   vm.scoreText = '得分 0';
   vm.extras.showHint = true;
   vm.extras.compact = true;
-  // 评级只看「收干净时剩几息」，而倒计时一开始就是满的——摆一个「当前评级」必然是 S，
-  // 那是骗人（common.js 里按用时评级的玩法都关掉这一格）。
-  vm.extras.showGradeNow = false;
-  // 但盘面上方不能因此空着：三秀那一条成组读数在本门同步摆出来，只是把评级格换成剩余息。
-  // 得分与已收对数仍走 vm 现成字段，不为这一门另造一套读数。
-  vm.extras.showTimeReadout = true;
+  // 盘面上方摆一条成组读数：剩余息 + 得分 + 已收对数。评级退役后这里没有「当前档位」，
+  // 只报玩家真正要看的三个数。
   vm.hint = vm.costText;
 
   const bag = C.TimerBag();
@@ -388,11 +366,10 @@ function create(ctx) {
     // 反馈口径一致；不交的话特效层只能当 1 层演到底，连收再长画面也一个样。
     vm.chain = combo;
     vm.comboText = combo >= 3 ? '连收 ' + combo : '';
-    // 局内只报「还差几对」与 S 线要剩多少息，不报「当前评级」：评级是按收干净那一刻
-    // 的剩余息定的，收完之前谁也说不准。
+    // 局内只报「还差几对」：收干净才是走通，剩几息只决定得分多少。
     const need = pairs - pairsDone;
     vm.goal = need > 0
-      ? '还差 ' + need + ' 对，S 线要剩 ' + leftLine.s + ' 息'
+      ? '还差 ' + need + ' 对，剩息越多得分越高'
       : '已收干净';
     vm.meter = { label: '已收灵契', value: pairsDone, max: pairs };
     // 容错剩几次要一直看得见：段末只有一次自移，玩家不该等到点下去才知道没了。
@@ -402,28 +379,28 @@ function create(ctx) {
       + shuffleText + ' · 剩 ' + need + ' 对';
   }
 
-  function finishOnce(grade, summary) {
+  function finishOnce(failed, summary) {
     if (done) return;
     done = true;
     bag.clear();
     vm.phase = 'done';
-    vm.status = '参悟已毕';
-    vm.gradeNow = grade;
-    vm.banner = grade === 'S' ? (theme.praise || '一纹不隔') : '';
+    vm.status = failed ? '时辰到' : '参悟已毕';
     vm.link = { first: -1, board: board.slice(), cols: cols, rows: rows, pairs: pairs };
     render();
-    ctx.finish({ grade: grade, score: Math.max(0, score), summary: summary });
+    ctx.finish({ passed: !failed, score: Math.max(0, score), summary: summary });
   }
 
   function finish() {
-    // 消尽才叫走完。时钟先到、还剩对子没接上，是没走完（失败），
-    // 不能因为「收了几对」就按分数给 C——那是把没做完算成做糙了。
+    // 收干净才叫走完。时钟先到、还剩对子没接上，就是没走完（失败）——
+    // 收了几对只决定得分，不改变这一局算不算过。
     if (pairsDone < pairs) {
-      finishOnce('F', '时辰到，还剩 ' + (pairs - pairsDone) + ' 对没接上');
+      finishOnce(true, '时辰到，还剩 ' + (pairs - pairsDone) + ' 对没接上');
       return;
     }
-    const grade = gradeByLeft(Math.max(0, left), duration);
-    finishOnce(grade, '收 ' + pairsDone + ' / ' + pairs + ' 对 · 错配 ' + mistakes
+    // 收干净之后剩下的息也要计进得分：评级退役后得分是唯一的手感刻度，
+    // 而「剩得多」正是这一门打得顺的证据。不给它计分，快的和磨到最后一秒的同分。
+    score += Math.max(0, left) * 4;
+    finishOnce(false, '收 ' + pairsDone + ' / ' + pairs + ' 对 · 错配 ' + mistakes
       + ' · 剩 ' + Math.max(0, left) + ' 息');
   }
 
@@ -572,31 +549,9 @@ function create(ctx) {
     start: start,
     tap: tap,
     hint: hint,
-    abandon: function () { finishOnce('F', '中途结束'); },
+    abandon: function () { finishOnce(true, '中途结束'); },
     destroy: function () { bag.clear(); },
   });
-}
-
-function lines(p) {
-  const duration = Math.max(20, (p && p.duration) || 55);
-  const g = gradeLefts(duration);
-  const cap = p && typeof p.reshuffles === 'number' ? p.reshuffles : 4;
-  const cost = p && typeof p.shuffleCost === 'number' ? p.shuffleCost : 0;
-  const hints = p && typeof p.hints === 'number' ? p.hints : 99;
-  return {
-    rule: '走完之后按剩余息评级：收得越快，剩得越多（错配与连不上各少 2 息，直接吃掉剩余）',
-    items: [
-      'S：收干净且剩 ≥ ' + g.s + ' 息（本局 ' + duration + ' 息）',
-      'A：收干净且剩 ≥ ' + g.a + ' 息',
-      'B：收干净且剩 ≥ ' + g.b + ' 息',
-      'C：收干净，但剩不到 ' + g.b + ' 息',
-      // 容错是这一门的明码代价，必须摆在评级旁边：段末只有两次自移，玩家得提前知道。
-      '本段容错：自移 ' + (cap >= 99 ? '不限' : cap + ' 次')
-        + (cost ? '（每次少 ' + cost + ' 息，用尽后翻倍）' : '') + ' · 照纹 '
-        + (hints >= 99 ? '不限' : hints + ' 次'),
-    ],
-    fail: '时辰到还剩对子没接上 → 失败 F，这一局没有收益（自移用尽不判负，只是代价翻倍）',
-  };
 }
 
 // 引导按段走。首段用六枚的小盘：两枚同纹摆在对角，只连这一对。
@@ -712,8 +667,7 @@ const teach = { create: createTeach };
 
 module.exports = {
   id: 'link',
-  findPath: findPath, name: '灵纹连线', create: create, lines: lines, teach: teach,
+  findPath: findPath, name: '灵纹连线', create: create, teach: teach,
   canLink: canLink, findPair: findPair, GLYPHS: GLYPHS, pairCounts: pairCounts,
   CREST_THEMES: CREST_THEMES, THEME_FAMILIES: THEME_FAMILIES, crestOf: crestOf,
-  gradeByLeft: gradeByLeft, gradeLefts: gradeLefts,
 };

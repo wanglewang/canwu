@@ -1,2 +1,11 @@
-/* 战力仙榜：一张我的卡 + 一张榜单，不留别的东西。 */
+/* 仙榜：一张我的卡 + 三档榜单，破记录入口挂在行尾。 */
 .pg--imm .imm-row--on .imm-row__name { color: var(--c-imm-primary); }
+
+/* 行尾「破记录」：一个轻链接，不做按钮的实心块，免得十行摆满十个按钮。
+   只动颜色给一个可点的信号，字号 follows imm-row__value。 */
+.pg--imm .duel-link {
+    color: var(--c-imm-primary);
+    font-size: var(--fs-body-sm);
+    margin-left: var(--sp-2);
+    white-space: nowrap;
+}

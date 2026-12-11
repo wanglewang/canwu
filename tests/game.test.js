@@ -206,9 +206,9 @@ check('打坐：灵力见底时不用退出重进也能补，且不产灵石', f
   assert.ok(again.msg.length > 0, '被拒时没给一句人话');
 });
 
-check('成就共 14 项且字段完整', function () {
+check('成就共 13 项且字段完整', function () {
   const list = game.getAchievements(game.createNewState());
-  assert.strictEqual(list.length, 14);
+  assert.strictEqual(list.length, 13);
   for (const a of list) {
     assert.ok(a.id && a.name && a.desc && a.group);
     assert.strictEqual(typeof a.unlocked, 'boolean');
@@ -295,16 +295,17 @@ check('存档码往返带回 cleared，旧 prof / sCombo 不会复活', function
   assert.strictEqual('sCombo' in r.state, false, '读档又造出了连 S 层数');
 });
 
-check('一局只推一关：S 与 C 都只 +1，评级不再换进度', function () {
+check('一局只推一关：90 分与 0 分都只 +1，分数高低不换进度', function () {
   const s = game.createNewState();
   s.resources.qi = 100000;   // 参悟要先付灵力，这些断言测公式、不测钱包
   s.skills.jian.unlocked = true;
-  const a = game.applyPractice(s, 'jian', 'S', { level: 1, score: 90 });
-  assert.strictEqual(a.advanced, true, 'S 走通当前关没推进');
+  // 第三参是旧 grade 位，现在只传 null；走通与否由 passed 决定。
+  const a = game.applyPractice(s, 'jian', null, { level: 1, score: 90, passed: true });
+  assert.strictEqual(a.advanced, true, '90 分走通当前关没推进');
   assert.strictEqual(a.clearedAfter, 1);
-  const b = game.applyPractice(s, 'jian', 'C', { level: 2, score: 0 });
-  assert.strictEqual(b.advanced, true, 'C 走通当前关也该推进');
-  assert.strictEqual(b.clearedAfter, 2, 'C 推的关数与 S 不一样');
+  const b = game.applyPractice(s, 'jian', null, { level: 2, score: 0, passed: true });
+  assert.strictEqual(b.advanced, true, '0 分走通当前关也该推进');
+  assert.strictEqual(b.clearedAfter, 2, '0 分推的关数与 90 分不一样');
   assert.strictEqual(b.clearedBefore, 1);
 });
 

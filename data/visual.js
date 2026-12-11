@@ -142,12 +142,11 @@ const CREST_HUE = [
   '#c48d58', // 26 灵兽 · 灵鹿（带尖）
 ];
 
-// 结算五段：暗场 → 评级落定 → 关卡进度条 → 奖励逐条 → 按钮淡入。
-// S/A 满演出；B/C/F 压到 900ms，一局才十几秒，不让人天天等演出。
+// 结算五段：暗场 → 结果落定 → 关卡进度条 → 奖励逐条 → 按钮淡入。
+// 走通用满演出，失败压到 900ms；评级已退役，不再按档位拉长时间。
 const SETTLE = {
   full: [0, 300, 700, 1200, 1800],
   short: [0, 150, 350, 600, 900],
-  fullGrades: ['S', 'A'],
 };
 
 function isOn(themeKey) {
@@ -167,9 +166,8 @@ function stageOf(themeKey) {
   };
 }
 
-function settleTimeline(grade) {
-  const full = SETTLE.fullGrades.indexOf(grade) >= 0;
-  return (full ? SETTLE.full : SETTLE.short).slice();
+function settleTimeline(passed) {
+  return (passed ? SETTLE.full : SETTLE.short).slice();
 }
 
 module.exports = {

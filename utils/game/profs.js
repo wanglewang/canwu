@@ -268,7 +268,6 @@ function computeMetrics(state) {
     practiceCount: state.stats.practiceCount,
     wins: state.stats.wins,
     comboCount: state.stats.comboCount,
-    gradeS: state.stats.gradeS,
     dailyClaimed: state.stats.dailyClaimed,
     realmIndex: state.realmIndex,
     maxTier: maxTier,

@@ -194,7 +194,7 @@ function battle(state, challengeId, moveIds) {
   const firstClear = win && state.defeated.indexOf(c.id) < 0;
 
   state.resources.qi -= fight.qiCost;
-  if (!state.daily) state.daily = { date: todayKey(Date.now()), count: 0, claimed: false, battleWins: 0 };
+  if (!state.daily) state.daily = { date: todayKey(Date.now()), count: 0, claimed: false, battleWins: 0, questClaimed: false, duelWins: 0 };
   const winsBefore = Math.floor(num(state.daily.battleWins, 0));
   // 当日第 n 场胜利的灵石按 0.85^(n-1) 给：灵脉一天只吐那么多，取多了就只剩渣。
   // 首胜 / 首过的一次性灵石不在这条衰减里——那是「打通这条路」的奖励。
@@ -290,7 +290,7 @@ function battleMirror(state, code, moveIds) {
   const power = fight.power;
   const rolls = fight.rolls;
   const win = rolls.playerRoll >= rolls.enemyRoll;
-  if (!state.daily) state.daily = { date: todayKey(Date.now()), count: 0, claimed: false, battleWins: 0 };
+  if (!state.daily) state.daily = { date: todayKey(Date.now()), count: 0, claimed: false, battleWins: 0, questClaimed: false, duelWins: 0 };
   const winsBefore = Math.floor(num(state.daily.battleWins, 0));
   const stoneFactor = win ? economyData.battleStoneFactor(winsBefore) : 0;
   const stone = win ? Math.round(8 * stoneFactor) : 0;

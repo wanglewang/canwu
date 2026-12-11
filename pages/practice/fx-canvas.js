@@ -362,12 +362,11 @@ function createFxCanvas(opts) {
         break;
       }
       case 'settle': {
-        // 结算：S 满天星爆（70 粒、两层大环），A 四十粒，B/C 只有一圈环——评级差要看得见。
-        // 它是全场高潮，额度不够时把还没落尽的碎屑清掉给它让位（平时走到结算前早空了，
-        // 这是给「最后一手刚炸完就收工」兜底）。
+        // 结算：走通一团圆，失败只留一圈环；评级档位的粒子分级已随评级一起退役。
+        // 它是全场高潮，额度不够时把还没落尽的碎屑清掉给它让位。
         if (room() < 20) clear();
-        const full = ev.grade === 'S' || ev.grade === 'A';
-        const n = fit(ev.grade === 'S' ? 70 : ev.grade === 'A' ? 40 : 0, full ? 3 : 1);   // 留位给环与白闪
+        const full = ev.passed === true;
+        const n = fit(full ? 40 : 0, full ? 3 : 1);   // 留位给环与白闪
         for (let i = 0; i < n; i++) {
           const upward = rnd() < 0.7;
           const a = upward ? between(-165, -15) : between(0, 360);

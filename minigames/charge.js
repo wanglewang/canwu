@@ -16,7 +16,7 @@ function create(ctx) {
   // start 最大 71、width 最大 22，算出 93 < 100，Math.min(96, …) 是留给以后改长度的保险，不是活的分支。
   const targetEnd = Math.min(96, targetStart + zoneWidth);
   const center = (targetStart + targetEnd) / 2;
-  const vm = C.makeVm(0, 0, '长按蓄力，松手停在红线之间', ctx.tip || '越靠近区间正中，评级越高');
+  const vm = C.makeVm(0, 0, '长按蓄力，松手停在红线之间', ctx.tip || '越靠近区间正中，得分越高');
   vm.stage = 'charge';
   vm.extras.showGrid = false;
   vm.extras.showCharge = true;
@@ -34,23 +34,22 @@ function create(ctx) {
 
   function render() { ctx.render(vm); }
 
-  function gradeAt(v) {
-    if (v < targetStart || v > targetEnd) return 'F';
-    const dist = Math.abs(v - center);
-    return dist <= 3 ? 'S' : dist <= 7 ? 'A' : dist <= 12 ? 'B' : 'C';
+  // 判定只有两条：停在两端红线之间就是走通，出区间就是失败。
+  // 离正中多远只进得分与结算说明，不再折成档位。
+  function inBand(v) {
+    return v >= targetStart && v <= targetEnd;
   }
 
-  function finishOnce(grade, summary) {
+  function finishOnce(failed, summary) {
     if (done) return;
     done = true;
     bag.clear();
     holding = false;
     vm.charge.holding = false;
     vm.phase = 'done';
-    vm.status = '结束';
-    vm.banner = grade === 'S' ? (theme.praise || '破关') : '';
+    vm.status = failed ? '气机偏离' : '停在区间内';
     render();
-    ctx.finish({ grade: grade, score: Math.round(value), summary: summary });
+    ctx.finish({ passed: !failed, score: Math.round(value), summary: summary });
   }
 
   function tick() {
@@ -61,11 +60,10 @@ function create(ctx) {
     vm.scoreText = '蓄力 ' + Math.round(value) + '%';
     vm.progress = Math.round(value);
     vm.progressText = Math.round(value) + '%';
-    vm.gradeNow = gradeAt(value) === 'F' ? 'C' : gradeAt(value);
     const dist = Math.abs(value - center);
-    vm.goal = gradeAt(value) === 'F'
-      ? '还没进红线 · 再等一等'
-      : '距正中 ' + Math.round(dist) + '% · ' + gradeAt(value) + ' 评';
+    vm.goal = inBand(value)
+      ? '距正中 ' + Math.round(dist) + '% · 松手即定'
+      : '还没进红线 · 再等一等';
     render();
   }
 
@@ -87,15 +85,14 @@ function create(ctx) {
     holding = false;
     vm.charge.holding = false;
     bag.clear();
-    const grade = gradeAt(value);
-    if (grade === 'F') {
+    if (!inBand(value)) {
       C.flash(vm, theme.miss || '气机偏离', 'bad');
-      finishOnce('F', '停在 ' + Math.round(value) + '%，气机偏离');
+      finishOnce(true, '停在 ' + Math.round(value) + '%，气机偏离');
       return;
     }
     const dist = Math.abs(value - center);
-    C.flash(vm, grade === 'S' ? (theme.praise || '一线中的') : '停在 ' + Math.round(value) + '%', grade === 'S' ? 'gold' : 'good');
-    finishOnce(grade, '停在 ' + Math.round(value) + '%，偏差 ' + Math.round(dist) + '%');
+    C.flash(vm, theme.hit || '停在 ' + Math.round(value) + '%', 'good');
+    finishOnce(false, '停在 ' + Math.round(value) + '%，偏差 ' + Math.round(dist) + '%');
   }
 
   // 桌面预览里鼠标可能只触发 tap：短按一下作为兜底，真正的触屏走 press/release。
@@ -119,7 +116,7 @@ function create(ctx) {
     press: press,
     release: release,
     tap: tapFallback,
-    abandon: function () { finishOnce('F', '中途结束'); },
+    abandon: function () { finishOnce(true, '中途结束'); },
     destroy: function () { bag.clear(); },
   });
 }

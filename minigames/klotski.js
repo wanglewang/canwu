@@ -220,9 +220,8 @@ function create(ctx) {
   let moves = 0;
   let selected = 0;
   let failed = false;
-  // 复位过就本盘封顶 A：容错是给走死的人一条退路，不是免费重抽。
-  // 盘面固定、复位又把步数清零，不封顶的话「挪一步→复位→再挪」能白试出最优解。
-  let resetUsed = false;
+  // 复位不再是「封顶一档」，而是明码记步：复位把步数记成 RESET_STEPS 步。
+  // 盘面固定、复位本来会把步数清零，不记这笔的话「挪一步→复位→再挪」能白试出最优解。
   let done = false;
   let started = false;
 
@@ -299,26 +298,12 @@ function create(ctx) {
     };
   }
 
-  // 评级只认「走了几步」，不认时间：推演类玩法不该因为想得久而被扣。
-  // 借过外力（复位本盘）就封顶到 A——S 是同一条推演路径上一步没浪费的结果。
-  function gradeOf() {
-    if (failed) return 'F';
-    let g;
-    if (moves <= optimal) g = 'S';
-    else if (moves <= optimal + 2) g = 'A';
-    else if (moves <= optimal * 2) g = 'B';
-    else g = 'C';
-    if (g === 'S' && resetUsed) return 'A';
-    return g;
-  }
-
   function syncHud() {
     vm.timeText = '余 ' + Math.max(0, capSteps - moves) + ' 步';
     vm.progress = C.pct(moves, capSteps);
     vm.progressText = '已走 ' + moves + ' / ' + capSteps;
     vm.scoreText = '已走 ' + moves + ' 步';
     vm.goal = '已走 ' + moves + ' 步 · 最优 ' + optimal + ' 步 · 预算 ' + capSteps + ' 步';
-    vm.gradeNow = gradeOf();
     vm.hint = costText + ' · 先点一块选中，再按方向键挪';
   }
 
@@ -349,15 +334,20 @@ function create(ctx) {
     // 选中提示留在 vm.hint 里（HUD 那一行取 goal || status，写 status 永远不会露面）。
   }
 
-  function finishOnce(grade, summary) {
+  // 复原本局：盘面回开局，但这一趟重推算 3 步（与阵灯推演同一口径）。
+  const RESET_STEPS = 3;
+  // 复位过没有：只为结算说明里那句「记了 3 步」留个痕，代价本身记在步数里。
+  let resetUsed = false;
+
+  // 这一门只有两种结局：主块走到出口（走通），或步数预算走完还堵着（困住了）。
+  // 走了几步只进得分与复盘说明，不再折成档位。
+  function finishOnce(failedNow, summary) {
     if (done) return;
     done = true;
     vm.phase = 'done';
-    vm.goal = grade === 'F' ? '困住了' : '脱身 · 用 ' + moves + ' 步';
-    vm.gradeNow = grade;
-    vm.banner = grade === 'S' ? (theme.praise || '') : '';
+    vm.goal = failedNow ? '困住了' : '脱身 · 用 ' + moves + ' 步';
     render();
-    ctx.finish({ grade: grade, score: failed ? 0 : Math.max(0, (capSteps - moves) * 10), summary: summary, notes: notesOf() });
+    ctx.finish({ passed: !failedNow, score: failedNow ? 0 : Math.max(0, (capSteps - moves) * 10), summary: summary, notes: notesOf() });
   }
 
   function notesOf() {
@@ -367,10 +357,11 @@ function create(ctx) {
       notes.push('这一盘最优是 ' + optimal + ' 步；下一局先看主块上下两条路，别先动散块。');
       return notes;
     }
+    if (resetUsed) notes.push('本局复位过一次，那 3 步已经记进步数。');
     const gap = moves - optimal;
     if (gap <= 0) notes.push('正好 ' + optimal + ' 步，一步没浪费。');
-    else if (gap <= 2) notes.push('比最优多走 ' + gap + ' 步（最优 ' + optimal + ' 步）· S 要一步不差。');
-    else if (moves <= optimal * 2) notes.push('走了 ' + moves + ' 步，最优 ' + optimal + ' 步 · A 线是多两步以内。');
+    else if (gap <= 2) notes.push('比最优多走 ' + gap + ' 步（最优 ' + optimal + ' 步）。');
+    else if (moves <= optimal * 2) notes.push('走了 ' + moves + ' 步，最优 ' + optimal + ' 步。');
     else notes.push('走了 ' + moves + ' 步，超过最优的两倍（' + optimal * 2 + ' 步）。');
     return notes;
   }
@@ -380,7 +371,7 @@ function create(ctx) {
     if (moves >= capSteps && !isSolved(state, cols, rows)) {
       failed = true;
       C.flash(vm, '步数用尽 · 困住了', 'bad');
-      finishOnce('F', '步数用尽，主块未脱身');
+      finishOnce(true, '步数用尽，主块未脱身');
       return true;
     }
     return false;
@@ -425,7 +416,7 @@ function create(ctx) {
       escaped = true;
       paint();
       C.flash(vm, '脱身 · ' + moves + ' 步', 'gold');
-      finishOnce(gradeOf(), '脱身 · 用 ' + moves + ' 步（最优 ' + optimal + ' 步）');
+      finishOnce(false, '脱身 · 用 ' + moves + ' 步（最优 ' + optimal + ' 步）');
       return;
     }
     if (checkFail()) return;
@@ -469,34 +460,20 @@ function create(ctx) {
     reset: function () {
       if (done || vm.phase !== 'playing') return;
       state = startState.map(function (q) { return [q[0], q[1]]; });
-      moves = 0;
+      // 复位不是免费重抽：盘面回开局，但「重推一遍」的功夫要记进预算，
+      // 否则预算这一栏等于不存在，玩家可以无限试错。
+      moves = RESET_STEPS;
       failed = false;
       resetUsed = true;
       paint();
       syncHud();
-      // flash 已经说了「本盘最高 A」，不再写一遍进 status。
-      C.flash(vm, '盘面复位 · 本盘最高 A', 'good');
+      C.flash(vm, '盘面复位 · 记 ' + RESET_STEPS + ' 步', 'good');
       render();
     },
     // 中途结束也要撤掉描红计时：它会在结完账之后再调一次 render。
-    abandon: function () { bag.clear(); finishOnce('F', '中途结束'); },
+    abandon: function () { bag.clear(); finishOnce(true, '中途结束'); },
     destroy: function () { bag.clear(); },
   });
-}
-
-function lines(p) {
-  const minOpt = Math.max(1, (p && p.minOpt) || 3);
-  return {
-    rule: '按已走步数与本盘最优步数比（不论用时，想得久不扣）',
-    items: [
-      'S：正好走最优步数',
-      'A：多 2 步以内',
-      'B：不超过最优的两倍',
-      'C：超过两倍才脱身（本段最优约 ' + minOpt + ' 步起）',
-      '复位过本盘，最高只到 A',
-    ],
-    fail: '步数预算走完主块还没到出口（困住了）→ 失败 F，这一局没有收益。预算 = max（最优 + 2，最优 × 本段系数）',
-  };
 }
 
 // 首局手把手：4×4、只有主块，差一步就落到盘底正中。
@@ -577,7 +554,6 @@ module.exports = {
   id: 'klotski',
   name: '滑块让路',
   create: create,
-  lines: lines,
   teach: teach,
   solve: solve,
   solvePath: solvePath,

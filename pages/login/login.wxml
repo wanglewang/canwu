@@ -5,7 +5,11 @@
     </view>
 
     <button class="btn-wechat" bindtap="onWechatLogin" disabled="{{busy}}" loading="{{busy}}">微信一键登录</button>
-    <text class="login-hint">不设密码，用微信身份直接开始</text>
+    <view class="login-explain">
+      <info label="登录说明" title="关于登录">
+        <text class="body">不设密码，用微信身份直接开始。已有本机进度？先在「道牒」导出存档码，登录后再导入，进度就接上了。</text>
+      </info>
+    </view>
 
     <!-- 游客入口：审核不看「不登录就进不去」，玩家也不该被挡在门口。
          本机进度本来就能离线玩，这里只是把这条路显式给出来。 -->
@@ -20,9 +24,6 @@
         <login-panel bind:signedin="onSignedIn" />
     </view>
 
-    <view class="login-note">
-        <text>已有本机进度？先在「道牒」导出存档码，登录后再导入，进度就接上了。</text>
-    </view>
     <text class="login-error" wx:if="{{reason}}">{{reason}}</text>
     <text class="login-error" wx:if="{{error}}">{{error}}</text>
     <text class="login-busy" wx:if="{{busy}}">正在读取云端存档…</text>

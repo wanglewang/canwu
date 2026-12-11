@@ -1,0 +1,88 @@
+/* 分步引导：只在目标控件上画一圈脉冲光环，不铺全屏黑幕。
+   玩家仍能看见整页、点别处；这个尺度让引导像提示，不像拦路。 */
+
+.tour {
+    position: fixed;
+    left: 0;
+    right: 0;
+    top: 0;
+    bottom: 0;
+    z-index: var(--z-mask);
+}
+
+.tour__outside {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 0;
+    bottom: 0;
+    z-index: 1;
+}
+
+.tour__spot {
+    position: absolute;
+    z-index: 3;
+    box-sizing: border-box;
+    border: 3rpx solid var(--c-imm-primary);
+    border-radius: var(--r-md);
+    background: var(--c-imm-gold-soft);
+    animation: tour-pulse 1200ms ease-in-out infinite;
+}
+
+@keyframes tour-pulse {
+    0%, 100% { transform: scale(1); box-shadow: 0 0 0 0 var(--c-imm-gold-soft); }
+    50% { transform: scale(1.03); box-shadow: 0 0 0 10rpx var(--c-imm-gold-soft); }
+}
+
+.tour__hand {
+    position: absolute;
+    right: -14rpx;
+    bottom: -20rpx;
+    font-size: var(--fs-h2);
+    color: var(--c-imm-primary);
+}
+
+.tour__bubble {
+    position: absolute;
+    z-index: 4;
+    box-sizing: border-box;
+    max-width: 80vw;
+    min-width: 240rpx;
+    padding: var(--sp-3) var(--sp-4);
+    border: 2rpx solid var(--c-imm-line);
+    border-radius: var(--r-md);
+    background: var(--c-imm-panel);
+    box-shadow: var(--sh-modal);
+}
+
+.tour__count {
+    display: block;
+    font-size: var(--fs-caption);
+    color: var(--c-imm-text-3);
+}
+
+.tour__tip {
+    display: block;
+    margin-top: var(--sp-1);
+    font-size: var(--fs-body-sm);
+    line-height: var(--lh-body);
+    color: var(--c-imm-text);
+}
+
+.tour__actions {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-top: var(--sp-2);
+}
+
+.tour__skip,
+.tour__next {
+    display: inline-flex;
+    align-items: center;
+    min-height: var(--touch-xs);
+    font-size: var(--fs-caption);
+}
+
+.tour__skip { color: var(--c-imm-text-3); }
+.tour__next { color: var(--c-imm-primary); }

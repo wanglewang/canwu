@@ -15,6 +15,10 @@ const sudokuMod = require('../minigames/sudoku.js');
 const klotskiMod = require('../minigames/klotski.js');
 const pushboxMod = require('../minigames/pushbox.js');
 const schulteMod = require('../minigames/schulte.js');
+const fs = require('fs');
+const path = require('path');
+const MOD_ROOT = path.join(__dirname, '..', 'minigames');
+const readMod = function (f) { return fs.readFileSync(path.join(MOD_ROOT, f + '.js'), 'utf8'); };
 
 // getMethod 对未知 id 会静默回落到第一门（拿循光斩桩的参数去开三秀的盘，测试照样能绿）。
 // 三秀的两个测试都要真参数，所以取法门时当场验 game，取错就红。
@@ -318,6 +322,24 @@ function drive(ctx, game, totalMs, stepMs) {
   }
 }
 
+// 盘面随机抽取会让「两局对比」失去可比性——klotski 与 link 都踩过：
+// 同一段驱动脚本在 opt 不同的两副盘上跑出来的分不可比，断言偶发红。
+// 需要同盘的用例统一走这里：把 Math.random 换成固定序列的伪随机，
+// 两次调用各给同一个 seed，就抽到同一副盘。
+function withFixedRandom(seed, fn) {
+  const real = Math.random;
+  let s = (seed >>> 0) || 1;
+  Math.random = function () {
+    s = (s * 1664525 + 1013904223) >>> 0;
+    return s / 4294967296;
+  };
+  try {
+    return fn();
+  } finally {
+    Math.random = real;
+  }
+}
+
 const LIMITS = {
   click: [20000, 60],
   memory: [140000, 60],
@@ -370,39 +392,17 @@ check('同类功法（刀法/阵法/心法）也各用各的玩法', function ()
   assert.strictEqual(new Set(byType['阵法']).size, 3);
 });
 
-check('每门玩法都给出本档 S/A/B/C 四条线，说明页与局内同源', function () {
-  // 「怎么才能拿 C / B / A / S」以前散在各玩法里，玩家只看得到「下一条线还差多少」。
-  // 现在由各模块的 lines() 统一给出，说明页照抄这一份数，不许另算一遍。
+check('评级已整体退役：玩法层不许再导出评级线或档位', function () {
+  // 玩家只看到「走通 / 失败」两种结果。玩法模块若还留着 lines() / gradeBy / gradeNow，
+  // 就说明还有一份档位在算——那份档位迟早会漏回界面，也会让难度设计再多标定三条线。
   for (const m of data.PRACTICE_METHODS) {
     const mod = index.MODULES[m.game];
-    assert.strictEqual(typeof mod.lines, 'function', m.id + ' 没导出 lines()');
-    for (const dk of ['novice', 'entry', 'full']) {
-      const r = mod.lines(data.buildParams(m, dk), data.STAGES[data.stageIndexLike(dk)].gear);
-      assert.ok(r && Array.isArray(r.items), m.id + ' 的 lines() 没给 items');
-      assert.ok(r.items.length >= 4, m.id + ' 的 ' + dk + ' 档没给全四条线');
-      const text = r.items.join('');
-      assert.ok(!/undefined|NaN/.test(text), m.id + ' 的 ' + dk + ' 档线算出了空值：' + text);
-      assert.ok(/C/.test(text), m.id + ' 没写 C 的条件');
-    }
-    // 数值型门槛要随档重标定——但方向不统一：按用时的玩法收时间，按分数的玩法
-    // 也可能**降**线（三连互换按本档可得分标定，7 色 52 息的 950 分比 5 色 68 息
-    // 的 1900 分更难拿）。所以这里只验「五档写的是不是同一行」，不验谁大谁小；
-    // 谁大谁小由 tests/rank.test.js 的 MATCH_LEVELS 专条守。
-    // 段数与步数类（步法 / 点灯）本身不随档变，只能靠盘面规格变难，这里不强行要求。
-    // gear（normal / hard）要跟着档走：剑法的时长、五行的目标都按它再收一次。
-    const easy = mod.lines(data.buildParams(m, 'novice'), data.STAGES[data.stageIndexLike('novice')].gear);
-    const hard = mod.lines(data.buildParams(m, 'full'), data.STAGES[data.stageIndexLike('full')].gear);
-    const nums = function (r) {
-      return r.items.join(' ').match(/\d+(\.\d+)?/g) || [];
-    };
-    // 只有按分数 / 盘面规格的门才会让这几行数字随档变；纯按用时的几门评级线固定，
-    // 难度由时辰、变阵间隔、心神盏数体现，线不变才是对的（本档事实另写在首行）。
-    if (/分/.test(easy.items.join('')) && /分/.test(hard.items.join(''))) {
-      const joinText = nums(easy).join(',') + '|' + nums(hard).join(',');
-      assert.ok(joinText.split('|')[0] !== joinText.split('|')[1],
-        m.id + ' 的门槛不随难度档变化：' + joinText);
-    }
+    assert.strictEqual(mod.lines, undefined, m.id + ' 还导出 lines()');
+    const src = readMod(m.game);
+    assert.ok(!/\bgradeBy\b|\bgradeNow\b|\bgradeOf\b|\bgradeLimits\b|GRADE_/.test(src),
+      m.id + ' 还留着档位计算');
   }
+  assert.strictEqual(index.gradeLines, undefined, '玩法注册表还留着 gradeLines 入口');
 });
 
 check('玩法中文名与模块导出一致，功法表与注册表不漂移', function () {
@@ -922,7 +922,7 @@ check('阵灯推演：五档开出来的盘都解得开，且最优步数落在�
   } finally { restoreClock(); }
 });
 
-check('阵灯推演：正好走最优解是 S，破阵即结算', function () {
+check('阵灯推演：正好走最优解即破阵，结算讲清最优步数', function () {
   installClock();
   try {
     const m = data.getMethod('arrayEye');
@@ -935,27 +935,19 @@ check('阵灯推演：正好走最优解是 S，破阵即结算', function () {
     const plan = lightsMod.solve(board, vm.cols, allowed);
     for (let i = 0; i < plan.length; i += 1) ctx.c.tap(plan[i]);
     assert.ok(ctx.st.finished, '解开之后没有结算');
-    assert.strictEqual(ctx.st.finished.grade, 'S', '一步没浪费却不是 S：' + ctx.st.finished.grade);
+    assert.strictEqual(ctx.st.finished.passed, true, '一步没浪费却没判走通');
     assert.ok(/最优/.test(ctx.st.finished.summary), '结算没讲最优步数：' + ctx.st.finished.summary);
     ctx.c.destroy();
   } finally { restoreClock(); }
 });
 
-check('阵灯推演：S / A / B / C / F 五档都真的拿得到', function () {
-  // 冗余手数用「同一格点两下」凑出来（两次翻转互相抵消，盘面不动），所以冗余只能是偶数。
-  // 余量 7 时：0 → S、2 → A、4 → B、6 → C、8 → F，五档正好铺满，一档都不缺。
-  // 旧口径（B = 两倍最优）在「最优 2 步」的盘上会让 A 线与 B 线重合，B 整档拿不到——
-  // 这一条就是为了那个坑立的。
+check('阵灯推演：解开即走通，步数用尽没解开即失败', function () {
+  // 评级退役后只剩两种结局。这里验的是那条边界：冗余手数只要还没把余量走完，
+  // 解开就算走通；余量走完还没解开就是阵溃（失败）。
   installClock();
   try {
     const m = data.getMethod('arrayEye');
-    const cases = [
-      { pairs: 0, grade: 'S' },
-      { pairs: 1, grade: 'A' },
-      { pairs: 2, grade: 'B' },
-      { pairs: 3, grade: 'C' },
-      { pairs: 4, grade: 'F' },
-    ];
+    const cases = [{ pairs: 0, passed: true }, { pairs: 3, passed: true }, { pairs: 4, passed: false }];
     for (const cs of cases) {
       const ctx = makeCtx(m, {}, data.buildParams(m, 'novice'));
       ctx.c.start();
@@ -972,14 +964,14 @@ check('阵灯推演：S / A / B / C / F 五档都真的拿得到', function () {
       for (let i = 0; i < cs.pairs * 2 && !ctx.st.finished; i += 1) ctx.c.tap(stray);
       for (let i = 0; i < plan.length && !ctx.st.finished; i += 1) ctx.c.tap(plan[i]);
       assert.ok(ctx.st.finished, '冗余 ' + cs.pairs * 2 + ' 手之后都没结算');
-      assert.strictEqual(ctx.st.finished.grade, cs.grade,
-        '冗余 ' + cs.pairs * 2 + ' 手该是 ' + cs.grade + '，实际 ' + ctx.st.finished.grade);
+      assert.strictEqual(ctx.st.finished.passed, cs.passed,
+        '冗余 ' + cs.pairs * 2 + ' 手该走通=' + cs.passed + '，实际 ' + ctx.st.finished.passed);
       ctx.c.destroy();
     }
   } finally { restoreClock(); }
 });
 
-check('阵灯推演：步数用尽还没全亮即阵溃，按失败 F 收场', function () {
+check('阵灯推演：步数用尽还没全亮即阵溃，按失败收场', function () {
   installClock();
   try {
     const m = data.getMethod('arrayEye');
@@ -1003,8 +995,8 @@ check('阵灯推演：步数用尽还没全亮即阵溃，按失败 F 收场', f
       guard += 1;
     }
     assert.ok(ctx.st.finished, '步数用尽了还没结算');
-    // 阵溃是「没解开」，不是「解得糙」：失败 F，与步数超两倍的 C 分开。
-    assert.strictEqual(ctx.st.finished.grade, 'F', '阵溃不是失败 F：' + ctx.st.finished.grade);
+    // 阵溃是「没解开」，交失败；走通只认「盘全亮」这一条。
+    assert.strictEqual(ctx.st.finished.passed, false, '阵溃没判失败');
     assert.ok(/阵溃/.test(ctx.st.finished.summary), '结算没写阵溃：' + ctx.st.finished.summary);
     ctx.c.destroy();
   } finally { restoreClock(); }
@@ -1026,8 +1018,10 @@ check('阵灯推演：阵眼感应照一格算 2 步，不是免费封顶', func
     for (let i = 0; i < vm.cells.length; i += 1) allowed.push(i);
     const plan = lightsMod.solve(board, vm.cols, allowed);
     for (let i = 0; i < plan.length; i += 1) ctx.c.tap(plan[i]);
-    // 看一眼 + 走完最优 = 冗余 2 步，正好压在 A 线上：辅助与走错落在同一把尺子上。
-    assert.strictEqual(ctx.st.finished.grade, 'A', '用了感应却没掉到 A：' + ctx.st.finished.grade);
+    // 看一眼 + 走完最优：辅助与走错落在同一把尺子上，复盘要把这步数说清。
+    assert.strictEqual(ctx.st.finished.passed, true, '用了感应反而没走通');
+    assert.ok(/多走 2 步/.test((ctx.st.finished.notes || []).join(' ')),
+      '复盘没把感应花的 2 步写出来：' + JSON.stringify(ctx.st.finished.notes));
     ctx.c.destroy();
   } finally { restoreClock(); }
 });
@@ -1081,8 +1075,8 @@ check('阵灯推演：重置阵局回开局、步数清零，但本盘同样封�
     assert.strictEqual(
       vm1.cells.map(function (c) { return c.cls.indexOf('cell--lit') >= 0; }).join(','), board0,
       '重置没有回到本局开局盘面');
-    assert.ok(/已走 0 步/.test(vm1.goal), '重置没有把步数清零：' + vm1.goal);
-    assert.ok(vm1.status.indexOf('最高 A') >= 0, '重置没有交代代价：' + vm1.status);
+    assert.ok(/已走 3 步/.test(vm1.goal), '重置没有记那 3 步代价：' + vm1.goal);
+    assert.ok(/记 3 步/.test(vm1.status), '重置没有当场交代代价：' + vm1.status);
     // 每局只许复原一次：第二次必须被挡回来，盘面与步数都不动。
     const held = vm1.cells.map(function (c) { return c.cls.indexOf('cell--lit') >= 0; }).join(',');
     ctx.c.reset();
@@ -1093,7 +1087,9 @@ check('阵灯推演：重置阵局回开局、步数清零，但本盘同样封�
     const plan = lightsMod.solve(
       vm1.cells.map(function (c) { return c.cls.indexOf('cell--lit') >= 0; }), vm1.cols, allowed);
     for (let i = 0; i < plan.length; i += 1) ctx.c.tap(plan[i]);
-    assert.strictEqual(ctx.st.finished.grade, 'A', '重置过却还是 S：' + ctx.st.finished.grade);
+    assert.strictEqual(ctx.st.finished.passed, true, '复位之后没能走通');
+    assert.ok(/复原本局过一次/.test((ctx.st.finished.notes || []).join(' ')),
+      '复盘没写复位：' + JSON.stringify(ctx.st.finished.notes));
     ctx.c.destroy();
   } finally { restoreClock(); }
 });
@@ -1428,28 +1424,23 @@ check('洞微勘禁诀：推理深度与猜局开关双段差——首段基础�
   } finally { restoreClock(); }
 });
 
-check('洞微勘禁诀：章内 lineScale 真被读走，S 线随段收紧而不是只写在界面上', function () {
+check('洞微勘禁诀：段内禁制数真被读走，盘面一关比一关更密', function () {
   installClock();
   try {
     const m = data.getMethod('tanlei');
     const first = data.buildParamsAt(m, 1);
-    const last = data.buildParamsAt(m, 40);   // 一章 40 关：章内收紧只在本章里比
-    assert.ok(typeof first.lineScale === 'number' && typeof last.lineScale === 'number', 'buildParamsAt 没给 lineScale');
-    assert.ok(last.lineScale < first.lineScale, '章内 lineScale 没有随段收紧');
-    // 只生成不消费是最容易漏的一种：界面报「S 线 −3%」，盘面一关都没变。
-    const sOf = function (params) {
-      const L = index.gradeLines('mines', params);
-      return Number(String(L.items[1]).replace(/[^0-9]/g, ''));
-    };
-    const s1 = sOf(first);
-    const s2 = sOf(last);
-    assert.ok(s2 < s1, '末段的 S 线没比段首短（' + s1 + ' → ' + s2 + '），lineScale 没被 lines() 读走');
-    assert.ok(Math.abs(s2 / s1 - last.lineScale) < 0.06, 'S 线收紧幅度与 lineScale 对不上（' + s1 + ' → ' + s2 + '）');
-    // 局内的三条线也得是同一份：create 用的 line 与 lines() 报的必须一致。
+    const last = data.buildParamsAt(m, 40);   // 一章 40 关：段内收紧只在本章里比
+    // 从前这一门段内只有「S 线系数」在动，盘面一关都没变——那是屏幕上的一句谎话。
+    // 评级退役后换成真的加禁制：这个数玩家能在盘上数出来，玩法层也真的拿它造盘。
+    assert.ok(typeof first.mines === 'number' && typeof last.mines === 'number', 'buildParamsAt 没给 mines');
+    assert.ok(last.mines > first.mines, '段内禁制数没有加（' + first.mines + ' → ' + last.mines + '）');
+    // 「生成了」不等于「生效了」：盘上真的布了这么多颗。
     const ctx = makeCtx(m, {}, last);
     ctx.c.start();
+    assert.strictEqual(ctx.st.vm.flagText, '阵钉 0 / ' + last.mines,
+      '盘上的禁制数没跟着参数走：' + ctx.st.vm.flagText);
     const goal = ctx.st.vm.goal || '';
-    assert.ok(goal.indexOf(String(s2)) >= 0, '局内目标句没报出本段的 S 线（' + goal + '，应为 ' + s2 + '）');
+    assert.ok(!/S 线|已入 S|可入 S/.test(goal), '局内目标句又把评级线摆回来了：' + goal);
     ctx.c.destroy();
   } finally { restoreClock(); }
 });
@@ -1521,11 +1512,12 @@ for (const method of data.PRACTICE_METHODS) {
       ctx.c.start();
       drive(ctx, method.game, limit[0], limit[1]);
       assert.ok(ctx.st.finished, method.id + ' 未能自行结算');
-      assert.ok(['S', 'A', 'B', 'C', 'F'].indexOf(ctx.st.finished.grade) >= 0, '评级非法');
+      assert.strictEqual(typeof ctx.st.finished.passed, 'boolean', '结算没交走通 / 失败');
+      assert.strictEqual(ctx.st.finished.grade, undefined, '结算还在传档位');
       assert.strictEqual(typeof ctx.st.finished.summary, 'string');
       const vm = ctx.st.vm;
       assert.strictEqual(typeof vm.progress, 'number');
-      assert.strictEqual(typeof vm.gradeNow, 'string');
+      assert.strictEqual(vm.gradeNow, undefined, 'HUD 还摆着当前档位');
       assert.strictEqual(typeof vm.goal, 'string');
       assert.ok(vm.extras && typeof vm.extras === 'object');
       assert.ok(['board', 'lane', 'ring', 'orbit', 'scroll', 'klotski'].indexOf(vm.stage) >= 0, '舞台形态非法');
@@ -1541,7 +1533,7 @@ check('突破瓶颈的蓄力停区也能跑完', function () {
     ctx.c.start();
     drive(ctx, 'charge', LIMITS.charge[0], LIMITS.charge[1]);
     assert.ok(ctx.st.finished, '蓄力停区未能结算');
-    assert.ok(['S', 'A', 'B', 'C', 'F'].indexOf(ctx.st.finished.grade) >= 0);
+    assert.strictEqual(typeof ctx.st.finished.passed, 'boolean');
     assert.strictEqual(ctx.st.vm.stage, 'charge');
     ctx.c.destroy();
   } finally { restoreClock(); }
@@ -1846,10 +1838,10 @@ check('刀法入门档留出读图时间：每桩明显慢于高档', function (
   } finally { restoreClock(); }
 });
 
-// 评级门槛曾经按「每秒划 4 刀」的机器人配，简单档 S 要 3139 分（15 息内 157 刀），
-// 人力只能靠抢在光头到达前盲划去刷——这才是「明明调慢了还是觉得被催」的根源。
-// 这条断言按正常节奏整局跑一遍：等光走到收势桩才出手，不带任何抢划。
-check('刀法评级门槛是人打得到的：简单档按正常节奏能拿 A 以上', function () {
+// 这一门曾经有一条按「每秒划 4 刀」机器人配的分数线，人力只能靠抢划去刷——
+// 那是「明明调慢了还是觉得被催」的根源。评级退役后它只剩下走通判定，
+// 这条断言改成守**手感**：按正常节奏整局跑完，要真的划中、要真的收工。
+check('刀法按正常节奏能打完整局且划中', function () {
   installClock();
   try {
     const m = data.getMethod('forge');
@@ -1868,8 +1860,7 @@ check('刀法评级门槛是人打得到的：简单档按正常节奏能拿 A �
     assert.ok(ctx.st.finished, '一局没跑完');
     const r = ctx.st.finished;
     assert.ok(r.score > 0, '正常节奏一分没拿到');
-    assert.ok(r.grade === 'S' || r.grade === 'A',
-      '正常速度只拿到 ' + r.grade + '（' + r.score + ' 分）：门槛还是在逼玩家抢划');
+    assert.strictEqual(r.passed, true, '正常节奏走完却没判走通');
     ctx.c.destroy();
   } finally { restoreClock(); }
 });
@@ -2208,7 +2199,7 @@ check('引导：15 门 × 5 段各有教学盘，首段讲机制、段界讲变�
         const tag = id + ' 第 ' + (stage + 1) + ' 段';
         assert.ok(c, tag + ' 没有教学控制器');
         assert.strictEqual(vm.tutorial, true, tag + ' 教学 vm 没标 tutorial，页面会当成正式局');
-        assert.strictEqual(vm.extras.showGradeNow, false, tag + ' 教学里不该报当前档位');
+        assert.strictEqual(vm.extras.showReadout, false, tag + ' 教学里不该摆读数条（那是正式局的压力）');
         assert.strictEqual(vm.extras.showProgress, false, tag + ' 教学里不该有进度条');
         assert.ok(vm.teachTotal >= 1 && vm.teachText, tag + ' 教学条没有第一步文案');
         assert.ok(Array.isArray(vm.teachPlan) && vm.teachPlan.length === vm.teachTotal,
@@ -2274,53 +2265,42 @@ check('引导：15 门 × 5 段各有教学盘，首段讲机制、段界讲变�
   } finally { restoreClock(); }
 });
 
-// 失败（F）与粗浅（C）是两个结论：前者是「这一局没走完」，后者是「走完了但糙」。
-// 把没走完算成 C，玩家会以为再练练就好；把打得糙算成 F，又等于抹掉一局的努力。
-check('失败：有失败态的玩法判负给 F，没有失败态的玩法不许瞎给', function () {
+// 一局只有两个结论：走通，或失败。评级退役后没有「粗浅」这第三种落点，
+// 所以判负分支一律交 passed: false，走通一律交 passed: true，不许再有第三态。
+check('结算只交走通与失败两种结果：判负分支交 passed: false', function () {
   const fs = require('fs');
   const path = require('path');
   const root = path.join(__dirname, '..', 'minigames');
   const readMod = function (f) { return fs.readFileSync(path.join(root, f + '.js'), 'utf8'); };
 
-  // 有「没走完」这个结果的：判负分支必须是 F。
-  const mustBeF = {
-    lights: /if \(failed\) return 'F'/,
-    mines: /finishOnce\('F', '心神耗尽/,
-    memory: /finishOnce\('口诀散在[^)]*, 'F'\)/,
-    seal: /finishOnce\('F', '只通了/,
-    link: /pairsDone < pairs[\s\S]{0,160}'F'/,
-    sudoku: /finishOnce\('F', '时辰到/,
-    merge: /finishOnce\('F', '盘满/,
-    schulte: /finishOnce\('F', '时辰到/,
-    klotski: /finishOnce\('F', '步数用尽/,
-    pushbox: /finishOnce\('F', '推数用尽/,
-    biggest: /finishOnce\('F', '时辰到/,
+  // 有「没走完」这个结果的：判负分支必须真的交失败。
+  const mustFail = {
+    lights: /passed: !failed/,
+    mines: /finishOnce\(true, '心神耗尽/,
+    memory: /finishOnce\('口诀散在[^)]*, true\)/,
+    seal: /finishOnce\(true, '只通了/,
+    link: /pairsDone < pairs[\s\S]{0,200}finishOnce\(true/,
+    sudoku: /finishOnce\(true, '时辰到/,
+    merge: /finishOnce\(true, '盘满/,
+    schulte: /finishOnce\(true, '时辰到/,
+    klotski: /finishOnce\(true, '步数用尽/,
+    pushbox: /finishOnce\(true, '推数用尽/,
+    biggest: /finishOnce\(true, '时辰到/,
   };
-  Object.keys(mustBeF).forEach(function (f) {
-    assert.ok(mustBeF[f].test(readMod(f)), f + '.js 的判负分支没给失败 F');
+  Object.keys(mustFail).forEach(function (f) {
+    assert.ok(mustFail[f].test(readMod(f)), f + '.js 的判负分支没交失败');
   });
 
-  // 没有「达成/未达成」的玩法（一局有自然终点）不许出现第二种 F：
-  // 唯一合法的 F 是 abandon（中途结束），那是玩家自己退的，不是打崩的。
-  ['click', 'tempo', 'match', 'blocks'].forEach(function (f) {
-    const hits = readMod(f).match(/finishOnce\('F'|grade: 'F'/g) || [];
-    assert.ok(hits.length <= 1, f + '.js 把「时间到」也判成了失败（F 只该留给中途结束）');
-  });
-
-  // 有失败态的玩法，说明页必须写出这条：玩家要能在开局前知道「崩了会掉到哪」。
+  // 每门都必须把「中途结束」也交成失败：玩家自己退的也走不通这一关。
   for (const m of data.PRACTICE_METHODS) {
-    const mod = index.MODULES[m.game];
-    const r = mod.lines(data.buildParams(m, 'entry'), 'entry');
-    if (mustBeF[m.game]) {
-      assert.ok(r.fail, m.id + ' 有失败态却没在说明页写 fail 线');
-      assert.ok(/失败\s*F|失败（F）/.test(r.fail), m.id + ' 的 fail 线没说清是失败 F：' + r.fail);
-    } else {
-      assert.ok(!r.fail, m.id + ' 没有失败态，却写了 fail 线');
-    }
+    const src = readMod(m.game);
+    assert.ok(/abandon:[\s\S]{0,80}(true|passed: false)/.test(src)
+      || /passed: false/.test(src), m.id + ' 的中途结束没交失败');
+    assert.ok(!/grade:/.test(src), m.id + ' 还在给结算传档位');
   }
 });
 
-check('太虚照见诀：时辰到还没通完就是失败 F', function () {
+check('太虚照见诀：时辰到还没通完就是失败', function () {
   installClock();
   try {
     const method = data.getMethod('seal');
@@ -2328,7 +2308,7 @@ check('太虚照见诀：时辰到还没通完就是失败 F', function () {
     ctx.c.start();
     for (let i = 0; i < 40 && !ctx.st.finished; i += 1) advance(100);
     assert.ok(ctx.st.finished, '时辰到了还没结算');
-    assert.strictEqual(ctx.st.finished.grade, 'F', '没通完却给了 ' + ctx.st.finished.grade);
+    assert.strictEqual(ctx.st.finished.passed, false, '没通完却判了走通');
     assert.ok(/只通了/.test(ctx.st.finished.summary), '结算没说清通了几对：' + ctx.st.finished.summary);
     ctx.c.destroy();
   } finally { restoreClock(); }
@@ -2392,10 +2372,10 @@ check('顺序点格：盘上不标「下一个在哪」，五档各自换盘面�
   } finally { restoreClock(); }
 });
 
-check('顺序点格：罚时只吃评级，不提前收场', function () {
-  // 失败（F）＝「一局没走完」，判据只能是实际经过的时辰。
-  // 旧版把罚时也累进这个判据里，于是绝境档连错四次就能把一局打得不错的人判成 F，
-  // 与「点错只是纪录变差」「本门只奖不罚」两句话都相反。
+check('顺序点格：罚时只吃成绩，不提前收场', function () {
+  // 失败＝「一局没走完」，判据只能是实际经过的时辰。
+  // 旧版把罚时也累进这个判据里，于是绝境档连错四次就能把一局打得不错的人判失败，
+  // 与「点错只是成绩变差」「本门只奖不罚」两句话都相反。
   installClock();
   try {
     const method = data.getMethod('shumu');
@@ -2410,35 +2390,34 @@ check('顺序点格：罚时只吃评级，不提前收场', function () {
     for (let i = 0; i < times; i += 1) ctx.c.tap(wrongIdx);
     // 先把时钟推过十秒，逼它真的走几拍——若还按「实际 + 罚时」判，这里就该收场了。
     advance(10000);
-    assert.strictEqual(ctx.st.finished, null, '罚时把一局判成了失败（F 只该留给「没走完」）');
+    assert.strictEqual(ctx.st.finished, null, '罚时把一局判成了失败（失败只该留给「没走完」）');
     assert.ok(vm.timeText && vm.timeText !== '00:00', '时辰被罚时吃空了：倒计时该只走实际时间');
     for (let v = 1; v <= n; v += 1) ctx.c.tap(vm.schulte.order.indexOf(v));
     assert.ok(ctx.st.finished, '点完整盘没有结算');
-    assert.strictEqual(ctx.st.finished.grade, 'C', '连错 ' + times + ' 次之后没有落到 C，实为 ' + ctx.st.finished.grade);
+    assert.strictEqual(ctx.st.finished.passed, true, '点完整盘却判了没走通');
+    assert.ok(ctx.st.finished.score < n * 10 + 1000, '连错 ' + times + ' 次之后得分没被罚时压下去');
     ctx.c.destroy();
   } finally { restoreClock(); }
 });
 
-check('顺序点格：200 关都留得出 C 带，点完了但慢要有落处', function () {
-  // 这一门的时辰不是参数，是「B 线 + 8」现推的。章内按 lineScale 往紧里收时，
-  // 一旦把时辰收进 B 线里，C 档就没有落处：玩家过了 B 线却被判失败，
-  // 而「C 是走完了但糙」正是这一门唯一给得起的耐心。这个坑在别的门里踩过三次
-  // （预算 < 2×最优 → C 档不存在），所以逐关复算，而不是只看五档表头。
+check('顺序点格：200 关的时辰都够点完整盘', function () {
+  // 时辰不是参数，是按本段表推出来的；章内还会按 lineScale 往紧里收。
+  // 收过头就成了「点得完却没有时间点」——那不是难，是不可能。逐关复算，而不是只看五档表头。
   installClock();
   try {
     const method = data.getMethod('shumu');
     for (let lv = 1; lv <= 200; lv += 1) {
       const p = data.buildParamsAt(method, lv);
-      const line = schulteMod.lines(p);
-      const b = Number(String(line.items[3]).replace(/[^0-9]/g, ''));
       const ctx = makeCtx(method, {}, p);
       ctx.c.start();
       const vm = ctx.st.vm;
       const mm = Number(vm.timeText.slice(0, 2));
       const ss = Number(vm.timeText.slice(3));
       const limit = mm * 60 + ss;
-      assert.ok(limit - b >= schulteMod.C_WINDOW,
-        '第 ' + lv + ' 关时辰 ' + limit + ' 秒、B 线 ' + b + ' 秒：C 带只剩 ' + (limit - b) + ' 秒');
+      const cells = vm.cells.length;
+      // 每格至少留 0.8 秒：低于这个数，玩家连「找到下一个数」的时间都没有。
+      assert.ok(limit >= cells * 0.8,
+        '第 ' + lv + ' 关时辰 ' + limit + ' 秒、' + cells + ' 格：每格只剩 ' + (limit / cells).toFixed(2) + ' 秒');
       ctx.c.destroy();
     }
   } finally { restoreClock(); }
@@ -2468,42 +2447,56 @@ check('顺序点格：布局的走盘长度压在带宽内，一局一图', func
   }
 });
 
-check('按最优步数评级的三门：反悔过就本盘封顶 A', function () {
-  // 三门都是「盘面固定 + 复位把计数清零」：不封顶的话「走一步 → 复位 → 再走」
-  // 能把最优解白试出来，S 变成「肯反复重来」的奖励，而不是「一步没浪费」。
-  // 阵灯推演的感应已改成折步数（每看一眼算 2 步），不再靠封顶兜；复位仍封顶 A。
+check('按最优步数结算的三门：复位要付明码代价，不能白试', function () {
+  // 三门都是「盘面固定 + 复位把计数清零」：复位不记代价的话，「走一步 → 复位 → 再走」
+  // 就能把最优解白试出来，预算这一栏等于不存在。现在统一记 3 步 / 3 推。
   const cases = ['lights', 'klotski', 'pushbox'];
+  // 两局必须同一副盘才比得出「那 3 步值多少」：klotski 的盘面是现抽的，
+  // 两局的 optimum 一差，分数就不可比（这条曾经偶发红，报出「复位反而更高分」）。
   for (const game of cases) {
     const m = data.PRACTICE_METHODS.filter(function (x) { return x.game === game; })[0];
     assert.ok(m, game + ' 没登记成功法');
     const p = data.buildParams(m, 'novice');
 
-    // ① 干净一局：按最优路径走完，应当是 S。
-    installClock();
-    let clean;
-    try {
-      clean = makeCtx(m, {}, p);
-      clean.c.start();
-      drive(clean, game, LIMITS[game][0], LIMITS[game][1]);
-      assert.ok(clean.st.finished, game + ' 干净局没走完');
-      assert.strictEqual(clean.st.finished.grade, 'S',
-        game + ' 一步没浪费却不是 S，断言前提不成立');
-      clean.c.destroy();
-    } finally { restoreClock(); }
+    // 每次调用都从同一个种子重启伪随机序列，两局才抽到同一副盘。
+    const seedOf = function (k) { return 0x5EED ^ (k * 7919); };
+    const cleanRun = function () {
+      return withFixedRandom(seedOf(0), function () {
+        installClock();
+        try {
+          const ctx = makeCtx(m, {}, p);
+          ctx.c.start();
+          drive(ctx, game, LIMITS[game][0], LIMITS[game][1]);
+          return { fin: ctx.st.finished, c: ctx.c };
+        } finally { restoreClock(); }
+      });
+    };
+    const dirtyRun = function () {
+      return withFixedRandom(seedOf(0), function () {
+        installClock();
+        try {
+          const ctx = makeCtx(m, {}, p);
+          ctx.c.start();
+          assert.strictEqual(typeof ctx.c.reset, 'function', game + ' 没有 reset 接口');
+          ctx.c.reset();
+          drive(ctx, game, LIMITS[game][0], LIMITS[game][1]);
+          return { fin: ctx.st.finished, c: ctx.c };
+        } finally { restoreClock(); }
+      });
+    };
 
-    // ② 同一条路，先按一次复位再走：最高只能 A。
-    installClock();
-    try {
-      const dirty = makeCtx(m, {}, p);
-      dirty.c.start();
-      assert.strictEqual(typeof dirty.c.reset, 'function', game + ' 没有 reset 接口');
-      dirty.c.reset();
-      drive(dirty, game, LIMITS[game][0], LIMITS[game][1]);
-      assert.ok(dirty.st.finished, game + ' 复位局没走完');
-      assert.strictEqual(dirty.st.finished.grade, 'A',
-        game + ' 复位过还能拿 S——反悔就没有代价了');
-      dirty.c.destroy();
-    } finally { restoreClock(); }
+    const clean = cleanRun();
+    assert.ok(clean.fin, game + ' 干净局没走完');
+    assert.strictEqual(clean.fin.passed, true, game + ' 干净局没判走通');
+    clean.c.destroy();
+
+    // 同一条路，先按一次复位再走：照样走通，但成绩要真的被那 3 步压下去。
+    const dirty = dirtyRun();
+    assert.ok(dirty.fin, game + ' 复位局没走完');
+    assert.strictEqual(dirty.fin.passed, true, game + ' 复位后反而走不通了');
+    assert.ok(dirty.fin.score < clean.fin.score,
+      game + ' 复位过却没有更少的得分——反悔没有代价（干净 ' + clean.fin.score + ' / 复位 ' + dirty.fin.score + '）');
+    dirty.c.destroy();
   }
 });
 
@@ -2835,26 +2828,16 @@ check('牵灵引线：派牌只按纹种均分，段内台阶由每对预算承�
   assert.strictEqual(freshAt(1000), 70, '圆满不是 10×7');
 });
 
-// 评级改看「收干净那一刻剩几息」之后，四档必须都能真打出来。旧版按分数评，
-// 最低完成分 1200 > A 线 1199，B 与 C 是死线；这里把剩余息分别压到四条线上再收干净。
-check('牵灵引线：S / A / B / C 四档都真的拿得到，未收干净才是 F', function () {
+// 走通只认「收干净」：剩几息只决定得分，剩得再少也不改变这一局算不算过。
+// 这里把剩余息压到很低再收干净，验证「剩得少也照样走通」，以及「没收拾干净就是失败」。
+check('牵灵引线：收干净即走通，剩息只影响得分；没收拾干净才是失败', function () {
   const mod = require('../minigames/link.js');
   const m = data.getMethod('linkpair');
   const params = data.buildParams(m, 'novice');
-  const g = mod.gradeLefts(params.duration);
-  assert.ok(g.s > g.a && g.a > g.b && g.b > 0, '三条线挤在一起，C 带没了');
-  assert.deepStrictEqual([g.s, g.a, g.b, g.b - 1].map(function (x) {
-    return mod.gradeByLeft(x, params.duration);
-  }), ['S', 'A', 'B', 'C']);
-  const ls = mod.lines(params);
-  // 前四条是 S/A/B/C，第五条是「本段容错」（自移 / 照纹各几次）。
-  assert.strictEqual(ls.items.length, 5, '说明页少一条评级线或容错那行');
-  assert.ok(ls.fail.indexOf('F') >= 0, '缺失败线：C 与 F 是两个结论');
-  assert.ok(!/分/.test(ls.rule), '评级说明还在讲分数');
 
   installClock();
   try {
-    const playTo = function (left) {
+    const playTo = function (leftWanted) {
       let vm = null;
       let fin = null;
       const c = index.createGame('link', {
@@ -2864,66 +2847,41 @@ check('牵灵引线：S / A / B / C 四档都真的拿得到，未收干净才�
       });
       c.start();
       const leftOf = function () { return Number(vm.progressText.replace(' 息', '')); };
+      // 只走时钟来压剩余息，不照纹：照纹本身按段收费（少 2 息），用它压息会把
+      // 「剩息多少」和「照过几次纹」搅在一起，两局的分差就说不清是谁造成的。
       let guard = 0;
-      while (leftOf() > left && guard < 200) {
+      while (leftOf() > leftWanted && guard < 200) {
         guard += 1;
-        // 照纹每次少 2 息；差 1 息时走一秒，别把剩余息压穿到 0（那是失败）。
-        if (leftOf() - left >= 2) c.hint();
-        else advance(1000);
+        advance(1000);
       }
-      assert.strictEqual(leftOf(), left, '没能把剩余息压到 ' + left);
+      assert.strictEqual(leftOf(), leftWanted, '没能把剩余息压到 ' + leftWanted);
       let steps = 0;
       while (!fin && steps < 40) {
         steps += 1;
-        const p = mod.findPair(vm.link.board, vm.link.cols, vm.link.rows);
+        // 折数要取本局真正在用的那一档：findPair 省掉参数会按两次折来算，
+        // 一折的盘上照它点的对子会被判「接不上」，白记一次错配还把连收打断。
+        const p = mod.findPair(vm.link.board, vm.link.cols, vm.link.rows, null, vm.linkTurns);
         if (!p) break;
         c.tap(p[0]);
         c.tap(p[1]);
       }
-      const grade = fin ? fin.grade : null;
+      const out = fin;
       c.destroy();
-      return grade;
+      return out;
     };
-    assert.strictEqual(playTo(g.s), 'S', '剩 ' + g.s + ' 息没给 S');
-    assert.strictEqual(playTo(g.a), 'A', '剩 ' + g.a + ' 息没给 A');
-    assert.strictEqual(playTo(g.b), 'B', '剩 ' + g.b + ' 息没给 B');
-    assert.strictEqual(playTo(g.b - 1), 'C', '剩 ' + (g.b - 1) + ' 息没给 C：C 是死线');
-  } finally { restoreClock(); }
-});
-
-check('牵灵引线：局内不报「已入 S」，时辰到还剩对子才是失败 F', function () {
-  const mod = require('../minigames/link.js');
-  const m = data.getMethod('linkpair');
-  const params = data.buildParams(m, 'novice');
-  installClock();
-  try {
-    let vm = null;
-    let fin = null;
-    const c = index.createGame('link', {
-      params: params, difficulty: 'novice', perks: { tier: 0 }, tip: m.tip, twist: m.twist,
-      theme: themes.themeOf(m.id, m.game),
-      render: function (v) { vm = v; }, finish: function (r) { fin = r; },
+    // 两局必须同一副盘：这一门的盘与折数都是现抽的，盘一换分数里就多出
+    // 「连收与折数」的随机项，把「剩息」那一项盖掉（这条曾经偶发红）。
+    const SEED = 0x11A2B3;
+    const rich = withFixedRandom(SEED, function () {
+      return playTo(Math.ceil(params.duration * 0.32));
     });
-    c.start();
-    for (let i = 0; i < 9; i += 1) {
-      const p = mod.findPair(vm.link.board, vm.link.cols, vm.link.rows);
-      assert.ok(p, '第 ' + (i + 1) + ' 对找不到');
-      c.tap(p[0]);
-      c.tap(p[1]);
-      advance(500);
-    }
-    assert.ok(!fin, '才收 9 对就结算了');
-    assert.ok(!/已入 S/.test(vm.goal || ''), 'HUD 又在收完之前宣布 S，结算却会给 F');
-    // 还差几对从盘面自己数：这一门的对数是「(格数 − 盘形空位) / 2」，不是固定的 10 / 16 / 22 对。
-    const left = vm.link.pairs - 9;
-    assert.ok(new RegExp('还差 ' + left + ' 对').test(vm.goal), 'HUD 没报还差几对');
-    assert.ok(/S 线要剩/.test(vm.goal), 'HUD 没报 S 线要剩几息');
-    assert.strictEqual(vm.extras.showGradeNow, false, '局内评级徽章又被打开了');
-    advance(80000);
-    assert.ok(fin, '时辰到没结算');
-    assert.strictEqual(fin.grade, 'F', '没收干净却给了 ' + fin.grade);
-    assert.ok(/还剩/.test(fin.summary), '失败的结算没说清是没走完');
-    c.destroy();
+    assert.ok(rich, '剩息多的那局没结算');
+    assert.strictEqual(rich.passed, true, '收干净却没判走通');
+    const poor = withFixedRandom(SEED, function () { return playTo(1); });
+    assert.ok(poor, '剩息少的那局没结算');
+    assert.strictEqual(poor.passed, true, '收干净但剩息少就判了失败——剩息只该影响得分');
+    assert.ok(poor.score < rich.score, '剩息少反而分更高：得分没跟剩余息挂钩（'
+      + JSON.stringify({ rich: rich.score, poor: poor.score }) + '）');
   } finally { restoreClock(); }
 });
 
@@ -3425,8 +3383,9 @@ check('三连互换：灵种不能换、不进三连、随空位下落，落底�
     assert.ok(/连锁次数/.test(cvm.meter.label), '连锁目标 label 没写「次」（写成「层」会让人去凑五连）：' + cvm.meter.label);
     assert.ok(!/层|\d+\/\d+/.test(cvm.meter.label), '连锁目标 label 混进了「层」或进度数字，会和 HUD 的 value/max 重复：' + cvm.meter.label);
     assert.ok(cvm.meter.value === 0 && cvm.meter.max === 5, '连锁进度没走 value/max：' + JSON.stringify(cvm.meter));
-    const matchLines = mod.lines(data.buildParamsAt(sanxiu(), 51)).items.join(' ');
-    assert.ok(/做出 5 次连锁/.test(matchLines), '评级卡把连锁目标写成了「层」：' + matchLines);
+    // 准备页的目标文案是唯一出处：它必须写「次」，不能写「层」。
+    const goalLine = data.matchGoalLine(data.buildParamsAt(sanxiu(), 51));
+    assert.ok(/做出 5 次连锁/.test(goalLine), '目标文案把连锁写成了「层」：' + goalLine);
     c3.destroy();
 
     // 达成即收工：目标压到「收 1 株同色」，几手之内必然触发。
@@ -3531,14 +3490,16 @@ check('三连互换：灵种不能换、不进三连、随空位下落，落底�
   } finally { restoreClock(); }
 });
 
-check('两门的评级说明都写清「反悔封顶」，玩家查得到', function () {
-  // 说明页照抄 lines().items，局内只在复位时 flash 一句；少这一条，
-  // 玩家复位后会以为还能拿 S，结算给 A 就成了「凭什么」。
-  for (const game of ['klotski', 'pushbox']) {
-    const m = data.PRACTICE_METHODS.filter(function (x) { return x.game === game; })[0];
-    const r = index.MODULES[game].lines(data.buildParams(m, 'novice'), 'entry');
-    assert.ok(/最高(\s*只?到)?\s*A|最高 A/.test(r.items.join(' ')),
-      game + ' 的评级说明没写复位后封顶 A');
+check('三门的复位都要写清代价：复位记 3 步 / 3 推', function () {
+  // 评级退役后，复位不再靠「封顶 A」承担代价，改成明码记步数。
+  // 这一条钉住三件事：说明里写了、局内文案写了、代码真的记了。
+  for (const game of ['lights', 'klotski', 'pushbox']) {
+    const src = readMod(game);
+    const unit = game === 'pushbox' ? '推' : '步';
+    assert.ok(src.includes('RESET_STEPS = 3'), game + ' 没给复位定一个明码步数');
+    assert.ok(src.includes("记 ' + RESET_STEPS + ' " + unit),
+      game + ' 的复位没有在界面上交代代价');
+    assert.ok(!/最高\s*A|封顶到 A/.test(src), game + ' 还留着「复位封顶 A」的旧口径');
   }
 });
 
@@ -4112,7 +4073,9 @@ check('滑块让路：脱身时主块沉进出口，出口从缺口变成开着�
       ctx.c.move(DIR_NAME[plan[s].dir[0] + ',' + plan[s].dir[1]]);
     }
     assert.ok(ctx.st.finished, '按最优路径走完却没结账');
-    assert.strictEqual(ctx.st.finished.grade, 'S', '一步没浪费却不是 S');
+    // 评级整体退役：走通只看 passed，最优路径必须判过，且不能带档位字段。
+    assert.strictEqual(ctx.st.finished.passed, true, '一步没浪费却没判走通');
+    assert.strictEqual(ctx.st.finished.grade, undefined, '结算里还残留 grade 档位');
     assert.strictEqual(ctx.st.vm.klotski.open, true, '脱身了出口没打开');
     const main = ctx.st.vm.klotski.blocks[0];
     assert.strictEqual(main.escaped, true, '主块到出口了却没沉进去');
@@ -4361,14 +4324,19 @@ check('节律判定：引导只用预拍那一小节、点中两音就撤；小�
   } finally { restoreClock(); }
 });
 
-check('节律判定：B 线不与 A 线挤成一道缝', function () {
+check('节律判定：判定带只守反应下限，不再有分档线', function () {
+  // 评级退役后这一门只剩「判得准不准」：圆满 1 分、合拍半分。原来的 S / A / B 三条线
+  // 与它们的宽度检查一起撤掉，留下的硬约束是判定带不得窄于全站 200ms 反应下限。
   const mod = index.MODULES.tempo;
+  assert.strictEqual(mod.bands, undefined, 'tempo 还导出着评级分档线 bands()');
+  assert.strictEqual(mod.lines, undefined, 'tempo 还导出着评级线 lines()');
+  const m = data.getMethod('absorb');
   for (const total of [12, 16, 18, 20]) {
-    const b = mod.bands(total);
-    assert.ok(b.sMin > b.aMin && b.aMin > b.bMin, total + ' 音的四条线没有严格递减');
-    // 音符少时 ceil(n×0.5) 与 A 只差半分：整个 B 档只有半分的宽度，几乎打不出来。
-    assert.ok(b.aMin - b.bMin >= 1, total + ' 音的 B 线离 A 线不到 1 分，B 会变成一道缝');
-    assert.ok(b.bMin >= total * 0.4, total + ' 音的 B 线低到四成以下，等于没有门槛');
+    const p = data.buildParams(m, 'novice');
+    const sc = mod.score(Object.assign({}, p, { total: total }), { twist: m.twist });
+    for (const t of sc.tracks) {
+      assert.ok(t.winMs >= 0.2, total + ' 音的判定带只有 ' + t.winMs + ' 秒，窄于反应下限');
+    }
   }
 });
 
@@ -4496,8 +4464,8 @@ check('三连互换：九类方向真的生效，不是参数表里的摆设', f
     s2.ctrl.start();
     assert.strictEqual(s2.vm.extras.showMeter, true, '入门段目标进度算了却不显示');
     assert.ok(/目标/.test(s2.vm.meter.label), '入门段没有本局目标进度');
-    assert.ok(/收够指定色/.test(mod.lines(data.buildParamsAt(m, 11)).items.join(' ')),
-      '评级卡旁没写清本局目标');
+    assert.ok(/收够指定色/.test(data.matchGoalLine(data.buildParamsAt(m, 11))),
+      '本局目标没写清要收哪种颜色');
     s2.ctrl.destroy();
 
     // 主动手段：挪苗不要求相邻，次数用尽就不能再启。

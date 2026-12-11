@@ -29,7 +29,10 @@
           <text class="imm-row__name">{{item.name}}</text>
           <text class="imm-chip {{item.cleared ? 'imm-chip--jade' : ''}}">{{item.cleared ? '已首胜' : item.title}}</text>
         </view>
-        <text class="imm-row__sub riv-desc">{{item.desc}}</text>
+        <!-- 对手的来路与性格放问号里：列表要一眼扫完「打谁、多强、掉什么、花多少」。 -->
+        <info title="{{item.name}}">
+          <text class="body riv-desc">{{item.desc}}</text>
+        </info>
         <view class="riv-meta">
           <text>战力 {{item.power}}</text>
           <text class="riv-tone--{{item.hintTone}}">{{item.hint}}</text>

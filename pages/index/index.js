@@ -21,6 +21,8 @@ Page({
     viewState: 'ready',
     ov: null,
     tiles: nav.TILES,
+    // 首次进主页的分步引导，步骤文案由 data/copy.js 统一给。
+    tourSteps: copy.TOURS.home,
     breakPercent: 0,
     hintText: '',
     // 今日机缘：每天一桩可顺手做的修仙小事，纯叙事入口，不给资源。
@@ -35,6 +37,8 @@ Page({
     dailyCount: 0,
     dailyTarget: 0,
     dailyLeft: 0,
+    // 今日三课：把参悟、切磋、领份例串成一条有进度的阶梯，全做成额外给灵石。
+    quest: null,
     // 名次也常驻：仙榜原本只在子页露一次，且列表只有前十。
     rankText: '',
     rankGapText: '',
@@ -209,6 +213,8 @@ Page({
       hintText: hintText,
       chance: engine.dailyChance(),
       dailyReady: dailyReady,
+      // 三课读 overview 里那份状态，页面不再自己判完成：判据只在一处。
+      quest: ov.quest || null,
       dailyCount: ov.daily.count,
       dailyTarget: ov.daily.target,
       dailyLeft: Math.max(0, ov.daily.target - ov.daily.count),
@@ -260,6 +266,14 @@ Page({
     let msg = '份例已领：灵力 +' + r.qi;
     if (r.lost > 0) msg += '（气海只余 ' + r.room + ' 点，余下 ' + r.lost + ' 散去）';
     toast(msg);
+    this.refresh();
+  },
+
+  // 今日三课的奖励：三步全做成才领，只发一次。没做成不扣任何东西。
+  onClaimQuest: function () {
+    const r = store.commitCritical(function (s) { return engine.claimQuest(s); });
+    if (!r.ok) { toast(r.msg); this.refresh(); return; }
+    toast('今日三课全成：灵石 +' + r.stone);
     this.refresh();
   },
 

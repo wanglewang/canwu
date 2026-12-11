@@ -1,0 +1,16 @@
+<view class="info" hover-class="info--press" hover-stay-time="60" bindtap="onTap">
+  <view class="info__mark">{{mark}}</view>
+  <text wx:if="{{label}}" class="info__label">{{label}}</text>
+</view>
+
+<!-- 解释全文只在点开后存在：关掉时 slot 不渲染，屏上只剩那个小圆标记。 -->
+<view wx:if="{{open}}" class="info__mask" bindtap="onClose">
+  <view class="info__panel" catchtap="noop">
+    <view class="info__head">
+      <text class="info__title">{{title || label || fallbackTitle}}</text>
+      <view class="info__x" bindtap="onClose">×</view>
+    </view>
+    <scroll-view scroll-y class="info__body"><slot></slot></scroll-view>
+    <button class="imm-btn imm-btn--block" bindtap="onClose">{{confirmText}}</button>
+  </view>
+</view>

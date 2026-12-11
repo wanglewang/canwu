@@ -2,6 +2,7 @@
   "navigationBarTitleText": "仙门切磋",
   "usingComponents": {
     "duel-result": "../../components/duel-result/duel-result",
+    "info": "../../components/info/info",
     "move-picker": "../../components/move-picker/move-picker"
   }
 }

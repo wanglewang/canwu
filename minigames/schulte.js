@@ -8,7 +8,7 @@
 //
 // 一局一盘：N×N 格上打乱写着 1 到 N²，按序点过去，点完即完成。
 // 点错不换格，罚时并重记一次错；时辰到还没点完是失败 F。
-// 评级只看用时（含罚时），三条线与时辰由本模块的 LEVELS 逐档给死。
+// 得分看用时（含罚时）：每剩 1 秒 10 分，另按格数给 n × 10。评级已退役，只留结论与分数。
 //
 // 盘面上**不标「下一个在哪」**：HUD 报的是「下一个几」，位置得自己扫出来。
 // 这一门练的就是目光按序扫过整盘、不乱不回头；一旦替玩家把目标格圈亮，
@@ -28,21 +28,20 @@ const K = require('./teach-kit.js');
 
 // 五档整表。每一列都是玩家看得见、且玩法层真的读走的：
 //   size    盘面边长（规格）；fade 点过的格退不退场（信息；不退色 = 盘面始终是满的）；
-//   s/a/b   三条用时线；limit 时辰；penalty 点错罚时。
+//   limit   时辰；penalty 点错罚时。评级已退役，表里不再留三条用时线。
 //
-// 三条线不写成「S 的几个固定倍数」：不同尺寸的用时分布形状不一样，用同一组倍数切，
-// 低档的 B 线会慢到没人掉出去（评级退化成 S/A 两档），高档的 C 带又会窄到不存在。
-// 标定口径（成人 18–40 岁舒尔特参照，折成每格用时）：
-//   简单 4×4 1.00 秒/格 ≈ 一般偏上      ｜普通 5×5 0.96 ≈ 一般偏上
-//   困难 6×6 0.92 ≈ 中等                ｜极难 6×6 0.89 ≈ 中等偏上（另有「不退场」加码）
-//   绝境 7×7 0.88 ≈ 优秀
-// 每格预算逐档递减，所以「越往上越紧」在每格口径上成立；秒数随盘面变大而变大。
+// 时辰按「成人 18–40 岁舒尔特参照」乘一个宽裕系数定：走通只看点完没有，快慢只进得分，
+// 所以时辰必须宽到「点得不快的人也能点完」。每格时辰（时辰 ÷ 格数）逐档递减：
+//   简单 4×4 2.38 秒/格（参照「一般」的 2.7 倍）｜普通 5×5 2.16（2.2 倍）
+//   困难 6×6 2.06（约 2 倍）                      ｜极难 6×6 2.00（另有「不退场」加码）
+//   绝境 7×7 1.94（1.6 倍）
+// 倍数逐档收窄，所以「越往上越紧」在每格口径上成立；秒数随盘面变大而变大。
 const LEVELS = [
-  { size: 4, fade: true, s: 16, a: 22, b: 28, limit: 38, penalty: 2 },
-  { size: 5, fade: true, s: 24, a: 33, b: 40, limit: 54, penalty: 3 },
-  { size: 6, fade: true, s: 33, a: 44, b: 56, limit: 74, penalty: 4 },
-  { size: 6, fade: false, s: 32, a: 43, b: 56, limit: 72, penalty: 5 },
-  { size: 7, fade: false, s: 43, a: 56, b: 73, limit: 95, penalty: 6 },
+  { size: 4, fade: true, limit: 38, penalty: 2 },
+  { size: 5, fade: true, limit: 54, penalty: 3 },
+  { size: 6, fade: true, limit: 74, penalty: 4 },
+  { size: 6, fade: false, limit: 72, penalty: 5 },
+  { size: 7, fade: false, limit: 95, penalty: 6 },
 ];
 
 const SIZES = LEVELS.map(function (l) { return l.size; });
@@ -87,9 +86,11 @@ function shiftRows(order, size) {
   return out;
 }
 
-// 时辰与 B 线之间至少留这么多秒：章内时辰按 30% 收紧，收到底之后如果压到 B 线以下，
-// 「点完了但慢」这一档就整个消失——玩家会看到「明明过了 B 线却是失败」。
-const C_WINDOW = 8;
+// 时辰的下限（秒）：段内时辰一路收紧，收到最后也要给玩家一个「点得慢但点得完」的余量。
+// 低于它，一个正常人的手速就点不完了——那不是难，是不可能。
+// 实际兜底写成 `4 + MIN_LIMIT_SEC`（= 12 秒）：4 秒是留给「读题 + 第一眼扫盘」的固定开销，
+// 8 秒才是纯点按的余量，两笔分开记才说得清这 12 秒是怎么来的。
+const MIN_LIMIT_SEC = 8;
 // 档位越界（第 5 章末段的伪档）时兜底到最后一档，别让 size 变成 undefined。
 const LEVEL_MAX = LEVELS.length - 1;
 
@@ -151,17 +152,11 @@ function linesOf(p) {
   const raw = p && typeof p.lineScale === 'number' ? p.lineScale : 1;
   const scale = Math.max(0.5, Math.min(1, raw));
   const pen = p && typeof p.penaltySec === 'number' ? p.penaltySec : row.penalty;
-  const s = Math.max(4, Math.round(row.s * scale));
-  const a = Math.max(s + 1, Math.round(row.a * scale));
-  const b = Math.max(a + 1, Math.round(row.b * scale));
   return {
     row: row,
     scale: scale,
-    s: s,
-    a: a,
-    b: b,
-    // 时辰跟着尺子一起收，但不许收进 B 线里——C 带是「点完了但慢」唯一的落处。
-    limit: Math.max(b + C_WINDOW, Math.round(row.limit * scale)),
+    // 时辰跟着尺子一起收；点完就算走通，时辰到还没点完才是失败。
+    limit: Math.max(4 + MIN_LIMIT_SEC, Math.round(row.limit * scale)),
     penalty: pen,
   };
 }
@@ -182,8 +177,8 @@ function create(ctx) {
   const penaltySec = lim.penalty;
   // 点过的格退不退场由档位定：高档不退场，盘面始终是满的，找数只能靠眼。
   const fade = typeof p.fade === 'boolean' ? p.fade : row.fade;
-  // 章内时辰会被 lineScale 收紧，linesOf 已经把它压在 B 线之上，这里再兜一层。
-  const timeLimit = Math.max(lim.b + C_WINDOW, p.timeLimit || lim.limit);
+  // 章内时辰会被 lineScale 收紧，这里再兜一层下限，保证一局总还有可用的时间。
+  const timeLimit = Math.max(4 + MIN_LIMIT_SEC, p.timeLimit || lim.limit);
   const costText = ctx.tip ? ctx.tip + ' · 本段 ' + penaltySec + ' 秒' : '点错不换格，罚 ' + penaltySec + ' 秒';
   // 阶段新法按段位开（perks.tier 是段位下标），关掉的按名字跳过。
   const perks = ctx.perks || {};
@@ -240,39 +235,30 @@ function create(ctx) {
     vm.progressText = '已点 ' + stepIdx + ' / ' + n;
     vm.scoreText = '用时 ' + used() + ' 秒';
     vm.goal = stepIdx >= n ? '已点完' : '下一个 ' + seq[stepIdx] + (wrong ? ' · 点错 ' + wrong + ' 次' : '');
-    vm.gradeNow = used() <= lim.s ? 'S' : used() <= lim.a ? 'A' : used() <= lim.b ? 'B' : 'C';
-    vm.hint = costText + ' · ' + size + '×' + size + ' · ' + lim.s + ' 秒内 S';
+    vm.hint = costText + ' · ' + size + '×' + size + ' · 时辰 ' + timeLimit + ' 秒';
   }
 
-  function finishOnce(grade, summary) {
+  // 只有两种结局：时辰到之前把整盘点完（走通），或时辰到还没点完（失败）。
+  // 用时只进得分，不再折成档位。
+  function finishOnce(failed, summary) {
     if (done) return;
     done = true;
     bag.clear();
     vm.phase = 'done';
-    vm.status = grade === 'F' ? '时辰到' : '点完了';
-    vm.gradeNow = grade;
-    vm.banner = grade === 'S' ? (theme.praise || '') : '';
+    vm.status = failed ? '时辰到' : '点完了';
     render();
     ctx.finish({
-      grade: grade,
-      score: grade === 'F' ? 0 : Math.max(0, (lim.b - used()) * 10 + n * 10),
+      passed: !failed,
+      score: failed ? 0 : Math.max(0, (timeLimit - used()) * 10 + n * 10),
       summary: summary,
       notes: notesOf(),
     });
   }
 
-  function gradeOf() {
-    if (used() <= lim.s) return 'S';
-    if (used() <= lim.a) return 'A';
-    if (used() <= lim.b) return 'B';
-    return 'C';
-  }
-
   function notesOf() {
     const notes = [];
-    const g = gradeOf();
-    if (g === 'S') notes.push('用时 ' + used() + ' 秒，进了 S 线（' + lim.s + ' 秒）。');
-    else notes.push('用时 ' + used() + ' 秒 · S 线 ' + lim.s + ' 秒、A 线 ' + lim.a + ' 秒。');
+    notes.push('用时 ' + used() + ' 秒。');
+    
     if (wrong) notes.push('点错 ' + wrong + ' 次，罚了 ' + penalty + ' 秒：别用手指追着数走，目光放中间、用余光扫四周找下一个数。');
     return notes;
   }
@@ -298,7 +284,7 @@ function create(ctx) {
       if (elapsed >= timeLimit) {
         syncHud();
         C.flash(vm, '时辰到 · 还差 ' + (n - stepIdx) + ' 个', 'bad');
-        finishOnce('F', '时辰到，还差 ' + (n - stepIdx) + ' 个没点');
+        finishOnce(true, '时辰到，还差 ' + (n - stepIdx) + ' 个没点');
         return;
       }
       syncHud();
@@ -329,7 +315,7 @@ function create(ctx) {
         paint();
         syncHud();
         C.flash(vm, '点完 · 用 ' + used() + ' 秒', 'gold');
-        finishOnce(gradeOf(), '点完 ' + n + ' 格 · 用 ' + used() + ' 秒');
+        finishOnce(false, '点完 ' + n + ' 格 · 用 ' + used() + ' 秒');
         return;
       }
       // 流转：每点 5 个挪一行。刚好点完那一下不挪（盘都要收了）。
@@ -346,30 +332,9 @@ function create(ctx) {
       C.flash(vm, shifted ? FLOW_NAME + ' · 盘挪了一行' : String(seq[stepIdx - 1]) + ' 点过了', shifted ? 'gold' : 'good', index);
       render();
     },
-    abandon: function () { finishOnce('F', '中途结束'); },
+    abandon: function () { finishOnce(true, '中途结束'); },
     destroy: function () { bag.clear(); },
   });
-}
-
-function lines(p) {
-  const l = linesOf(p);
-  const row = l.row;
-  // 说明页也要和局内同一块盘：边长读注入值，三条线仍按档取。
-  const size = p && typeof p.size === 'number' && p.size >= 3 && p.size <= 7 ? Math.round(p.size) : row.size;
-  const n = size * size;
-  const fade = p && typeof p.fade === 'boolean' ? p.fade : row.fade;
-  return {
-    rule: '盯住盘心，用余光扫四周去找下一个数——手指只负责点，别追着数字走。按用时评级（含点错的罚时），点完整盘才算完成。',
-    items: [
-      size + '×' + size + ' 盘 · ' + n + ' 个数 · 点错罚 ' + l.penalty + ' 秒',
-      fade ? '点过的格退场：盘面越点越空' : '点过的格不退场：盘面始终是满的，找数只能靠眼',
-      'S：' + l.s + ' 秒内点完',
-      'A：' + l.a + ' 秒内',
-      'B：' + l.b + ' 秒内',
-      'C：超过 ' + l.b + ' 秒才点完',
-    ],
-    fail: '时辰到还没点完 → 失败 F，这一局没有收益',
-  };
 }
 
 // 引导按段走。首段那盘走两步（点 1、再点 2）——「顺序是死的」这件事，
@@ -445,13 +410,12 @@ module.exports = {
   id: 'schulte',
   name: '顺序点格',
   create: create,
-  lines: lines,
   teach: teach,
   LEVELS: LEVELS,
   SIZES: SIZES,
   PENALTIES: PENALTIES,
   FADE: FADE,
-  C_WINDOW: C_WINDOW,
+  MIN_LIMIT_SEC: MIN_LIMIT_SEC,
   FLOW_TIER: FLOW_TIER,
   DUAL_TIER: DUAL_TIER,
   FLOW_EVERY: FLOW_EVERY,

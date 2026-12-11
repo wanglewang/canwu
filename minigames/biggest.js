@@ -9,7 +9,7 @@
 //
 // 一局固定若干轮：每轮盘上重排一批数，点最大的那个进下一轮，走完即完成。
 // 点错不换轮，只罚 2 秒；时辰到还没走完是失败 F。
-// 评级只看用时（含罚时），三条线由本模块 linesOf 按本段轮数与档位推。
+// 判定只看「有没有在时辰内走完全部轮次」；用时只进得分，不分档。
 
 const C = require('./common.js');
 const K = require('./teach-kit.js');
@@ -35,12 +35,13 @@ const YINYANG_NAME = '两仪';
 const STACK_NAME = '叠数';
 const STACK_RATE = 4;
 
-function linesOf(p) {
+// 本段时辰：一轮约 2.2 秒（扫一遍、比一遍、点一下），再按档收回一点，
+// 最后乘 1.3 留出容错——不够的话这一门就变成罚站。只有这一个数，不再有三条线。
+function timeOf(p) {
   const depth = Math.max(0, Math.min(4, (p && p.depth) || 0));
   const rounds = Math.max(4, p && p.rounds ? p.rounds : ROUNDS[depth]);
-  // 一轮约 2.2 秒：扫一遍、比一遍、点一下。
   const s = Math.round(rounds * (2.2 - depth * 0.15));
-  return [Math.max(8, s), Math.max(12, Math.round(s * 1.5)), Math.max(16, Math.round(s * 2.2))];
+  return Math.max(16, Math.round(Math.max(8, s) * 2.2 * 1.3));
 }
 
 function create(ctx) {
@@ -49,8 +50,7 @@ function create(ctx) {
   const depth = Math.max(0, Math.min(4, typeof p.depth === 'number' ? p.depth : 0));
   const count = Math.max(6, Math.min(CELLS, p.count || COUNTS[depth]));
   const rounds = Math.max(4, p.rounds || ROUNDS[depth]);
-  const lim = linesOf(Object.assign({}, p, { depth: depth, count: count, rounds: rounds }));
-  const timeLimit = Math.max(lim[0] + 10, p.timeLimit || Math.round(lim[2] * 1.3));
+  const timeLimit = Math.max(18, p.timeLimit || timeOf(Object.assign({}, p, { depth: depth, rounds: rounds })));
   // 章内结构副轴：最大的那个与次大的那个差几。差得远一眼扫得出，差 2 就得逐位比。
   // 由 data/levels.js 的 tweakParams 按全书关号给出，不按章回卷；玩法层真的拿它造盘。
   const nearGap = Math.max(1, Math.round(typeof p.nearGap === 'number' ? p.nearGap : 12));
@@ -146,39 +146,29 @@ function create(ctx) {
     vm.goal = '第 ' + round + ' / ' + rounds + ' 轮'
       + (yinYangOn ? (phase === 'min' ? ' · 再点最小的' : ' · 先点最大的') : '')
       + (wrong ? ' · 点错 ' + wrong + ' 次' : '');
-    vm.gradeNow = used() <= lim[0] ? 'S' : used() <= lim[1] ? 'A' : used() <= lim[2] ? 'B' : 'C';
-    vm.hint = costText + ' · 本段 ' + rounds + ' 轮 · ' + lim[0] + ' 秒内 S';
+    vm.hint = costText + ' · 本段 ' + rounds + ' 轮 · 时辰 ' + timeLimit + ' 秒';
   }
 
-  function finishOnce(grade, summary) {
+  // 只有两种结局：时辰内走完全部轮次（走通），或时辰到还没走完（失败）。
+  function finishOnce(failed, summary) {
     if (done) return;
     done = true;
     bag.clear();
     vm.phase = 'done';
-    vm.status = grade === 'F' ? '时辰到' : '走完了';
-    vm.gradeNow = grade;
-    vm.banner = grade === 'S' ? (theme.praise || '') : '';
+    vm.status = failed ? '时辰到' : '走完了';
     render();
     ctx.finish({
-      grade: grade,
-      score: grade === 'F' ? 0 : Math.max(0, (lim[2] - used()) * 10 + rounds * 20),
+      passed: !failed,
+      score: failed ? 0 : Math.max(0, (timeLimit - used()) * 10 + rounds * 20),
       summary: summary,
       notes: notesOf(),
     });
   }
 
-  function gradeOf() {
-    if (used() <= lim[0]) return 'S';
-    if (used() <= lim[1]) return 'A';
-    if (used() <= lim[2]) return 'B';
-    return 'C';
-  }
-
   function notesOf() {
     const notes = [];
-    const g = gradeOf();
-    if (g === 'S') notes.push('用时 ' + used() + ' 秒，进了 S 线（' + lim[0] + ' 秒）。');
-    else notes.push('用时 ' + used() + ' 秒 · S 线 ' + lim[0] + ' 秒、A 线 ' + lim[1] + ' 秒。');
+    notes.push('用时 ' + used() + ' 秒。');
+    
     if (wrong) notes.push('点错 ' + wrong + ' 次，罚了 ' + penalty + ' 秒：先看位数，位数相同再比大小。'
       + (stackOn ? '带 × 的格先算乘积再比。' : ''));
     return notes;
@@ -201,7 +191,7 @@ function create(ctx) {
       if (used() >= timeLimit) {
         syncHud();
         C.flash(vm, '时辰到 · 第 ' + round + ' 轮没走完', 'bad');
-        finishOnce('F', '时辰到，走到第 ' + round + ' / ' + rounds + ' 轮');
+        finishOnce(true, '时辰到，走到第 ' + round + ' / ' + rounds + ' 轮');
         return;
       }
       syncHud();
@@ -240,7 +230,7 @@ function create(ctx) {
         paint();
         syncHud();
         C.flash(vm, '走完 ' + rounds + ' 轮 · ' + used() + ' 秒', 'gold');
-        finishOnce(gradeOf(), '走完 ' + rounds + ' 轮 · 用 ' + used() + ' 秒');
+        finishOnce(false, '走完 ' + rounds + ' 轮 · 用 ' + used() + ' 秒');
         return;
       }
       round += 1;
@@ -250,25 +240,11 @@ function create(ctx) {
       C.flash(vm, '对了 · 第 ' + round + ' 轮', 'good');
       render();
     },
-    abandon: function () { finishOnce('F', '中途结束'); },
+    abandon: function () { finishOnce(true, '中途结束'); },
     destroy: function () { bag.clear(); },
   });
 }
 
-function lines(p) {
-  const lim = linesOf(p);
-  const rounds = Math.max(4, (p && p.rounds) || 8);
-  return {
-    rule: '按用时评级（含点错的罚时；' + rounds + ' 轮全走完才算完成）',
-    items: [
-      'S：' + lim[0] + ' 秒内走完',
-      'A：' + lim[1] + ' 秒内',
-      'B：' + lim[2] + ' 秒内',
-      'C：超过 ' + lim[2] + ' 秒才走完',
-    ],
-    fail: '时辰到还没走完 → 失败 F，这一局没有收益',
-  };
-}
 
 // 引导按段走。首段那盘走两轮：一轮只会让你认一次「最大的」，两轮才看得出
 // 「一批接一批、每批只挑一个」这件事。段界那四盘只走一轮，盘面按本段的真实规格摆
@@ -334,7 +310,6 @@ module.exports = {
   id: 'biggest',
   name: '数中取大',
   create: create,
-  lines: lines,
   teach: teach,
   COUNTS: COUNTS,
   ROUNDS: ROUNDS,

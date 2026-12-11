@@ -19,13 +19,8 @@ const TIERS = [
   { key: 'perfect', name: '大圆满', threshold: 1000, bonus: 5, color: '#8a5cb0', desc: '属性加成 ×5，本门新法开到最后一条' },
 ];
 
-// 评级不再给任何数值，只决定结算观感与 30 分钟的挂机加速档位。
-// 参悟已经不产灵力灵石了（见 data/economy.js）。
-// F 是 0，不是「最低一档」：失败＝这一局没走完，整局作废，挂机加成也不给，
-// 已经烧掉的灵力不退。C 才是「走完了但糙」的那一档（0.6）。
-const GRADE_FACTOR = { S: 1.5, A: 1.2, B: 1.0, C: 0.6, F: 0 };
-const GRADE_COLOR = { S: '#b4453c', A: '#b8893b', B: '#3d8c74', C: '#8a8f83', F: '#8a8f83' };
-// 评级中文名是玩家文案，归 data/copy.js 管；这里只留数值与颜色。
+// 评级已整体退役：走通就是走通，失败就是失败，没有第二档收益或颜色。
+// 参悟只换关卡进度，不产灵力灵石（见 data/economy.js）。
 
 // 世界是数据：首版只启用修仙，另外两个只保留元信息，验证同一套系统的可复用性。
 const WORLDS = [
@@ -119,8 +114,6 @@ function getWorld(id) {
 
 module.exports = {
   TIERS: TIERS,
-  GRADE_FACTOR: GRADE_FACTOR,
-  GRADE_COLOR: GRADE_COLOR,
   WORLDS: WORLDS,
   getWorld: getWorld,
   DAILY_CHANCES: DAILY_CHANCES,

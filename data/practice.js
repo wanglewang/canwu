@@ -104,7 +104,7 @@ const PRACTICE_METHODS = [
     desc: '在灵畦里互换相邻两株，凑齐三株同色即采收；新苗落下还能再连锁。',
     // 这份是不带 params 的测试探针与「未选档」兜底，取简单档的值；局内与准备页一律走 tipFor()。
     // 由 tests/rank.test.js 守着它必须等于 tipFor(..., 'easy')，不许两处漂成不同的数。
-    tip: '换不出三连 · 评级降 1 手当量',
+    tip: '换不出三连 · 扣 1 手当量分',
     base: 34,
     params: { duration: 57, cols: 6, rows: 6, kinds: 5, flashMs: 760 },
   },
@@ -115,7 +115,7 @@ const PRACTICE_METHODS = [
     desc: '九宫盘上留着空格，每行、每列、每宫都要把 1 到 9 各填一遍；填错一格会被记下。',
     tip: '填错一格罚 10 秒，时辰到还没填完就是失败',
     base: 38,
-    // 盘面规格 / 挖洞数 / 时限与三条时间线由 SUDOKU_LEVELS 按难度档注入，这里不写死 4×4。
+    // 盘面规格 / 挖洞数 / 时限由 SUDOKU_LEVELS 按难度档注入，这里不写死 4×4。
     params: {},
   },
   {
@@ -143,7 +143,7 @@ const PRACTICE_METHODS = [
   {
     id: 'tuisuo', name: '归箱入阵', game: 'pushbox', theme: 'tuisuo', twist: 'tuisuo',
     desc: '人走在石格上，石箱只推不拉；把每块石箱推到自己的阵位上，一处不落。',
-    tip: '推错可退一步，推数照算；复位后本盘最高 A',
+    tip: '推错可退一步，推数照算；复位记 3 推',
     base: 36,
     params: {},
   },
@@ -186,6 +186,35 @@ const HINT_LABELS = {
 
 function hintLabelOf(gameId) {
   return HINT_LABELS[gameId] || '提示';
+}
+
+// 失败态：这一门在什么情况下整局作废（`passed: false`）。
+// 评级退役后「走通 / 失败」是唯一结论，所以这张表要一门不落地写全——
+// 缺一门就意味着玩家不知道什么算输，`05-grade` 的对照表与说明页都从这里取。
+// 填 null 的门有自然终点（打满 / 探完 / 时辰到即这一局结束），没有失败这回事。
+// 三连互换是特例：手数用尽没做成目标时结算报「目标未达成」，那是「走通了但漏目标」
+// （`goalMissed`，进境 +0），不是判负，所以这里同样是 null。
+const FAIL_TEXT = {
+  click: null,
+  memory: '心神折尽，这一局没背完',
+  tempo: null,
+  lights: '阵溃：余量走完仍没全亮',
+  mines: '心神耗尽，这一局没探完',
+  seal: '时辰到，对子没解完',
+  link: '时辰到，还剩对子没接上',
+  blocks: '灵石堆到顶，这一局没化完',
+  match: null,
+  sudoku: '时辰到，还剩格没填',
+  merge: '盘满且无同数，推不动',
+  schulte: '时辰到，还没点完',
+  klotski: '步数用尽，主块未脱身',
+  pushbox: '推数用尽，石箱未全入位',
+  biggest: '时辰到，轮数没走完',
+};
+
+function failTextOf(gameId) {
+  const t = FAIL_TEXT[gameId];
+  return t === undefined ? '' : t;
 }
 
 // 游戏族：功法类别的分类标签，管谱系、色板与文案口吻。
@@ -370,24 +399,15 @@ const PUSHBOX_CAP_FACTORS = [2.2, 2.0, 1.9, 1.75, 1.6];
 // 章内的连续收紧在 levels.tweakParams 里做（起始级每 13 段抬一级、每级层数每 10 段减一层），
 // 时辰仍走 LEVEL_TIME_KEYS 的逐段收紧。
 //
-// sLine 用启发式玩家实测标定（临时脚本 + 假时钟，每档 15 局取中位；脚本跑完即删）：
-// 每局 60–70 秒。快手约 1.1 秒放一块、九成选最优列；熟练 1.5 秒、八成八；常人 2.0 秒、七成。
-//   章 | 快手中位（下四分位） | 熟练中位 | 常人中位 || S 线 | A 线 | B 线
-//    1 | 5184（4386）         | 2582     | 1092     || 4200 | 2520 | 1344
-//    2 | 8248（6366）         | 3832     | 1846     || 6300 | 3780 | 2016
-//    3 | 12466（11698）       | 5848     | 2352     || 9600 | 5760 | 3072
-//    4 | 16982（14304）       | 9814     | 962      || 12600| 7560 | 4032
-//    5 | 17838（9850）        | 6280     | 1194     || 10200| 6120 | 3264
-// S 取快手的下四分位（四分之一打得快的也拿不到 S，这就是「S 要打得顺」）；
-// A / B 是 gradeLimits 的 0.60 / 0.32 倍，落点对上「熟练 / 常人」那一列。
-// **不是越难越高**：绝境起手第 8 级、更容易堆到顶，快手的下四分位反而比极难低，
-// 所以第五章的 S 线比第四章低——照实写，不为了「看起来递增」往上抬。
+// 评级退役后，这一门只报两条会真的改手感的结构键：起手级数与每级层数。
+// 原来的 sLine（S 线分数线）随评级一起删了——留着它就是留着一条玩家看不见、
+// 却要每档重新标定的设计负担。
 const BLOCK_LEVELS = [
-  { startLevel: 1, linesPerLevel: 10, sLine: 4200 },
-  { startLevel: 2, linesPerLevel: 9, sLine: 6300 },
-  { startLevel: 4, linesPerLevel: 8, sLine: 9600 },
-  { startLevel: 6, linesPerLevel: 7, sLine: 12600 },
-  { startLevel: 8, linesPerLevel: 6, sLine: 10200 },
+  { startLevel: 1, linesPerLevel: 10 },
+  { startLevel: 2, linesPerLevel: 9 },
+  { startLevel: 4, linesPerLevel: 8 },
+  { startLevel: 6, linesPerLevel: 7 },
+  { startLevel: 8, linesPerLevel: 6 },
 ];
 
 // 下面三张表换的是「承重轴」：把难度从时间挪到复杂度上。
@@ -432,7 +452,7 @@ const CLICK_LEVELS = [
 const MINES_LEVELS = [
   { cols: 6, rows: 6, mines: 5, hearts: 3, deduce: 0, allowGuess: false },
   { cols: 6, rows: 6, mines: 6, hearts: 3, deduce: 0, allowGuess: false },
-  { cols: 8, rows: 8, mines: 12, hearts: 2, deduce: 1, allowGuess: false },
+  { cols: 8, rows: 8, mines: 10, hearts: 2, deduce: 1, allowGuess: false },
   { cols: 10, rows: 10, mines: 18, hearts: 1, deduce: 2, allowGuess: true },
   { cols: 12, rows: 12, mines: 24, hearts: 1, deduce: 3, allowGuess: true },
 ];
@@ -484,7 +504,6 @@ const MATCH_MOVE_SEC = 1;
 // 否则越到后面思考时间越短，正好把步数制带来的从容又吃回去。
 const MATCH_STEP_SEC = 30;
 const MATCH_CLEAR_K = 2.5;
-const MATCH_GRADE_X = { s: 0.4, a: 0.65, b: 0.9 };
 const MATCH_LEVELS = [
   // 玩法结构 / 目标 / 主动 / 本局变数四条新轴都在这里按段注入，玩法层只读不写死。
   // special 0→3：四连符 / 同色符 / 四邻符与相撞；
@@ -512,30 +531,6 @@ const MATCH_LEVELS = [
     perMove: 53, seals: 14, shuffleCap: 3,
     special: 3, goalType: 5, goalColor: 2, goalCount: 2, swapAny: 2, swapCost: 4, twist: 2 },
 ];
-
-// 三条评级线：给定「用掉几成预算」，算出那一档的分数线。
-// 唯一出处在这里，玩法层（劫变改了预算之后）也调它，不自己乘系数。
-// 段内预算收紧时 base 跟着收紧，所以同一条线在段末不会放水。
-function gradeLineOf(q, x) {
-  const hours = Math.max(8, (q && q.duration) || 60);
-  // MATCH_MOVE_SEC 恒为 1：duration 已是手数，这一行就是把预算折成手数，不再做秒→手换算。
-  const moves = Math.max(1, Math.floor(hours / MATCH_MOVE_SEC));
-  const per = (q && q.perMove) || 60;
-  const base = Math.max(1, per * moves);
-  const frac = Math.max(0, Math.min(1, x));
-  return Math.max(1, Math.round(base * (MATCH_CLEAR_K - (MATCH_CLEAR_K - 1) * frac)));
-}
-function gradeLinesOf(q) {
-  return {
-    s: gradeLineOf(q, MATCH_GRADE_X.s),
-    a: gradeLineOf(q, MATCH_GRADE_X.a),
-    b: gradeLineOf(q, MATCH_GRADE_X.b),
-  };
-}
-// S 线仍是「一条线」，供准备页与断言读；三条线同源，别各自乘系数。
-function matchSLineOf(q) {
-  return gradeLinesOf(q).s;
-}
 
 // 本局变数：圆满段开局二选一。四条都是「一紧一松」配对，净难度增量接近 0，
 // 但打法完全不同——玩家读的是「这局该怎么打」，不是「这局更难还是更容易」。
@@ -589,13 +584,49 @@ function matchLevelOf(stageIndex) {
 // 实测（每段 60–150 局）一折把「每对可连量」压掉四成：7×6 0.52（2 折 0.95）、
 // 10×7 0.54（2 折 0.99）；死局由玩法层的重排兜住（有次数与代价，见 LINK_FAIR）。
 // 盘面尺寸决定「一对有几息」，折数决定「这一息里找得到几对」——两条轴互不顶替。
-const LINK_LEVELS = [
-  { cols: 4, rows: 6, kinds: 4, turns: 2 },   // 24 格 · 12 对 · 4 种纹：段首多的一种 6 枚，路径好找
-  { cols: 4, rows: 6, kinds: 5, turns: 2 },   // 12 对 · 5 种纹
-  { cols: 4, rows: 6, kinds: 6, turns: 2 },   // 12 对 · 6 种纹：换段只换纹种，盘还是这一副
-  { cols: 7, rows: 6, kinds: 6, turns: 1 },   // 42 格 · 21 对：大成第一次加列，同时收紧到一折
-  { cols: 10, rows: 7, kinds: 6, turns: 1 },  // 70 格 · 35 对：圆满到十列七行，竖屏可点上限
+// 盘面台阶不再只在四个段界出现：段内也按「换副盘 / 换纹种 / 换折数」分几步走。
+// 一局只推一关，所以步数间隔就是玩家真要打的局数——把 150 关才见一次新东西
+// 拆成 10 / 20 / 50 关一次，前三十局就能看见两次真变化，而不是只看到换皮。
+// 段界仍然各带一条规则：11 换纹种、201 收折数、501 换盘，规矩不塌。
+//
+// 按关号实测（`buildParamsAt(METHOD_MAP.linkpair, lv)`，cols × rows / 对 / 折 / 纹种）：
+//   1  4×6  12 对  2 折  4 种        201  7×6  21 对  1 折  6 种（只收折数，盘不动）
+//   6  4×6  12 对  2 折  5 种        301  8×6  24 对  1 折  6 种
+//  11  5×6  15 对  2 折  5 种        401  9×6  27 对  1 折  6 种
+//  36  6×6  18 对  2 折  5 种        501 10×6  30 对  1 折  6 种（只换盘，折数不动）
+//  51  6×6  18 对  2 折  6 种        601 10×7  35 对  1 折  6 种
+// 151  7×6  21 对  2 折  6 种       1000 10×7  35 对  1 折  6 种
+// 台阶间隔：5 / 5 / 25 / 15 / 100 / 50 / 100 / 100 / 100 / 100 关。
+// 前 30 关两次真变化（第 6 关换纹种、第 11 关换盘），这就是「别只换毫秒」那句的落地。
+const LINK_PHASES = [
+  { from: 1,   cols: 4,  rows: 6, kinds: 4, turns: 2 },  // 起手：24 格 · 12 对 · 4 种纹
+  { from: 6,   cols: 4,  rows: 6, kinds: 5, turns: 2 },  // 第 6 关换纹种：第一次真规则变化
+  { from: 11,  cols: 5,  rows: 6, kinds: 5, turns: 2 },  // 段界换盘：30 格 · 15 对
+  { from: 36,  cols: 6,  rows: 6, kinds: 5, turns: 2 },  // 第 36 关换盘：36 格 · 18 对
+  { from: 51,  cols: 6,  rows: 6, kinds: 6, turns: 2 },  // 段界换纹种：同纹候选压到 4 枚
+  { from: 151, cols: 7,  rows: 6, kinds: 6, turns: 2 },  // 第 151 关换盘：42 格 · 21 对
+  { from: 201, cols: 7,  rows: 6, kinds: 6, turns: 1 },  // 段界：折数 2→1，盘不动
+  { from: 301, cols: 8,  rows: 6, kinds: 6, turns: 1 },  // 第 301 关换盘：48 格 · 24 对
+  { from: 401, cols: 9,  rows: 6, kinds: 6, turns: 1 },  // 第 401 关加列：54 格 · 27 对
+  { from: 501, cols: 10, rows: 6, kinds: 6, turns: 1 },  // 段界换盘：60 格 · 30 对（列数到顶）
+  { from: 601, cols: 10, rows: 7, kinds: 6, turns: 1 },  // 第 601 关加行：70 格 · 35 对
 ];
+
+function linkPhaseAt(level) {
+  const lv = levelData.clampLevel(level);
+  let idx = 0;
+  for (let i = 1; i < LINK_PHASES.length; i += 1) {
+    if (lv >= LINK_PHASES[i].from) idx = i;
+  }
+  return LINK_PHASES[idx];
+}
+
+function linkBoardAt(level) { return linkPhaseAt(level); }
+
+// 段级读者（图鉴 / 准备页说明）仍只看五段各一副：取该段首关所在的台阶。
+const LINK_LEVELS = levelData.STAGES.map(function (s, i) {
+  return linkBoardAt(levelData.stageRange(i).from);
+});
 // 每对预算（息）：第 1 关 5.50 → 第 1000 关 2.30，**段内也收**。
 // 每一段自己是一条从 start 收到 end 的直线，段末的值正好接上下一段的段首——
 // 换段不会在预算上留台阶，台阶全由盘形与折数给，两条轴各管一件事。
@@ -606,12 +637,14 @@ const LINK_LEVELS = [
 // （1 折本身已经比业界通行的 2 折严一档）。
 // 拿「每对」而不是「总秒数」当主承重：换章盘面变大，总秒数跟着变长是应该的，
 // 玩家比较难度的尺子只能是「一对平均给几息」。
+// 括号里是「段首 → 段末」的实际总息数：盘在段内会长大（对数随之变），
+// 所以总息数会在换盘那一关上跳——那是分母变大的应然，每对预算一路只降。
 const LINK_BUDGET = [
   [5.50, 5.00],   // 未入门：12 对 · 66 → 60 息
-  [5.00, 4.50],   // 入门：12 对 · 60 → 54 息
-  [4.50, 3.70],   // 小成：12 对 · 54 → 44 息
-  [3.70, 2.85],   // 大成：21 对 · 77 → 59 息
-  [2.85, 2.30],   // 圆满：35 对 · 99 → 80 息
+  [5.00, 4.50],   // 入门：15 → 18 对 · 75 → 81 息
+  [4.50, 3.70],   // 小成：18 → 21 对 · 81 → 77 息
+  [3.70, 2.85],   // 大成：21 → 27 对 · 77 → 76 息
+  [2.85, 2.30],   // 圆满：30 → 35 对 · 84 → 80 息
 ];
 
 // 容错按段收。前两段把自移当兜底（死局是运气，罚息等于罚运气），
@@ -668,18 +701,20 @@ function linkPerPairAt(level) {
 // 3.86 息——界面上就会出现「每对时辰 3.83 → 3.86」这种往松走的假台阶。
 function linkDurationAt(level) {
   const lv = Math.max(1, Math.min(levelData.LEVEL_MAX, Math.round(level) || 1));
-  const stage = levelData.stageOfLevel(lv);
-  const board = LINK_LEVELS[stage];
+  const board = linkBoardAt(lv);
   const pairs = linkPairsAt(lv, board.cols, board.rows);
   let out = Math.floor(linkPerPairAt(lv) * pairs);
-  if (stage > 0) {
-    // 换段封顶：新盘的对数变了，floor 的取整粒度也变了（12 对是 0.083 息、21 对是 0.048 息、
-    // 35 对是 0.029 息）。名义每对明明在降，实际每对却可能因为「这次少扣了一点零头」
-    // 看起来松了 0.02 息——这正是之前反复踩的假回弹。拿上一段末关的**实际**每对
-    // （不是名义值）封顶，玩家看到的「每对几息」就永远只紧不松。
-    // 封顶只作用在新盘，不改段内逐关收紧。
-    const prev = levelData.stageRange(stage - 1).to;
-    const prevBoard = LINK_LEVELS[stage - 1];
+  // 换盘封顶：新盘的对数变了，floor 的取整粒度也跟着变。名义每对明明在降，
+  // 实际每对却可能因为「这次少扣了一点零头」看起来松了一点——这是假回弹。
+  // 拿上一个盘面台阶末关的**实际**每对（不是名义值）封顶，玩家看到的
+  // 「每对几息」就永远只紧不松。封顶只作用在换盘那一关，不改台阶内逐关收紧。
+  let idx = 0;
+  for (let i = 1; i < LINK_PHASES.length; i += 1) {
+    if (lv >= LINK_PHASES[i].from) idx = i;
+  }
+  if (idx > 0) {
+    const prev = LINK_PHASES[idx].from - 1;
+    const prevBoard = LINK_PHASES[idx - 1];
     const prevPairs = linkPairsAt(prev, prevBoard.cols, prevBoard.rows);
     const prevLeft = Math.floor(linkPerPairAt(prev) * prevPairs) / prevPairs;
     out = Math.min(out, Math.floor(prevLeft * pairs));
@@ -705,7 +740,7 @@ function linkPairsOf(q) {
 function tipFor(method, stageIndex) {
   if (!method) return '';
   if (method.game === 'match') {
-    return '换不出三连 · 评级降 ' + matchLevelOf(stageIndexLike(stageIndex)).missCost + ' 手当量';
+    return '换不出三连 · 扣 ' + matchLevelOf(stageIndexLike(stageIndex)).missCost + ' 手当量分';
   }
   return method.tip;
 }
@@ -738,16 +773,16 @@ function lightsLevelOf(stageIndex) {
   return LIGHTS_LEVELS[stageIndexLike(stageIndex)];
 }
 
-// 九宫填数的段位表：盘面规格 / 挖洞数 / 时限 / 三条时间线。
+// 九宫填数的段位表：盘面规格 / 挖洞数 / 时限。
 // 规格按档递进：4×4 先把「行、列、宫各一遍」看懂，6×6 换宫格形状，9×9 才是正经数独。
-// 挖洞越多越难；时限给得比 B 线宽一截，是为了让「填完但慢」还有个 C，
-// 而不是一超线就直接判负——没填完（失败）和填得慢（C）是两件事。
+// 挖洞越多越难；时限给得宽，因为「填完但慢」照样算走通——只有没填完才是失败。
+// 三条时间线随评级一起退役，表里不再留 tS / tA / tB。
 const SUDOKU_LEVELS = [
-  { size: 4, holes: 8, timeLimit: 150, tS: 45, tA: 70, tB: 100 },
-  { size: 6, holes: 14, timeLimit: 240, tS: 80, tA: 120, tB: 170 },
-  { size: 9, holes: 32, timeLimit: 420, tS: 170, tA: 240, tB: 330 },
-  { size: 9, holes: 40, timeLimit: 420, tS: 190, tA: 270, tB: 370 },
-  { size: 9, holes: 46, timeLimit: 420, tS: 210, tA: 300, tB: 410 },
+  { size: 4, holes: 8, timeLimit: 150 },
+  { size: 6, holes: 14, timeLimit: 240 },
+  { size: 9, holes: 32, timeLimit: 420 },
+  { size: 9, holes: 40, timeLimit: 420 },
+  { size: 9, holes: 46, timeLimit: 420 },
 ];
 
 function sudokuLevelOf(stageIndex) {
@@ -812,15 +847,7 @@ const BIGGEST_LEVELS = [
   { count: 16, rounds: 16 },
 ];
 
-// 三连互换的 S 线与它那行文案。两者都吃**关号**，与局内同一个 buildParamsAt——
-// 段内时辰收紧时 S 线跟着收。段级读者（图鉴 / 结算里说「这一段」）传本段首关即可；
-// 别另开一条按段索引的路径，两套口径一定会在某个段末差几分，而玩家只在局内看得见那个数。
-function sLineOf(method, level) {
-  if (!method || method.game !== 'match') return 0;
-  return buildParamsAt(method, level || 1).sLine;
-}
-
-// 三秀「本局目标」的唯一文案真源：准备页、评级卡都从这里取。
+// 三秀「本局目标」的唯一文案真源：准备页、局内 meter 都从这里取。
 // 玩法层的 meter 只负责当前进度（value / max），不再另拼一份目标句——
 // 以前准备页只报「几色几手」、局内 meter 又被 showMeter 挡着，玩家从头到尾
 // 看不到「这一关要收几株 / 连几次」，目标明明决定终点却像不存在。
@@ -838,8 +865,8 @@ function matchGoalLine(p) {
   return '';
 }
 
-// 准备页那一整行 S 线文案：分数线与盘数线口径不同，别在页面 JS 里各拼一遍。
-function sLineText(method, level) {
+// 准备页那一整行本关简介：盘面 / 手数 / 目标口径不同，别在页面 JS 里各拼一遍。
+function levelBrief(method, level) {
   if (!method) return '';
   if (method.game === 'match') {
     // 这里必须用本关那一份（不是段表里的基准值）：段内已按 LEVEL_TIGHTEN 收过一刀，
@@ -847,9 +874,9 @@ function sLineText(method, level) {
     const q = buildParamsAt(method, level || 1);
     // 这一门口径：做成目标就收工，没打掉的步数折成分数；每步 30 秒只是「别挂着」的兜底。
     // 所以准备页要报的不是「分数线」而是「几条线各要几成手数」——玩家能自己数的东西。
-    return '本关 ' + q.kinds + ' 色 · ' + q.duration + ' 手 · 每步 ' + MATCH_STEP_SEC + ' 秒 · 换不出降 ' + q.missCost + ' 手当量'
+    return '本关 ' + q.kinds + ' 色 · ' + q.duration + ' 手 · 每步 ' + MATCH_STEP_SEC + ' 秒 · 换不出扣 ' + q.missCost + ' 手当量分'
       + (q.seals ? ' · 封印 ' + q.seals + ' 格' : '')
-      + ' · 做成目标即收工：四成手数内做成 S，六成半 A，九成 B';
+      + ' · 做成目标即收工，越早做成剩下的手数折成分数越多';
   }
   if (method.game === 'lights') {
     const lv = lightsLevelOf(levelData.stageOfLevel(Math.max(1, Math.round(level) || 1)));
@@ -1082,14 +1109,13 @@ function rawParams(method, depthIndex) {
     out.theme = levelData.matchThemeOf(levelData.stageRange(d.depth).from);
     // 段基准的 S 线：buildParamsAt 会在段内收紧 duration 之后重算，这里只给
     // buildParams（段级读者）一个同源的起点，不写死绝对分。
-    out.sLine = matchSLineOf({ duration: lv.duration, perMove: lv.perMove });
   }
   // 灵纹连线：盘面规格、纹种、时辰全部按整表 + 关号现算，不通用缩放。
   // 时辰特意放在 TIME_LEVELS 与 LEVEL_TIGHTEN 之外：盘变大时本该多给息，
   // 而「章内收三成、换章复位」会让第 40 关（约 39 息）比第 41 关（约 53 息）还紧。
   // 现在换章时总时辰可以变长，但「一对平均给几息」永远只减不增——这才是玩家比较难度的尺子。
   if (method && method.game === 'link') {
-    const lv = LINK_LEVELS[d.depth];
+    const lv = linkBoardAt(levelData.stageRange(d.depth).from);
     out.cols = lv.cols;
     out.rows = lv.rows;
     out.kinds = lv.kinds;
@@ -1113,15 +1139,12 @@ function rawParams(method, depthIndex) {
     out.hiSteps = lv.hi;
     out.budgetSlack = lv.slack;
   }
-  // 九宫填数：规格、挖洞数与三条时间线都按档注入，玩法层不再自己写死 4×4。
+  // 九宫填数：规格、挖洞数与时限都按档注入，玩法层不再自己写死 4×4。
   if (method && method.game === 'sudoku') {
     const lv = SUDOKU_LEVELS[d.depth];
     out.size = lv.size;
     out.holes = lv.holes;
     out.timeLimit = lv.timeLimit;
-    out.tS = lv.tS;
-    out.tA = lv.tA;
-    out.tB = lv.tB;
   }
   // 节律判定：整副谱按档注入。以前这里只给 beats / speed / window 三个数，
   // 五段谱型一模一样，玩家在第一章就学会了全部本事——后面 160 关只是把窗收窄。
@@ -1195,13 +1218,12 @@ function rawParams(method, depthIndex) {
     // 仍是玩法层真读的旋钮（mines.js 的 generate），不是界面文案。
     out.allowGuess = lv.allowGuess;
   }
-  // 落石垒基：盘面是标准场地，不进 params；五段只注入起始级、每级层数与 S 线。
-  // 玩法层三样都真的读走（重力表按级取、meter 写「再 N 层进级」、评级看分）。
+  // 落石垒基：盘面是标准场地，不进 params；五段只注入起始级与每级层数。
+  // 玩法层两样都真的读走（重力表按级取、meter 写「再 N 层进级」）。
   if (method && method.game === 'blocks') {
     const lv = BLOCK_LEVELS[d.depth];
     out.startLevel = lv.startLevel;
     out.linesPerLevel = lv.linesPerLevel;
-    out.sLine = lv.sLine;
   }
   if (method && method.game === 'merge') out.startTiles = MERGE_START_TILES[d.depth];
   if (method && method.game === 'pushbox') out.capFactor = PUSHBOX_CAP_FACTORS[d.depth];
@@ -1224,7 +1246,6 @@ function buildParams(method, stageIndex) {
   const out = rawParams(method, idx);
   // 段级读者（说明页 / 图鉴）拿到的是「表里的基准那一份」，与别的门同一条约定：
   // buildParams 是基准，buildParamsAt 才是某一关的实际值（段首已经按 LEVEL_TIGHTEN 收过一刀）。
-  // 玩家真正照着打的那个数由 buildParamsAt / sLineOf(关号) 给，两者不混用。
   return out;
 }
 
@@ -1286,10 +1307,35 @@ function buildParamsAt(method, level) {
   // 否则「本关小变化」会写出一个盘面上根本没有的变化。
   if (method.game === 'tempo') tempoAt(tuned, lv);
   // 灵纹连线的时辰在这一步统一收口：一关一个数，沿全书连续收，不按章回卷。
-  if (linkGame) tuned.duration = linkDurationAt(lv);
+  if (linkGame) {
+    // 段级参数只给这一段的起点；真正的盘面按关号逐台阶换，准备页与局内必须同一副。
+    const board = linkBoardAt(lv);
+    tuned.cols = board.cols;
+    tuned.rows = board.rows;
+    tuned.kinds = board.kinds;
+    tuned.turns = board.turns;
+    tuned.duration = linkDurationAt(lv);
+  }
+  // 勘禁诀的段内台阶：盘面与心神盏数都在换段时定，段内原本一动不动（那一门从前靠
+  // 「S 线系数」制造台阶，可它在屏幕上什么也没改）。现在改成段内加禁制——盘面不动、
+  // 雷逐关变密，这是这一门唯一一个玩家能在盘上数出来的量。
+  //
+  // 上限要两道闸门一起夹，缺一个都会出事：
+  //   ① 不许压过下一段的基准（下一段基准 − 1）：否则换段那一刻雷数变少，
+  //      玩家看到的就是「盘变大、雷反而少了」这种明摆着的倒退；
+  //   ② 不许压过本盘两成密度（cells × 0.20）：6×6 上摆 8 颗是 22%，那就成了无处下脚，
+  //      而勘禁的难度该来自推理，不是来自空地不够。
+  // 两道闸门之后段内只剩个位数台阶（6×6 全段只有 5 → 7 两颗的余地，段三的 8×8 起手
+  // 就已经贴着 18.8%，一颗都加不了）。这是据实的结果：这一门的真台阶在四次段界上。
+  if (method.game === 'mines') {
+    const cells = tuned.cols * tuned.rows;
+    const base = Math.round(tuned.mines);
+    const nextBase = ch < STAGES.length - 1 ? MINES_LEVELS[ch + 1].mines - 1 : base + 2;
+    const cap = Math.max(base, Math.min(Math.floor(cells * 0.20), nextBase));
+    tuned.mines = Math.min(cap, base + Math.floor(f * (cap - base + 1)));
+  }
   // 三秀的 S 线跟着本关时辰走：段内时辰收了三成，分数线不收就是段末放水。
   if (method && method.game === 'match') {
-    tuned.sLine = matchSLineOf(tuned);
     // 二选一劫变的两条候选按关号定，重开这一关还是同样两条；只有玩家选哪条是自己定。
     if (tuned.twist) tuned.twistChoices = matchTwistChoices(lv);
   }
@@ -1348,9 +1394,9 @@ const AXIS_OF = {
   twist: ['twist'],
   active: ['hints', 'reshuffles', 'swapAny', 'swapCost'],
 };
-// 刻度与口径不占方向：chapter 是换段，start/final 是首末关总结，sLine 是评级线。
+// 刻度与口径不占方向：chapter 是换段，start/final 是首末关总结。
 // 它们仍要显式登记（AXIS_KEY_OF 里留键），否则「未归类 key」会混进真缺口里。
-const AXIS_META_KEYS = ['chapter', 'start', 'final', 'sLine'];
+const AXIS_META_KEYS = ['chapter', 'start', 'final'];
 const AXIS_KEY_OF = {};
 Object.keys(AXIS_OF).forEach(function (a) {
   AXIS_OF[a].forEach(function (k) {
@@ -1678,7 +1724,7 @@ function levelDelta(method, level) {
   }
 
   const ordered = LEVEL_STRUCT_KEYS.concat(PACE_KEYS, GOAL_KEYS,
-    ['duration', 'timeLimit', 'sLine', 'penaltySec', 'capFactor', 'fourRate', 'lineScale'])
+    ['duration', 'timeLimit', 'penaltySec', 'capFactor', 'fourRate', 'lineScale'])
     .filter(function (k, i, arr) { return k !== 'speed' && arr.indexOf(k) === i; });
   const out = [];
   for (let i = 0; i < ordered.length && out.length < 2; i += 1) push(out, ordered[i]);
@@ -1727,16 +1773,16 @@ function stageSpec(method, level) {
   return out;
 }
 
-// 关卡表里独有的两个旋钮（丹道起手 4 的比例、勘禁 S 线系数）没有通用标签。
-const LEVEL_LABELS = { fourRate: '起手给 4', lineScale: 'S 线', startLevel: '起手级数', linesPerLevel: '每级层数',
+// 关卡表里独有的两个旋钮（丹道起手 4 的比例、遍观毫厘诀的判定系数）没有通用标签。
+const LEVEL_LABELS = { fourRate: '起手给 4', lineScale: '判定系数', startLevel: '起手级数', linesPerLevel: '每级层数',
   unitMs: '格长', winMs: '判定窗', bar: '每小节', bars: '小节数', hands: '手数', bpm: '速度',
   meter: '拍号', cue: '提示', scoreLabel: '谱型',
   seals: '封印', reshuffles: '自移', hints: '照纹',
   special: '符箓', goalType: '本局目标', goalCount: '目标数', swapAny: '挪苗', twist: '本局劫变' };
-// lineScale 在勘禁诀里只缩 S 线，在遍观毫厘诀里缩的是整条尺子（S/A/B 与时辰）——同一个键，两种口径。
-// 写错一边，第 3 关的「本关小变化」就会说「S 线 96% → 95%」，而实际连 A 线也收了。
+// lineScale 现在只有遍观毫厘诀在用：它缩的是整条时辰尺子。
+// 勘禁诀那一条已在评级退役时删除——盘面不变而只收「S 线」，收的其实是一句界面话。
 function lineLabelOf(method, key) {
-  if (key === 'lineScale' && method && method.game === 'schulte') return '评级线';
+  if (key === 'lineScale' && method && method.game === 'schulte') return '判定系数';
   // 同一个键在不同门里不是一回事：三秀的 kinds 是花色、灵纹连线的是纹种；
   // 滑块让路的 capFactor 是步数预算、推石入位的是推数预算。局内与准备页要说同一句话。
   if (key === 'kinds' || key === 'capFactor' || key === 'duration') return labelOf(method, key);
@@ -1752,7 +1798,7 @@ function levelFmt(key, value, method) {
   if (key === 'hands') return value >= 2 ? '双手' : '单手';
   if (key === 'bar') return Math.round(value) + ' 格';
   if (key === 'bpm') return Math.round(value) + ' 拍/分';
-  // 评级线每关只动 0.09%（全书 18% ÷ 200 关），取整到 1% 就永远是「96% → 96%」，
+  // 判定系数每关只动 0.09%（全书 18% ÷ 200 关），取整到 1% 就永远是「96% → 96%」，
   // 「本关小变化」那一行会一直是空的——玩家会以为这一关什么都没变。
   if (key === 'lineScale') return (Math.round(value * 1000) / 10).toFixed(1) + '%';
   if (key === 'startTiles') return Math.round(value) + ' 块';
@@ -1840,17 +1886,17 @@ function stageDetail(method, stageIndex) {
     const lv = matchLevelOf(idx);
     const q = buildParamsAt(method, levelData.stageRange(idx).from);
     brief = lv.cols + '×' + lv.rows + ' 盘 · ' + lv.kinds + ' 色 · ' + q.duration + ' 手 · 每步 ' + MATCH_STEP_SEC + ' 秒'
-      + ' · 换不出降 ' + lv.missCost + ' 手当量 · 重排降 ' + lv.shuffleCost + ' 手当量'
+      + ' · 换不出扣 ' + lv.missCost + ' 手当量分 · 重排扣 ' + lv.shuffleCost + ' 手当量分'
       + (lv.seals ? ' · 封印 ' + lv.seals + ' 格' : '')
-      // 这一门口径是「做成即收工」，玩家能自己算的是「还剩几手还能拿 S」。
-      + ' · 四成手数内做成 S';
+      // 这一门口径是「做成即收工」，玩家能自己算的是还剩几手。
+      + ' · 做成即收工';
   } else if (method && method.game === 'lights') {
     const lv = lightsLevelOf(idx);
     brief = lv.size + '×' + lv.size + ' 盘 · 最优 ' + lv.min + '～' + lv.hi + ' 步'
       + ' · 最多多走 ' + lv.slack + ' 步';
   } else if (method && method.game === 'sudoku') {
     const lv = sudokuLevelOf(idx);
-    brief = lv.size + '×' + lv.size + ' 盘 · 要填 ' + lv.holes + ' 格 · S 线 ' + lv.tS + ' 秒';
+    brief = lv.size + '×' + lv.size + ' 盘 · 要填 ' + lv.holes + ' 格 · 限时 ' + lv.timeLimit + ' 秒';
   } else if (method && method.game === 'klotski') {
     const lv = klotskiLevelOf(idx);
     brief = '4×4 小盘 · 最优 ' + lv.minOpt + '～' + lv.maxOpt + ' 步 · 预算 ×' + lv.capFactor.toFixed(2);
@@ -2015,21 +2061,21 @@ module.exports = {
   INTERNAL_PARAM_KEYS: INTERNAL_PARAM_KEYS,
   GAME_LABELS: GAME_LABELS,
   HINT_LABELS: HINT_LABELS,
+  FAIL_TEXT: FAIL_TEXT,
+  failTextOf: failTextOf,
   MATCH_LEVELS: MATCH_LEVELS,
   MATCH_TWISTS: MATCH_TWISTS,
   matchTwistChoices: matchTwistChoices,
   matchLevelOf: matchLevelOf,
   LINK_LEVELS: LINK_LEVELS,
+  LINK_PHASES: LINK_PHASES,
+  linkBoardAt: linkBoardAt,
   LINK_BUDGET: LINK_BUDGET,
   LINK_FAIR: LINK_FAIR,
   MATCH_MOVE_SEC: MATCH_MOVE_SEC,
   MATCH_STEP_SEC: MATCH_STEP_SEC,
   MATCH_CLEAR_K: MATCH_CLEAR_K,
-  MATCH_GRADE_X: MATCH_GRADE_X,
-  gradeLineOf: gradeLineOf,
-  gradeLinesOf: gradeLinesOf,
   linkFairOf: linkFairOf,
-  matchSLineOf: matchSLineOf,
   linkPerPairAt: linkPerPairAt,
   linkDurationAt: linkDurationAt,
   // 本关对数（= 时辰的分母）：盘上挖了空位就不再是 cols*rows/2。
@@ -2082,8 +2128,7 @@ module.exports = {
   levelDelta: levelDelta,
   pseudoDiff: pseudoDiff,
   stageDetail: stageDetail,
-  sLineOf: sLineOf,
-  sLineText: sLineText,
+  levelBrief: levelBrief,
   matchGoalLine: matchGoalLine,
   lightsLevelOf: lightsLevelOf,
   LIGHTS_LEVELS: LIGHTS_LEVELS,

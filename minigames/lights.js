@@ -5,23 +5,21 @@
 // 一局是「一盘推演」：给定一个打乱的局面和步数余量，余量花完还没全亮就是阵溃。
 // 以前是限时连解（36 秒内解尽量多盘），但逻辑推演最怕倒计时——想得越久解得越少，
 // 玩家被推着乱点而不是推演，而且「限时多做几道题」跟澄心默诵诀、三秀撷英诀在品类上几乎同构。
-// 换成步数后，压力从「快」变成「省」：同样的盘，走得离最优越近，评级越高。
+// 换成步数后，压力从「快」变成「省」：同样的盘，走得离最优越近，剩下的余量越多。
 //
-// 评级看「比本盘最优多走几步」（冗余手数 = 已走 − 最优），不看倍数：
-//   S  冗余 0 手，一步没浪费
-//   A  冗余 2 手以内
-//   B  冗余 5 手以内（= 余量 − 2）
-//   C  解开了，但冗余超过 B 线；冗余满余量还没全亮则是阵溃 F（没解开 ≠ 解得糙）
+// 得分看「还剩下几步」（= 余量 − 冗余手数，冗余 = 已走 − 最优），一步 10 分；
+// 结算只给两个结论：解开算走通，余量花完还没全亮算阵溃。2026-12 评级退役前这里按冗余
+// 切过 S / A / B / C 四条线，四条线已整条撤掉（理由见 spec/系统设计/05-grade.md）。
 //
-// 为什么不用「倍数最优」：3×3 上最优 2 步的盘，A 线（最优 + 2）与 B 线（2 × 最优）会重合成
-// 同一条线，B 档在一整档里根本不存在；而 5×5 上最优 5 步的盘，B 线宽到 10 步、C 线只剩
-// 十一二步那两格。同一把尺子在不同盘上量出三种形状，玩家感到的是「抽到哪盘」而不是
-// 「我走得多省」。换成绝对冗余手数之后，五档的宽窄在每一档都一样（0 / 2 / 3 / 2）。
+// 为什么量「绝对冗余」而不是「最优的几倍」：3×3 上最优 2 步的盘，「最优 + 2」与「2 × 最优」
+// 会重合成同一个数；而 5×5 上最优 5 步的盘，倍数会把容错拉到 10 步。
+// 同一把尺子在不同盘上量出三种形状，玩家感到的是「抽到哪盘」而不是「我走得多省」。
+// 换成绝对冗余手数之后，容错就是 data/practice.js 的 budgetSlack 一个数。
 //
-// 辅助不「只封顶、不折步」：阵眼感应每看一眼算 2 步，复原本局每局只许一次。
-// 旧规则（感应免费 + 封顶 A）制造了一个反向激励——诚实走过 3 步冗余只能拿 B（×1.0），
-// 而用感应抄答案反而保底 A（×1.2）：辅助不是让出最高档，而是比诚实犯错更划算。
-// 现在辅助落在同一把尺子上（花步数），花几次就掉几档，看满一手就阵溃。
+// 辅助走同一把尺子：阵眼感应每看一眼算 2 步，复原本局每局只许一次、另记 3 步。
+// 旧规则（感应免费、但用满一手封顶拿不到最高档）制造了反向激励——诚实多走 3 步的玩家
+// 分数反而不如用感应抄答案的：辅助不是让出上限，而是比诚实犯错更划算。
+// 现在辅助就落在余量上，花几次余量就少几格，花到见底就是阵溃。
 //
 // 求解用 GF(2) 高斯消元 + 零空间枚举，不是 2^n 穷举：4×4 有 16 个变量、5×5 有 25 个，
 // 穷举分别要 6.5 万与 3355 万次，生成一盘就卡死；消元是 25³ 量级，基本是瞬时的。
@@ -33,10 +31,10 @@ const FLIP_MS = 260;     // 被翻格的同步微光
 const HINT_MS = 1400;    // 感应照出的那一格亮多久
 const HINT_COST = 2;     // 感应照一眼算 2 步：辅助与走错落在同一把尺子上
 const DEAD_PENALTY = 2;  // 触死门：这一手不生效，罚 2 步（不复位整盘）
+const RESET_STEPS = 3;   // 复原本局：盘面回开局，但这一趟重推算 3 步
 const RESET_LIMIT = 1;   // 复原本局每局只许一次
 const MAX_TRIES = 60;    // 生成时最多重试几次
 const SLACK_DEFAULT = 7; // 步数余量：比最优最多多走几步，超出即阵溃
-const A_WASTE = 2;       // A 线：冗余手数上限
 
 // 盘面不放汉字：亮 / 灭靠实心与空心圆点 + 底色，死门用叉号与暗红底，三重状态不靠读字。
 const OFF_GLYPH = '○';
@@ -195,10 +193,10 @@ function createTeach(ctx) {
   vm.tutorial = true;
   vm.teachTotal = steps.length;
   vm.teachPlan = steps.map(function (idx) { return { k: 'tap', at: [idx] }; });
-  // 教学中没有「步数」，也不该出现评级徽章与进度条：那些是正式局才有的压力。
+  // 教学中没有「步数」，也不该出现读数条与进度条：那些是正式局才有的压力。
   vm.extras.showHint = false;
   vm.extras.showReset = false;
-  vm.extras.showGradeNow = false;
+  vm.extras.showReadout = false;
   vm.extras.showProgress = false;
   vm.timeText = '教学 · 不计步';
 
@@ -290,7 +288,7 @@ function create(ctx) {
   const hiSteps = Math.max(loSteps, Math.min(n, p.hiSteps || loSteps + 1));
   // 余量不写死成「预算」：预算按本盘最优 + 余量现算。写死一个绝对数，它和「最优到底几步」
   // 必然脱钩——旧表里预算是最优的 3–4.5 倍，文档却写着「够 A、不够乱点」，两边从来对不上。
-  // 下限 5 是硬的：余量降到 4，A 线（冗余 2）与 B 线（余量 − 2 = 2）就重合成一条，B 档消失。
+  // 下限 5 是硬的：余量降到 4，最优 5 步的 5×5 只剩「多走四步」的空间，几乎等于要求一次走对。
   const budgetSlack = Math.max(5, Math.min(12, p.budgetSlack || SLACK_DEFAULT));
 
   const deadCount = (function () {
@@ -308,10 +306,10 @@ function create(ctx) {
   vm.extras.showHint = true;
   vm.extras.showReset = true;
   // 「已亮 N / M」在这一门是反向信息：亮着的盏数与「离解开还有多远」没有关系——
-  // 实测 5×5 上有 37.6% 的正确一手会让已亮数变少。进度条与局内评级徽章一起撤掉，
+  // 实测 5×5 上有 37.6% 的正确一手会让已亮数变少。进度条与「已亮几盏」一起撤掉，
   // HUD 只留三个真数字：最优几步、已走几步、余几步。
   vm.extras.showProgress = false;
-  vm.extras.showGradeNow = false;
+  vm.extras.showReadout = false;
 
   let board = new Array(n).fill(true);
   let startBoard = new Array(n).fill(true);
@@ -336,23 +334,8 @@ function create(ctx) {
     }
   }
 
-  // 冗余手数：比本盘最优多走了几步。评级只看这一个数，不看倍数、不看时间。
+  // 冗余手数：比本盘最优多走了几步。它只进得分与复盘说明，不再折成档位。
   function wasted() { return Math.max(0, moves - optimal); }
-
-  // 三条线都落在冗余手数上，因此五档的宽窄每局都一样，不随「抽到几步解的盘」变形。
-  function gradeOf() {
-    // 阵溃不是「解得糙」，是没解开：失败（F），和「解开了但浪费太多」的 C 分开算。
-    if (failed) return 'F';
-    const w = wasted();
-    let g;
-    if (w === 0) g = 'S';
-    else if (w <= A_WASTE) g = 'A';
-    else if (w <= budgetSlack - 2) g = 'B';
-    else g = 'C';
-    // 复位把步数抹平了，但不该换来一张干净的 S：容错与满评只能选一个。
-    if (g === 'S' && resetUsed) return 'A';
-    return g;
-  }
 
   function paint() {
     for (let i = 0; i < n; i += 1) {
@@ -436,10 +419,9 @@ function create(ctx) {
     vm.status = '第 ' + (size) + '×' + size + ' 盘 · 让全阵亮起';
   }
 
-  // 结算不只报一个字母：玩家最想知道的是「我为什么不是 S」。
-  // 评级只看冗余手数，所以就把「走了几步 / 最优几步 / 多走几步」直接写出来，
+  // 结算复盘：把「走了几步 / 最优几步 / 多走几步」直接写出来，
   // 借过辅助也如实说是借了什么，而不是让玩家以为自己推错了。
-  function gradeNotes() {
+  function reviewNotes() {
     const notes = [];
     if (failed) {
       notes.push('阵溃：余量 ' + budgetSlack + ' 步走完，阵还没全亮。');
@@ -449,15 +431,11 @@ function create(ctx) {
     const w = wasted();
     if (w === 0) {
       notes.push('正好走最优 ' + optimal + ' 步，一步没浪费。');
-    } else if (w <= A_WASTE) {
-      notes.push('比最优多走 ' + w + ' 步（最优 ' + optimal + ' 步）· S 要一步不差。');
-    } else if (w <= budgetSlack - 2) {
-      notes.push('比最优多走 ' + w + ' 步 · A 线是多 ' + A_WASTE + ' 步以内。');
     } else {
-      notes.push('比最优多走 ' + w + ' 步，超过 B 线（多 ' + (budgetSlack - 2) + ' 步以内）。');
+      notes.push('比最优多走 ' + w + ' 步（最优 ' + optimal + ' 步，本段余量 ' + budgetSlack + ' 步）。');
     }
     if (hintUsed) notes.push('用过阵眼感应，每看一眼算 ' + HINT_COST + ' 步，已记在上面。');
-    if (resetUsed) notes.push('复原本局过一次，本盘最高只到 A。');
+    if (resetUsed) notes.push('复原本局过一次，已记 ' + RESET_STEPS + ' 步。');
     return notes;
   }
 
@@ -466,11 +444,9 @@ function create(ctx) {
     done = true;
     vm.phase = 'done';
     vm.status = failed ? '阵溃' : '破阵';
-    const grade = gradeOf();
-    vm.banner = grade === 'S' ? (theme.praise || '一眼破阵') : '';
     render();
     const score = failed ? 0 : Math.max(0, capSteps - moves) * 10;
-    ctx.finish({ grade: grade, score: score, summary: summary, notes: gradeNotes() });
+    ctx.finish({ passed: !failed, score: score, summary: summary, notes: reviewNotes() });
   }
 
   function checkFail() {
@@ -543,8 +519,8 @@ function create(ctx) {
     }, FLIP_MS);
   }
 
-  // 本局回到开局，步数清零但本盘封顶到 A，且每局只许一次：
-  // 容错是给推演走死的人一条退路，不是免费重抽——不限次的话，余量这一栏等于不存在。
+  // 本局回到开局，且每局只许一次。复位不是免费重抽：盘面回到开头，但要记 3 步代价，
+  // 因为「重推一遍」花的功夫本来就在余量里——不记的话，余量这一栏等于不存在。
   function reset() {
     if (done || vm.phase !== 'playing') return;
     if (resetsLeft <= 0) {
@@ -555,13 +531,13 @@ function create(ctx) {
     }
     flipSeq += 1;
     board = startBoard.slice();
-    moves = 0;
+    moves = RESET_STEPS;
     resetsLeft -= 1;
     resetUsed = true;
     paint();
     syncHud();
-    vm.status = '本局已复原 · 本盘最高 A';
-    C.flash(vm, '复原到开局 · 本盘最高 A', 'good');
+    vm.status = '本局已复原 · 记 ' + RESET_STEPS + ' 步';
+    C.flash(vm, '复原到开局 · 记 ' + RESET_STEPS + ' 步', 'good');
     render();
   }
 
@@ -621,23 +597,10 @@ function create(ctx) {
     abandon: function () {
       if (!done) {
         done = true;
-        ctx.finish({ grade: 'F', score: 0, summary: '中途结束' });
+        ctx.finish({ passed: false, score: 0, summary: '中途结束' });
       }
     },
   });
-}
-
-// 五档的宽窄写在这里，准备页与结算的说明都按同一个余量算，不各拼一份。
-function lines(params) {
-  const p = params || {};
-  const slack = Math.max(5, Math.min(12, p.budgetSlack || SLACK_DEFAULT));
-  return {
-    rule: '按比本盘最优多走了几步评（不论用时，想得久不扣）',
-    items: ['S：正好走最优步数', 'A：比最优多 ' + A_WASTE + ' 步以内',
-      'B：比最优多 ' + (slack - 2) + ' 步以内', '其余为 C（解开了，但多走太多）',
-      '阵眼感应每看一眼算 ' + HINT_COST + ' 步；复原本局每局一次，用了本盘最高 A'],
-    fail: '比最优多走满 ' + slack + ' 步还没全亮（阵溃）→ 失败 F，这一局没有收益',
-  };
 }
 
 // 触感调性（声明，不是判断）：触死门 / 余量用尽这类误判只给轻震，与三连互换同一档。
@@ -646,7 +609,7 @@ const HAPTIC = { bad: 'light' };
 module.exports = {
   id: 'lights',
   name: '阵灯推演',
-  create: create, lines: lines,
+  create: create,
   solve: solve,
   effectOf: effectOf,
   teach: teach,

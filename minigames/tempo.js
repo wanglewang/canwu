@@ -148,17 +148,6 @@ function score(p, opts) {
   };
 }
 
-// 评级四条线只有这一个出处：局内 goal 与说明页 lines() 都读它。
-function bands(total) {
-  const n = Math.max(4, Math.floor(total || 8));
-  // 1 分容错 = 本段的 6%–13%。音符越多这一分占比越小，所以 S 的相对宽容随谱变密而收窄。
-  const sMin = n - 1;
-  const aMin = n - 2.5;
-  // B 线不许贴到 A 线上：音符少时 ceil(n×0.5) 与 A 只差半分，B 会变成一道缝。
-  const bMin = Math.min(Math.ceil(n * 0.5), aMin - 1);
-  return { sMin: sMin, aMin: aMin, bMin: bMin };
-}
-
 // 兼容旧调用：拿第一条时间线报「一拍多长、窗多宽」。新代码一律用 score()。
 function metrics(p, opts) {
   const s = score(p, opts);
@@ -180,8 +169,6 @@ function create(ctx) {
   const theme = ctx.theme || {};
   const perks = ctx.perks || {};
   const s = score(p, { twist: twist, easy: !!perks.easy });
-  const total = s.total;
-  const band = bands(total);
 
   const vm = C.makeVm(0, 0, '气机收敛，一拍一拍来', ctx.tip || '光环缩到红圈上时点击');
   vm.stage = 'ring';
@@ -273,7 +260,7 @@ function create(ctx) {
   vm.beatText = '一小节 ' + s.bar + ' 下';
   vm.timeText = '第 1 / ' + s.bars + ' 小节';
   vm.coachListen = false;  vm.scoreText = '计 0 分';
-  vm.goal = C.goalFor('C', band.sMin, '分');
+  vm.goal = '还剩 ' + s.total + ' 音';
   vm.hint = vm.costText;
 
   const bag = C.TimerBag();
@@ -292,14 +279,6 @@ function create(ctx) {
   function render() { ctx.render(vm); }
 
   function points() { return perfect + good * 0.5; }
-
-  function gradeNow() {
-    const pts = points();
-    if (pts >= band.sMin) return 'S';
-    if (pts >= band.aMin) return 'A';
-    if (pts >= band.bMin) return 'B';
-    return 'C';
-  }
 
   function summary() {
     return '圆满 ' + perfect + ' 音 · 合拍 ' + good + ' 音 · 空拍 ' + miss
@@ -326,10 +305,7 @@ function create(ctx) {
     vm.progressText = Math.round(Math.min(ms, s.endMs) / 1000) + ' / ' + Math.round(s.endMs / 1000) + ' 秒';
     vm.combo = combo;
     vm.comboText = combo >= 2 ? '连拍 ×' + combo : '';
-    vm.gradeNow = gradeNow();
-    // 原写法差口用 Math.round、HUD 用 fmt，同一帧能出现「计 12.5 分」与
-    // 「还差 12 分」并存。差口改向上取整：照着差口补，补满就一定够。
-    vm.goal = C.goalFor(vm.gradeNow, Math.max(0, Math.ceil((band.sMin - points()) * 10) / 10), '分');
+    vm.goal = '还剩 ' + s.total + ' 音';
     vm.cue.cursor = Math.floor(ms / s.unitMs) % s.bar;
     updateCoach(ms);
   }
@@ -350,15 +326,14 @@ function create(ctx) {
     vm.ringTip = (perfect + good) < COACH_DROP_AFTER ? coach.rule : baseRingTip;
   }
 
-  function finishOnce(grade, text) {
+  function finishOnce(failed, text) {
     if (done) return;
     done = true;
     bag.clear();
     vm.phase = 'done';
-    vm.status = '参悟已毕';
-    vm.banner = grade === 'S' ? (theme.praise || '一气呵成') : '';
+    vm.status = failed ? '中途结束' : '参悟已毕';
     render();
-    ctx.finish({ grade: grade, score: perfect, summary: text });
+    ctx.finish({ passed: !failed, score: perfect, summary: text });
   }
 
   // 环当前该在哪：周期是这个音符自己的间隔，所以长短拍的快慢一眼看得出来。
@@ -399,12 +374,6 @@ function create(ctx) {
     return true;
   }
 
-  function restNotes() {
-    let rest = 0;
-    for (let h = 0; h < s.tracks.length; h += 1) rest += s.tracks[h].notes.length - ptr[h].k;
-    return rest;
-  }
-
   function refreshRings(ms) {
     for (let h = 0; h < s.tracks.length; h += 1) {
       rings[h].scale = scaleOf(h, ms);
@@ -418,12 +387,7 @@ function create(ctx) {
     tick += 1;
     const ms = tick * TICK_MS;
     for (let h = 0; h < s.tracks.length; h += 1) advanceAt(h, ms);
-    if (allDone()) { finishOnce(gradeNow(), summary()); return; }
-    // 剩下的音符全打满也够不到 B：结果已经是 C，不再让玩家把剩下几小节走完。
-    if (points() + restNotes() < band.bMin) {
-      finishOnce('C', summary() + ' · 后程已经追不回来了');
-      return;
-    }
+    if (allDone()) { finishOnce(false, summary()); return; }
     refreshRings(ms);
     syncHud();
     render();
@@ -483,7 +447,7 @@ function create(ctx) {
     if (combo >= 4) vm.banner = theme.banner || '气机连绵';
     // 判过之后**不立刻前进**：环继续按自己的周期往底收，收到底才换下一个音符。
     // 点一下就复位的做法等于每拍都是新反应题，这门叫节律，练的不该是反应。
-    if (allDone()) { finishOnce(gradeNow(), summary()); return; }
+    if (allDone()) { finishOnce(false, summary()); return; }
     refreshRings(ms);
     syncHud();
     render();
@@ -494,24 +458,9 @@ function create(ctx) {
   return C.fillController({
     start: start,
     tap: tap,
-    abandon: function () { finishOnce('F', '中途结束'); },
+    abandon: function () { finishOnce(true, '中途结束'); },
     destroy: function () { bag.clear(); },
   });
-}
-
-function lines(p) {
-  const s = score(p);
-  const b = bands(s.total);
-  return {
-    rule: '按圆满当量（圆满 1 分、合拍半分、空拍 0 分）',
-    items: [
-      '本门谱：' + s.hands + ' 手 · 每小节 ' + s.bar + ' 格 · 共 ' + s.bars + ' 小节 · ' + s.total + ' 音',
-      'S：得 ' + b.sMin + ' 分以上（即最多漏 1 分）',
-      'A：得 ' + b.aMin + ' 分以上',
-      'B：得 ' + b.bMin + ' 分以上',
-      '其余为 C',
-    ],
-  };
 }
 
 // 引导按段走。这一门没有「怎么点」的问题，只有「什么时候点」的问题，所以教学不打折：
@@ -661,8 +610,8 @@ function createTeach(ctx) {
 const teach = { create: createTeach };
 
 module.exports = {
-  id: 'tempo', name: '节律判定', create: create, lines: lines, teach: teach,
-  score: score, bands: bands, metrics: metrics,
+  id: 'tempo', name: '节律判定', create: create, teach: teach,
+  score: score, metrics: metrics,
   MIN_WIN_MS: MIN_WIN_MS, MAX_WIN_FRAC: MAX_WIN_FRAC,
   TWIST_WIN: TWIST_WIN, GOOD_EARLY: GOOD_EARLY, GOOD_LATE: GOOD_LATE,
 };

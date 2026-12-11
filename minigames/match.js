@@ -10,13 +10,11 @@
 
 const C = require('./common.js');
 const practiceData = require('../data/practice.js');
-const gradeLinesOf = practiceData.gradeLinesOf;
-// 步数制的三个汇率与三条评级线都在数据层：玩法层只读，不自己乘系数。
-// MATCH_MOVE_SEC 恒为 1（duration 已是手数）；MATCH_CLEAR_K 把剩余手折成分；
-// MATCH_GRADE_X 把「用掉几成手数」翻成三条线。MATCH_STEP_SEC 是每步思考限时，不进评级。
+// 步数制的汇率都在数据层：玩法层只读，不自己乘系数。
+// MATCH_MOVE_SEC 恒为 1（duration 已是手数）；MATCH_CLEAR_K 把剩余手折成分。
+// MATCH_STEP_SEC 是每步思考限时。
 const MATCH_CLEAR_K = practiceData.MATCH_CLEAR_K;
 const MATCH_STEP_SEC = practiceData.MATCH_STEP_SEC;
-const MATCH_GRADE_X = practiceData.MATCH_GRADE_X;
 const K = require('./teach-kit.js');
 const CREST = require('./crest.js');
 
@@ -38,7 +36,7 @@ const FX_CLS = { '-1': 'row', '-2': 'col', '-3': 'bomb', '-4': 'rainbow' };
 const FX_WORD = { '-1': '直行符', '-2': '直列符', '-3': '四邻符', '-4': '同色符' };
 // 目标类型：五种会改变「同一副盘的最优解」的任务，攒分不算目标。
 // 1 收够指定色 / 2 做出几层连锁 / 3 破几格石皮 / 4 指定色与连锁都要 / 5 引苗落底。
-// 4 现在没有段落在用，但它是合法目标，说明页与 lines() 仍要讲得清。
+// 4 现在没有段落在用，但它是合法目标，准备页的目标文案仍要讲得清。
 const GOAL_NAMES = { 1: '收', 2: '连锁', 3: '破皮', 4: '收+连锁', 5: '落底', 6: '收灵草' };
 function isFx(v) { return v < 0 && v !== FX.seed; }
 function isSeed(v) { return v === FX.seed; }
@@ -432,7 +430,7 @@ function create(ctx) {
   const realShuffleCost = Math.max(1, shuffleCost - (stage >= 5 ? 1 : 0));
   const chainBonus = stage >= 5 ? 0.25 : 0;
   // 代价句由准备页按本段降档权重生成（tipFor），局内一直挂在 hint 上。
-  const costText = ctx.tip || ('换不出三连 · 评级降 ' + missCost + ' 手当量');
+  const costText = ctx.tip || ('换不出三连 · 扣 ' + missCost + ' 手当量分');
 
   const vm = C.makeVm(cols, n, '换两株相邻灵草，三株同色连成一线就收走', costText);
   vm.timeText = C.mmss(moveSec);
@@ -448,12 +446,7 @@ function create(ctx) {
   vm.extras.swipeSwap = true;
 
   // 一格三连 12 分，连锁每层 ×(1 + 0.5×(层数-1))；一局打得顺能收十几次。
-  // S 线的基数与每档增量由 data/practice.js 的 params 同源送入，准备页照同一份数写给玩家看。
-  let lim = gradeLimits(p);
-  let sLimit = lim.s;
-  let aLimit = lim.a;
-  let bLimit = lim.b;
-
+  // 分数只进纪录与结算，不再折成档位——走通与否只看「目标做成没有」。
   const bag = C.TimerBag();
   let board = new Array(n).fill(0);
   let selected = -1;
@@ -496,7 +489,7 @@ function create(ctx) {
   let twistChosen = false;
   vm.twistPick = twistWanted ? (p.twistChoices || []).slice() : null;
   vm.extras.showActive = activeMax > 0;
-  vm.activeLabel = '挪苗 ' + activeLeft + '（降 ' + activeCost + ' 手当量）';
+  vm.activeLabel = '挪苗 ' + activeLeft + '（扣 ' + activeCost + ' 手当量分）';
   // 石皮封印绑格：true 表示这一格的牌不能换。收走这一格的牌即解封。
   const sealed = new Array(n).fill(false);
   let maxChain = 0;
@@ -590,26 +583,18 @@ function create(ctx) {
   function clearRate() {
     return Math.max(1, (p.perMove || 50) * MATCH_CLEAR_K);
   }
-  // 现在做成能拿多少分：已收的 + 剩余手数折算 − 失误降档。这是 HUD 上报档位的唯一口径。
-  function pendingScore() {
-    const leftNow = goalDone ? clearSteps : Math.max(0, stepsLeft);
-    // 每「等效手」按一手产出的汇率从折分里扣：失误不减预算，但少拿早收工的溢价。
-    return Math.max(0, score + Math.round(leftNow * clearRate()) - Math.round(penalty * clearRate()));
-  }
+  // 局内目标句只报「目标做到哪儿了」：这一门的走通条件就是做成目标，不再有档位余量。
   function paceHint() {
     if (!goalType) return '';
     if (goalDone) return '目标达成 · 收工';
-    // S 线对应的就是「用掉四成手数」，玩家能自己数的余量只有这一条。
-    const used = Math.max(0, duration - Math.max(0, stepsLeft)) + penalty;
-    const room = duration * MATCH_GRADE_X.s - used;
-    return room >= 0 ? 'S 余 ' + Math.max(0, Math.ceil(room)) + ' 手' : 'S 已过';
+    return goalText();
   }
 
   function syncHud() {
     // 两个量都要看得见：timeText 是本步思考限时（30 秒倒数），progressText 是还剩几手。
     // 旧的单一「剩余时辰」被拆成这两行，正是步数制要表达的东西。
     vm.timeText = C.mmss(Math.max(0, moveLeft));
-    vm.activeLabel = '挪苗 ' + activeLeft + '（降 ' + activeCost + ' 手当量）' + (activeMode ? ' · 点两株' : '');
+    vm.activeLabel = '挪苗 ' + activeLeft + '（扣 ' + activeCost + ' 手当量分）' + (activeMode ? ' · 点两株' : '');
     // 进度条读「用掉了几成手数」：这一门的压力是「别浪费手」，不是「别耗尽秒」。
     // 达成之后冻住在这一格，玩家看到的是自己交卷的位置。
     const stepsUsed = Math.min(duration, Math.max(0, duration - stepsLeft));
@@ -620,9 +605,6 @@ function create(ctx) {
     vm.scoreText = '得分 ' + score;
     vm.combo = maxChain;
     vm.comboText = maxChain >= 2 ? '最高连锁 ' + maxChain : '';
-    // 局内档位报的是「现在做成会拿什么档」：这一门的分有一大半是剩余手数折出来的，
-    // 只看已收的分会让玩家以为自己离 S 很远，其实早点收工就到手了。
-    vm.gradeNow = C.gradeBy(pendingScore(), sLimit, aLimit, bLimit);
     vm.goal = paceHint();
     if (goalType) {
       const val = goalType === 2 ? goalChains : goalGot;
@@ -642,11 +624,11 @@ function create(ctx) {
     vm.hint = costText + ' · 无效互换 ' + mistakes + ' · 重排 ' + shuffles
       + (shuffleCap < 99 ? '（原价 ' + shufflesLeft + '）' : '')
       + (sealLeft ? ' · 石皮 ' + sealLeft : '')
-      + (activeMax ? ' · 挪苗 ' + activeLeft + '（降 ' + activeCost + ' 手当量）' : '')
+      + (activeMax ? ' · 挪苗 ' + activeLeft + '（扣 ' + activeCost + ' 手当量分）' : '')
       + (goalType ? ' · ' + goalText() : '');
   }
 
-  function finishOnce(grade, summary, extra) {
+  function finishOnce(failed, summary, extra) {
     if (done) return;
     done = true;
     bag.clear();
@@ -663,11 +645,9 @@ function create(ctx) {
       paint();
     }
     vm.phase = 'done';
-    vm.status = '参悟已毕';
-    vm.gradeNow = grade;
-    vm.banner = grade === 'S' ? (theme.praise || '一畦三秀') : '';
+    vm.status = failed ? '中途结束' : '参悟已毕';
     render();
-    const out = { grade: grade, score: Math.max(0, score), summary: summary };
+    const out = { passed: !failed, score: Math.max(0, score), summary: summary };
     if (extra) Object.assign(out, extra);
     ctx.finish(out);
   }
@@ -679,10 +659,9 @@ function create(ctx) {
     const bonus = Math.round(Math.max(0, clearSteps) * clearRate());
     const drop = Math.round(penalty * clearRate());
     const total = Math.max(0, score + bonus - drop);
-    const grade = C.gradeBy(total, sLimit, aLimit, bLimit);
     const used = Math.max(0, Math.round(duration - Math.max(0, clearSteps)));
-    finishOnce(grade, '收 ' + harvested + ' 株 · 最高连锁 ' + maxChain + ' · 用了 ' + used + ' / ' + duration
-      + ' 手 · 余手折 ' + bonus + ' 分 · 降档 ' + drop + ' 分', {
+    finishOnce(false, '收 ' + harvested + ' 株 · 最高连锁 ' + maxChain + ' · 用了 ' + used + ' / ' + duration
+      + ' 手 · 余手折 ' + bonus + ' 分 · 失误扣 ' + drop + ' 分', {
       score: total,
       goalDone: true,
       goalBonus: Math.max(0, bonus - drop),
@@ -695,11 +674,10 @@ function create(ctx) {
     if (done) return;
     if (goalDone) { finishClear(); return; }
     const total = Math.max(0, score - Math.round(penalty * clearRate()));
-    const grade = C.gradeBy(total, sLimit, aLimit, bLimit);
     // 本关没配目标时（goalType 0，如圆满段引苗放不下退回无目标）没有「漏目标」这回事，
     // summary 要跟 goalMissed 同一口径：否则玩家会读到「目标未达成」却又推进一关。
     const missed = !!goalType;
-    finishOnce(grade, '收 ' + harvested + ' 株 · 最高连锁 ' + maxChain + ' · 无效互换 ' + mistakes + ' · 手数已尽'
+    finishOnce(false, '收 ' + harvested + ' 株 · 最高连锁 ' + maxChain + ' · 无效互换 ' + mistakes + ' · 手数已尽'
       + (missed ? ' · 目标未达成' : ''), {
       score: total,
       goalMissed: missed,
@@ -738,7 +716,7 @@ function create(ctx) {
     }
     shuffles += 1;
     penalty += cost;
-    C.flash(vm, '灵畦自整 · 评级降 ' + cost + ' 手当量'
+    C.flash(vm, '灵畦自整 · 扣 ' + cost + ' 手当量分'
       + (shuffleCap < 99 && shufflesLeft <= 0 ? '（原价重排已尽）' : ''), 'good');
   }
 
@@ -955,7 +933,7 @@ function create(ctx) {
     activeMode = !activeMode;
     activeFirst = -1;
     selected = -1;
-    if (activeMode) C.flash(vm, '挪苗已启：点任意两株换位 · 降 ' + activeCost + ' 手当量', 'good');
+    if (activeMode) C.flash(vm, '挪苗已启：点任意两株换位 · 扣 ' + activeCost + ' 手当量分', 'good');
     paint();
     syncHud();
     render();
@@ -1049,7 +1027,7 @@ function create(ctx) {
       goneAt = [];
       fallAt = [];
       swapAt = [];
-      C.flash(vm, '换不出三连 · 评级降 ' + missCost + ' 手当量', 'bad');
+      C.flash(vm, '换不出三连 · 扣 ' + missCost + ' 手当量分', 'bad');
       paint();
       syncHud();
       render();
@@ -1132,7 +1110,7 @@ function create(ctx) {
       if (!hits.length && !fxA && !fxB) {
         board[a] = va; board[index] = vb;
         activeMode = false;
-        C.flash(vm, '挪苗没连成三株 · 不降档，再试', 'bad');
+        C.flash(vm, '挪苗没连成三株 · 不扣分，再试', 'bad');
         paint(); syncHud(); render();
         return;
       }
@@ -1196,7 +1174,7 @@ function create(ctx) {
     hintPair = move;
     // 照畦是买信息：不扣手，只把等效手数记进评级账。
     penalty += hintCost;
-    vm.status = '照畦：评级降 ' + hintCost + ' 手当量，换这两株';
+    vm.status = '照畦：扣 ' + hintCost + ' 手当量分，换这两株';
     paint();
     syncHud();
     render();
@@ -1212,16 +1190,12 @@ function create(ctx) {
     if (done || twistChosen || vm.phase !== 'twist') return;
     if (!(p.twistChoices || []).some(function (x) { return x.id === id; })) return;
     twistChosen = true;
-    // 一紧一松同时生效；S 线按改后的本局手数现算，抽到「穷步」不会还拿原分数线。
+    // 一紧一松同时生效：手数与目标都按劫变改过再开局。
     if (id === 'lean') { kinds = Math.max(3, kinds - 1); sealCount += 4; }
     else if (id === 'flood') { kinds = Math.min(GLYPHS.length, kinds + 1); fxTier = Math.min(3, fxTier + 1); }
     else if (id === 'haste') { duration = Math.max(12, duration - 4); activeMax += 1; }
     else if (id === 'brace') { sealCount += 3; goalCount = Math.max(1, Math.round(goalCount * 0.6)); }
     activeLeft = activeMax;
-    // 劫变改了手数就得按新手数重算三条线：S/A/B 都是「用掉几成手数」换算出来的，
-    // 手数一变，同一个比例对应的分就变。不重算就是「抽到穷步的局天然追不到 S」。
-    lim = gradeLinesOf({ duration: duration, perMove: p.perMove || 60 });
-    sLimit = lim.s; aLimit = lim.a; bLimit = lim.b;
     stepsLeft = duration;
     moveLeft = moveSec;
     vm.twistPick = null;
@@ -1287,47 +1261,11 @@ function create(ctx) {
     hint: hint,
     active: active,
     pickTwist: pickTwist,
-    abandon: function () { finishOnce('F', '中途结束'); },
+    abandon: function () { finishOnce(true, '中途结束'); },
     destroy: function () { bag.clear(); },
   });
 }
 
-// 三条评级线的唯一出处：data/practice.js 的 gradeLinesOf。
-// 这一门的分有一大半是「剩余手数折出来的」，所以三条线不是彼此的固定倍数，
-// 而是各自对应一个「用掉几成手数」的比例（0.40 / 0.65 / 0.90）。
-// 写成「S 的 0.68 倍」那种派生，在手数收紧时会让 A/B 跟着漂，与标定对不上。
-function gradeLimits(p) {
-  return gradeLinesOf({ duration: p && p.duration, perMove: p && p.perMove });
-}
-
-function lines(p) {
-  const seals = p && typeof p.seals === 'number' ? p.seals : 0;
-  const cap = p && typeof p.shuffleCap === 'number' ? p.shuffleCap : 99;
-  const special = p && typeof p.special === 'number' ? p.special : 0;
-  const swap = p && typeof p.swapAny === 'number' ? p.swapAny : 0;
-  const swapPrice = p && typeof p.swapCost === 'number' ? p.swapCost : 3;
-  // 与准备页共用同一份目标文案，别在评级卡里再拼一遍数量。
-  const goalLine = practiceData.matchGoalLine(p);
-  return {
-    // 终点口径写在这一行：做成目标就收工，没打掉的步数折成分数，慢慢磨到手数尽只会掉档。
-    rule: '做成目标即收工，未用完的手数折成分数（无效互换不扣手、只降评级；每步 ' + MATCH_STEP_SEC + ' 秒，超时才扣一手；手数尽仍未做成算未走通）',
-    items: [
-      'S：四成手数内做成',
-      'A：六成半内做成',
-      'B：九成内做成',
-      'C：用尽手数才做成，或未做成',
-      // 每条新机制都要在评级卡旁说清：玩家在盘上看见它，就得当场查到它是什么意思。
-      seals ? '石皮封印 ' + seals + ' 格：封住的牌不能换，收走它才解封' : '',
-      cap < 99 ? '重排前 ' + cap + ' 次原价，之后每次双倍降档' : '',
-      special >= 1 ? '四连凝直行/直列符：下一次换到它就清整行/整列' : '',
-      special >= 2 ? '五连凝同色符：与哪株换位就清掉那一色' : '',
-      special >= 3 ? '横竖交叉凝四邻符：清周围一圈；两张符相撞效果叠加' : '',
-      goalLine,
-      swap ? '挪苗 ' + swap + ' 次：每次降 ' + swapPrice + ' 手当量，可换任意两株（仍须成三连）' : '',
-      '每步 ' + MATCH_STEP_SEC + ' 秒：落子后重新计满，超时扣 1 手',
-    ].filter(Boolean),
-  };
-}
 
 // 首局手把手：一板没有连线的苗，只差一次相邻互换。
 // 要教的是「换相邻两株、换完必须当场成三连」——所以只留一条成三连的路，
@@ -1475,9 +1413,9 @@ function createTeach(ctx) {
         + (seal >= 0 ? ' · 真盘上封 ' + TEACH_LEVELS[stage].seals + ' 格' : '')
         + (TEACH_LEVELS[stage].goalType ? ' · 目标：' + TEACH_GOAL[TEACH_LEVELS[stage].goalType] : '')
         + (seed >= 0 ? '（盘上这枚换不动，清掉它下面它自己会落下）' : '')
-        + (TEACH_LEVELS[stage].swapAny ? ' · 挪苗 ' + TEACH_LEVELS[stage].swapAny + ' 次（降评级换长手）' : '')
+        + (TEACH_LEVELS[stage].swapAny ? ' · 挪苗 ' + TEACH_LEVELS[stage].swapAny + ' 次（扣分换长手）' : '')
         + (TEACH_LEVELS[stage].twist ? ' · 开局二选一劫变' : '')
-        + ' · 换不出三连评级降 ' + TEACH_LEVELS[stage].missCost + ' 手当量',
+        + ' · 换不出三连扣 ' + TEACH_LEVELS[stage].missCost + ' 手当量分',
   });
 }
 
@@ -1488,7 +1426,7 @@ const teach = { create: createTeach };
 const HAPTIC = { bad: 'light' };
 
 module.exports = {
-  id: 'match', name: '三连互换', create: create, lines: lines, teach: teach,
+  id: 'match', name: '三连互换', create: create, teach: teach,
   haptic: HAPTIC,
   matchesOf: matchesOf, findMove: findMove, collapse: collapse, GLYPHS: GLYPHS,
   seedsAtBottom: seedsAtBottom, plantSeeds: plantSeeds, sinkSeeds: sinkSeeds, sealCells: sealCells,

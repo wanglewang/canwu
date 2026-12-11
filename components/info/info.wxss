@@ -1,0 +1,95 @@
+/* 说明按钮：默认只占一个圆标记的位置，全文收在按需出现的浮层里。
+   颜色全部取 --c-imm-*，由页面根节点 .pg--imm / .pg--t-night 决定昼夜。 */
+
+.info {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: var(--sp-1);
+    box-sizing: border-box;
+    /* 纯问号态也要有可点热区：圆点本身只有 28rpx，手指点不准。 */
+    min-width: var(--touch-xs);
+    min-height: var(--touch-xs);
+    padding: 0 var(--sp-1);
+    vertical-align: middle;
+}
+
+.info--press .info__mark {
+    transform: scale(0.92);
+}
+
+/* 圆标记继承父级 currentColor：墨玉卡与白纸卡上都读得清，
+   不另备一套「暗底专用」配色——一个控件两套色迟早会漏改一处。 */
+.info__mark {
+    box-sizing: border-box;
+    width: 28rpx;
+    height: 28rpx;
+    border: 2rpx solid currentColor;
+    border-radius: 50%;
+    font-size: var(--fs-caption);
+    line-height: 24rpx;
+    text-align: center;
+    color: currentColor;
+    transition: transform 120ms ease;
+}
+
+.info__label {
+    font-size: var(--fs-caption);
+    color: currentColor;
+    line-height: var(--lh-tight);
+}
+
+.info__mask {
+    position: fixed;
+    left: 0;
+    right: 0;
+    top: 0;
+    bottom: 0;
+    z-index: var(--z-mask);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: var(--sp-8);
+    background: var(--c-imm-mask);
+}
+
+.info__panel {
+    box-sizing: border-box;
+    width: 100%;
+    max-height: 70vh;
+    padding: var(--sp-6);
+    border: 2rpx solid var(--c-imm-line);
+    border-radius: var(--r-lg);
+    background: var(--c-imm-panel);
+    box-shadow: var(--sh-modal);
+}
+
+.info__head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: var(--sp-4);
+}
+
+.info__title {
+    font-size: var(--fs-h3);
+    font-weight: 600;
+    color: var(--c-imm-text);
+}
+
+.info__x {
+    width: var(--touch-xs);
+    height: var(--touch-xs);
+    line-height: var(--touch-xs);
+    text-align: center;
+    font-size: var(--fs-h3);
+    color: var(--c-imm-text-3);
+}
+
+.info__body {
+    max-height: 46vh;
+    margin-bottom: var(--sp-4);
+    font-size: var(--fs-body-sm);
+    line-height: var(--lh-body);
+    color: var(--c-imm-text-2);
+}

@@ -2,13 +2,13 @@
 
 // 收支曲线模拟：验证「进度」与「灵力」这两条线各自的形状，以及两者之间的兑换比。
 //   ① 进度 = 这门走通了几关（skills[id].cleared，0–1000）。一局只推一关，
-//      评级再高也不多推——S 与 C 的唯一差别是结算观感与 30 分钟挂机加成。
+//      打得多好也不多推——评级已退役，分数只进结算观感与纪录。
 //      段位（未入门…大圆满）就是这条线的位置，门槛直接取段界关 10/50/200/500/1000；
 //   ② 灵力 = 参悟与对战的运功消耗，唯一真源 economy.practiceQiCost()；
 //      它不产出，只从闭关（world.idle）与份例来。所以「一局练多久」的度量是
 //      「这一局烧掉的气，要闭关几分钟才回得来」——本脚本把它一起算出来；
 //   ③ 灵石 = 切磋与秘境所得，当日第 n 场按 0.85^(n-1) 衰减，只出不进的是花销。
-// 用法：npm run sim（也可 node scripts/simulate.js）。固定种子的伪随机只用来模拟评级分布，
+// 用法：npm run sim（也可 node scripts/simulate.js）。固定种子的伪随机只用来模拟各段的过局率，
 // 目的是在改数值前后可复现地比较曲线，不是预言真机数据。
 
 const game = require('../utils/game.js');
@@ -18,13 +18,15 @@ const world = require('../data/world.js');
 const economy = require('../data/economy.js');
 const opponents = require('../data/opponents.js');
 
-// 各段的评级分布（经验值，真机数据出来后回来校准）。
-const GRADE_DIST = {
-  novice: { S: 0.25, A: 0.40, B: 0.25, C: 0.08, F: 0.02 },
-  entry: { S: 0.20, A: 0.35, B: 0.30, C: 0.12, F: 0.03 },
-  minor: { S: 0.13, A: 0.27, B: 0.35, C: 0.20, F: 0.05 },
-  major: { S: 0.08, A: 0.20, B: 0.35, C: 0.28, F: 0.09 },
-  full: { S: 0.05, A: 0.15, B: 0.35, C: 0.33, F: 0.12 },
+// 各段的过局率（经验值，真机数据出来后回来校准）。
+// 评级已退役，模拟里只需要一个布尔量；这五个数就是旧 `GRADE_DIST` 的 1 − 失败率，
+// 保留原来的量级是为了让「预算能推几关」与旧报告还比得下去。
+const CLEAR_RATE = {
+  novice: 0.98,
+  entry: 0.97,
+  minor: 0.95,
+  major: 0.91,
+  full: 0.88,
 };
 
 // 一次「闭关」的产量：world.idle.qiPerMinute，封顶 capHours。
@@ -44,15 +46,8 @@ function makeRng(seed) {
   };
 }
 
-function pickGrade(rng, dist) {
-  const r = rng();
-  let acc = 0;
-  const order = ['S', 'A', 'B', 'C', 'F'];
-  for (let i = 0; i < order.length; i += 1) {
-    acc += dist[order[i]];
-    if (r <= acc) return order[i];
-  }
-  return 'F';
+function pickPassed(rng, rate) {
+  return rng() < rate;
 }
 
 // 这一门打某一关要烧多少气：直接读引擎，和准备页、结算用的是同一把尺子。
@@ -92,7 +87,7 @@ function runBudget(opts) {
   state.resources.qi = opts.budget;
   const rng = makeRng(20261111);
   let runs = 0;
-  let sRuns = 0;
+  let failRuns = 0;
   let spent = 0;
   while (spent < opts.budget && runs < 5000) {
     const rec = state.skills[opts.skillId];
@@ -105,24 +100,25 @@ function runBudget(opts) {
     const cost = costOf(state, opts.skillId, lv);
     // 气不够这一局就停手：真机上这时该回去闭关，而不是「先欠着」。
     if (state.resources.qi < cost) break;
-    const grade = pickGrade(rng, GRADE_DIST[key]);
-    const r = game.applyPractice(state, opts.skillId, grade, { level: lv, score: 0 });
+    const passed = pickPassed(rng, CLEAR_RATE[key]);
+    // 第三参是旧 grade 位，这里传 null；结果只由 passed 决定。
+    const r = game.applyPractice(state, opts.skillId, null, { level: lv, score: 0, passed: passed });
     if (!r.ok) break;
-    if (grade === 'S') sRuns += 1;
+    if (!passed) failRuns += 1;
     spent += r.qiCost;
     runs += 1;
   }
   return {
     steps: state.skills[opts.skillId].cleared,
-    sRuns: sRuns, runs: runs, spent: spent,
+    failRuns: failRuns, runs: runs, spent: spent,
     state: state,
   };
 }
 
-// 一路打本门当前关走完 1000 关。grade 只传一种：这条曲线要证明的正是
-// 「评级不改进度」——全 C 与全 S 都是 1000 局，烧的气也一分不差。
+// 一路打本门当前关走完 1000 关。每一局都走通：这条曲线要证明的正是
+// 「一局只推一关」——1000 关就该是 1000 局，中间没有任何系数能改这个数。
 // 记录每一档是在第几局到达的，用来核对「门槛 = 段界关」。
-function walkAll(grade) {
+function walkAll() {
   const state = game.createNewState();
   state.skills.jian.unlocked = true;
   state.resources.qi = 1e9;   // 预算另算：这条曲线只看「多少局」，气由 spent 单独累计
@@ -132,7 +128,7 @@ function walkAll(grade) {
   let spent = 0;
   while (state.skills.jian.cleared < levels.LEVEL_MAX && runs < 3000) {
     const f = frontierOf(state.skills.jian);
-    const r = game.applyPractice(state, 'jian', grade, { level: f.level, score: 0 });
+    const r = game.applyPractice(state, 'jian', null, { level: f.level, score: 0, passed: true });
     spent += r.qiCost;
     runs += 1;
     for (let t = 1; t < world.TIERS.length; t += 1) {
@@ -148,8 +144,8 @@ function fmt(n) { return String(n).padStart(7, ' '); }
 
 console.log('== 一门 1000 关：进度只有「走通一关推一关」这一条 ==');
 console.log('  段位门槛：' + world.TIERS.map(function (t) { return t.name + ' ' + t.threshold; }).join(' / '));
-console.log('  走完 1000 关恒为 1000 局——S 与 C 只差结算观感与挂机加成，不换关数。');
-console.log('  熟练度 / 连 S 那一整套已删（存档 v10），这里没有任何点数曲线可算。');
+console.log('  走完 1000 关恒为 1000 局——分数高低不换关数，也不换耗气。');
+console.log('  熟练度 / 连 S / 评级那一整套已删（存档 v10），这里没有任何点数曲线可算。');
 
 console.log('\n== 五段耗气（黄阶 · 悟性 0 · 不换门 · 未超上限 · 各段首关）==');
 const qiTable = qiByDiff('jian');
@@ -174,19 +170,16 @@ for (let i = 0; i < diTable.length; i += 1) {
     + '  （×' + (diTable[i].cost / qiTable[i].cost).toFixed(2) + '）');
 }
 
-const fullC = walkAll('C');
-console.log('\n== 全 C 走完 1000 关：一路打本门当前关 ==');
+const fullOnly = walkAll();
+console.log('\n== 一路走通 1000 关：每局都打本门当前关 ==');
 console.log('  段位        局数   门槛');
 for (let t = 1; t < world.TIERS.length; t += 1) {
-  console.log('  ' + world.TIERS[t].name.padEnd(10) + fmt(fullC.milestones[t - 1])
+  console.log('  ' + world.TIERS[t].name.padEnd(10) + fmt(fullOnly.milestones[t - 1])
     + fmt(world.TIERS[t].threshold));
 }
-console.log('  共烧灵力 ' + fullC.spent + ' 点 ≈ 闭关 ' + Math.round(fullC.spent / QI_PER_MIN / 60) + ' 小时');
-
-const fullS = walkAll('S');
-console.log('\n== 全 S 走完 1000 关：对照「评级不换进度」==');
-console.log('  局数 ' + fullS.runs + '（与全 C 相同）· 烧气 ' + fullS.spent
-  + ' 点（与全 C 相同，耗气与评级无关）');
+console.log('  共烧灵力 ' + fullOnly.spent + ' 点 ≈ 闭关 ' + Math.round(fullOnly.spent / QI_PER_MIN / 60) + ' 小时');
+console.log('  没有第二组对照：评级退役后不存在「全 S」这条曲线，');
+console.log('  同一门同一关只有「走通 / 失败」两种走法，走通就是 1 局 1 关。');
 
 const BUDGET = 6000;
 // 三个 mode 的名字必须与 runBudget 认的那三个一致（first / auto / half）。
@@ -205,9 +198,10 @@ console.log('\n== 固定灵力预算 ' + BUDGET + ' 点（≈ 闭关 '
 const results = [];
 for (const st of strategies) {
   const r = runBudget({ skillId: st.skillId, realmIndex: st.realmIndex, budget: BUDGET, mode: st.mode });
-  results.push({ name: st.name, steps: r.steps, sRuns: r.sRuns, runs: r.runs, spent: r.spent });
+  results.push({ name: st.name, steps: r.steps, failRuns: r.failRuns, runs: r.runs, spent: r.spent });
   console.log('  ' + st.name.padEnd(16) + ' ' + fmt(r.runs) + ' 局 · 推了 ' + fmt(r.steps) + ' 关'
-    + ' · 每关 ' + (r.spent / Math.max(1, r.steps)).toFixed(0) + ' 点灵力');
+    + ' · 每关 ' + (r.spent / Math.max(1, r.steps)).toFixed(0) + ' 点灵力'
+    + ' · 失败 ' + r.failRuns + ' 局');
 }
 
 const easy = results[0];
@@ -248,29 +242,25 @@ for (let i = 0; i < qiTable.length; i += 1) {
 }
 expect(diTable[4].cost > qiTable[4].cost, '地阶圆满比黄阶圆满贵（' + diTable[4].cost + ' vs ' + qiTable[4].cost + '）');
 
-// ② 全 C 与全 S 都是 1000 局：评级不再换进度，也不该换烧气。
-expect(fullC.cleared === levels.LEVEL_MAX,
-  '全 C 最终走到 ' + fullC.cleared + ' / ' + levels.LEVEL_MAX + ' 关');
-expect(fullC.runs === levels.LEVEL_MAX,
-  '全 C 走完用了 ' + fullC.runs + ' 局（一门 1000 关就该 1000 局）');
-expect(fullS.runs === fullC.runs,
-  '全 S 与全 C 局数应当相同（实为 ' + fullS.runs + ' vs ' + fullC.runs + '）：评级不换进度');
-expect(fullS.spent === fullC.spent,
-  '全 S 与全 C 烧气应当相同（实为 ' + fullS.spent + ' vs ' + fullC.spent + ' 点）：耗气不受评级影响');
+// ② 每一局都走通就是 1000 局：既没有矩阵能改局数，也没有第二条进度线。
+expect(fullOnly.cleared === levels.LEVEL_MAX,
+  '一路走通最终走到 ' + fullOnly.cleared + ' / ' + levels.LEVEL_MAX + ' 关');
+expect(fullOnly.runs === levels.LEVEL_MAX,
+  '1000 关用了 ' + fullOnly.runs + ' 局（一门 1000 关就该 1000 局）');
 // 每一档都在门槛那一局到达：段位是读出来的，不是额外发的。
 for (let t = 1; t < world.TIERS.length; t += 1) {
-  expect(fullC.milestones[t - 1] === world.TIERS[t].threshold,
-    world.TIERS[t].name + ' 应在第 ' + world.TIERS[t].threshold + ' 局（实为 ' + fullC.milestones[t - 1] + '）');
+  expect(fullOnly.milestones[t - 1] === world.TIERS[t].threshold,
+    world.TIERS[t].name + ' 应在第 ' + world.TIERS[t].threshold + ' 局（实为 ' + fullOnly.milestones[t - 1] + '）');
 }
 
-// ③ 进度与评级完全解耦：四档评级在同一关都只推一关。
-for (const g of ['S', 'A', 'B', 'C']) {
+// ③ 走通当前关就推一关：分数高低、旧调用传什么字母，都不改这个数。
+for (const score of [0, 120, 999999]) {
   const st = game.createNewState();
   st.skills.jian.unlocked = true;
   st.resources.qi = 1e6;
-  const r = game.applyPractice(st, 'jian', g, { score: 0 });
+  const r = game.applyPractice(st, 'jian', null, { score: score, passed: true });
   expect(r.advanced === true && st.skills.jian.cleared === 1,
-    g + ' 走通当前关 → 已走通 ' + st.skills.jian.cleared + ' 关');
+    score + ' 分走通当前关 → 已走通 ' + st.skills.jian.cleared + ' 关');
 }
 
 // ③b 失败与回关都不推进度。
@@ -278,10 +268,10 @@ const failState = game.createNewState();
 failState.skills.jian.unlocked = true;
 failState.skills.jian.cleared = 40;
 failState.resources.qi = 1e6;
-const failRun = game.applyPractice(failState, 'jian', 'F', { level: 41, score: 0 });
+const failRun = game.applyPractice(failState, 'jian', null, { level: 41, score: 0, passed: false });
 expect(failRun.advanced === false && failState.skills.jian.cleared === 40,
   '失败：进度停在 ' + failState.skills.jian.cleared + ' 关，气照烧 ' + failRun.qiCost + ' 点');
-const backRun = game.applyPractice(failState, 'jian', 'S', { level: 10, score: 0 });
+const backRun = game.applyPractice(failState, 'jian', null, { level: 10, score: 0, passed: true });
 expect(backRun.advanced === false && failState.skills.jian.cleared === 40,
   '回关到第 10 关：进度仍是 ' + failState.skills.jian.cleared + ' 关');
 
@@ -375,7 +365,7 @@ const savedCost = game.practiceCostOf(saveState, 'jian', practice.STAGES[2].from
 expect(savedCost < baseCost, '学了澄心默诵诀后耗气 ' + baseCost + ' → ' + savedCost + ' 点');
 
 // ⑩ 走到 1000 关就到顶：进度不再涨，但灵力照扣（到顶再练就是纯烧气）。
-const cappedState = fullC.state;
+const cappedState = fullOnly.state;
 cappedState.resources.qi = 1e6;
 const qiBefore = cappedState.resources.qi;
 const afterCap = game.applyPractice(cappedState, 'jian', 'S', { score: 123 });
@@ -405,7 +395,7 @@ expect(wipedRun.advanced === false && wipedState.skills.jian.cleared === 30
 // ⑬ 回关护栏：问的是「回打这一关，每点灵力换到的进度有没有高过打当前关」。
 // 现在这条护栏是结构性的、不是系数性的：回关的进度恒为 0，所以「往回刷」永远 0 收益。
 // 预算实验里那两条曲线（只刷第 1 关 / 退一章）实测只推得动第一关，就是它的证据。
-console.log('  · 预算对照（随机评级）：只刷第 1 关推 ' + easy.steps
+console.log('  · 预算对照（按段抽取过局率）：只刷第 1 关推 ' + easy.steps
   + ' 关 / 逐关进推 ' + auto.steps + ' 关 / 回打半程推 ' + belowOne.steps
   + ' 关 —— 回关不推进度，两条「往回刷」的路都卡在第 1 关。');
 expect(easy.steps === 1, '只刷第 1 关推了 ' + easy.steps + ' 关（应恒为 1：第 2 局起就是回关）');

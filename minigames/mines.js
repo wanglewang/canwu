@@ -23,24 +23,11 @@ const LAYOUT_TRIES = 64;   // 单格可解布局约占十几分之一，64 次�
 const HEARTS_BY_DEPTH = [3, 3, 2, 1, 1];
 const MINE_GLYPH = '✕';
 const FLAG_GLYPH = '⚑';   // 阵钉：长按钉下的记号，仍是个通用符号，不落汉字
-// 评级只看用时，所以「按当前用时换算出来的档」在开局那一刻一定是 S。那个字母摆在局内
-// 等于骗人：玩家会以为 S 已经到手，之后只会看着它一路往下掉。
-// 局内不给档位（extras.showGradeNow = false），只给下一档的时限，让玩家知道在追什么。
+// 这一门没有时间上限：秒表正计时，只进得分（每 1 秒扣 2 分），判生死的只有心神。
+// 所以局内不给读数条（extras.showReadout = false）——盘上有已探数、阵钉数、心神灯与计时，
+// 再挂一条进度条只会跟「已探 X / Y」重复。
+// 2026-12 评级退役前这里还报过「当前档位」与「下一档时限」两条线，已整条删掉。
 //
-// 时间线跟着盘面走，方向是「盘大了给足」不是「盘大了还压」：
-// 6×6 沿用 25/45/75，9×9 是 56/101/169。复杂度已经交给盘面与禁制数承担，
-// 秒表只负责让一局别拖太久——把 9×9 也卡在 25 秒，那不叫难，那叫不可能。
-//
-// lineScale 是章内的唯一旋钮：data/levels.js 按关把三条线压到 70%（章末第 40 关）。
-// 盘面与禁制数只在换章时变，章内 200 关靠这一条收紧——所以它必须真被读走。
-// 一度它只是被 buildParamsAt 生成、没有任何人消费，界面照样报「S 线 −3%」，
-// 而盘面一关都没变：那是屏幕上的一句谎话。
-function gradeLine(n, scale) {
-  const base = 25 * (n / 36);
-  const k = typeof scale === 'number' ? Math.max(0.5, Math.min(1, scale)) : 1;
-  return [Math.round(base * k), Math.round(base * 1.8 * k), Math.round(base * 3 * k)];
-}
-
 function create(ctx) {
   const p = ctx.params || {};
   const perks = ctx.perks || {};
@@ -48,9 +35,6 @@ function create(ctx) {
   const cols = p.cols || 6;
   const rows = p.rows || 6;
   const n = cols * rows;
-  // 本盘的三条时间线：跟着格数走（6×6 是 25/45/75，9×9 是 56/101/169），
-  // 再乘章内那一关的 lineScale（第 40 关 70%）。
-  const line = gradeLine(n, p.lineScale);
   const depth = Math.max(0, Math.min(4, typeof p.depth === 'number' ? p.depth : 0));
   // 禁制数已由 buildParams 按 goal 缩放过（简单 5 → 绝境 8）。
   // 旧写法在这里又叠一次 hard ? +3，与缩放重复，且 ctx.difficulty 只有 normal / hard
@@ -71,7 +55,7 @@ function create(ctx) {
   vm.timeText = '00:00';
   vm.scoreText = '已探 0 / ' + (n - mineCount);
   vm.extras.showHearts = true;
-  vm.extras.showGradeNow = false;
+  vm.extras.showReadout = false;
   vm.extras.noGuess = false;
   // 阵钉读数是这一门的「第三条线」：盘面数字、盘上阵钉、剩余禁制数三者要对得上，
   // 玩家才知道自己钉多了还是钉少了。只钉不看数，等于少了一半信息。
@@ -369,17 +353,8 @@ function create(ctx) {
     return k;
   }
 
-  function gradeTime(t) {
-    if (t <= line[0]) return 'S';
-    if (t <= line[1]) return 'A';
-    if (t <= line[2]) return 'B';
-    return 'C';
-  }
-
-  // 局内的目标句：只讲「下一档还差几秒」，不讲「还剩几格」——还剩几格和上面那个
-  // 「已探 X / Y」是同一个数的两种说法，讲两遍只是让 HUD 更挤。
-  // 三条线是共用规则，落在 common.paceGoal 里；这里只丢参数，别再造一份。
-
+  // 走通条件是把非禁制的格子全部探开；心神折尽才是失败。
+  // 用时只进得分（越快分越高），不再折成档位。
   // 越大越好：探明格数 ×10，扣用时与误触。与 engine 的破纪录比较方向一致。
   function scoreOf() {
     return Math.max(0, Math.round((n - mineCount) * 10 - elapsed * 2 - (maxHearts - hearts) * 60));
@@ -402,7 +377,8 @@ function create(ctx) {
     // 钉超了也照实报（7 / 6），不替玩家修正——「钉多了」本身就是一条线索。
     vm.flagText = '阵钉 ' + flagged + ' / ' + mineCount;
     vm.hearts = { value: hearts, max: maxHearts };
-    vm.goal = C.paceGoal(elapsed, line);
+    // 目标句只报进度差：还剩几格没探开就是全部信息，不再报「下一档还差几秒」。
+    vm.goal = opened >= safeTotal ? '已探完' : '还剩 ' + Math.max(0, safeTotal - opened) + ' 格';
   }
 
   function paint() {
@@ -434,16 +410,15 @@ function create(ctx) {
     }
   }
 
-  function finishOnce(grade, summary, failed) {
+  function finishOnce(failed, summary) {
     if (done) return;
     done = true;
     bag.clear();
     vm.phase = 'done';
-    vm.status = '参悟已毕';
-    vm.banner = grade === 'S' ? (theme.praise || '步步不惊') : '';
+    vm.status = failed ? '心神耗尽' : '参悟已毕';
     render();
     ctx.finish({
-      grade: grade,
+      passed: !failed,
       score: failed ? Math.round(scoreOf() * 0.3) : scoreOf(),
       summary: summary,
     });
@@ -470,7 +445,7 @@ function create(ctx) {
       if (!mineSet[i] && !revealed[i]) return false;
     }
     fx('win', Math.floor(n / 2));
-    finishOnce(gradeTime(elapsed), elapsed + ' 秒探明秘境');
+    finishOnce(false, elapsed + ' 秒探明秘境');
     return true;
   }
 
@@ -485,7 +460,7 @@ function create(ctx) {
     syncHud();
     if (hearts <= 0) {
       // 心神耗尽＝这一局没探完，是失败不是粗浅：粗浅是探完了但慢。
-      finishOnce('F', '心神耗尽，这一局没探完', true);
+      finishOnce(true, '心神耗尽，这一局没探完');
       return;
     }
     render();
@@ -595,25 +570,9 @@ function create(ctx) {
     start: start,
     tap: tap,
     longpress: longpress,
-    abandon: function () { finishOnce('F', '中途结束', true); },
+    abandon: function () { finishOnce(true, '中途结束'); },
     destroy: function () { bag.clear(); },
   });
-}
-
-function lines(p) {
-  const depth = Math.max(0, Math.min(4, (p && p.depth) || 0));
-  const hearts = (p && typeof p.hearts === 'number') ? p.hearts : HEARTS_BY_DEPTH[depth];
-  const cols = (p && p.cols) || 6;
-  const rows = (p && p.rows) || 6;
-  const line = gradeLine(cols * rows, p && p.lineScale);
-  return {
-    rule: '按探完全盘的用时（本段 ' + hearts + ' 盏心神，'
-      + (hearts === 1 ? '折了即失败' : '折了扣结算分，耗尽即失败') + '）',
-    items: ['本段 ' + cols + '×' + rows + ' 盘 · ' + ((p && p.mines) || 6) + ' 处禁制 · ' + hearts + ' 盏心神',
-      'S ≤ ' + line[0] + ' 秒', 'A ≤ ' + line[1] + ' 秒',
-      'B ≤ ' + line[2] + ' 秒', '其余为 C'],
-    fail: '本段 ' + hearts + ' 盏心神全折（禁制没探完）→ 失败 F，这一局没有收益',
-  };
 }
 
 // 引导按段走。首段三格见方、只有一颗禁制，摆在角上：让玩家点开正中，
@@ -742,6 +701,6 @@ function createTeach(ctx) {
 const teach = { create: createTeach };
 
 module.exports = {
-  id: 'mines', name: '数格辨禁', create: create, lines: lines, teach: teach,
+  id: 'mines', name: '数格辨禁', create: create, teach: teach,
   HEARTS_BY_DEPTH: HEARTS_BY_DEPTH,
 };

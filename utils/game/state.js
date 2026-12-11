@@ -43,11 +43,15 @@ function createNewState() {
     },
     // 每门功法的局内最佳：{ score, grade, at }，用于「破纪录」反馈与功法页展示。
     records: {},
+    // 破记录切磋：{ 对手 id: { 功法 id: { score, grade, at } } }。
+    // 与参悟的 records 分开存：那是自己的历史最佳，这是「我破过谁的哪一门」，
+    // 一条只推进度一条只发灵石，混在一起会让「一局只推一关」的护栏失效。
+    duelRecords: {},
     // 各门功法被玩家手动关掉的阶段新法：{ 功法 id: ['逆诵', ...] }。
     // 逆诵 / 死门这类是「改规则」，不是「给便利」——练到解锁就该能关，
     // 否则想安心练基础记忆的人没有退路。缺省为空 = 全开（老存档自动是这个行为）。
     twists: {},
-    daily: { date: todayKey(Date.now()), count: 0, claimed: false, battleWins: 0 },
+    daily: { date: todayKey(Date.now()), count: 0, claimed: false, battleWins: 0, questClaimed: false, duelWins: 0 },
     equippedTitle: '',
     titles: [],
     log: [],
@@ -99,7 +103,7 @@ function migrateState(raw) {
     next = Object.assign({}, next, {
       version: 7,
       resources: res,
-      daily: Object.assign({ count: 0, claimed: false, battleWins: 0 }, next.daily || {}),
+      daily: Object.assign({ count: 0, claimed: false, battleWins: 0, questClaimed: false, duelWins: 0 }, next.daily || {}),
     });
   }
   if (v < 9) {
@@ -214,6 +218,8 @@ function normalizeState(input) {
     base.daily.count = Math.floor(num(raw.daily.count, 0));
     base.daily.claimed = !!raw.daily.claimed;
     base.daily.battleWins = Math.floor(num(raw.daily.battleWins, 0));
+    base.daily.questClaimed = !!raw.daily.questClaimed;
+    base.daily.duelWins = Math.floor(num(raw.daily.duelWins, 0));
   }
   if (raw.records && typeof raw.records === 'object') {
     const ids = Object.keys(raw.records);
@@ -227,6 +233,29 @@ function normalizeState(input) {
         grade: typeof r.grade === 'string' ? r.grade.slice(0, 2) : 'C',
         at: num(r.at, 0),
       };
+    }
+  }
+  // 破记录切磋：老档没有这个字段，读成空表即可——等于「还没破过谁」。
+  // 同样不升 SAVE_VERSION：它是可选字段，缺省就是空的成绩册。
+  if (raw.duelRecords && typeof raw.duelRecords === 'object') {
+    const rivals = Object.keys(raw.duelRecords);
+    for (let i = 0; i < rivals.length; i += 1) {
+      const rid = rivals[i].slice(0, 32);
+      const bySkill = raw.duelRecords[rivals[i]];
+      if (!bySkill || typeof bySkill !== 'object') continue;
+      const entry = {};
+      const sids = Object.keys(bySkill);
+      for (let j = 0; j < sids.length; j += 1) {
+        if (!skillData.SKILL_MAP[sids[j]]) continue;
+        const r = bySkill[sids[j]];
+        if (!r || typeof r !== 'object') continue;
+        entry[sids[j]] = {
+          score: Math.floor(num(r.score, 0)),
+          grade: typeof r.grade === 'string' ? r.grade.slice(0, 2) : 'C',
+          at: num(r.at, 0),
+        };
+      }
+      base.duelRecords[rid] = entry;
     }
   }
   // 关掉的阶段新法：缺省即空（老档、以及从没关过的人都是这个状态，等于全开）。
@@ -322,6 +351,10 @@ function checkDaily(state) {
   state.daily.claimed = false;
   // 切磋灵石的逐场衰减按「当日第几场」算，跨天归零——灵脉第二天又满了。
   state.daily.battleWins = 0;
+  // 今日三课的奖励也是跨天重置：没做完的第二天照常能重新做，不累积、不惩罚。
+  state.daily.questClaimed = false;
+  // 破记录的当日灵脉次数独立计数：它压自己的奖励，不混进切磋胜场白送三课进度。
+  state.daily.duelWins = 0;
 }
 module.exports = {
   addLog: addLog,

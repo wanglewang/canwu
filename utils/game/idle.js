@@ -220,9 +220,54 @@ function exchangeQuote(state) {
   };
 }
 
+// ---------------------------------------------------------------- 今日三课
+// 把散着的日常动作串成一条有进度的阶梯：参悟一局 → 赢一场切磋或探一处秘境 → 领份例。
+// 三步全做成，额外给一笔灵石。没做完的第二天照常刷新，不累积、不清零惩罚——
+// 它是「今天做这些能多拿一笔」的牵引，不是「不来做就扣你」的义务。
+// 完成状态全部从已有的 daily 字段推出，不另存一份会漂移的进度表。
+
+function questStatus(state) {
+  const d = state.daily || {};
+  const steps = [
+    { key: 'practice', label: '参悟一局', done: Math.floor(num(d.count, 0)) >= 1 },
+    { key: 'battle', label: '切磋或探秘境一场', done: Math.floor(num(d.battleWins, 0)) >= 1 },
+    { key: 'fene', label: '领今日份例', done: !!d.claimed },
+  ];
+  const doneCount = steps.filter(function (s) { return s.done; }).length;
+  const claimed = !!d.questClaimed;
+  return {
+    steps: steps,
+    doneCount: doneCount,
+    total: steps.length,
+    ready: doneCount === steps.length && !claimed,
+    claimed: claimed,
+    stone: economyData.DAILY_QUEST_STONE,
+  };
+}
+
+// 领三课奖励：只在三步全做成、且今天没领过时给。
+// 灵石从切磋/秘境这条线出，不进参悟的账——参悟仍是纯支出。
+function claimQuest(state) {
+  checkDaily(state);
+  const st = questStatus(state);
+  if (st.claimed) return { ok: false, msg: '今日三课的奖励已经领过了' };
+  if (!st.ready) return { ok: false, msg: '还有 ' + (st.total - st.doneCount) + ' 件事没做，做完才能领' };
+  state.daily.questClaimed = true;
+  state.resources.stone += st.stone;
+  addLog(state, '今日三课全成，灵石 +' + st.stone, 'daily');
+  return {
+    ok: true,
+    stone: st.stone,
+    stoneAfter: state.resources.stone,
+    newTitles: checkTitles(state),
+  };
+}
+
 module.exports = {
   buffInfo: buffInfo,
   claimDaily: claimDaily,
+  questStatus: questStatus,
+  claimQuest: claimQuest,
   exchangeQi: exchangeQi,
   exchangeQuote: exchangeQuote,
   idlePending: idlePending,

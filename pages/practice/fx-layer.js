@@ -8,7 +8,6 @@
 
 const visual = require('../../data/visual.js');
 const sfx = require('../../utils/sfx.js');
-const worldData = require('../../data/world.js');
 
 // 盘面样式的作用域钩子：只有这几门在 wxss 里有自己的一套尺寸或配色。
 // 不挂到钩子上的门，`.grid--cN .cell` 那套通用规格照旧生效。
@@ -614,7 +613,6 @@ function createFxLayer(opts) {
     return {
       vm: vm,
       chargeWidth: vm.charge ? Math.max(0, vm.charge.end - vm.charge.start) : 0,
-      gradeNowColor: worldData.GRADE_COLOR[vm.gradeNow] || '#8a8f83',
       heartList: heartsToFlags(vm.hearts),
       meterPercent: vm.meter && vm.meter.max ? Math.round(vm.meter.value / vm.meter.max * 100) : 0,
       slashList: vm.slash ? [vm.slash] : [],

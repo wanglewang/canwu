@@ -6,7 +6,7 @@
 // 参悟只产一件事：把这一门的关卡往前走一关（rec.cleared +1）。
 // 不产熟练度、不产资源——「练了什么就得到什么」在这款游戏里只有一种意思。
 
-const { copy, economyData, levelData, practiceData, skillData, worldData } = require('./base.js');
+const { economyData, levelData, practiceData, skillData, worldData } = require('./base.js');
 const { checkTitles, computeAttributes, effectValue, powerDetail, qiCap, tierIndexOfCleared } = require('./profs.js');
 const { addLog, checkDaily, num } = require('./state.js');
 const { touchSkill } = require('./view.js');
@@ -14,12 +14,15 @@ const { touchSkill } = require('./view.js');
 // ---------------------------------------------------------------- 参悟结算
 
 function applyPractice(state, skillId, grade, options) {
+  // 评级已整体退役。grade 只为兼容旧调用保留：非 F 一律按「走通这一局」处理，
+  // F 才是失败。新的页面调用还会显式给 opts.passed，那个值优先。
   const skill = skillData.getSkill(skillId);
   if (!skill || !state.skills[skillId] || !state.skills[skillId].unlocked) {
     return { ok: false, msg: '暂未习得这门功法' };
   }
   const method = practiceData.getMethod(skill.method);
   const opts = options || {};
+  const passed = opts.passed === undefined ? String(grade || '').toUpperCase() !== 'F' : !!opts.passed;
   checkDaily(state);
   const rec = state.skills[skillId];
   // 一门就是一条 1–1000 的长线，所以这一局「打第几关」不是往上挑的，只能回关。
@@ -37,11 +40,9 @@ function applyPractice(state, skillId, grade, options) {
   // 先记下开场值，结算时才能如实说「这一局涨了没有」，而不是含糊带过。
   const powerBefore = powerDetail(state).total;
 
-  // 失败（F）是「这一局作废」，不是「最低一档」：倍率 0，整局不给任何东西。
-  // 注意倍率为 0 时不能用 `||` 兜底——0 会被当成「没配」，静默落回 0.6。
-  const rawFactor = worldData.GRADE_FACTOR[grade];
-  const factor = typeof rawFactor === 'number' ? rawFactor : 0.6;
-  const wiped = factor === 0;
+  // 只有两种结果：走通与失败。失败是「这一局作废」，整局不给任何东西。
+  // 评级档次不再进任何公式，所以不论旧调用传 S 还是 C，走通的账完全一样。
+  const wiped = !passed;
   const attrs = computeAttributes(state);
   // 心法省的「气」：澄心 / 勘禁 / 太虚 / 并蒂 / 九宫 / 让路六门累加，封顶一半。
   const qiSave = effectValue(state, 'qiSave');
@@ -51,7 +52,7 @@ function applyPractice(state, skillId, grade, options) {
   // 多样化靠换门的正激励（CROSS_QI），不靠惩罚专精。
   const cross = !!state.lastPractice.skillId && state.lastPractice.skillId !== skillId;
 
-  // 一个维度只管一件事：段位管盘面参数与耗气基数、评级管这一局打得怎么样、
+  // 一个维度只管一件事：段位管盘面参数与耗气基数、走通与否管这一局算不算数、
   // 境界管耗气有没有超限、品阶管运功消耗与属性系数。
   // 品阶不进进度公式——「高级功法练得更快」会让低阶功法从成长线上被直接淘汰，
   // 也和「难度跟人走」自相矛盾；品阶的价值在战力（attr）与可修境界（maxRealm）。
@@ -113,15 +114,15 @@ function applyPractice(state, skillId, grade, options) {
   }
 
   // 局内得分第一次真正进入养成：记住本门最佳，给重复参悟一个可追的目标。
+  // 纪录只留分数；旧档里残留的 grade 字段读都不读，页面上也不再展示。
   if (!state.records) state.records = {};
   const score = Math.max(0, Math.floor(num(opts.score, 0)));
   const prev = state.records[skillId];
   const prevBest = prev ? Math.floor(num(prev.score, 0)) : 0;
-  // 失败这一局不立纪录：没走完的成绩不构成「本门最佳」，
-  // 否则第一局崩掉就会在准备页留下「本门最佳 0 分 · 失败」，玩家会以为这就是他的水平。
-  const newRecord = score > prevBest && grade !== 'F';
-  if (newRecord) state.records[skillId] = { score: score, grade: grade, at: Date.now() };
-  else if (!prev && grade !== 'F') state.records[skillId] = { score: 0, grade: grade, at: Date.now() };
+  // 失败这一局不立纪录：没走完的成绩不构成「本门最佳」。
+  const newRecord = score > prevBest && passed;
+  if (newRecord) state.records[skillId] = { score: score, at: Date.now() };
+  else if (!prev && passed) state.records[skillId] = { score: 0, at: Date.now() };
   const bestScore = Math.max(prevBest, score);
 
   state.lastPractice = { skillId: skillId, at: Date.now() };
@@ -145,19 +146,8 @@ function applyPractice(state, skillId, grade, options) {
   // 参悟不再产灵力灵石：灵力的来路是闭关、份例与灵石兑换，灵石的来路只有对战。这一局只换一关。
   state.resources.qi -= qiCost;
 
-  if (!wiped) {
-    const newMult = grade === 'S' ? 1.8 : grade === 'A' ? 1.5 : grade === 'B' ? 1.25 : 1.1;
-    const until = Date.now() + 30 * 60 * 1000;
-    const cur = state.buff || { multiplier: 1, until: 0 };
-    if (cur.until > Date.now() && cur.multiplier > newMult) {
-      state.buff = { multiplier: cur.multiplier, until: Math.max(cur.until, until) };
-    } else {
-      state.buff = { multiplier: newMult, until: until };
-    }
-  }
-
+  // 走通一局只换一关进度：挂机加成不再按评级发，评级整体退役后没有第二份奖励。
   state.stats.practiceCount += 1;
-  if (grade === 'S') state.stats.gradeS += 1;
   state.daily.count += 1;
   const afterTier = tierIndexOfCleared(rec.cleared);
   const tierUp = afterTier > beforeTier;
@@ -201,7 +191,7 @@ function applyPractice(state, skillId, grade, options) {
 
   return {
     ok: true,
-    grade: grade,
+    passed: passed,
     // 关卡只有一条线，所以只有一套关号：第 800 关就是第 800 关。
     level: playedNo,
     levelTotal: levelData.LEVEL_MAX,
@@ -218,8 +208,6 @@ function applyPractice(state, skillId, grade, options) {
     wiped: wiped,
     // 没做成目标：进度不推，但也不判失败——页面要单独写一行，不然玩家以为关卡卡住了。
     goalMissed: goalMissed,
-    gradeTitle: copy.GRADE_TITLE[grade] || '粗浅',
-    gradeColor: worldData.GRADE_COLOR[grade] || '#8a8f83',
     skillName: skill.name,
     methodName: method.name,
     // 功法的进度：这一局前后各走通了几关。页面用这两个数算进度条与「+1」。
@@ -260,7 +248,6 @@ function applyPractice(state, skillId, grade, options) {
     realmReason: realmAbove ? '已超「' + maxRealmName + '」上限' : (realmReady ? '' : '未到「' + needRealmName + '」门槛'),
     maxRealmName: maxRealmName,
     needRealmName: needRealmName,
-    gradeFactor: factor,
     newRecord: newRecord,
     bestScore: bestScore,
     prevBest: prevBest,
@@ -295,7 +282,118 @@ function practiceCostOf(state, skillId, level) {
   });
 }
 
+// ---------------------------------------------------------------- 破记录切磋
+//
+// 这是独立于参悟的一条线：打的是对方那一关的盘面，但只比分，不推进任何人的关卡。
+// 三条硬护栏照旧对 applyPractice 生效，这里一行都不碰 cleared：
+//   一局只推一关 / 越权挑关夹回 / 回关不推进——那是「修行」，竞技不是修行。
+// 灵石从切磋这一条线出（与 battle / battleRival 同源），不进参悟的账。
+
+// 竞技只比分：走通与否决定「这一场算不算数」，分数决定赢不赢。
+// 失败一局没有有效分数，按 0 处理，自然比不过任何真留下过的成绩。
+function duelWin(passed, score, rivalScore) {
+  if (!passed) return false;
+  return Math.max(0, Math.floor(num(score, 0))) > Math.max(0, Math.floor(num(rivalScore, 0)));
+}
+
+// 破记录奖励：按对方那一关的段位给一次性灵石，越深的关越值钱。
+// 取段号 0–4 做档，不设 0 元档——破谁的纪录都是一件事，都得有回执。
+const DUEL_STONE = [6, 10, 16, 24, 36];
+
+function duelStoneOf(level) {
+  const idx = levelData.stageOfLevel(level);
+  const safe = Math.max(0, Math.min(DUEL_STONE.length - 1, Number(idx) || 0));
+  return DUEL_STONE[safe];
+}
+
+// 结算一场竞技。winner 判定由 duelWin 给出，这里负责落账：
+//   · 只写 duelRecords（我破过谁的哪门），不动 skills[id].cleared；
+//   · 同一对手同一门只破一次——第二次去打不给重复灵石，但照样告诉他打赢了；
+//   · 灵石进 resources.stone（切磋线），并记一条日志；
+//   · 标题照常检查（破记录不直接给成就，但打得多可能带出别的成就）。
+function applyDuel(state, options) {
+  const opts = options || {};
+  const skillId = opts.skillId;
+  const skill = skillData.getSkill(skillId);
+  if (!skill || !state.skills[skillId] || !state.skills[skillId].unlocked) {
+    return { ok: false, msg: '暂未习得这门功法' };
+  }
+  // 评级已退役：新调用只传 passed，grade 留着读旧云档与旧调用（非 F 即走通）。
+  const passed = opts.passed === undefined ? String(opts.grade || '').toUpperCase() !== 'F' : !!opts.passed;
+  const score = Math.max(0, Math.floor(num(opts.score, 0)));
+  const level = Math.max(1, Math.floor(num(opts.level, 1)));
+  const rivalId = String(opts.rivalId || opts.rivalName || 'rival').slice(0, 32);
+  const rivalName = String(opts.rivalName || '道友').slice(0, 12);
+  // 对手记录必须给全。榜单只列真实留下过的成绩，绕过页面直接调引擎也不许拿空记录刷奖。
+  // 竞技只比分：旧档里的 rivalGrade 留着兼容，但不再作为「有没有纪录」的凭据。
+  if (!opts.rivalId && !opts.rivalName) return { ok: false, msg: '挑战信息不完整，请回仙榜重新发起' };
+  if (opts.rivalScore === undefined || opts.rivalScore === null) {
+    return { ok: false, msg: '这位道友还没有留下可破的纪录' };
+  }
+
+  // 扣灵力：和参悟同一把尺子（本关所在段决定耗气），竞技不是免费的。
+  const qiCost = practiceCostOf(state, skillId, level);
+  if (state.resources.qi < qiCost) {
+    return { ok: false, msg: '灵力不足：这一场要运功 ' + qiCost + ' 点，先回洞府打坐', qiCost: qiCost };
+  }
+  state.resources.qi -= qiCost;
+
+  // 破记录按当日场次衰减，但用独立的 duelWins 计数，不写 battleWins。
+  // 少了衰减，挑不同的道友就能反复拿满额首破奖，把「一次性收入 < 总需求」刷穿；
+  // 若借 battleWins 计数，竞技局又会白送三课的「切磋一场」，那不是玩家要的账。
+  checkDaily(state);
+  const duelsBefore = Math.floor(num(state.daily && state.daily.duelWins, 0));
+  const stoneFactor = economyData.battleStoneFactor(duelsBefore);
+
+  const win = duelWin(passed, score, opts.rivalScore);
+  if (win) state.daily.duelWins = duelsBefore + 1;
+  if (!state.duelRecords) state.duelRecords = {};
+  if (!state.duelRecords[rivalId]) state.duelRecords[rivalId] = {};
+
+  const prev = state.duelRecords[rivalId][skillId];
+  // 纪录只升不降：同一对手同一门，第二次打得差不把上次的成绩抹掉。
+  const better = win && (!prev || score > Math.max(0, Math.floor(num(prev.score, 0))));
+  const firstBreak = win && !prev;
+  if (better) {
+    state.duelRecords[rivalId][skillId] = { score: score, at: Date.now() };
+  }
+
+  // 灵石只在「第一次破这个人这一门」时给，并且按当日已战场次衰减。
+  // 之后再赢是守擂，不重复发钱；换人再破也要排在同一天的灵脉额度里。
+  const stone = firstBreak ? Math.round(duelStoneOf(level) * stoneFactor) : 0;
+  if (stone > 0) {
+    state.resources.stone += stone;
+    addLog(state, '破 ' + rivalName + ' 的「' + skill.name + '」纪录（第 ' + level + ' 关），灵石 +' + stone, 'battle');
+  } else if (win) {
+    addLog(state, (firstBreak ? '立' : '守住') + '与 ' + rivalName + ' 的「' + skill.name + '」之约，' + score + ' 分', 'battle');
+  } else {
+    addLog(state, '与 ' + rivalName + ' 论「' + skill.name + '」，' + score + ' 分，未过其纪录', 'battle');
+  }
+
+  return {
+    ok: true,
+    win: win,
+    firstBreak: firstBreak,
+    score: score,
+    rivalScore: Math.max(0, Math.floor(num(opts.rivalScore, 0))),
+    skillName: skill.name,
+    level: level,
+    stone: stone,
+    stoneFactor: Math.round(stoneFactor * 1000) / 1000,
+    stoneAfter: state.resources.stone,
+    qiCost: qiCost,
+    qiAfter: state.resources.qi,
+    qiMax: qiCap(state),
+    // 竞技不动进度：把这两个数原样回给页面，结算卡据此写「本场不计入门进度」。
+    cleared: state.skills[skillId].cleared,
+    newTitles: checkTitles(state),
+  };
+}
+
 module.exports = {
   applyPractice: applyPractice,
   practiceCostOf: practiceCostOf,
+  applyDuel: applyDuel,
+  duelWin: duelWin,
+  duelStoneOf: duelStoneOf,
 };

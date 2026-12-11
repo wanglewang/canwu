@@ -49,7 +49,7 @@
       </view>
       <!-- 长解释只有一个入口：这一门的整篇规则、本门机制、品阶与一脉都在说明页。
            准备页只留一行「这一局做什么」，局内只留两行速记——这是「去说明页看」的落点。 -->
-      <text class="text-link text-link--muted pressable" hover-class="pressable--on" bindtap="onGoHelp">{{copy.actions.help}} ›</text>
+      <text class="text-link text-link--muted pressable" hover-class="pressable--on" data-tour="practice-help" bindtap="onGoHelp">{{copy.actions.help}} ›</text>
     </view>
     <view class="pr-title-row">
       <text class="h1 pr-title">{{title}}</text>
@@ -58,6 +58,12 @@
       </view>
     </view>
     <text class="quote pr-desc">{{subtitle}}</text>
+    <!-- 竞技局：一眼看清在破谁的纪录、要用哪一门、打哪一关。 -->
+    <view wx:if="{{mode === 'duel' && duel}}" class="duel-banner">
+      <text class="duel-banner__title">与 {{duel.name}} 论道</text>
+      <text class="duel-banner__sub">{{duel.skillName}} · 第 {{duel.level}} 关 · 要过 {{duel.score}} 分</text>
+      <text class="duel-banner__note">只比成绩，不推进你的关卡</text>
+    </view>
     <!-- 参悟与「这一门」合并成一屏之后，换门就在这一行：不必先退回功法页再点进来。 -->
     <view wx:if="{{mode === 'practice'}}" class="pr-links">
       <text class="text-link text-link--muted pressable" hover-class="pressable--on" bindtap="onToggleSwap">{{copy.actions.swap}}</text>
@@ -72,7 +78,9 @@
         <view class="bar__fill" style="width:{{percent}}%;background:{{tierColor}}"></view>
       </view>
       <!-- 下一段给什么：只写「还差 114」等于只给了个数字，练到头才发现没好处。 -->
-      <text wx:if="{{nextBenefit}}" class="tiny pr-tier-next">{{nextBenefit}}</text>
+      <info wx:if="{{nextBenefit}}" label="下一段" title="下一段所得">
+        <text class="body">{{nextBenefit}}</text>
+      </info>
     </view>
     <!-- 留在本页时这一行还在：随时能把刚收起的结算明细叫回来重看，不必再打一局。 -->
     <view wx:if="{{recordBrief && !showResult}}" class="pr-record pressable" hover-class="pressable--on" bindtap="onOpenRecord">
@@ -108,6 +116,8 @@
            冲关局没有功法，twistName 是空串——那时整段不出现，不能只留一个「本门规矩 ·」的尾巴。 -->
       <text wx:if="{{twistName}}" class="tiny">本门规矩 · {{twistName}}</text>
     </view>
+    <!-- 这一句是本局目标，不是解释：玩家得先知道要做什么才会开局，所以常驻。
+         整篇步骤与术语在说明页，不往首屏堆。 -->
     <text class="body mt8">{{ruleText}}</text>
     <!-- 冲关要先备灵石：写在规则下面，而不是等打完才从结算里发现被扣了钱。 -->
     <text wx:if="{{stoneCost > 0}}" class="tiny diff-brief {{canStart ? '' : 'start-cost--lack'}}">布阵灵石 {{stoneCost}} · 余 {{stone}}（冲关不成，退一半）</text>
@@ -149,8 +159,10 @@
       <view wx:if="{{level < curLevel}}" class="mt8">
         <text class="text-link tiny pressable" hover-class="pressable--on" bindtap="onLevelResume">回到本门当前第 {{curLevel}} 关</text>
       </view>
-      <!-- 本段规格常驻：段不是玩家挑的，但「这一段换了什么」仍要说清。 -->
-      <text wx:if="{{stageChange}}" class="chapter-note mt12">{{stageChange}}</text>
+      <!-- 本段换了什么：想对照时点开看，不占开局前的首屏。 -->
+      <info wx:if="{{stageChange}}" label="本段变化" title="本段规格">
+        <text class="body">{{stageChange}}</text>
+      </info>
       <!-- 这一局花多少、还剩多少：紧贴关卡块，别的都排在它后面。
            灵力不够时不给「开始」，先说明差多少、去哪儿补，以及气海能装多少。 -->
       <view wx:if="{{canStart}}" class="lv-cost">
@@ -165,16 +177,20 @@
       <text wx:if="{{retreatText}}" class="warn-note mt8">{{retreatText}}</text>
       <!-- 本局盘面是一组：先说整盘规格，再说这一关动了哪一处。
            这一段还收紧了哪几处（亮起时长 / 口诀轮数…）与 S 线门槛都归这一组。 -->
-      <view class="lv-spec">
-        <!-- 本局目标先说：这是终点条件，不是又一条盘面规格。
-             数量由本关 params 给，和局内目标进度条、评级卡同一句真源。 -->
-        <text wx:if="{{roundGoalText}}" class="lv-goal">{{roundGoalText}}</text>
-        <text wx:if="{{stageBoardBrief}}" class="lv-spec__main">{{stageBoardBrief}}</text>
-        <text class="lv-spec__sub">{{levelChange}}</text>
-        <text wx:if="{{goalText}}" class="lv-spec__sub">{{goalText}}</text>
-      </view>
-      <!-- 加成单独成行：它讲的是收益口径，不是盘面。 -->
-      <text wx:if="{{repeatNote}}" class="lv-note">{{repeatNote}}</text>
+      <!-- 本局目标常驻：这是终点条件，不是又一条盘面规格。
+           数量由本关 params 给，和局内目标进度条同一句真源。 -->
+      <text wx:if="{{roundGoalText}}" class="lv-goal">{{roundGoalText}}</text>
+      <!-- 盘面规格与本关变化：读起来是三段话，开局前只需要知道目标与代价，
+           细节收进问号，想核对时一次看完。 -->
+      <info label="盘面详情" title="本段盘面与本关变化">
+        <text wx:if="{{stageBoardBrief}}" class="body">{{stageBoardBrief}}</text>
+        <text class="body">{{levelChange}}</text>
+        <text wx:if="{{goalText}}" class="body">{{goalText}}</text>
+      </info>
+      <!-- 耗气口径单独收起：换门省气是收益，不是开局前必读。 -->
+      <info wx:if="{{repeatNote}}" label="耗气口径" title="本局耗气">
+        <text class="body">{{repeatNote}}</text>
+      </info>
     </block>
 
     <block wx:if="{{stageRules.length}}">
@@ -252,7 +268,6 @@
         </view>
         <view class="hud__right">
           <text wx:if="{{vm.comboText}}" class="combo-chip {{comboFocus >= 20 ? 'combo-focus--20' : comboFocus >= 10 ? 'combo-focus--10' : comboFocus >= 5 ? 'combo-focus--5' : ''}}">{{vm.comboText}}</text>
-          <text wx:if="{{vm.extras.showGradeNow}}" class="grade-chip" style="background:{{gradeNowColor}}"><text class="grade-chip__label">评级</text>{{vm.gradeNow}}</text>
           <view wx:if="{{!boardHeld}}" class="hud__quit" bindtap="onAbandon">{{copy.actions.endRound}}</view>
         </view>
       </view>
@@ -288,7 +303,6 @@
           <view class="scene-hud__lamps">
             <view wx:for="{{sceneLamps}}" wx:key="id" class="scene-hud__lamp {{item.on ? 'scene-hud__lamp--on' : ''}}"></view>
           </view>
-          <text wx:if="{{vm.extras.showGradeNow}}" class="scene-hud__grade" style="background:{{gradeNowColor}}"><text class="grade-chip__label">评级</text>{{vm.gradeNow}}</text>
           <view wx:if="{{!boardHeld}}" class="scene-hud__quit" bindtap="onAbandon">{{copy.actions.endRound}}</view>
         </view>
       </view>
@@ -314,29 +328,26 @@
 
     <text wx:if="{{vm.banner && !tutorial}}" class="banner mt12" style="{{sceneOn ? 'color:' + stage.glow + ';border-color:' + stage.deep : ''}}">{{vm.banner}}</text>
 
-    <!-- 盘面上方的读数条：评级、得分、进度成一组，是这一屏除盘面外的第二视觉焦点。
-         字段全部取 vm 现成值，不新造数据；中文等第由 render 从 copy.GRADE_TITLE 派生。
-         并蒂引按「收干净时剩几息」评级，开局摆当前评级必然是 S，所以走时间档：
-         同一条读数把评级格换成剩余息，得分与已收对数照旧成组，不摆空读数。 -->
-    <view wx:if="{{!tutorial && (vm.extras.showGradeNow || vm.extras.showTimeReadout)}}" class="readout">
-      <view wx:if="{{vm.extras.showGradeNow}}" class="readout__grade" style="background:{{gradeNowColor}}">
-        <text class="readout__grade-mark">{{vm.gradeNow}}</text>
-        <text class="readout__grade-name">{{gradeTitle}}</text>
-      </view>
-      <view wx:else class="readout__grade readout__grade--time">
-        <text class="readout__grade-name">{{copy.labels.remaining}}</text>
-        <text class="readout__grade-mark">{{vm.progressText}}</text>
+    <!-- 盘面上方的读数条：只报剩余、得分与进度，是这一屏除盘面外的第二视觉焦点。
+         评级已退役，原本那格「当前评级」并进剩余读数，不再有必然是最高档的徽章。 -->
+    <view wx:if="{{!tutorial && vm.extras.showReadout}}" class="readout">
+      <view class="readout__field">
+        <text class="readout__field-name">{{copy.labels.remaining}}</text>
+        <text class="readout__field-mark">{{vm.progressText}}</text>
       </view>
       <view class="readout__figures">
         <text class="readout__score">{{vm.scoreText}}</text>
-        <text wx:if="{{vm.extras.showGradeNow && vm.progressText}}" class="readout__progress">{{vm.progressText}}</text>
-        <text wx:elif="{{vm.meter}}" class="readout__progress">{{vm.meter.label}} {{vm.meter.value}} / {{vm.meter.max}}</text>
+        <text wx:if="{{vm.meter}}" class="readout__progress">{{vm.meter.label}} {{vm.meter.value}} / {{vm.meter.max}}</text>
       </view>
     </view>
 
+    <!-- 局内操作提示与速记收成一枚问号：盘面要跳出来，常驻两行字会把视线拉走。
+         目标、得分、进度仍在 HUD 上常驻；这里只放「忘了怎么操作再看」的解释。 -->
     <view wx:if="{{!tutorial && !boardHeld}}" class="pr-hint">
-      <text class="tiny">{{vm.hint}}</text>
-      <view wx:if="{{guide}}" class="pr-hint__terms"><text class="tiny">{{guide.inline}}</text></view>
+      <info label="{{copy.actions.help}}" title="本局操作">
+        <text class="body">{{vm.hint}}</text>
+        <view wx:if="{{guide}}" class="pr-hint__terms"><text class="body">{{guide.inline}}</text></view>
+      </info>
     </view>
 
     <view class="stage">
@@ -538,7 +549,7 @@
     <text class="text-link text-link--muted" bindtap="onBack">{{copy.actions.leave}}</text>
     <!-- 底栏常驻这一局的代价：滚到页面底部也知道要付多少、还剩多少。 -->
     <text class="tiny start-cost {{canStart ? '' : 'start-cost--lack'}}">{{costText}}</text>
-    <button class="btn btn--primary {{canStart ? '' : 'btn--off'}}" bindtap="onStart">{{canStart ? copy.actions.start : (stoneCost > 0 ? '灵石不足' : '灵力不足')}}</button>
+    <button class="btn btn--primary {{canStart ? '' : 'btn--off'}}" data-tour="practice-start" bindtap="onStart">{{canStart ? copy.actions.start : (stoneCost > 0 ? '灵石不足' : '灵力不足')}}</button>
   </view>
 
   <!-- 本局已终、盘面留在屏上：盘面不能再点，去处全在这一条。 -->
@@ -617,17 +628,14 @@
     </view>
   </view>
 
-  <!-- 样板玩法的结算五段演出：暗场 → 评级 → 关卡进度条 → 奖励 → 按钮 -->
+  <!-- 样板玩法的结算五段演出：暗场 → 结果 → 关卡进度条 → 奖励 → 按钮 -->
   <view wx:if="{{sceneOn && showResult && result}}" class="settle" bindtap="onSkipSettle">
     <view class="settle__veil"></view>
     <view class="settle__aura"></view>
     <view class="settle__panel">
-      <view wx:if="{{settlePhase >= 1}}" class="settle__grade-wrap {{settleFull ? 'settle__grade-wrap--full' : ''}} {{result.grade === 'F' || result.aborted ? 'settle__grade-wrap--fail' : ''}}">
-        <text class="settle__grade {{result.grade === 'F' || result.aborted ? 'settle__grade--fail' : ''}}">{{result.grade}}</text>
-      </view>
+      <text wx:if="{{settlePhase >= 1}}" class="settle__title">{{result.headline}}</text>
       <block wx:if="{{settlePhase >= 2}}">
-        <text class="settle__title">{{result.headline}}</text>
-        <text class="settle__sub">{{result.gradeTitle}} · {{result.subline}}</text>
+        <text class="settle__sub">{{result.subline}}</text>
         <!-- 本局进境：打一局让修士真的变了的事，没有就不显示这一块。 -->
         <view wx:if="{{result.milestones.length > 0}}" class="settle__milestones">
           <text wx:for="{{result.milestones}}" wx:key="*this" class="settle__milestone">◆ {{item}}</text>
@@ -659,9 +667,8 @@
 
   <view class="mask" wx:elif="{{showResult && result}}">
     <view class="modal modal--reveal">
-      <view class="grade" style="background:{{result.gradeColor}}">{{result.grade}}</view>
-      <text class="modal__title mt16">{{result.headline}}</text>
-      <text class="modal__sub">{{result.gradeTitle}} · {{result.subline}}</text>
+      <text class="modal__title">{{result.headline}}</text>
+      <text class="modal__sub">{{result.subline}}</text>
 
       <view wx:if="{{result.milestones.length > 0}}" class="modal__body settle__milestones">
         <text wx:for="{{result.milestones}}" wx:key="*this" class="settle__milestone">◆ {{item}}</text>
@@ -699,4 +706,5 @@
   <!-- 道牒图画布：藏在屏幕外，只供 wx.canvasToTempFilePath 导出，不占布局。 -->
   <canvas type="2d" id="shareCanvas" class="share-canvas"></canvas>
 
+  <guide-tour tour-key="practice" steps="{{tourSteps}}" />
 </view>
