@@ -162,6 +162,6 @@ padding: var(--page-top) var(--page-x) calc(var(--page-bottom) + env(safe-area-i
 
 ## 10. 待验
 
-- `--fs-display`（76rpx）只在 `.grade` 评级圆章用过一次，其余大数字走 `--fs-realm` 体系。**这一级是否还有存在必要**需要复核。
+- `--fs-display`（76rpx）目前**没有消费端**：它原来只给结算的 `.grade` 评级圆章用，评级退役后那个圆章与它的暗色兜底一并删了。`docs/reviews/050-2026-12-04.md` 提过把这一级让给主页的战力读数，至今未拍板——要么落实，要么连令牌一起删，别再让它悬着。
 - `--c-imm-gold-soft` 是 `rgba(184,147,63,0.13)`（麦芽黄的柔版），用 `rgba` 而不是 `color-mix`：小程序对 `color-mix` 支持不一。若将来统一支持，可收成派生色。
 - 裸色值白名单是按**文件名**列的：新增页面必须记得加进 `TOKENIZED` 数组，否则那一页可以随便写色值而不被拦。

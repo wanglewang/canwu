@@ -160,7 +160,7 @@
 
 - `data/world.js` 存放 `realms[]`（power / bonus / qiCap / desc）。
 - `utils/game/` 提供 `breakthroughInfo()`（两个布尔）、`applyBreakthrough()`（扣灵石、进境、补满气海）、`powerDetail(state, realmIndex)`（可预告下一境战力）。
-- `minigames/charge.js` 存放蓄力停区的评级。
+- `minigames/charge.js` 存放蓄力停区的落点区间（`inBand()`，不再分档评级）。
 - `pages/profile/` 负责突破清单与结算卡。
 - `tests/game.test.js` 覆盖气海随境界单调、突破补满、结算与预告一致、失败退一半。
 

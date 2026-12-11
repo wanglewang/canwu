@@ -33,7 +33,7 @@ styles/*.wxss                  ← 皮肤（唯一数值出处：tokens.wxss）
 - `minigames/` **不许** `require` `data/visual.js`（玩法不知道自己的主题色）；
 - `minigames/` **不许** `require` `utils/game.js`（玩法不知道进度、货币、境界）；
 - `data/` **不许** `require` `pages/` 或 `utils/`（除了 `economy.js` 这类纯常量互相引用）；
-- 页面**不许**自己算进度、耗气、评级线——一律从 `utils/game.js`（门面）或 `data/practice.js` 拿；
+- 页面**不许**自己算进度、耗气、结算结论——一律从 `utils/game.js`（门面）或 `data/practice.js` 拿；
 - 页面**不许**按门名（`gameId === 'xxx'`）决定特效 / 震动 / 音效：玩法只抛带 key 的通用信号（`fx / cleared / mineFx / linkPath / linesClear / blocks / beatKey`），长相由参悟页目录下的 `fx-layer.js` 统一决定；「误判要不要轻震」这类反馈调性由玩法模块自己**声明**（`haptic: { bad: 'light' }`，经 `minigames.hapticOf()` 读），特效层只读声明。
 
 ## 3. `data/` 目录的十三个文件及其职责
@@ -72,12 +72,12 @@ styles/*.wxss                  ← 皮肤（唯一数值出处：tokens.wxss）
 **每个模块必须导出**：
 
 ```js
-{ id, name, create(ctx), lines(params, gear) }
+{ id, name, create(ctx) }
 ```
 
-可选：`teach: { create(ctx) }`。
+可选：`teach: { create(ctx) }`。结算由控制器内的 `ctx.finish({ passed, score, summary, notes })` 交出，模块不再导出任何分数线或档位函数。
 
-`charge.js` 是唯一只有 `{ id, name, create }` 的——它没有评级线（`gradeAt` 在内部），也不进参悟。
+`charge.js`（突破蓄力）是唯一不进参悟的模块——它只演一次蓄力，不结算、不记进度。
 
 ## 5. `utils/` 目录的引擎与存储（十一个文件与一个内核目录）
 
@@ -148,14 +148,14 @@ styles/*.wxss                  ← 皮肤（唯一数值出处：tokens.wxss）
 | --- | --- | --- |
 | 本局参数（盘面规格、时长、罚时） | `practice.buildParams` | 玩法模块 |
 | 本局耗气 | `economy.practiceQiCost` | 页面（准备页与结算） |
-| 评级四条线 | 玩法模块的 `lines()` | 页面 HUD、结算、说明页 |
-| 评级本身 | 玩法模块内部 `gradeOf()` | 玩法 → 引擎 |
+| 结算结论（走通 / 失败） | 玩法模块的 `ctx.finish({ passed })` | 引擎 `applyPractice`、结算卡 |
+| 失败条件文案 | `data/practice.js` 的 `FAIL_TEXT` | 说明页、`05-grade.md` |
 | 进度 | `game.applyPractice` | 存档 |
 | 灵力上限 | `economy.qiCapOf` | 页面、引擎 |
 | 战力 | `game.powerDetail` | 页面、引擎 |
 | 进度百分比 | `game.tierInfo` / `TIERS` | 页面 |
 
-**每一行只有一个出处**。比如「S 线」在局内 HUD、结算、说明页三处出现，但都来自同一个 `lines()`——这是 `gradeLines()` 存在的理由。
+**每一行只有一个出处**。结算结论只从 `finish()` 来，进境只由 `applyPractice` 的 `advanced` 算，说明页与结算卡的失败条件都读 `FAIL_TEXT`——三处说的是同一件事，因为它们读的是同一份。
 
 ## 8. `styles/` 目录的五张表
 

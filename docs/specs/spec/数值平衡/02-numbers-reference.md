@@ -115,7 +115,7 @@ qiCap = round((境界基数 + 真元 × 2) × (1 + min(0.3, 扩池)))
 | `LEVEL_MAX` | 1000（一门一条线，走完就是大圆满） |
 | `STAGE_GATES` | `[10, 50, 200, 500, 1000]`（五段的段界关） |
 | 一局推进 | `+1`（走通本门当前关）或 `+0`（失败 / 回关 / 漏目标 / 已到顶） |
-| 走完所需局数 | 1000（与评级无关：全 S 与全 C 都是 1000 局） |
+| 走完所需局数 | 1000（与得分无关：走通就推一关，分数高低不换局数） |
 
 **六档门槛 = 段界关**：`0 / 10 / 50 / 200 / 500 / 1000`（未入门 / 入门 / 小成 / 大成 / 圆满 / 大圆满）。
 
@@ -124,9 +124,10 @@ qiCap = round((境界基数 + 真元 × 2) × (1 + min(0.3, 扩池)))
 **回关不推进度、也不折耗气**：`advanced` 的唯一条件是「打的是本门当前关」。旧版的两道折减
 （关号比 × 段基数比）已随「进度点数」整条删除，见 `spec/系统设计/07-difficulty.md` §5。
 
-`GRADE_FACTOR = {S:1.5, A:1.2, B:1.0, C:0.6, F:0}` —— **现仅用于判 `wiped`（0 = 失败）**，
-另有一个与评级同名但不同源的量：那 30 分钟挂机加成（S 1.8 / A 1.5 / B 1.25 / C 1.1）。
-两者都不参与推进判定。
+**结算只看一个布尔量。** 2026-12 之前这里写着 `GRADE_FACTOR = {S:1.5, A:1.2, B:1.0, C:0.6, F:0}`
+与一份「随评级档位变的 30 分钟挂机加成（S 1.8 / A 1.5 / B 1.25 / C 1.1）」；两样都已删净——
+`applyPractice` 现在只把「走通 / 失败」翻成 `advanced` 与 `wiped` 两个布尔值，
+`tests/rank.test.js` 断言 `world.GRADE_FACTOR === undefined`，写回来会红。
 
 ## 5. 五段（`data/practice.js` 的 `STAGE_TUNE` + `data/levels.js` 的 `STAGES`）
 
@@ -164,9 +165,9 @@ SPEED_KEY   = 'speed'   // 方向相反：除以 pace
 | 表 | 谁 | 内容 |
 | --- | --- | --- |
 | `MATCH_LEVELS` | 三连互换 | cols / rows（6×6→10×10，换段各换一副盘）/ kinds / duration（**手数预算**，段基准 57/53/48/43/38，不是秒）/ missCost / shuffleCost / hintCost（三者是**降档权重**，单位「手当量」，不扣预算）/ perMove / seals / shuffleCap / special / goalType / goalColor / goalCount / swapAny / swapCost / twist |
-| `MATCH_STEP_SEC` / `MATCH_MOVE_SEC` / `MATCH_CLEAR_K` / `MATCH_GRADE_X` | 三连互换 | 30 秒 / 1（duration 已是手数）/ 2.5 / 0.40·0.65·0.90 —— 标定常数：每步思考限时（落子后重新计满，超时才扣 1 手，不随段收紧、不进评级）、一手折几个预算单位、每手当量折几分、三条线各用几成手数。`gradeLinesOf()` 是唯一出处（分数线不写进表里） |
+| `MATCH_STEP_SEC` / `MATCH_MOVE_SEC` / `MATCH_CLEAR_K` | 三连互换 | 30 秒 / 1（duration 已是手数）/ 2.5 —— 标定常数：每步思考限时（落子后重新计满，超时才扣 1 手，不随段收紧、不进判定）、一手折几个预算单位、每手当量折几分。旧版还有 `MATCH_GRADE_X = 0.40·0.65·0.90`（三条线各用几成手数）与 `gradeLinesOf()`，2026-12 随评级一起删掉 |
 | `LIGHTS_LEVELS` | 阵灯推演 | size / min / hi / slack（最优步数区间 / 步数余量） |
-| `SUDOKU_LEVELS` | 九宫填数 | size / holes / timeLimit / tS / tA / tB |
+| `SUDOKU_LEVELS` | 九宫填数 | size / holes / timeLimit |
 | `KLOTSKI_LEVELS` | 滑块让路 | minOpt / maxOpt |
 | `MERGE_TARGETS` | 滑格相合 | 128 / 256 / 256 / 512 / 1024 |
 | `MERGE_START_TILES` | 滑格相合 | 2 / 2 / 3 / 3 / 4 |
@@ -239,6 +240,6 @@ SPEED_KEY   = 'speed'   // 方向相反：除以 pace
 
 ## 8. 待验
 
-- `GRADE_FACTOR` 现在只用于判 `wiped`，但它的值（1.5 / 1.2 / 1.0 / 0.6 / 0）仍在代码里，很容易被误认为「还参与进度」。建议改名或在注释里写死。
+- ~~`GRADE_FACTOR` 容易被误认为还参与进度~~ —— **已消解（2026-12）**：这张表与评级一起删掉了，结算只翻一个布尔量。
 - `BASE_QI_REF = 36` 是 「时长系数的基准」，15 门的 `base` 在 30–56 之间。**基准取 36 而不是中位数**，意味着偏长的门（56）耗气 ×1.56，偏短的（30）×0.83——这个选择的依据没有记录。
 - `MINES_HEARTS = [3,3,2,1,1]` 已从早期的 `[3,3,3,2,2]` 收紧：心神不再只是区分度审计「第二个参数」的补丁，后两段零容错本身也是段差的一部分。
