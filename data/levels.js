@@ -90,7 +90,7 @@ function stageSize(index) {
   return s.to - s.from + 1;
 }
 
-// 段内第几关（1 起）。界面写「第 12 关」用它；也是段内折减与 blocks 那类旋钮的口径。
+// 段内第几关（1 起）。界面写「第 12 关」用它；也是段内折减与 capFactor 那类旋钮的口径。
 function levelInStage(level) {
   const s = STAGES[stageOfLevel(level)];
   return clampLevel(level) - s.from + 1;
@@ -183,14 +183,6 @@ function tweakParams(method, out, level) {
   if (method.game === 'klotski') {
     const f = progressOf(lv);
     out.capFactor = Math.max(2.05, Math.round((out.capFactor || 2.8) * (1 - 0.18 * f) * 100) / 100);
-  }
-  // 落石垒基：段内两件事——起始级每 20 关抬一级，每级层数每 10 关减一层。
-  // 两个数玩法层都读：前者决定重力，后者决定 meter 与提速坡度。
-  // 后两段很长（300 / 500 关），两个旋钮会早早顶到上限，这是内容密度欠账的一部分。
-  if (method.game === 'blocks') {
-    const st = stageOf(lv);
-    out.startLevel = Math.min(12, out.startLevel + Math.floor(st / 20));
-    out.linesPerLevel = Math.max(4, out.linesPerLevel - Math.floor(st / 10));
   }
   // 神识·摘星辨魁诀：这一门只有「数多长、几批」两个离散量，给一条明写的时辰——
   // 每一批认得快才来得及，慢下来就少认一批。玩法层本来就认 params.timeLimit。

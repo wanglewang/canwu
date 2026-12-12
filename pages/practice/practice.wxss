@@ -1048,8 +1048,8 @@
 /* 七列只给推石入位的高档（内盘 5×5）。牌面、台面、内缩与六列同一套，
    只把每格收窄一格：14.28% × 七百多 rpx ≈ 100rpx，石箱图案仍然认得出。 */
 .grid--c7 .cell { width: 14.2857%; height: 96rpx; font-size: 24rpx; border-radius: 12rpx; }
-/* 八列只给落石垒基与探禁：六列时一块「长石」横跨三分之二个盘子，看着就是一块巨石压在窄巷里。
-   八列把每格收到 12.5%（≈ 84rpx），块小了、横向也才有转身的地方。
+/* 八列只给推石入位与探禁：推箱后段的内盘 6×6 以上，六列时石箱与内墙挤在一起；
+   探禁 8×8 也要八列。每格收到 12.5%（≈ 84rpx），石箱图案仍认得出。
    字号给到 24rpx：探禁的数（1/2/3）是这一盘唯一的信息，22rpx 在暗台上偏小。 */
 .grid--c8 .cell { width: 12.5%; height: 84rpx; font-size: 24rpx; border-radius: 10rpx; }
 
@@ -1250,9 +1250,9 @@
    10 列在 375px 屏上每格 37.5px，正好压住可点下限（业界 25–30px）；再宽一格就点不准。
    小屏（667px 一档）装不下，所以都再压一道 min()：上下固定区约 720rpx，
    剩下的高度按行数平分。不支持 min() 的机型回落到前一行写的固定值。
-   只挂 board--link——同样列数的刀法、九宫那几门还是原来的尺寸，不许被带跑。
+   只挂 board--link——同样列数的九宫那几门还是原来的尺寸，不许被带跑。
    c10 还必须连 board--mines / grid--compact 的规则一起压过：那两套 .grid--c10
-   一个给落石的 408rpx 窄槽、一个给三秀的 76rpx 矮格，权重都是两类。这里写三类。 */
+   一个给三秀的 76rpx 矮格、一个给探禁的近正方格，权重都是两类。这里写三类。 */
 .board--link.grid--c4 .cell { height: 118rpx; height: min(118rpx, calc((100vh - 720rpx) / 6)); }
 .board--link.grid--c5 .cell { height: 118rpx; height: min(118rpx, calc((100vh - 720rpx) / 6)); }
 .board--link.grid--c6 .cell { height: 118rpx; height: min(118rpx, calc((100vh - 720rpx) / 6)); }
@@ -1314,186 +1314,7 @@
     100% { box-shadow: inset 0 0 0 2rpx rgba(207, 174, 109, 0.35); }
 }
 
-/* ---------- 循光斩桩：刀路（划） ---------- */
-.trail-hint {
-    display: flex;
-    align-items: baseline;
-    justify-content: space-between;
-    /* 大圆满会同时挂两条规则，右侧那行容易顶到边；允许换行，宁可排两行也别溢出。 */
-    flex-wrap: wrap;
-    margin-top: 20rpx;
-}
-
-.trail-hint__name {
-    font-size: 32rpx;
-    font-weight: 700;
-    letter-spacing: 2rpx;
-}
-
-/* 刀路：已掠过的桩留一道浅光痕，光头最亮；金色是重斩长招。 */
-.cell--path {
-    background-color: #dfd0ae;
-    background-image: none;
-    color: var(--ink, #254253);
-    box-shadow: inset 0 0 0 3rpx var(--acc, #4a6b86), inset 0 4rpx 8rpx rgba(78, 58, 30, 0.24);
-}
-
-.cell--pathgold {
-    background-color: #ecd9a9;
-    background-image: none;
-    color: #7a5a1e;
-    box-shadow: inset 0 0 0 3rpx rgba(184, 137, 59, 0.8), inset 0 4rpx 8rpx rgba(78, 58, 30, 0.2);
-}
-
-.cell--pathon {
-    background: var(--acc, #4a6b86);
-    background-image: radial-gradient(124% 120% at 50% -20%, rgba(255, 255, 255, 0.5), rgba(255, 255, 255, 0) 62%);
-    color: #fffdf7;
-    box-shadow: 0 0 0 2rpx var(--gold-line, rgba(207, 174, 109, 0.55)), 0 0 22rpx var(--glow, #6FD4E8);
-    transform: scale(1.04);
-}
-
-.cell--pathgold.cell--pathon {
-    background: #b8893b;
-    box-shadow: 0 0 22rpx rgba(184, 137, 59, 0.65);
-}
-
-/* 双锋的虚招：同样有箭头与靶心，但整条路压暗一档。
-   真假不靠猜——真招的靶心在呼吸（见 .cell__end--live），虚招是静止的。 */
-.cell--pathfake {
-    background: rgba(74, 107, 134, 0.1);
-    color: rgba(74, 107, 134, 0.42);
-    box-shadow: inset 0 0 0 3rpx rgba(74, 107, 134, 0.16);
-}
-
-/* 禁桩：红叉一目了然，划过即断势。叉用 currentColor，深色舞台跟着走。 */
-.cell--ban {
-    background: rgba(180, 69, 60, 0.1);
-    color: rgba(180, 69, 60, 0.72);
-    box-shadow: inset 0 0 0 3rpx rgba(180, 69, 60, 0.3);
-}
-
-.cell--ban::before,
-.cell--ban::after {
-    content: "";
-    position: absolute;
-    left: 50%;
-    top: 50%;
-    width: 54rpx;
-    height: 6rpx;
-    margin-left: -27rpx;
-    margin-top: -3rpx;
-    border-radius: 3rpx;
-    background: currentColor;
-}
-
-.cell--ban::before { transform: rotate(45deg); }
-.cell--ban::after { transform: rotate(-45deg); }
-
-.cell--cut {
-    background: #fffdf7;
-    color: var(--acc, #4a6b86);
-    animation: hitPop 0.18s ease-out;
-}
-
-/* 刀路方向：纯 CSS 三角 + 短杆，0° 朝上，inline transform 按相邻桩方向旋转。
-   不用汉字、不用 unicode 字形，颜色继承格子 currentColor，浅色 / 深色舞台都清楚。 */
-.cell__arrow {
-    position: absolute;
-    left: 50%;
-    top: 50%;
-    width: 56rpx;
-    height: 56rpx;
-    pointer-events: none;
-}
-
-.cell__arrow-head {
-    position: absolute;
-    left: 50%;
-    top: 2rpx;
-    width: 0;
-    height: 0;
-    margin-left: -13rpx;
-    border-left: 13rpx solid transparent;
-    border-right: 13rpx solid transparent;
-    border-bottom: 20rpx solid currentColor;
-}
-
-.cell__arrow-shaft {
-    position: absolute;
-    left: 50%;
-    top: 20rpx;
-    width: 6rpx;
-    height: 30rpx;
-    margin-left: -3rpx;
-    border-radius: 3rpx;
-    background: currentColor;
-}
-
-/* 收势桩：双环靶心，一眼看出「划到这里为止」 */
-.cell__end {
-    position: absolute;
-    left: 50%;
-    top: 50%;
-    box-sizing: border-box;
-    width: 34rpx;
-    height: 34rpx;
-    border: 5rpx solid currentColor;
-    border-radius: 50%;
-    transform: translate(-50%, -50%);
-    pointer-events: none;
-}
-
-.cell__end::after {
-    content: "";
-    position: absolute;
-    left: 50%;
-    top: 50%;
-    width: 10rpx;
-    height: 10rpx;
-    border-radius: 50%;
-    background: currentColor;
-    transform: translate(-50%, -50%);
-}
-
-/* 双锋：真招靶心呼吸，虚招静止。只动 opacity 与 transform，守住动效预算。 */
-.cell__end--live {
-    animation: endBreath 1.1s ease-in-out infinite;
-}
-
-@keyframes endBreath {
-    0%, 100% { opacity: 0.4; transform: translate(-50%, -50%) scale(0.88); }
-    50% { opacity: 1; transform: translate(-50%, -50%) scale(1.14); }
-}
-
-/* 斩中时按刀招角度扫过盘面的一道白光：外层定位旋转，内层做扫光动画 */
-.grid__slash {
-    position: absolute;
-    left: 50%;
-    top: 50%;
-    width: 150%;
-    height: 14rpx;
-    z-index: 2;
-    pointer-events: none;
-}
-
-.grid__slash-beam {
-    width: 100%;
-    height: 100%;
-    border-radius: 8rpx;
-    background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.85) 22%, #fff 50%, rgba(255, 255, 255, 0.85) 78%, transparent);
-    box-shadow: 0 0 20rpx rgba(255, 255, 255, 0.85);
-    transform-origin: center;
-    animation: slashSweep 0.24s ease-out forwards;
-}
-
-@keyframes slashSweep {
-    0% { transform: scaleX(0); opacity: 0; }
-    22% { opacity: 1; }
-    100% { transform: scaleX(1); opacity: 0; }
-}
-
-/* 透明触摸层：只在划刀玩法的局内出现，其它玩法的滚动与点按完全不受影响 */
+/* 透明触摸层：只在推盘玩法的局内出现，其它玩法的滚动与点按完全不受影响 */
 .swipe-layer {
     position: absolute;
     left: 0;
@@ -1503,28 +1324,7 @@
     z-index: 3;
 }
 
-/* ---------- 循光斩桩：刀光寿命线 / 重斩 / 斩中 ---------- */
-.cell__life {
-    position: absolute;
-    left: 10rpx;
-    right: 10rpx;
-    bottom: 9rpx;
-    height: 6rpx;
-    border-radius: 3rpx;
-    background: rgba(255, 253, 247, 0.92);
-    box-shadow: 0 0 8rpx rgba(255, 253, 247, 0.55);
-    transform-origin: left center;
-    animation-name: lifeDrain;
-    animation-timing-function: linear;
-    animation-fill-mode: forwards;
-    pointer-events: none;
-}
-
-@keyframes lifeDrain {
-    from { transform: scaleX(1); }
-    to { transform: scaleX(0); }
-}
-
+/* ---------- 盘面通用：褪色格与命中回弹 ---------- */
 .cell--faded {
     background-color: var(--jade-dim, #b3ab96);
     background-image: none;
@@ -2282,7 +2082,7 @@
   color: var(--c-imm-gold-text);
 }
 
-/* ---------- 三套经典玩法的盘面：矮格 / 灵纹 / 落石 / 方向键 ---------- */
+/* ---------- 经典玩法的盘面：矮格 / 灵纹 / 方向键 ---------- */
 /* 6 列以上、8 行的盘面要把格子压矮，否则小屏装不下；只在 vm.extras.compact 时启用。 */
 .grid--compact .cell {
   height: 76rpx;
@@ -2354,8 +2154,8 @@
 
 /* ---------- 粒子画布：一层 2d 画布盖在盘面上 ----------
    比盘面四周各大 80rpx：盘沿那一格的粒子飞出去要有地方落，贴边会被画布边裁成一条直线。
-   层级压在格子、划刀触摸层与两组 DOM 粒子之上，但不接触摸（pointer-events: none），
-   所以划刀、滑块、点格子的手感一点不变。画布自己不画底色，clearRect 之后是全透明。
+   层级压在格子、触摸层与两组 DOM 粒子之上，但不接触摸（pointer-events: none），
+   所以滑块、点格子的手感一点不变。画布自己不画底色，clearRect 之后是全透明。
    只在有粒子活着时跑帧（practice.js runFxLoop），空了就停——不是常驻循环动画。 */
 .fx-canvas {
     position: absolute;
@@ -2593,39 +2393,15 @@
   margin-top: var(--sp-4);
 }
 
-/* ---------- 落石垒基：标准场地 10 列 × 20 行 ----------
-   行数不是难度旋钮。Guideline 的场地就是 10×20，削行数等于把「留缝」这件事
-   本身削掉：旧版 8 行，三四块就顶到天花板，玩家学到的是「我来不及」。
-   每格 40rpx（375 屏上 20px），20 行 800rpx，加上 HUD 与方向键一屏放得下。
-   宽度写成 408rpx 是「400 的内容 + 左右各 4rpx 台边」，格子才正好正方。 */
-.board-flex--tetris {
-  display: flex;
-  justify-content: center;
-  align-items: flex-start;
-  gap: 12rpx;
-}
-
-.grid--c10 {
-  width: 408rpx;
-  flex: none;
-}
-
-.grid--c10 .cell {
-  width: 10%;
-  height: 40rpx;
-  font-size: 20rpx;
-  border-width: 2rpx;
-  border-radius: 3rpx;
-}
-
-/* 两百格的金线角花只会变成一片噪点；这一档撤掉。 */
+/* ---------- 十列的基础约定 ----------
+   十列只出现在后段盘面：三秀带 grid--compact、探禁带 board--mines、
+   灵纹连线带 board--link，三套都在文件后段整段覆盖宽高，这里只管一件事：
+   一百格以上的盘面上，金线角花会变成一片噪点，这一档撤掉。 */
 .grid--c10 .cell::before { display: none; }
 
-/* ---------- 三连互换的 9 / 10 列：换段换盘，不是落石的标准场地 ----------
-   上面那套 .grid--c10 是给 10×20 长条用的 408rpx 窄槽（每格 20px）。
-   消消乐用同一列数但只有 9 / 10 行，必须满宽：每格约 74rpx（37px），
-   高度仍走 grid--compact 的 76rpx，近正方才认得出果器纹。
-   靠 .grid--compact 区分：落石不带这个类，两套 c10 规则互不串味。 */
+/* ---------- 三连互换的 9 / 10 列：换段换盘 ----------
+   消消乐只用 9 / 10 行，盘面必须满宽：每格约 74rpx（37px），
+   高度走 grid--compact 的 76rpx，近正方才认得出果器纹。 */
 .grid--c10.grid--compact {
   width: 100%;
   max-width: none;
@@ -2646,9 +2422,8 @@
 }
 
 /* ---------- 探禁的 10 / 12 列：满宽近正方，跟另两套 c10 都不同 ----------
-   `.grid--c10` 默认是落石的 408rpx 窄槽（每格 20px），`.grid--c10.grid--compact`
-   是三秀的满宽 76rpx 果器盘。探禁 10×10 / 12×12 要的是数字读得清的近正方格，
-   所以连 board--mines 一起写成三个类，既不串味，也不被后段的 c9/c10 规则盖掉。 */
+   探禁 10×10 / 12×12 要的是数字读得清的近正方格，所以连 board--mines
+   一起写成三个类，既不串味，也不被后段的 c9 / c10 规则盖掉。 */
 .grid--c10.board--mines,
 .grid--c12.board--mines {
   width: 100%;
@@ -2669,79 +2444,14 @@
   border-radius: 6rpx;
 }
 
-/* ---------- 落石垒基：暂存格与三块预告 ----------
-   摆在盘面右侧，而不是方向键那一行：下方横带要留给拇指按方向。
-   暂存格本身就是一个按键（点它换块），所以它与预告格同一副面子。 */
-.tray {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 6rpx;
-  margin-top: 22rpx;
-  padding: 10rpx 8rpx;
-  border-radius: 14rpx;
-  background-color: var(--well, #0b2331);
-  box-shadow: inset 0 0 0 1rpx rgba(207, 174, 109, 0.28), inset 0 6rpx 14rpx rgba(0, 0, 0, 0.35);
-}
-
-.tray__label {
-  font-size: 20rpx;
-  line-height: 1.2;
-  color: var(--c-imm-text-3);
-}
-
-.tray__slot {
-  display: flex;
-  flex-wrap: wrap;
-  /* 四格 × 20rpx + 左右内边 8rpx = 88rpx。写小了第四格会换行，
-     看起来像「这一块只有三格」。 */
-  width: 88rpx;
-  padding: 4rpx;
-  border-radius: 8rpx;
-  background-color: rgba(0, 0, 0, 0.3);
-  box-shadow: inset 0 0 0 1rpx rgba(207, 174, 109, 0.22);
-}
-
-/* 这一块已经暂存过：这局再也换不回来，压暗就是最直白的说法。 */
-.tray__slot--spent { opacity: 0.4; }
-
-.tray__cell {
-  width: 20rpx;
-  height: 20rpx;
-  border-radius: 3rpx;
-}
-
-.tray__cell--on {
-  background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.42), rgba(255, 255, 255, 0));
-  box-shadow: inset 0 1rpx 0 rgba(255, 255, 255, 0.55), 0 1rpx 2rpx rgba(0, 0, 0, 0.4);
-}
-
-/* 七种块七种色，与主盘同一套：绿 / 朱 / 金 / 灰 / 青 / 紫 / 枣。
-   颜色只是第二层编码，形状本身已经足够分辨。 */
-.tray__cell--t1 { background-color: #4f8f5a; }
-.tray__cell--t2 { background-color: #c25b3f; }
-.tray__cell--t3 { background-color: #b8893b; }
-.tray__cell--t4 { background-color: #7d8398; }
-.tray__cell--t5 { background-color: #3b7a8c; }
-.tray__cell--t6 { background-color: #6f5b9e; }
-.tray__cell--t7 { background-color: #8a4560; }
-
-/* 落点虚影：这一块直线掉下去会停在哪。只描一圈淡边、不填色——
-   填了就和真的落定块分不开，玩家会以为自己已经放好了。 */
+/* 照见虚影：成对翻牌用「入定照见」标出两处气窍，只描一圈淡边、不填色——
+   填了就和翻开的牌分不开，玩家会以为自己已经看过了。 */
 .cell--ghost {
   background: rgba(207, 174, 109, 0.16);
   background-image: none;
   box-shadow: inset 0 0 0 3rpx rgba(207, 174, 109, 0.55);
   opacity: 0.85;
 }
-
-.cell--ghost.cell--t1 { box-shadow: inset 0 0 0 3rpx rgba(119, 179, 132, 0.62); }
-.cell--ghost.cell--t2 { box-shadow: inset 0 0 0 3rpx rgba(214, 124, 98, 0.62); }
-.cell--ghost.cell--t3 { box-shadow: inset 0 0 0 3rpx rgba(206, 166, 94, 0.62); }
-.cell--ghost.cell--t4 { box-shadow: inset 0 0 0 3rpx rgba(158, 164, 184, 0.62); }
-.cell--ghost.cell--t5 { box-shadow: inset 0 0 0 3rpx rgba(104, 168, 186, 0.62); }
-.cell--ghost.cell--t6 { box-shadow: inset 0 0 0 3rpx rgba(144, 124, 186, 0.62); }
-.cell--ghost.cell--t7 { box-shadow: inset 0 0 0 3rpx rgba(176, 110, 132, 0.62); }
 
 /* ---------- 牵灵引线：连上的那一对之间的折线 ----------
    只画横段与竖段（玩法层已经把共线点压掉了），所以宽高各写一条就够。
@@ -2781,7 +2491,7 @@
 
 /* 化行：整行一道暖光扫过。这是浮层，不是格子状态——
    盘面在化层那一刻已经变空，格子自己没有「我刚被消掉」的痕迹可演。
-   四边都由内联 style 给（left / top / width / height）：横线是落石化行，竖线是三秀的直列符。 */.grid__line {
+   四边都由内联 style 给（left / top / width / height）：横线是推箱清行与探禁整行扫光，竖线是三秀的直列符。 */.grid__line {
   position: absolute;
   right: auto;
   bottom: auto;

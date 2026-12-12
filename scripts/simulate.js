@@ -120,24 +120,24 @@ function runBudget(opts) {
 // 记录每一档是在第几局到达的，用来核对「门槛 = 段界关」。
 function walkAll() {
   const state = game.createNewState();
-  state.skills.jian.unlocked = true;
+  state.skills.tuna.unlocked = true;
   state.resources.qi = 1e9;   // 预算另算：这条曲线只看「多少局」，气由 spent 单独累计
   const milestones = [];
   for (let t = 1; t < world.TIERS.length; t += 1) milestones.push(null);
   let runs = 0;
   let spent = 0;
-  while (state.skills.jian.cleared < levels.LEVEL_MAX && runs < 3000) {
-    const f = frontierOf(state.skills.jian);
-    const r = game.applyPractice(state, 'jian', null, { level: f.level, score: 0, passed: true });
+  while (state.skills.tuna.cleared < levels.LEVEL_MAX && runs < 3000) {
+    const f = frontierOf(state.skills.tuna);
+    const r = game.applyPractice(state, 'tuna', null, { level: f.level, score: 0, passed: true });
     spent += r.qiCost;
     runs += 1;
     for (let t = 1; t < world.TIERS.length; t += 1) {
-      if (milestones[t - 1] === null && state.skills.jian.cleared >= world.TIERS[t].threshold) {
+      if (milestones[t - 1] === null && state.skills.tuna.cleared >= world.TIERS[t].threshold) {
         milestones[t - 1] = runs;
       }
     }
   }
-  return { runs: runs, cleared: state.skills.jian.cleared, milestones: milestones, spent: spent, state: state };
+  return { runs: runs, cleared: state.skills.tuna.cleared, milestones: milestones, spent: spent, state: state };
 }
 
 function fmt(n) { return String(n).padStart(7, ' '); }
@@ -148,10 +148,10 @@ console.log('  走完 1000 关恒为 1000 局——分数高低不换关数，�
 console.log('  熟练度 / 连 S / 评级那一整套已删（存档 v10），这里没有任何点数曲线可算。');
 
 console.log('\n== 五段耗气（黄阶 · 悟性 0 · 不换门 · 未超上限 · 各段首关）==');
-const qiTable = qiByDiff('jian');
+const qiTable = qiByDiff('tuna');
 for (const q of qiTable) {
   console.log('  ' + q.name + '  基数 ' + String(q.base).padStart(3) + ' → 实价 '
-    + String(q.cost).padStart(3) + ' 点（剑法时长系数 + 悟性 10）· 每点灵力推 '
+    + String(q.cost).padStart(3) + ' 点（吐纳时长系数 + 悟性 10）· 每点灵力推 '
     + (1 / q.cost).toFixed(3) + ' 关');
 }
 console.log('  单价随段上升是刻意的：往后走每一关都更贵，灵力（与灵石）才是真约束。');
@@ -186,11 +186,11 @@ const BUDGET = 6000;
 // 曾经这里写的是 novice / auto / below，两个不认识的落进 else 分支，
 // 于是「只刷第 1 关」被算成了「逐关进」——三条曲线一模一样，护栏反而成了摆设。
 const strategies = [
-  { name: '黄阶 · 只刷第 1 关', skillId: 'jian', realmIndex: 0, mode: 'first' },
-  { name: '黄阶 · 逐关进', skillId: 'jian', realmIndex: 0, mode: 'auto' },
-  { name: '黄阶 · 退一章', skillId: 'jian', realmIndex: 0, mode: 'half' },
+  { name: '黄阶 · 只刷第 1 关', skillId: 'tuna', realmIndex: 0, mode: 'first' },
+  { name: '黄阶 · 逐关进', skillId: 'tuna', realmIndex: 0, mode: 'auto' },
+  { name: '黄阶 · 退一章', skillId: 'tuna', realmIndex: 0, mode: 'half' },
   { name: '地阶 · 逐关进', skillId: 'zhen', realmIndex: 3, mode: 'auto' },
-  { name: '黄阶 · 金丹后', skillId: 'jian', realmIndex: 2, mode: 'auto' },
+  { name: '黄阶 · 金丹后', skillId: 'tuna', realmIndex: 2, mode: 'auto' },
 ];
 
 console.log('\n== 固定灵力预算 ' + BUDGET + ' 点（≈ 闭关 '
@@ -231,8 +231,8 @@ for (let i = 0; i < qiTable.length; i += 1) {
     qiTable[i].name + ' 基数 ' + qiTable[i].base + ' 与 RUN_QI 一致');
   const want = economy.practiceQiCost({
     // 这里只是拿一个黄阶法门的基数复算五段耗气表，用哪一门不影响结论；
-    // 但 id 必须是真 id——`getMethod` 对未知 id 会静默回落到第一门，写错了也不会报。
-    stageIndex: i, tierKey: 'huang', methodBase: practice.getMethod('forge').base,
+    // 但 id 必须是参悟方式 id——`getMethod` 对功法 id 会静默回落到第一门，写错了也不会报。
+    stageIndex: i, tierKey: 'huang', methodBase: practice.getMethod('absorb').base,
     wu: world.getWorld().baseAttributes.wu,
   });
   expect(qiTable[i].cost === want,
@@ -256,52 +256,52 @@ for (let t = 1; t < world.TIERS.length; t += 1) {
 // ③ 走通当前关就推一关：分数高低、旧调用传什么字母，都不改这个数。
 for (const score of [0, 120, 999999]) {
   const st = game.createNewState();
-  st.skills.jian.unlocked = true;
+  st.skills.tuna.unlocked = true;
   st.resources.qi = 1e6;
-  const r = game.applyPractice(st, 'jian', null, { score: score, passed: true });
-  expect(r.advanced === true && st.skills.jian.cleared === 1,
-    score + ' 分走通当前关 → 已走通 ' + st.skills.jian.cleared + ' 关');
+  const r = game.applyPractice(st, 'tuna', null, { score: score, passed: true });
+  expect(r.advanced === true && st.skills.tuna.cleared === 1,
+    score + ' 分走通当前关 → 已走通 ' + st.skills.tuna.cleared + ' 关');
 }
 
 // ③b 失败与回关都不推进度。
 const failState = game.createNewState();
-failState.skills.jian.unlocked = true;
-failState.skills.jian.cleared = 40;
+failState.skills.tuna.unlocked = true;
+failState.skills.tuna.cleared = 40;
 failState.resources.qi = 1e6;
-const failRun = game.applyPractice(failState, 'jian', null, { level: 41, score: 0, passed: false });
-expect(failRun.advanced === false && failState.skills.jian.cleared === 40,
-  '失败：进度停在 ' + failState.skills.jian.cleared + ' 关，气照烧 ' + failRun.qiCost + ' 点');
-const backRun = game.applyPractice(failState, 'jian', null, { level: 10, score: 0, passed: true });
-expect(backRun.advanced === false && failState.skills.jian.cleared === 40,
-  '回关到第 10 关：进度仍是 ' + failState.skills.jian.cleared + ' 关');
+const failRun = game.applyPractice(failState, 'tuna', null, { level: 41, score: 0, passed: false });
+expect(failRun.advanced === false && failState.skills.tuna.cleared === 40,
+  '失败：进度停在 ' + failState.skills.tuna.cleared + ' 关，气照烧 ' + failRun.qiCost + ' 点');
+const backRun = game.applyPractice(failState, 'tuna', null, { level: 10, score: 0, passed: true });
+expect(backRun.advanced === false && failState.skills.tuna.cleared === 40,
+  '回关到第 10 关：进度仍是 ' + failState.skills.tuna.cleared + ' 关');
 
 // ④ 各段首关都只推一关：段位不额外发关，也不额外罚关。
 for (const d of practice.STAGES) {
   const st = game.createNewState();
-  st.skills.jian.unlocked = true;
-  st.skills.jian.cleared = d.from - 1;
+  st.skills.tuna.unlocked = true;
+  st.skills.tuna.cleared = d.from - 1;
   st.resources.qi = 1e6;
-  const r = game.applyPractice(st, 'jian', 'C', { level: d.from, score: 0 });
-  expect(r.advanced === true && st.skills.jian.cleared === d.from,
-    d.name + ' 段首关走通 → 已走通 ' + st.skills.jian.cleared + ' 关（应为 ' + d.from + '）');
+  const r = game.applyPractice(st, 'tuna', 'C', { level: d.from, score: 0 });
+  expect(r.advanced === true && st.skills.tuna.cleared === d.from,
+    d.name + ' 段首关走通 → 已走通 ' + st.skills.tuna.cleared + ' 关（应为 ' + d.from + '）');
 }
 
 // ④b 回关：不推进度，耗气按这一关所在段照算——回关不便宜，才没有「停着刷」的路。
 const curTop = 21;   // 已走通 20 关 → 当前关 21（入门段 11）
 [21, 15, 10, 5, 1].forEach(function (lv) {
   const st = game.createNewState();
-  st.skills.jian.unlocked = true;
-  st.skills.jian.cleared = curTop - 1;
+  st.skills.tuna.unlocked = true;
+  st.skills.tuna.cleared = curTop - 1;
   st.resources.qi = 1e6;
-  const r = game.applyPractice(st, 'jian', 'C', { level: lv, score: 0 });
+  const r = game.applyPractice(st, 'tuna', 'C', { level: lv, score: 0 });
   const isCurrent = lv >= curTop;
-  expect(r.advanced === isCurrent && st.skills.jian.cleared === (isCurrent ? curTop : curTop - 1),
+  expect(r.advanced === isCurrent && st.skills.tuna.cleared === (isCurrent ? curTop : curTop - 1),
     '打第 ' + lv + ' 关：' + (isCurrent ? '推进一关' : '回关不推') + '，耗气按本段 ' + r.qiCost + ' 点');
 });
 
 // ⑤ 品阶只影响耗气与属性，不推进度：各阶 C 都只 +1 关，但价目不同。
 // 天阶 2026-11 起没有功法，所以只核到地阶 —— 「四阶」那句话现在只剩三阶有实测。
-const tierIds = { huang: 'jian', xuan: 'jingxin', di: 'zhen' };
+const tierIds = { huang: 'tuna', xuan: 'jingxin', di: 'zhen' };
 const tierCost = {};
 for (const tier of practice.TIERS) {
   const s2 = game.createNewState();
@@ -321,10 +321,10 @@ expect(tierCost.huang < tierCost.di,
 
 // ⑥ 境界超上限只加价，不禁练，也不减进度。
 const decayState = game.createNewState();
-decayState.skills.jian.unlocked = true;
+decayState.skills.tuna.unlocked = true;
 decayState.realmIndex = 2;
 decayState.resources.qi = 1e6;
-const decayRun = game.applyPractice(decayState, 'jian', 'C', { score: 0 });
+const decayRun = game.applyPractice(decayState, 'tuna', 'C', { score: 0 });
 expect(decayRun.advanced === true && decayRun.realmAbove && decayRun.realmOverCost === economy.REALM_OVER,
   '境界超上限：进度照推一关，耗气 ×' + decayRun.realmOverCost);
 expect(decayRun.qiCost > qiTable[0].cost,
@@ -332,63 +332,63 @@ expect(decayRun.qiCost > qiTable[0].cost,
 
 // ⑦ 耗气与结算同源：准备页的预判与结算扣的是同一个数。
 const syncState = game.createNewState();
-syncState.skills.jian.unlocked = true;
+syncState.skills.tuna.unlocked = true;
 syncState.resources.qi = 1e6;
 for (const d of practice.STAGES) {
-  syncState.skills.jian.cleared = d.from - 1;
-  const guess = game.practiceCostOf(syncState, 'jian', d.from);
-  const real = game.applyPractice(syncState, 'jian', 'C', { level: d.from, score: 0 }).qiCost;
+  syncState.skills.tuna.cleared = d.from - 1;
+  const guess = game.practiceCostOf(syncState, 'tuna', d.from);
+  const real = game.applyPractice(syncState, 'tuna', 'C', { level: d.from, score: 0 }).qiCost;
   expect(guess === real, d.name + ' 预判 ' + guess + ' 点 = 结算扣除 ' + real + ' 点');
 }
 
 // ⑧ 灵力不足直接拒绝开局，不扣任何东西。
 const poorState = game.createNewState();
-poorState.skills.jian.unlocked = true;
+poorState.skills.tuna.unlocked = true;
 // 摆到最后一关：那一段的耗气最贵，1 点灵力一定不够。
-poorState.skills.jian.cleared = levels.LEVEL_MAX - 1;
+poorState.skills.tuna.cleared = levels.LEVEL_MAX - 1;
 poorState.resources.qi = 1;
-const poor = game.applyPractice(poorState, 'jian', 'C', { level: levels.LEVEL_MAX, score: 0 });
+const poor = game.applyPractice(poorState, 'tuna', 'C', { level: levels.LEVEL_MAX, score: 0 });
 expect(poor.ok === false && poor.lackQi > 0
-  && poorState.skills.jian.cleared === levels.LEVEL_MAX - 1
+  && poorState.skills.tuna.cleared === levels.LEVEL_MAX - 1
   && poorState.resources.qi === 1,
   '灵力不足被拦下（差 ' + poor.lackQi + ' 点），进度与灵力都没动');
 
 // ⑨ 心法与悟性真的省气。
 const saveState = game.createNewState();
-saveState.skills.jian.unlocked = true;
-saveState.skills.jian.cleared = 400;
+saveState.skills.tuna.unlocked = true;
+saveState.skills.tuna.cleared = 400;
 saveState.resources.qi = 1e6;
-const baseCost = game.practiceCostOf(saveState, 'jian', practice.STAGES[2].from);
+const baseCost = game.practiceCostOf(saveState, 'tuna', practice.STAGES[2].from);
 saveState.skills.jingxin.unlocked = true;
 saveState.skills.jingxin.cleared = 200;   // 大成（特效 3/4）：只为验证省气叠满
-const savedCost = game.practiceCostOf(saveState, 'jian', practice.STAGES[2].from);
+const savedCost = game.practiceCostOf(saveState, 'tuna', practice.STAGES[2].from);
 expect(savedCost < baseCost, '学了澄心默诵诀后耗气 ' + baseCost + ' → ' + savedCost + ' 点');
 
 // ⑩ 走到 1000 关就到顶：进度不再涨，但灵力照扣（到顶再练就是纯烧气）。
 const cappedState = fullOnly.state;
 cappedState.resources.qi = 1e6;
 const qiBefore = cappedState.resources.qi;
-const afterCap = game.applyPractice(cappedState, 'jian', 'S', { score: 123 });
+const afterCap = game.applyPractice(cappedState, 'tuna', 'S', { score: 123 });
 expect(afterCap.advanced === false
   && cappedState.resources.qi === qiBefore - afterCap.qiCost
-  && cappedState.skills.jian.cleared === levels.LEVEL_MAX,
+  && cappedState.skills.tuna.cleared === levels.LEVEL_MAX,
   '到顶后进度不再涨，但灵力照扣 ' + afterCap.qiCost + ' 点');
 
 // ⑪ 参悟不再产出资源：结算里没有 qi / stone 这两个产出字段。
 const prodState = game.createNewState();
-prodState.skills.jian.unlocked = true;
+prodState.skills.tuna.unlocked = true;
 prodState.resources.qi = 1e6;
-const prodRun = game.applyPractice(prodState, 'jian', 'S', { score: 0 });
+const prodRun = game.applyPractice(prodState, 'tuna', 'S', { score: 0 });
 expect(prodRun.qi === undefined && prodRun.stone === undefined && prodRun.qiCost > 0,
   '参悟只耗不产：qiCost ' + prodRun.qiCost + ' 点，qi/stone 产出字段已不存在');
 
 // ⑫ 失败：进度不动，但烧掉的气不退。
 const wipedState = game.createNewState();
-wipedState.skills.jian.unlocked = true;
-wipedState.skills.jian.cleared = 30;
+wipedState.skills.tuna.unlocked = true;
+wipedState.skills.tuna.cleared = 30;
 wipedState.resources.qi = 200;
-const wipedRun = game.applyPractice(wipedState, 'jian', 'F', { score: 0 });
-expect(wipedRun.advanced === false && wipedState.skills.jian.cleared === 30
+const wipedRun = game.applyPractice(wipedState, 'tuna', 'F', { score: 0 });
+expect(wipedRun.advanced === false && wipedState.skills.tuna.cleared === 30
   && wipedState.resources.qi === 200 - wipedRun.qiCost,
   '失败：进度停在 30 关，已扣的 ' + wipedRun.qiCost + ' 点灵力不退');
 

@@ -178,7 +178,7 @@ function qiCap(state) {
 // 为什么要给身法一个独立出口：四个属性若都只进战力，玩家练哪门都一样，练功就没有方向。
 // 系数 = 1/3000 而不是 1/300：1/300 是「每 3 点 +1%」，身法 30 点就吃满 10% 封顶，
 // 之后再堆一点用都没有——身法会变成只在开局有用的属性，与 1000 关的长线养成相反。
-// 1/3000 下开局 11 点只 0.37%、十五门全大圆满 151 点约 5%，封顶 10% 留到以后扩属性。
+// 1/3000 下开局 11 点只 0.37%、各门全大圆满 151 点约 5%，封顶 10% 留到以后扩属性。
 // 这条换算在 09-attributes 4.3 与玩家指南第 55 行都写着「每 30 点 +1%」，三处必须一致。
 const SHEN_FLOOR_PER = 1 / 3000;
 const SHEN_FLOOR_MAX = 0.10;
@@ -189,7 +189,7 @@ function shenFloorBonus(state) {
 }
 
 // 阶段新法的开关。只有 data/practice.js 的 STAGE_RULES 标了 hard 的才该出现在开关里
-//（逆诵改点击方向、死门多一格不能碰的、收势要求停一拍）——那些是「改规则」。
+//（逆诵改点击方向、死门多一格不能碰的、自移限次买便利）——那些是「改规则」。
 // 照影 / 照纹 / 稳基是纯加成，关掉没有任何好处，不给开关。
 function twistsOff(state, skillId) {
   const all = state && state.twists;
@@ -238,8 +238,8 @@ function markOnboarded(state, skillId) {
   return !!(rec && rec.onboarded);
 }
 
-// 入门卡与教学盘是两件事：教学盘是「跟着走一遍」（十五门都有，每门五段各一盘），
-// 入门卡是「进这一门先读三句」（十五门都有）。所以分开记，看过卡片不影响教学盘。
+// 入门卡与教学盘是两件事：教学盘是「跟着走一遍」（每门都有，每门五段各一盘），
+// 入门卡是「进这一门先读三句」（每门都有）。所以分开记，看过卡片不影响教学盘。
 function markIntroed(state, skillId) {
   const rec = state && state.skills && state.skills[skillId];
   if (rec) rec.introed = true;

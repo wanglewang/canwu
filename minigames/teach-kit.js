@@ -9,7 +9,7 @@
 //   ④ 学完要能迁移——两步以上的盘，第二步必须换位置或换方向。
 //
 // 每门玩法只提供三样：cells（盘面）、paint（怎么画）、steps（每步允许什么、做对了变什么样）。
-// 其余（教学条、压暗、拒绝、停一拍交棒）都在这里，免得 15 门各写一套。
+// 其余（教学条、压暗、拒绝、停一拍交棒）都在这里，免得各门各写一套。
 
 const C = require('./common.js');
 
@@ -34,7 +34,7 @@ function base(spec) {
   vm.teachStep = 1;
   vm.teachText = (spec.steps[0] && spec.steps[0].text) || '';
   // 每一步「正确的那一手」原样挂在 vm 上。页面不读它，测试与自查脚本读：
-  // 75 盘教学（15 门 × 5 段）不可能再一条条手写驱动序列，那样每加一段就要补五行，
+  // 65 盘教学（13 门 × 5 段）不可能再一条条手写驱动序列，那样每加一段就要补五行，
   // 而漏补的那一段恰恰没人跑过。tap 用 at，move 用 dir，swipe 用 answer（整条路径）。
   vm.teachPlan = spec.steps.map(function (s) {
     if (typeof s.swipe === 'function') return { k: 'swipe', at: s.at || [], answer: s.answer || [] };

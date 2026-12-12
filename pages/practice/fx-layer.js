@@ -2,7 +2,7 @@
 
 // 玩法特效层：vm 通用信号 → 粒子 / 音效 / 触感。
 // 从 practice.js 拆出来（2026-11 架构整改）：玩法层只抛带 key 的通用信号
-// （fx / cleared / mineFx / linkPath / linesClear / blocks），这里统一决定长什么样。
+// （fx / cleared / mineFx / linkPath / linesClear），这里统一决定长什么样。
 // 新增一门玩法只要沿用这些信号，页面与本文件都不必为它开分支；
 // 玩法专属的只有「信号类型 → 视觉配置」这张表（如探禁的 mineFx cfg）。
 
@@ -103,29 +103,6 @@ function linkKnots(linkPath, cols, rows) {
 
 // 下一块放不进主盘：它是一块 4×4 以内的小形状，摆成固定的四乘四预告格，
 // 玩家一眼看出「来的是长条还是方块」。居中对齐，不给旋转、不给颜色之外的信息。
-function previewCells(piece) {
-  const out = [];
-  for (let i = 0; i < 16; i += 1) out.push({ key: i, on: false, tone: 0 });
-  if (!piece || !piece.cells || !piece.cells.length) return out;
-  let maxR = 0;
-  let maxC = 0;
-  for (let i = 0; i < piece.cells.length; i += 1) {
-    maxR = Math.max(maxR, piece.cells[i][0]);
-    maxC = Math.max(maxC, piece.cells[i][1]);
-  }
-  const offR = Math.floor((4 - (maxR + 1)) / 2);
-  const offC = Math.floor((4 - (maxC + 1)) / 2);
-  for (let i = 0; i < piece.cells.length; i += 1) {
-    const r = piece.cells[i][0] + offR;
-    const c = piece.cells[i][1] + offC;
-    if (r < 0 || r > 3 || c < 0 || c > 3) continue;
-    const k = r * 4 + c;
-    out[k].on = true;
-    out[k].tone = piece.tone;
-  }
-  return out;
-}
-
 // 特效层实例：持有「上一帧演到哪」的游标与撤场定时器。
 // setData / isAlive 由页面注入——本模块不认识 Page，node 里也能直接测。
 // 所有撤场定时器收进一个袋里，页面 onUnload 一把清（旧版散在页面上，卸载时漏清）。
@@ -378,9 +355,9 @@ function createFxLayer(opts) {
       sfx.tone(vm.fx.tone);
       // 连锁音晚一拍接上判定铃：层数越高音阶越高，不在同一帧叠成和弦。
       if (vm.fx.tone === 'gold') playAfter(sfx.chainSound(chainN), CHAIN_SFX_MS, 'chainSfx');
-      // 触感分两档：金招（重斩 / 连锁）中量；误判只给轻震——是否轻震看玩法声明的 haptic.bad
+      // 触感分两档：金招（连锁 / 大合成）中量；误判只给轻震——是否轻震看玩法声明的 haptic.bad
       // （三连互换的无效互换、阵灯推演触了死门或提示用尽都算）。灵植与阵法要温润沉敛，
-      // 没声明的门误判不震，别跟着刀法猛震。
+      // 没声明的门误判不震，只有玩法真声明了 bad 才轻震。
       if (typeof wx !== 'undefined' && wx.vibrateShort) {
         const strong = vm.fx.tone === 'gold';
         const gentle = vm.fx.tone === 'bad' && !!(ctx.haptic && ctx.haptic.bad);
@@ -418,9 +395,7 @@ function createFxLayer(opts) {
           // 三层起再从盘心荡开一圈大环：那一团在收牌处，这一圈告诉玩家「整盘都在跟着动」。
           if (chainN >= 3) events.push({ type: 'combo', tier: chainN >= 5 ? 5 : 3, x: '50.00', y: '50.00', color: glow, colors: [glow, visual.FX.warm], power: chainN >= 5 ? 1.3 : 1.15 });
         } else {
-          // 划刀那一门按刀路方向散光（vm.slash 的角度），其余门从格心上下两头散
-          const angle = vm.slash && typeof vm.slash.angle === 'number' ? vm.slash.angle : -90;
-          events.push({ type: 'hit', x: at.x, y: at.y, angle: angle, both: true, color: glow, colors: [glow, visual.FX.warm] });
+          events.push({ type: 'hit', x: at.x, y: at.y, angle: -90, both: true, color: glow, colors: [glow, visual.FX.warm] });
         }
       } else if (ctx.sceneOn) {
         const tone = vm.fx.tone;
@@ -479,17 +454,6 @@ function createFxLayer(opts) {
     // 探禁的盘面反馈：玩法层带 key 的信号变了才重播，其余门读不到字段直接跳过。
     const mineFx = mineFxFrom(vm, canvasOn ? { events: events } : null);
 
-    // 落石垒基：暂存格 + 三块预告。别的玩法 vm.blocks 为 null，两个数组都是空，
-    // 页面不会多摆那一条。
-    let nextList = [];
-    let holdCells = [];
-    if (vm.blocks) {
-      holdCells = previewCells(vm.blocks.hold);
-      const q = vm.blocks.queue || [];
-      for (let qi = 0; qi < q.length; qi += 1) {
-        nextList.push({ id: qi, cells: previewCells(q[qi]) });
-      }
-    }
     // 连连看的连线：只在收走一对的那一帧出现，340ms 后撤。
     // 画布在位时另发一个 link 事件，让光沿这条折线从起点跑到终点——并蒂引的「相合」
     // 是走出来的，不是两格各炸一下。DOM 折线仍保留，它负责指出「连的是哪两格」。
@@ -539,15 +503,15 @@ function createFxLayer(opts) {
       if (gatherList.length) scheduleClear('gather', 'gatherList', 260, []);
       scheduleClear('link', 'linkPathList', 340);
     }
-    // 落石垒基：刚化的行闪一下，460ms 后撤。三秀的直行 / 直列符走同一条：横的给 top / height，
-    // 竖的给 left / width。行数按盘面几何取：三秀报 vm.match.rows，落石报 vm.blocks.rows，其余按格数反推。
+    // 整行 / 整列闪一下，460ms 后撤。三秀的直行 / 直列符走同一条：横的给 top / height，
+    // 竖的给 left / width。行数按盘面几何取：三秀报 vm.match.rows，其余按格数反推。
     let lineFlashList = cur.lineFlashList;
     if (vm.linesClear && vm.linesClear.key !== lastLineKey) {
       lastLineKey = vm.linesClear.key;
       const cellsN = vm.cells ? vm.cells.length : 0;
       const colsN = vm.cols || 6;
-      const rowsN = (vm.match && vm.match.rows) || (vm.blocks && vm.blocks.rows)
-        || (vm.link && vm.link.rows) || Math.max(1, Math.round(cellsN / colsN));
+      const rowsN = (vm.match && vm.match.rows) || (vm.link && vm.link.rows)
+        || Math.max(1, Math.round(cellsN / colsN));
       const key = vm.linesClear.key;
       lineFlashList = [];
       (vm.linesClear.rows || []).forEach(function (r) {
@@ -615,16 +579,12 @@ function createFxLayer(opts) {
       chargeWidth: vm.charge ? Math.max(0, vm.charge.end - vm.charge.start) : 0,
       heartList: heartsToFlags(vm.hearts),
       meterPercent: vm.meter && vm.meter.max ? Math.round(vm.meter.value / vm.meter.max * 100) : 0,
-      slashList: vm.slash ? [vm.slash] : [],
-      trailLen: vm.trail ? vm.trail.path.length : 0,
       sceneLamps: sceneLamps,
       incensePercent: incense,
       scoreNum: Number(String(vm.scoreText || '').replace(/\D/g, '')) || 0,
       burstList: canvasOn ? [] : burstList,
       sparkList: canvasOn ? [] : (sparks || cur.sparkList),
       mineFxList: canvasOn ? [] : (mineFx || cur.mineFxList),
-      nextList: nextList,
-      holdCells: holdCells,
       lineFlashList: lineFlashList,
       linkPathList: linkPathList,
       // 被吸走的纹样浮牌：只由收对帧生成，到点撤；画布回退路也演，这是牌本身不是粒子。

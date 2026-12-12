@@ -4,16 +4,15 @@ const economyData = require('./economy.js');
 const levelData = require('./levels.js');
 
 // 参悟方式 = 一门功法 + 一套专属玩法 + 该门独有的规则花样(twist) + 表现主题(theme)。
-// 15 门功法对应 15 套互不复用内核的小游戏；同是阵法，也不会点进去是同一个盘面。
+// 现存功法对应同样数量的互不复用内核：同是阵法，也不会点进去是同一个盘面。
 // game 取值见 minigames/index.js：
-//   click / memory / tempo / lights / mines / seal / link / blocks / match
+//   memory / tempo / lights / mines / seal / link / match
 //   / sudoku / merge / schulte / klotski / pushbox / biggest。
-// forge 是刀法（weapon: 'dao'）。兵器是功法属性，不是某个玩法的私有参数。
 // charge 仅用于境界突破，不挂功法。
 //
-// 命名分工：「参悟方式」写这一门功课具体在做什么（斩桩 / 观窍 / 填数），
-// 「玩法名」写盘面上的动作（顺光扫斩 / 数格辨禁）。两者不可重名，也不可与功法本身相斥——
-// 刀法不练数格子，心法不练牵线——类别与盘面上的动作必须同源。
+// 命名分工：「参悟方式」写这一门功课具体在做什么（观窍 / 记诵 / 填数），
+// 「玩法名」写盘面上的动作（数格辨禁 / 灵纹连线）。两者不可重名，也不可与功法本身相斥——
+// 心法不练数格子，阵法不练牵线——类别与盘面上的动作必须同源。
 // 反例：曾经把数格辨禁挂在符箓名下，可符是纸上画出来的东西，与格盘推理毫无关系；
 // 已按「以游戏为准」改为「阵法·洞微勘禁诀」，归入阵法黄阶。
 // 2026-11 起剑法 / 水术 / 身法 / 丹道四族暂无功法（截锋断岳、叠纹凝露、踏云连环步已删），
@@ -23,21 +22,13 @@ const levelData = require('./levels.js');
 //
 // 一个维度只管一件事：
 //   类型 → 玩什么（游戏族，见 FAMILIES）
-//   兵器 → 怎么动（刀法走 click，其余门暂不读兵器轴）
 //   品阶 → 战力加成与灵力灵石倍率（见 TIERS，天地玄黄；不加速本门进度）
 //   关卡   → 内容与难度（1000 关五段，见 STAGES；段内逐关收紧）
 //   段位   → 属性加成、阶段新法、特效兑现比例（都按走通关数取，与关卡是同一件事）
 //   境界 → 可修上限与收益衰减（品阶的 maxRealm）
 
 const PRACTICE_METHODS = [
-  {
-    id: 'forge', name: '循光斩桩', game: 'click', theme: 'forge', twist: 'forge',
-    desc: '刀光沿刀桩连成一道刀路，每桩箭头指向下一桩，顺箭头一刀扫到靶心才算斩中。反向或劈空一记，少一息。',
-    tip: '反向、跳桩、绕圈都算劈空：扣 1 息、断刀势',
-    base: 32,
-    // weapon 是兵器轴：click 引擎读它分剑 / 刀，其余引擎目前忽略。
-    params: { duration: 15, life: 700, grid: 9, cols: 3, weapon: 'dao' },
-  },
+  // 循光斩桩（forge / click）2026-12 随刀法整门删除，id 不再复用。
   {
     id: 'recite', name: '背功法口诀', game: 'memory', theme: 'recite', twist: 'recite',
     desc: '口诀次第闪过，按原序点回。看漏了可以抢记，赌自己记住了多少。',
@@ -76,7 +67,7 @@ const PRACTICE_METHODS = [
     params: { pairs: 6, cols: 4, flipMs: 850, timeLimit: 70 },
   },
   // 下面三门是「一看就懂」的经典玩法，都挂黄阶：规则不绕，前期就买得起。
-  // 品阶只管收益与可修境界；难度档位自己拧自己那 40 关的数值（dropMs / depth 等）。
+  // 品阶只管收益与可修境界；难度档位自己拧自己那 40 关的数值（duration / depth 等）。
   {
     id: 'linkpair', name: '牵灵引线', game: 'link', theme: 'linkpair', twist: 'linkpair',
     desc: '同纹灵石两两相契，牵一条灵线把这一对收回来；越往后折数收得越紧。',
@@ -88,16 +79,6 @@ const PRACTICE_METHODS = [
     // 故意不叫 flashMs——那个键在 PACE_KEYS 里，会被按档缩放、还会在 200 关里
     // 报出一百多处「0.75 秒 → 0.74 秒」的假变化。
     params: { cols: 6, rows: 4, kinds: 6, hintMs: 900 },
-  },
-  {
-    id: 'stackstone', name: '垒石筑基', game: 'blocks', theme: 'stackstone', twist: 'stackstone',
-    desc: '灵石按息坠落，挪石转石把一层垒满，整层化去才算筑稳一分根基。',
-    tip: '堆到顶立刻结束；垒满一层才化去',
-    base: 36,
-    // 盘面是标准场地 10×20，写在玩法层（minigames/blocks.js）里而不是这里——
-    // 行数不是难度旋钮，改了这一门就不成立了。难度只拧两个数：
-    // startLevel（起手第几级，决定落石速度）与 linesPerLevel（每化几层进一级）。
-    params: { duration: 70, startLevel: 1, linesPerLevel: 10 },
   },
   {
     id: 'harvest', name: '换苗引秀', game: 'match', theme: 'harvest', twist: 'harvest',
@@ -159,14 +140,12 @@ const PRACTICE_METHODS = [
 // 玩法中文名：只写盘面上的动作，不写题材。与 minigames/ 各模块导出的 name 一一对应，
 // 测试会断言两者不漂移。参悟方式名与这里不可重复（否则准备页标题和标签会撞词）。
 const GAME_LABELS = {
-  click: '顺光扫斩',
   memory: '记序复现',
   tempo: '节律判定',
   lights: '阵灯推演',
   mines: '数格辨禁',
   seal: '成对翻牌',
   link: '灵纹连线',
-  blocks: '落石垒基',
   match: '三连互换',
   sudoku: '九宫填数',
   merge: '滑格相合',
@@ -195,14 +174,12 @@ function hintLabelOf(gameId) {
 // 三连互换是特例：手数用尽没做成目标时结算报「目标未达成」，那是「走通了但漏目标」
 // （`goalMissed`，进境 +0），不是判负，所以这里同样是 null。
 const FAIL_TEXT = {
-  click: null,
   memory: '心神折尽，这一局没背完',
   tempo: null,
   lights: '阵溃：余量走完仍没全亮',
   mines: '心神耗尽，这一局没探完',
   seal: '时辰到，对子没解完',
   link: '时辰到，还剩对子没接上',
-  blocks: '灵石堆到顶，这一局没化完',
   match: null,
   sudoku: '时辰到，还剩格没填',
   merge: '盘满且无同数，推不动',
@@ -221,7 +198,8 @@ function failTextOf(gameId) {
 // 玩法内核不按族复用——每门功法各有一套独立盘面（见 minigames/），同族也不共用。
 // 加一族 = 这里补一行；加一门功法 = 补数据 + 一个玩法模块 + 主题 + 说明。
 const FAMILIES = {
-  刀法: { core: '顺光成路', note: '顺着箭头把刀扫到靶心，招长而折，容许多带两桩', kind: 'skill' },
+  // 刀法一族 2026-12 清空：原只有开锋破军诀，盘面与判定是一套专属划刀内核，已删。
+  刀法: { core: '顺光成路', note: '顺着箭头把刀扫到靶心（暂无功法）', kind: 'skill' },
   // 剑法 / 水术 / 身法 三族 2026-11 起暂无功法（截锋断岳、叠纹凝露、踏云连环步已删），
   // 族定义先留着：加回功法或新增同族课程时直接用。谱系按 chainsOf() 分组，空族不会显示。
   剑法: { core: '辨光取真', note: '在数道剑光里截真招（暂无功法）', kind: 'skill' },
@@ -231,7 +209,9 @@ const FAMILIES = {
   水术: { core: '循纹递推', note: '看河石上的水纹递推（暂无功法）', kind: 'skill' },
   身法: { core: '步法连环', note: '照卷轴踏位（暂无功法）', kind: 'skill' },
   御灵: { core: '灵纹连线', note: '牵两枚同纹灵石，找一条通路；越往后越紧', kind: 'skill' },
-  土行: { core: '落石垒基', note: '挪石转石垒满一层，是唯一持续下落的盘面', kind: 'skill' },
+  // 土行一族 2026-12 清空：原只有万石成岳诀，盘面照搬俄罗斯方块，已删。
+  // 族定义先留着，加回同源功课时直接用；谱系按 chainsOf() 分组，空族不会显示。
+  土行: { core: '落石垒基', note: '挪石转石垒满一层（暂无功法）', kind: 'skill' },
   灵植: { core: '三连互换', note: '互换相邻两株凑三连，采收后新苗落下还能连锁', kind: 'skill' },
   // 类别按「修士靠什么手段」分，不按「玩家在屏幕上做什么」分——
   // 后者会生出「目术 / 辨术 / 合术」这种读着像《封神演义》左道旁门的门类。
@@ -377,7 +357,7 @@ function retreatText(level, curLevel) {
 }
 
 // 五段的「时辰」共用一根尺子：所有带 duration / timeLimit 的玩法逐档收 3%。
-// 以前档位只拧动画速度（flashMs / dropMs），时辰一动不动——玩家看不出这一档紧在哪。
+// 以前档位只拧动画速度（flashMs / flipMs），时辰一动不动——玩家看不出这一档紧在哪。
 // 三连互换 / 九宫填数各有自己的整表（下面会覆盖），其余限时玩法一律走这里。
 // 收 3% 而不是一成，是为了不把「高档」变成「来不及看清盘」；逐档累计到绝境是 88%。
 const TIME_LEVELS = [1, 0.97, 0.94, 0.91, 0.88];
@@ -390,26 +370,6 @@ const TIME_LEVELS = [1, 0.97, 0.94, 0.91, 0.88];
 const MERGE_START_TILES = [2, 2, 3, 3, 4];
 const PUSHBOX_CAP_FACTORS = [2.2, 2.0, 1.9, 1.75, 1.6];
 
-// 落石垒基的五段。这一门的规范来自 Tetris Guideline，五段只动两件事：
-//   startLevel     起手第几级（重力档）：1 级 1000ms/格 → 15 级 7ms/格；
-//   linesPerLevel  每化几层进一级：马拉松是 10，档位上收，速度爬得更快。
-// 盘面固定 10×20、七种块、7-bag、三块预告、暂存、落定延迟 500ms 全部保持不变——
-// 它们不是难度，是「这一门是俄罗斯方块」的定义。旧版把盘面从 8×8 到缩行数当难度，
-// 结果行数越少越像罚站：三四块就顶到顶，留缝这件事根本没有余地。
-// 章内的连续收紧在 levels.tweakParams 里做（起始级每 13 段抬一级、每级层数每 10 段减一层），
-// 时辰仍走 LEVEL_TIME_KEYS 的逐段收紧。
-//
-// 评级退役后，这一门只报两条会真的改手感的结构键：起手级数与每级层数。
-// 原来的 sLine（S 线分数线）随评级一起删了——留着它就是留着一条玩家看不见、
-// 却要每档重新标定的设计负担。
-const BLOCK_LEVELS = [
-  { startLevel: 1, linesPerLevel: 10 },
-  { startLevel: 2, linesPerLevel: 9 },
-  { startLevel: 4, linesPerLevel: 8 },
-  { startLevel: 6, linesPerLevel: 7 },
-  { startLevel: 8, linesPerLevel: 6 },
-];
-
 // 下面三张表换的是「承重轴」：把难度从时间挪到复杂度上。
 //
 // 起因（改版前，windowPace 已退役）：五段的时间参数走同一套 pace / windowPace / TIME_LEVELS，跨度天然只有 1.7–2.3 倍，
@@ -419,23 +379,6 @@ const BLOCK_LEVELS = [
 // 三张表都只动「结构性」的量（盘面规格、需要记住的长度、要不要读符号），
 // 不去压时间；时间在三门里几乎不动，只负责让节奏别拖。
 //
-// 顺光扫斩：旧版刀路 3→5 桩、盘面恒 3×3，真正的跨度全在光速（2.86 倍）。
-// 现在盘面 3×3→5×5（9→25 格）、刀路 3→8 桩，复杂度 2.67 倍成为承重轴；
-// 光速压缩同步收到 2.17 倍（见 weapons.js 的 dao.stepDecay 与 click.js 的 EASE_STEP），
-// 刀光寿命从 windowPace 改走 pace，从 2.34 倍降到 1.69 倍——时间是佐味，不是主菜。
-// 如今段表里已无 windowPace 字段，下面几行是改版理由的存档，不是现行口径。
-//
-// lenStep 存的是「比本兵器的基准长几桩」，不是绝对桩数：params 是刀剑共用的，
-// 存绝对值会把刀的 8 桩塞给剑（剑的 profile.maxLen 只有 4，语义就乱了）。
-// 刀基准 3 桩 → 3/4/5/6/8；剑基准 2 桩 → 2/3/4/4/4（受 maxLen 封顶，剑本就只预留）。
-const CLICK_LEVELS = [
-  { grid: 9, cols: 3, lenStep: 0 },
-  { grid: 9, cols: 3, lenStep: 1 },
-  { grid: 16, cols: 4, lenStep: 2 },
-  { grid: 16, cols: 4, lenStep: 3 },
-  { grid: 25, cols: 5, lenStep: 5 },
-];
-
 // 数格辨禁：旧版盘面恒 6×6，五段只动禁制数与心神，评级又只看用时——复杂度没有变化空间。
 // 第二轮推到 9×9/12 禁制，但对照竞技扫雷（初级 9×9/10、中级 16×16/40、高级 30×16/99）
 // 才发现圆满段仍是「初级盘」，还比人家多两处容错、保证无猜——所谓顶峰是假的。
@@ -1001,11 +944,9 @@ function tempoAt(out, level) {
   return out;
 }
 // 时间 / 判定窗类：pace 越小越难。window 是 0~1 的小数，保留三位。
-const PACE_KEYS = ['interval', 'flashMs', 'gapMs', 'windowMs', 'shuffleMs', 'flipMs', 'dropMs', 'window', 'msPerNote', 'life'];
-// 判定窗口类曾经单独一档（WINDOW_KEYS = ['life'] × windowPace，2.34 倍）：
-// 「窗口每短一成，容错掉的不是一成」，结果把扫斩的绝境档压成纯手速活。
-// life 已并回 PACE_KEYS（1.69 倍），独立的 windowPace 字段与那个空数组一并删掉——
-// 五段写了一列数却没有任何消费者，正是「生成了没生效」。时间是佐味，不是主菜。
+const PACE_KEYS = ['interval', 'flashMs', 'gapMs', 'windowMs', 'shuffleMs', 'flipMs', 'window', 'msPerNote'];
+// 判定窗口类曾经单独一档（WINDOW_KEYS = ['life'] × windowPace），
+// 随刀法一起退役：五段写了一列数却没有别的消费者，正是「生成了没生效」。
 // 节律判定的判定窗 `window` 也走 pace；它的硬下限另见 TEMPO_FLOOR。
 // 数量 / 目标类：goal 越大越难。均为整数。
 const GOAL_KEYS = ['chainGoal', 'maxRound', 'segments', 'beats', 'scramble', 'mines', 'pairs', 'decoys', 'startLen', 'baseLen'];
@@ -1013,9 +954,8 @@ const GOAL_KEYS = ['chainGoal', 'maxRound', 'segments', 'beats', 'scramble', 'mi
 const SPEED_KEY = 'speed';
 
 const FIELD_LABELS = {
-  interval: '灵光间隔', life: '刀光停留', flashMs: '亮起时长', gapMs: '闪烁间隔', windowMs: '相生之窗', msPerNote: '每字限时',
-  shuffleMs: '水流变阵', flipMs: '翻牌停留', dropMs: '落石间隔', window: '判定窗', speed: '气机收敛',
-  startLevel: '起手级数', linesPerLevel: '每级层数',
+  interval: '灵光间隔', flashMs: '亮起时长', gapMs: '闪烁间隔', windowMs: '相生之窗', msPerNote: '每字限时',
+  shuffleMs: '水流变阵', flipMs: '翻牌停留', window: '判定窗', speed: '气机收敛',
   chainGoal: '连生目标', maxRound: '口诀轮数', segments: '步法段数', beats: '息数',
   scramble: '打乱步数', mines: '禁制数', pairs: '气窍对数', decoys: '影子数',
   startLen: '起始字数', baseLen: '每步长度', steps: '最少步数',
@@ -1027,7 +967,7 @@ const FIELD_LABELS = {
   cols: '盘面列', rows: '盘面行', size: '盘面', kinds: '纹种', holes: '待填格',
   count: '每批数目', rounds: '批数', target: '合出', minOpt: '最优下限', maxOpt: '最优上限',
   boxes: '石箱', walls: '壁垒', minSteps: '最优下限', hiSteps: '最优上限',
-  lenStep: '刀路桩数', missCost: '认错罚息', grid: '盘面', nearGap: '数距',
+  missCost: '认错罚息', grid: '盘面', nearGap: '数距',
 };
 
 function capFor(key, src) {
@@ -1195,16 +1135,6 @@ function rawParams(method, depthIndex) {
     out.count = BIGGEST_LEVELS[d.depth].count;
     out.rounds = BIGGEST_LEVELS[d.depth].rounds;
   }
-  // 换承重轴的三门：盘面规格、刀路长度、键位是否重排，全由整表注入。
-  // 表里每个数都真的被玩法层读走（grid/cols 决定生成层，len 决定刀路桩数，
-  // shuffle 决定按键要不要重排），不塞「玩法不读」的字段去骗审计。
-  if (method && method.game === 'click') {
-    const lv = CLICK_LEVELS[d.depth];
-    out.grid = lv.grid;
-    out.cols = lv.cols;
-    // 存增量而不是绝对值：见 CLICK_LEVELS 上方注释（刀剑共用 params）。
-    out.lenStep = lv.lenStep;
-  }
   if (method && method.game === 'mines') {
     const lv = MINES_LEVELS[d.depth];
     out.cols = lv.cols;
@@ -1217,13 +1147,6 @@ function rawParams(method, depthIndex) {
     // 大成、圆满放开无猜：允许推到卡住时留 50/50，逼玩家读概率。
     // 仍是玩法层真读的旋钮（mines.js 的 generate），不是界面文案。
     out.allowGuess = lv.allowGuess;
-  }
-  // 落石垒基：盘面是标准场地，不进 params；五段只注入起始级与每级层数。
-  // 玩法层两样都真的读走（重力表按级取、meter 写「再 N 层进级」）。
-  if (method && method.game === 'blocks') {
-    const lv = BLOCK_LEVELS[d.depth];
-    out.startLevel = lv.startLevel;
-    out.linesPerLevel = lv.linesPerLevel;
   }
   if (method && method.game === 'merge') out.startTiles = MERGE_START_TILES[d.depth];
   if (method && method.game === 'pushbox') out.capFactor = PUSHBOX_CAP_FACTORS[d.depth];
@@ -1264,7 +1187,7 @@ const LEVEL_TIGHTEN = 0.30;
 // 罚时不在这一列里：它是「代价」，方向与时间类相反——乘 0.7 只会让越深的关卡手滑越便宜，
 // 是这一整章里唯一一处「越往后越松」。罚时按档走整表（SCHULTE_PENALTIES），章内不动。
 const LEVEL_TIME_KEYS = ['duration', 'timeLimit', 'interval', 'flashMs', 'gapMs', 'windowMs',
-  'shuffleMs', 'flipMs', 'dropMs', 'msPerNote', 'life', 'capFactor', 'budgetSlack',
+  'shuffleMs', 'flipMs', 'msPerNote', 'capFactor', 'budgetSlack',
   'window'];
 
 // 某一关的完整参数。一段一关，相邻两关按参数口径（`buildParamsAt`）逐位不同；
@@ -1357,7 +1280,7 @@ function levelRound(key, v) {
 // 候选列里要是没有它们，「本关变化」就永远只剩毫秒级微调。
 const LEVEL_STRUCT_KEYS = ['cols', 'rows', 'size', 'grid', 'kinds', 'holes', 'count', 'rounds',
   'target', 'minOpt', 'maxOpt', 'boxes', 'walls', 'startTiles', 'hearts', 'steps',
-  'minSteps', 'hiSteps', 'startLevel', 'linesPerLevel', 'lenStep', 'decoys', 'pairs',
+  'minSteps', 'hiSteps', 'startLevel', 'linesPerLevel', 'decoys', 'pairs',
   'mines', 'beats', 'segments', 'chainGoal', 'maxRound', 'scramble', 'startLen',
   'baseLen', 'budgetSlack', 'missCost', 'nearGap', 'hands', 'bar', 'bars', 'turns',
   'seals', 'reshuffles', 'hints', 'special', 'goalType', 'goalCount', 'swapAny', 'twist'];
@@ -1381,7 +1304,7 @@ const AXIS_CONTENT = ['geo', 'kind', 'rule', 'obstacle', 'goal', 'twist', 'activ
 // 不许因为「现在不达标」就把门槛写低——欠账记在 08-待拍板清单.md D 类。
 const AXIS_RULE = { minKinds: 5, minContent: 3, minStageAxes: 2, minStageContent: 1 };
 const AXIS_OF = {
-  geo: ['cols', 'rows', 'size', 'grid', 'holes', 'walls', 'boxes', 'mines', 'pairs', 'bar', 'bars', 'segments', 'lenStep'],
+  geo: ['cols', 'rows', 'size', 'grid', 'holes', 'walls', 'boxes', 'mines', 'pairs', 'bar', 'bars', 'segments'],
   kind: ['kinds', 'theme', 'pattern', 'decoys'],
   rule: ['turns', 'hands', 'score', 'beats', 'chainGoal', 'fourRate', 'scoreLabel', 'special'],
   obstacle: ['seals'],
@@ -1389,7 +1312,7 @@ const AXIS_OF = {
     'minOpt', 'maxOpt', 'maxRound', 'startLen', 'baseLen',
     'goalType', 'goalColor', 'goalCount'],
   info: ['flashMs', 'hintMs', 'flipMs', 'gapMs', 'msPerNote', 'cue', 'scramble', 'sameBoard'],
-  cost: ['duration', 'timeLimit', 'life', 'hearts', 'steps', 'minSteps', 'hiSteps', 'budgetSlack',
+  cost: ['duration', 'timeLimit', 'hearts', 'steps', 'minSteps', 'hiSteps', 'budgetSlack',
     'missCost', 'nearGap', 'perPair', 'capFactor', 'lineScale', 'unitMs', 'winMs', 'bpm', 'meter'],
   twist: ['twist'],
   active: ['hints', 'reshuffles', 'swapAny', 'swapCost'],
@@ -1446,7 +1369,6 @@ function levelSpecItems(method, q, limit) {
   if (num(q.rounds)) out.push(q.rounds + ' 批');
   if (num(q.penaltySec)) out.push('点错罚 ' + q.penaltySec.toFixed(1) + ' 秒');
   if (num(q.capFactor)) out.push(labelOf(method, 'capFactor') + ' ×' + q.capFactor.toFixed(2));
-  if (num(q.lenStep) && q.lenStep > 0) out.push('刀路多 ' + q.lenStep + ' 桩');
   // 灵纹连线的总时辰换章时会被盘变大顶上去，能比的是「一对平均给几息」。
   if (method && method.game === 'link' && num(q.duration) && num(q.cols) && num(q.rows)) {
     out.push('每对 ' + (q.duration / linkPairsOf(q)).toFixed(2) + ' 息');
@@ -1823,7 +1745,7 @@ function levelFmt(key, value, method) {
 
 // 这一行是给玩家读的：毫秒一律折成秒（660.8ms 这种数字没人会去比），
 // 计数保持整数；判定窗 / 气机收敛是内部倍率，读不出意义，干脆不摆。
-const MS_FIELDS = ['interval', 'life', 'flashMs', 'gapMs', 'windowMs', 'shuffleMs', 'flipMs', 'dropMs', 'msPerNote'];
+const MS_FIELDS = ['interval', 'flashMs', 'gapMs', 'windowMs', 'shuffleMs', 'flipMs', 'msPerNote'];
 const HIDDEN_FIELDS = ['window', 'speed'];
 
 function fmtField(key, value) {
@@ -1915,11 +1837,6 @@ function stageDetail(method, stageIndex) {
       + ' · 每局重排 · 最优 ' + now.minOpt + '～' + now.maxOpt + ' 推';
   } else if (method && method.game === 'biggest') {
     brief = '本段 ' + now.rounds + ' 轮 · 每轮盘上 ' + now.count + ' 个数';
-  } else if (method && method.game === 'click') {
-    const lv = CLICK_LEVELS[d.depth];
-    // 3 是刀的基准桩数（weapons.js 的 dao.baseLen）。CLICK_LEVELS 只服务刀这一套 profile，
-    // 将来真有剑法挂上来时，基准要从 profile 里取，别把这个 3 抄过去。
-    brief = lv.cols + '×' + lv.cols + ' 盘 · 刀路 ' + (lv.lenStep + 3) + ' 桩';
   } else if (method && method.game === 'mines') {
     const lv = MINES_LEVELS[d.depth];
     brief = lv.cols + '×' + lv.rows + ' 盘 · ' + lv.mines + ' 处禁制 · ' + lv.hearts + ' 盏心神';
@@ -1938,11 +1855,6 @@ function stageDetail(method, stageIndex) {
     brief = (now.meter || '') + ' · ' + (now.scoreLabel || '') + ' · ' + (now.hands > 1 ? '双手' : '单手')
       + ' · 每小节 ' + now.bar + ' 格 · 共 ' + now.bars + ' 小节 · 一格 ' + now.unitMs + ' 毫秒'
       + ' · 提示「' + (TEMPO_CUE_NAMES[now.cue] || '') + '」';
-  } else if (method && method.game === 'blocks') {
-    // 盘面是标准场地（10×20），写出来是让玩家知道「这一门不是小盘俄罗斯方块」；
-    // 真正随档变的是起手级数与每级层数——这两句才是难度。
-    brief = '10×20 标准场地 · 起手第 ' + now.startLevel + ' 级 · 每化 '
-      + now.linesPerLevel + ' 层进一级 · 七种块 · 三块预告';
   } else {
     brief = changes.length
       ? changes.map(function (c) { return c.text; }).join(' · ')
@@ -1981,11 +1893,6 @@ const STAGE_RULES = {
     { at: 3, name: '死门', short: '✕ 格点不动', hard: true, desc: '盘上多一格暗红 ✕ 死门，这一格点不动；误触罚 2 步，盘面不动' },
     { at: 4, name: '双门', short: '死门两处', hard: true, desc: '死门增至两格；想专心推演可在准备页关掉' },
   ],
-  forge: [
-    { at: 3, name: '收势', short: '到靶心停一拍', hard: true, desc: '扫到靶心要停一拍再抬手；抢着抬算收势未成，只给半分并断刀势' },
-    { at: 4, name: '禁桩', short: '绕开红叉', hard: true, desc: '盘上多出红叉禁桩，划到即断刀势；绕开它把刀路走完才算数' },
-    { at: 5, name: '双锋', short: '双刀路挑呼吸的', hard: true, desc: '同时亮两道刀路，只有靶心在呼吸的那道是真招，划错断势' },
-  ],
   // 洞微勘禁诀是黄阶入门功法，阶段新法只给「看得更清」的便利，不往经典扫雷里加新规则。
   tanlei: [
     { at: 3, name: '勘位', short: '开局标 3 处', desc: '大成起每局开局勘出 3 处禁位并标出' },
@@ -2001,10 +1908,6 @@ const STAGE_RULES = {
     // 多给的是「一次看两处」，不是「不花钱」。
     { at: 3, name: '照纹', short: '提示少扣 1 息', desc: '大成起「照纹」少扣 1 息（仍要付）：卡局时不必再为这两息犹豫' },
     { at: 5, name: '双照', short: '一次照见两对', desc: '大圆满起「照纹」一次照见两对（四枚），仍是 1 息：省一次来回找，路径还得自己连' },
-  ],
-  stackstone: [
-    { at: 3, name: '稳基', short: '落石放慢一拍', desc: '大成起落石间隔放宽一拍，留出转石的时间' },
-    { at: 5, name: '层叠', short: '化层多一成', desc: '大圆满起每化一层的得分再高一成' },
   ],
   // 十二原则第十一节：阶段新法要「加规则」而不是「减难度」，便利必须留明码代价。
   // 步数制下代价从「扣息」变成「降评级」：照畦 / 重排仍要付，只是练到后面降得更轻；
@@ -2100,9 +2003,7 @@ module.exports = {
   stageSpec: stageSpec,
   TIME_LEVELS: TIME_LEVELS,
   MINES_HEARTS: MINES_HEARTS,
-  CLICK_LEVELS: CLICK_LEVELS,
   MINES_LEVELS: MINES_LEVELS,
-  BLOCK_LEVELS: BLOCK_LEVELS,
   MERGE_START_TILES: MERGE_START_TILES,
   PUSHBOX_CAP_FACTORS: PUSHBOX_CAP_FACTORS,
   FAMILIES: FAMILIES,

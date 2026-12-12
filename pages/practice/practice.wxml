@@ -1,38 +1,9 @@
 <view class="pg pg--imm pg--t-{{themeTone}} {{barMode ? 'pg--with-bar' : ''}} {{(sceneOn || ambientOn) && started && !showResult ? 'pg--scene' : ''}}" style="--acc:{{theme.accent}};--soft:{{theme.soft}};--ink:{{theme.ink}};--bg:{{theme.bg}};--frame:{{theme.frame}};--glow:{{stage.glow}};--deep:{{stage.deep}};--well:{{stage.well}}">
 
-  <!-- 沉浸舞台三层：远层静态 / 中层循环 / 近层判定信息。开局后出现。
-       两档：刀法·开锋破军诀是整套山门（月、山脊、云、门楼，sceneOn）；其余十四门是「气机」氛围
-       （ambientOn）——只有族色天幕、星点与漂浮的气机，没有刀法专属的门楼与月亮。
-       两档都挂 .pg--scene：局内一律是夜舞台（盘面要跳出来，台必须暗），收工回准备页才回纸色。 -->
+  <!-- 沉浸舞台：开局后出现，目前各门共用「气机」氛围（ambientOn）——族色天幕、星点与漂浮的气机。
+       舞台开关 sceneOn 留给以后真机验过的门；局内一律夜舞台（盘面要跳出来，台必须暗），收工回准备页才回纸色。 -->
   <view wx:if="{{(sceneOn || ambientOn) && started && !showResult}}" class="scene {{sceneOn ? '' : 'scene--ambient'}}">
     <view class="scene__sky"></view>
-    <view wx:if="{{sceneOn}}" class="scene__moon">
-      <view class="scene__moon-halo"></view>
-      <view class="scene__moon-ring"></view>
-      <view class="scene__moon-core"></view>
-    </view>
-    <view class="scene__star scene__star--1"></view>
-    <view class="scene__star scene__star--2"></view>
-    <view class="scene__star scene__star--3"></view>
-    <view class="scene__star scene__star--4"></view>
-    <block wx:if="{{sceneOn}}">
-      <view class="scene__ridge scene__ridge--far"></view>
-      <view class="scene__ridge scene__ridge--mid"></view>
-      <view class="scene__ridge scene__ridge--near"></view>
-      <view class="scene__ground"></view>
-      <view class="scene__gate">
-        <view class="scene__gate-beam"></view>
-        <view class="scene__gate-post"></view>
-        <view class="scene__gate-post"></view>
-        <view class="scene__gate-lamp"></view>
-        <view class="scene__gate-lamp scene__gate-lamp--r"></view>
-      </view>
-      <view class="scene__clouds">
-        <view class="scene__cloud scene__cloud--1"></view>
-        <view class="scene__cloud scene__cloud--2"></view>
-        <view class="scene__cloud scene__cloud--3"></view>
-      </view>
-    </block>
     <!-- 气机：按族色漂浮的光点，两档共用同一组位置。 -->
     <view class="scene__qi">
       <view wx:for="{{qiDots}}" wx:key="id" class="scene__qi-dot" style="left:{{item.x}}%;top:{{item.y}}%;opacity:{{item.o}}"></view>
@@ -290,7 +261,7 @@
       </view>
     </view>
 
-    <!-- 样板玩法的游戏化 HUD：香炷计息、命灯、刀势刻度、局内得分。
+    <!-- 局内游戏化 HUD：香炷计息、命灯、势能刻度、局内得分。
          这里原来把得分写成「灵石」——灵石是能换功法的资源，局内分数一分灵石都不是，
          同一局里「灵石 608」和结算「灵石 +3」会当场打架，改用与结算一致的「得分」。 -->
     <view wx:elif="{{!tutorial}}" class="scene-hud">
@@ -311,7 +282,7 @@
       </view>
       <text wx:if="{{stageBoardShort}}" class="tiny scene-hud__spec">{{copy.labels.boardSpec}} · {{stageBoardShort}}</text>
       <view class="scene-hud__meter">
-        <text class="scene-hud__meter-label">{{vm.meter ? vm.meter.label : '刀势'}}</text>
+        <text class="scene-hud__meter-label">{{vm.meter ? vm.meter.label : '势'}}</text>
         <view class="scene-hud__meter-track">
           <view class="scene-hud__meter-fill" style="width:{{meterPercent}}%"></view>
           <view class="scene-hud__meter-tick" style="left:33%"></view>
@@ -393,25 +364,9 @@
         <text class="tiny">{{vm.lane.rule}} · 正采第 {{vm.lane.activeRow + 1}} / {{vm.lane.rows}} 层</text>
       </view>
 
-      <view wx:if="{{vm.trail && started && !boardHeld}}" class="trail-hint">
-        <text class="trail-hint__name">{{vm.trail.name}}</text>
-        <text class="tiny">顺箭头扫斩 {{trailLen}} 桩 · {{vm.trail.rule || '反向算劈空'}}</text>
-      </view>
-
-      <!-- 落石垒基把暂存与预告摆在盘面右侧，其余玩法这一层不生效（普通 block）。 -->
-      <view class="board-flex {{vm.blocks ? 'board-flex--tetris' : ''}}">
       <view wx:if="{{(vm.stage === 'board' || vm.stage === 'lane') && vm.extras.showGrid}}" class="grid grid--c{{vm.cols}} {{vm.stage === 'lane' ? 'grid--lane' : ''}} {{vm.extras.compact ? 'grid--compact' : ''}} {{hitstop ? 'grid--hitstop' + (hitstop % 2) : (shake ? 'grid--shake' + (shake % 2) : '')}} {{boardCls}}">
-        <view wx:for="{{slashList}}" wx:key="key" class="grid__slash" style="transform:translate(-50%,-50%) rotate({{item.angle}}deg)">
-          <view class="grid__slash-beam"></view>
-        </view>
         <view wx:for="{{vm.cells}}" wx:key="key" class="{{item.cls}} cell--t{{item.tone}}" style="{{item.fd ? '--fall:' + item.fall + ';--fd:' + item.fd + 'ms' : ''}}" data-index="{{index}}" bindtap="onCellTap" bindlongpress="onCellLongPress" bindtouchstart="onCellTouchStart" bindtouchmove="onCellTouchMove" bindtouchend="onCellTouchEnd" bindtouchcancel="onCellTouchEnd" hover-class="cell--press" hover-stay-time="60">
           <view wx:if="{{item.life}}" class="cell__life" style="animation-duration:{{item.life}}ms;animation-delay:{{item.lifeDelay}}ms"></view>
-          <!-- 刀路用形状指方向：每桩一个箭头指向下一桩，收势桩是靶心。盘面不放汉字。 -->
-          <view wx:if="{{item.arrow >= 0}}" class="cell__arrow" style="transform:translate(-50%,-50%) rotate({{item.arrow}}deg)">
-            <view class="cell__arrow-head"></view>
-            <view class="cell__arrow-shaft"></view>
-          </view>
-          <view wx:if="{{item.end}}" class="cell__end {{item.endLive ? 'cell__end--live' : ''}}"></view>
           <!-- 盘面图案分两支：灵纹牌（crest）画果 / 器，其余玩法（emblem）画卦象 / 器物。
                都不用字体里的 ✦ ✿ 或汉字：前者在部分安卓上会被换成彩色 emoji，后者违反盘面不写汉字。 -->
           <view wx:if="{{item.crest}}" class="cell__crest crest--{{item.crest}}"></view>
@@ -451,29 +406,8 @@
           <view wx:if="{{item.ring}}" class="mine-fx__ring" style="border-color:{{item.color}};--fx-size:{{item.ringSize}}rpx;--fx-half:{{item.ringHalf}}rpx"></view>
           <view wx:for="{{item.dots}}" wx:key="id" wx:for-item="dot" class="mine-fx__dot" style="background:{{item.color}};width:{{dot.size}}rpx;height:{{dot.size}}rpx;margin:{{dot.mt}}rpx 0 0 {{dot.mt}}rpx;--a:{{dot.a}}deg;--d:{{dot.d}}rpx;animation-delay:{{dot.delay}}ms"></view>
         </view>
-        <!-- 划刀玩法的透明触摸层：盖住静态格子，用手势坐标还原一条连续轨迹 -->
-        <view wx:if="{{vm.extras.showSwipe && started && !boardHeld}}" class="swipe-layer" bindtouchstart="onBoardTouchStart" catchtouchmove="onBoardTouchMove" bindtouchend="onBoardTouchEnd" bindtouchcancel="onBoardTouchEnd"></view>
-        <!-- 四向推盘：整盘就是一块滑块，往哪划就往哪挤。不摆方向键——
-             拇指本来就盖在盘上，抬手去按四个角才是多一步。 -->
-        <view wx:if="{{vm.extras.swipeMove && !vm.extras.showSwipe && started && !boardHeld}}" class="swipe-layer" bindtouchstart="onMoveTouchStart" catchtouchmove="onMoveTouchMove" bindtouchend="onMoveTouchEnd" bindtouchcancel="onMoveTouchEnd"></view>
-      </view>
-
-        <!-- 暂存与三块预告：俄罗斯方块的「想三步」全靠看得见。
-             摆在盘面右侧而不是下方——下方那条横带要留给方向键，拇指够得着。
-             暂存格本身就是一个按键：点它把当前块收起来，换出上一次收下的那块。 -->
-        <view wx:if="{{vm.blocks && started && !boardHeld}}" class="tray">
-          <text class="tray__label">暂存</text>
-          <view class="tray__slot {{vm.blocks.holdUsed ? 'tray__slot--spent' : ''}} pressable"
-            hover-class="pressable--on" bindtap="onHold">
-            <view wx:for="{{holdCells}}" wx:key="key"
-              class="tray__cell {{item.on ? 'tray__cell--on tray__cell--t' + item.tone : ''}}"></view>
-          </view>
-          <text class="tray__label">下一块</text>
-          <view wx:for="{{nextList}}" wx:for-item="slot" wx:key="id" class="tray__slot">
-            <view wx:for="{{slot.cells}}" wx:for-item="c" wx:key="key"
-              class="tray__cell {{c.on ? 'tray__cell--on tray__cell--t' + c.tone : ''}}"></view>
-          </view>
-        </view>
+        <!-- 推盘的透明触摸层：盖住静态格子，按起点到终点的位移定方向 -->
+        <view wx:if="{{vm.extras.swipeMove && started && !boardHeld}}" class="swipe-layer" bindtouchstart="onMoveTouchStart" catchtouchmove="onMoveTouchMove" bindtouchend="onMoveTouchEnd" bindtouchcancel="onMoveTouchEnd"></view>
       </view>
 
       <!-- 华容道：块是整块滑的，用绝对定位按格摆；格子拼出来的块会被缝线切碎，
@@ -494,7 +428,8 @@
         </view>
       </view>
 
-      <!-- 只有持续下落的玩法才挂方向键：挪石 / 转石 / 速降，其余玩法盘面下不留这一排。 -->
+      <!-- 只有要按方向键的玩法（滑块让路 / 推石入阵 / 九宫填数）才挂这一排：
+           挪格 / 转块 / 速降，其余玩法的输入都在盘面上。 -->
       <view wx:if="{{vm.extras.showPad && vm.pad && started && !boardHeld}}" class="pad {{vm.pad.digits ? 'pad--numbers' : ''}}">
         <view wx:for="{{vm.pad.keys}}" wx:key="id" class="pad__key {{item.seen ? 'pad__key--seen' : ''}} {{item.only ? 'pad__key--only' : ''}} {{item.shut ? 'pad__key--shut' : ''}}" data-dir="{{item.dir}}" bindtap="onPad" hover-class="pad__key--press" hover-stay-time="60">
           <!-- 方向键画 CSS 箭头，不上字体符号：← ⟳ ⇓ 在部分机型会变成彩色 emoji。 -->

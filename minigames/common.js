@@ -4,13 +4,10 @@
 // ctx = { params, difficulty, perks, tip, twist, theme, render(vm), finish(result) }
 // result = { grade: 'S'|'A'|'B'|'C'|'F', score, summary }
 // controller = { start, tap, longpress, swipe, move, setAspect, undo, hint, reset, press, release, abandon, destroy }
-//   swipe(path, meta) 是「手指划过的格子序列 + 收势停留」，由页面用 touch 坐标命中并插值补全后送入；
-//     只有需要划的玩法（目前是顺光扫斩）实现它，其余走默认的 noop。
-//   move(dir) 是方向键，只有带 vm.extras.showPad 的玩法（俄罗斯方块）实现。
-//   setAspect(w/h) 是页面量到真实格子矩形后回注的宽高比，给箭头 / 白光校正角度用。
-// vm = { cols, cells, phase, status, hint, timeText, scoreText, charge, ring, trail, slash, pad, extras, HUD 字段 }
-// cells[i] = { key, label, cls, tone, life, lifeDelay, arrow, end }；
-//   arrow 是 0–359 的方向角（指向下一格），-1 为不画箭头；end 表示这一格是刀路收势（画靶心）。
+//   swipe(a, b) 是「起点格 + 那一边的邻格」，由页面把滑动手势换算后送入；不实现的玩法走默认 noop。
+//   move(dir) 是方向键，只有带 vm.extras.showPad 的玩法（滑块 / 推箱 / 九宫）实现。
+// vm = { cols, cells, phase, status, hint, timeText, scoreText, charge, ring, pad, extras, HUD 字段 }
+// cells[i] = { key, label, cls, tone, life, lifeDelay, crest, emblem, fall, fd }；
 // pad = { keys: [...] } 是盘面下方的方向键；compact 让格子压矮，给行数多的盘面留屏。
 // HUD 字段：progress / progressText / combo / comboText / goal / fx / hearts / meter
 // stage = 'board' | 'lane' | 'ring' | 'charge' | 'orbit' | 'scroll'，由页面决定盘面形态。
@@ -28,8 +25,6 @@ function shuffle(arr) {
   return arr;
 }
 
-// arrow / end / endLive 是「刀路指向」的可选字段：-1 / false 表示这一格不画方向图形。
-// endLive 专给双锋用：两条路都有靶心，只有会呼吸的那个是真招。
 // 在 vm 协议里给默认值，格子结构才不会因为某套玩法挂过箭头而变得不一致。
 // crest 是「这一格画第几号纹样」：0 表示不画。灵纹牌（连连看 / 消消乐）用它。
 // emblem 同理，但给的是「卦象 / 器物」那一套图案：八卦、阵灯、石箱、阵钉……
@@ -190,8 +185,6 @@ function makeVm(cols, cellCount, status, hint) {
     ring: null,       // 节律判定的第一只环（单手段直接读它）
     rings: null,      // 节律判定的全部环：单手段一条、双手段左右各一条
     cue: null,        // 节律判定的提示轨：{ show, level, bar, cursor, hands }
-    trail: null,      // 需要划的玩法：当前刀路 { path, name, angle, gold, on }
-    slash: null,      // 刺中时掠过盘面的白光 { key, angle }
     pad: null,        // 需要方向键的玩法：{ keys: [{ id, dir, glyph }] }
     progress: 0,
     progressText: '',

@@ -141,7 +141,7 @@ function create(ctx) {
   vm.extras.compact = size >= 9;
   vm.extras.showHint = false;
   vm.extras.showReset = false;
-  // 填数要 1–9 的数字键：与落石的方向键共用同一排按钮，只是换成数字。
+  // 填数要 1–9 的数字键：与滑块 / 推箱的方向键共用同一排按钮，只是换成数字。
   const keys = [];
   for (let v = 1; v <= size; v += 1) keys.push({ id: 'k' + v, dir: String(v), glyph: String(v), seen: false });
   keys.push({ id: 'kx', dir: '0', glyph: '✕', seen: false });

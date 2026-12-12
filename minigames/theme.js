@@ -2,17 +2,9 @@
 
 // 参悟主题：每门功法一套配色、符号与文案。只影响表现层，不参与数值计算。
 // practice 页把 accent / soft / ink / bg / frame 写成根容器的 CSS 变量，wxss 用 var() 取用。
-// 15 门功法各自有独立的玩法内核，主题只是同一门功法的视觉外衣。
+// 各门功法各自有独立的玩法内核，主题只是同一门功法的视觉外衣。
 
 const THEMES = {
-  forge: {
-    key: 'forge', name: '刀光', accent: '#4a6b86', soft: '#dee8f1', ink: '#254253',
-    // 顺光扫斩的刀路用 CSS 箭头指方向，盘面不放字形；glyph 只为保持主题字段齐备。
-    // hit / miss / banner / praise 保留字段完整性，但 click 引擎的浮字统一由
-    // data/weapons.js 按兵器给，避免主题与兵器浮字说出两套话。
-    bg: '#e6edf3', frame: '#f8fbfd', glyph: '刀', motif: '刀',
-    hit: '一刀斩中', miss: '劈空了', banner: '刀光乍起', praise: '刀随意走',
-  },
   recite: {
     key: 'recite', name: '澄心', accent: '#3d8c74', soft: '#dff0e7', ink: '#225a4a',
     bg: '#e4efe8', frame: '#f7fcf8', glyph: '诀', motif: '诵',
@@ -44,11 +36,6 @@ const THEMES = {
     key: 'linkpair', name: '契纹', accent: '#3b7f8c', soft: '#dceef0', ink: '#20515c',
     bg: '#e4f0f2', frame: '#f7fcfd', glyph: '契', motif: '引',
     hit: '灵契相合', miss: '纹不合', banner: '并蒂连枝', praise: '一纹不隔',
-  },
-  stackstone: {
-    key: 'stackstone', name: '垒石', accent: '#8a6a3c', soft: '#efe4cf', ink: '#5b4526',
-    bg: '#f0e8d8', frame: '#fdf8ec', glyph: '石', motif: '垒',
-    hit: '化去一层', miss: '堆到了顶', banner: '万石起基', praise: '层层皆化',
   },
   harvest: {
     key: 'harvest', name: '灵畦', accent: '#4e8b5b', soft: '#dfeedf', ink: '#2c5b38',
@@ -93,14 +80,12 @@ const THEMES = {
 };
 
 const FALLBACK = {
-  click: 'forge',
   memory: 'recite',
   tempo: 'absorb',
   lights: 'arrayEye',
   mines: 'tanlei',
   seal: 'seal',
   link: 'linkpair',
-  blocks: 'stackstone',
   match: 'harvest',
   sudoku: 'shudu',
   merge: 'heyuan',
@@ -112,12 +97,8 @@ const FALLBACK = {
 };
 
 // 每门功法「本门玄机」：这一套玩法自己的规则与花样，展示在开局准备页。
-// 15 条彼此不同，且对应 15 套互不复用的玩法内核。
+// 每条彼此不同，且对应一套互不复用的玩法内核。
 const TWIST_INFO = {
-  forge: {
-    name: '刀势渐盛',
-    desc: '连击满 5 / 10 / 20 记，倍率依次 ×1.5 / ×2 / ×3；档位越高门槛越高。漏刀与劈空都清零，重斩落空只算白过一手。',
-  },
   recite: {
     name: '可抢记',
     desc: '按原序点回；长按可跳过剩下的闪烁，少看一字多一分。',
@@ -141,10 +122,6 @@ const TWIST_INFO = {
   linkpair: {
     name: '两折可连',
     desc: '同纹两枚之间最多转两次弯，盘外一圈也能绕；收干净才算圆满。',
-  },
-  stackstone: {
-    name: '满层即化',
-    desc: '灵石按息下落，用四个方向键挪、转、速降；垒满一层化去一层，堆到顶就结束。',
   },
   harvest: {
     name: '落苗连锁',
@@ -178,7 +155,7 @@ const TWIST_INFO = {
 
 function themeOf(methodId, gameId) {
   if (methodId && THEMES[methodId]) return THEMES[methodId];
-  return THEMES[FALLBACK[gameId] || 'forge'];
+  return THEMES[FALLBACK[gameId] || 'recite'];
 }
 
 function twistOf(twist) {

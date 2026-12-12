@@ -131,7 +131,7 @@ const TOPICS = {
                 title: '天地玄黄',
                 lines: [
                     '功法分黄 / 玄 / 地 / 天四阶，只决定运功耗气、属性系数与可修境界，不决定难度。',
-                    '三套入门盘面（灵纹连线 / 落石垒基 / 三连互换）与阵法·洞微勘禁诀都是黄阶，价低而好上手。',
+                    '两套入门盘面（灵纹连线 / 三连互换）与阵法·洞微勘禁诀都是黄阶，价低而好上手。',
                     '阵法类偏推演：星罗烛天诀是地阶，洞微勘禁诀与九宫补缺诀是黄阶；品阶只管属性、耗气与可修境界，不决定关卡。',
                 ],
             },
@@ -425,7 +425,7 @@ function topicOf(key) {
 // 一屏塞不下，玩家就整块跳过。现在准备页只留一行规则，整篇搬到这里按节折叠。
 function practiceTopic(opts) {
     const o = opts || {};
-    // 只认真有的参悟方式：getMethod 对未知 id 会回落到第一门（刀法），
+    // 只认真有的参悟方式：getMethod 对未知 id 会回落到第一门（记序复现），
     // 那会让冲关局或拼错的链接显示成别人的规则。
     const method = o.method && practiceData.METHOD_MAP[o.method] ? practiceData.getMethod(o.method) : null;
     const gameId = method ? method.game : (o.game || 'charge');

@@ -101,8 +101,8 @@ function createFxCanvas(opts) {
   //   x, y    盘面百分比（0–100）；line 用 x0,y0,x1,y1
   //   color   主色；colors 多色轮转（金招、结算）
   //   power   0.6–1.4，连锁层数越高越大
-  //   angle   度；hit 的扇面朝向（划刀那一道的光按刀路方向散）
-  //   both    hit 专用：沿 angle 与 angle+180 两头都散（刀路是一条线，不是一支箭）
+  //   angle   度；hit 的扇面朝向（命中光按这个方向散）
+  //   both    hit 专用：沿 angle 与 angle+180 两头都散（一条线上的两端都迸）
   //   r1      ring 的终点半径（格的倍数）；dots ring 顺便撒几粒
   function emit(ev, geom) {
     if (!ev || !ev.type) return 0;
@@ -128,7 +128,7 @@ function createFxCanvas(opts) {
 
     switch (ev.type) {
       case 'hit': {
-        // 命中：沿刀路方向的扇面斩光 + 一圈小环 + 起手白闪
+        // 命中：沿判定方向的扇面斩光 + 一圈小环 + 起手白闪
         const n = fit(10, 2);   // 留 2：白闪 + 小环
         const base = ev.angle || 0;
         const heads = ev.both ? [base, base + 180] : [base];
@@ -141,7 +141,7 @@ function createFxCanvas(opts) {
         break;
       }
       case 'gold': {
-        // 金招（重斩 / 连锁 / 大合成）：花瓣星爆 + 两层环，第二层迟 120ms 跟上
+        // 金招（连锁 / 大合成）：花瓣星爆 + 两层环，第二层迟 120ms 跟上
         const n = fit(22, 3);  // 留 3：白闪 + 两道环
         for (let i = 0; i < n; i++) {
           const a = 360 * i / n + between(-10, 10);

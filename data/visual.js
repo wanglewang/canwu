@@ -13,7 +13,7 @@
 // 统一的是品质与骨架，不同的是母题、色彩、道具、动画与音色。
 // 每类 = 主辉光 + 辅光 + 场景暗底；盘面永远是全场最高对比。
 const FAMILIES = {
-  // key 只是内部标识，不对外显示；刀法与剑法共用这一类青蓝锋芒色板。
+  // key 只是内部标识，不对外显示；兵刃族留在表里供灵纹连线共用青蓝锋芒色板。
   sword: {
     key: 'sword', name: '兵刃', glow: '#6FD4E8', deep: '#2B7FA8', well: '#0D202B',
     motif: '山门 · 锋芒 · 刃痕',
@@ -33,14 +33,13 @@ const FAMILIES = {
 };
 
 const FAMILY_OF = {
-  forge: 'sword',
   recite: 'mind', absorb: 'mind',
   // 洞微勘禁诀练的是格盘推演，不是画符，色板归阵法；太虚照见诀是心法，归心法。
   tanlei: 'array', seal: 'mind',
   arrayEye: 'array',
-  // 三套经典盘面按各自主题的色相归支：契纹青蓝归兵刃，垒石土褐归赤金，灵畦青绿归心法。
+  // 两套经典盘面按各自主题的色相归支：契纹青蓝归兵刃，灵畦青绿归心法。
   // 少一行不会报错——stageTheme 会静默落到 sword 兜底，于是场景辉光与盘面各说各话。
-  linkpair: 'sword', stackstone: 'alchemy', harvest: 'mind',
+  linkpair: 'sword', harvest: 'mind',
   // 经典盘面按「修士靠什么手段」归门类，但视觉族只有四支，多族共用一支：
   // 填数 / 让路 / 推箱归阵法色板（「神识」「机关」两族也用它）；
   // 毫厘 / 辨魁归心法色板；叠元归丹道那一支暖色——它现在就是丹道门类。
@@ -50,8 +49,8 @@ const FAMILY_OF = {
   breakthrough: 'alchemy',
 };
 
-// 样板阶段只给刀法·开锋破军诀开沉浸舞台。真机验过再逐个放开，避免一次改十套、方向错了全废。
-const ENABLED = { forge: true };
+// 沉浸舞台随刀法删除后暂无功法启用；真机验过再逐个放开，避免一次改十套、方向错了全废。
+const ENABLED = {};
 
 // 低端机红线：粒子与循环动画有上限，所有动画只动 transform / opacity。
 // 两套粒子预算（2026-11）：

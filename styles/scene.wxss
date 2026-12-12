@@ -72,7 +72,7 @@
     background: linear-gradient(180deg, #0e2030 0%, #153146 34%, #0b1a26 66%, #08131c 100%);
 }
 
-/* 气机氛围（其余十四门）：天幕换成「族色的一团暗光压在夜底上」——
+/* 气机氛围（其余门）：天幕换成「族色的一团暗光压在夜底上」——
    兵刃青、心法绿、丹道赭、阵法紫，只换色相不换骨架，盘面仍是全场最高对比。
    族色取页面根节点上的 --deep / --well（data/visual.js 的 FAMILIES 注入），这里不写字面色值；
    底色走 --night-bg，所以系统深色模式下页面底与舞台底同一个值，进局没有明暗硬切。 */
@@ -294,22 +294,9 @@
 
 .pg--scene .pr-hint__terms .tiny { color: #cfe6f2; }
 
-.pg--scene .trail-hint__name { color: #e3f1f8; }
-
 /* 盘面外观只在 practice.wxss 里定义一套（墨玉台 + 暖白玉牌），舞台不再另造一套深色格子：
    两套并存时，同一门功法开局前后会「换一副棋子」，而深盘上的深格子本来就糊成一片。
-   这里只留三条舞台需要单独调亮的东西：禁桩、寿命线、刀光。 */
-
-/* 禁桩：划到就断势，必须一眼看见。玉牌上是淡朱底 + 朱砂描边。 */
-.pg--scene .cell--ban {
-    background: #f2dad4;
-    color: #a83b32;
-    box-shadow: inset 0 0 0 3rpx rgba(168, 59, 50, 0.55);
-}
-
-.pg--scene .cell__life { background: var(--acc, #6FD4E8); }
-
-.pg--scene .grid__slash-beam { background: linear-gradient(90deg, transparent, #ffffff, transparent); }
+   划刀舞台的专属样式随刀法删除一并撤掉。 */
 
 /* ---------- 游戏化 HUD ---------- */
 /* 一块悬在场景上的墨玉牌：顶部一道冷高光收边，整体压一层投影，

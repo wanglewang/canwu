@@ -16,7 +16,6 @@ const economyData = require('../../data/economy.js');
 const guides = require('../../data/guides.js');
 const visual = require('../../data/visual.js');
 const sfx = require('../../utils/sfx.js');
-const swipeInput = require('../../utils/swipe.js');
 const copy = require('../../data/copy.js');
 const nav = require('../../data/navigation.js');
 const navParams = require('../../utils/nav-params.js');
@@ -113,7 +112,7 @@ Page({
     stageOpen: false,
     stageSummary: '',
     stageBrief: '',
-    theme: themes.themeOf('forge', 'click'),
+    theme: themes.themeOf('recite', 'memory'),
     twistName: '常规功课',
     stageRules: [],
     hintLabel: '提示',
@@ -138,11 +137,9 @@ Page({
     intro: null,
     // 收起结算后准备页顶部还留一行「上局战绩」，随时能把结算明细叫回来重看。
     recordBrief: '',
-    slashList: [],
-    trailLen: 0,
     sceneOn: false,
     ambientOn: false,
-    stage: visual.stageOf('forge'),
+    stage: visual.stageOf('recite'),
     qiDots: [
       { id: 1, x: 12, y: 58, o: 0.5 }, { id: 2, x: 26, y: 72, o: 0.35 },
       { id: 3, x: 38, y: 50, o: 0.42 }, { id: 4, x: 55, y: 66, o: 0.3 },
@@ -156,9 +153,7 @@ Page({
     sparkList: [],
     // 探禁的盘面反馈：翻格涟漪 / 踩禁冲击环 / 连开扫光，只在这一门生成。
     mineFxList: [],
-    // 落石垒基专用：下一块预告 + 刚化的行。其余玩法恒为空数组，页面不为它们多画东西。
-    nextList: [],
-    holdCells: [],
+    // 刚化的行 / 清的列：只有玩法交 vm.linesClear 时才亮。
     lineFlashList: [],
     linkPathList: [],
     // 收对纹样的浮牌：玩法已把格子 paint 成空位，这里用收牌前快照演「被吸走」。
@@ -215,12 +210,7 @@ Page({
     this.leaveTimer = null;
     this.invalidEntry = false;
     this.cellRects = [];
-    this.swipePath = null;
-    // 最后一次「进入新格」的时间：抬手时用它算在靶心停住多久，供收势判定。
-    this.lastStepAt = 0;
-    this.lastTouchX = 0;
-    this.lastTouchY = 0;
-    this.theme = themes.themeOf('forge', 'click');
+    this.theme = themes.themeOf('recite', 'memory');
     this.twist = '';
     // 三种模式：practice 正常参悟 / breakthrough 冲关 / duel 破记录竞技。
     // duel 是独立的一条线：打对方那一关的盘面，只比成绩、不推进度。
@@ -541,7 +531,7 @@ Page({
     const guideData = guides.guideOf(method.game);
     const ruleText = guideData ? guideData.goal : method.desc;
     // 入门卡：第一次进这一门先摆三句「怎么玩」。教学盘（只有阵法·星罗烛天诀有）是跟着走一遍，
-    // 入门卡是进门前读三行——十五门都得有，不然新门道只能靠试错。
+    // 入门卡是进门前读三行——每门都得有，不然新门道只能靠试错。
     const introOn = !rec.introed && !!guideData;
     const intro = introOn ? {
       goal: guideData.goal,
@@ -732,7 +722,7 @@ Page({
       // 关掉的阶段新法跟着这一局走：玩家在准备页关掉逆诵，进局就该真的不逆诵。
       : { easy: tier >= 3, tier: tier, offTwists: engine.twistsOff(state, this.skillId) };
 
-    // 反馈调性按玩法分档（刀法凌厉 / 心法沉静 / 灵植温润）：由玩法模块声明，特效层只读。
+    // 反馈调性按玩法声明：哪一门误判该震、震多重由玩法层决定，特效层只读。
     this.gameId = gameId;
     this.haptic = minigames.hapticOf(gameId);
     const self = this;
@@ -1010,7 +1000,7 @@ Page({
           sfx.play('go');
           if (self.controller) self.controller.start();
           self.syncBar();
-          // 盘面刚从「准备态」切到「局内态」，等一帧再量格子矩形给划刀用。
+          // 盘面刚从「准备态」切到「局内态」，等一帧再量格子矩形给画布用。
           setTimeout(function () { if (self.pageAlive) self.measureBoard(); }, 60);
         } else {
           self.setData({ countdown: n });
@@ -1145,7 +1135,7 @@ Page({
     this.applyPick(this.picker.resume());
   },
 
-  // 阶段新法的开关：逆诵 / 死门 / 收势这类是「改规矩」，练到手就该能关——
+  // 阶段新法的开关：逆诵 / 死门这类是「改规矩」，练到手就该能关——
   // 想安心练基础记忆的人，不该被已经解锁的机制按着头走。
   // 开关只在准备页，进局后不提供：局内改规则才是真的打断节奏。
   onToggleTwist: function (event) {
@@ -1179,8 +1169,6 @@ Page({
       return;
     }
     if (!this.controller) return;
-    // 划刀玩法由透明触摸层接管，静态格子的 tap 一律不判，避免划完抬手又补一次点击。
-    if (this.data.vm && this.data.vm.extras.showSwipe) return;
     // 这一下触摸已经被判成「滑动换位」了：抬手补来的 tap 不再当点击，否则会多选中一格。
     if (this.swipeFired) { this.swipeFired = null; return; }
     const before = this.fx.fxKey();
@@ -1199,7 +1187,6 @@ Page({
       return;
     }
     if (!this.controller) return;
-    if (this.data.vm && this.data.vm.extras.showSwipe) return;
     if (this.swipeFired) { this.swipeFired = null; return; }
     const before = this.fx.fxKey();
     this.controller.longpress(Number(event.currentTarget.dataset.index));
@@ -1263,12 +1250,7 @@ Page({
     sfx.play('tap');
   },
 
-  // ---------- 划刀输入 ----------
-  // 小程序的 touchmove 目标固定在起手元素上，给每个格子单独绑 move 是收不到跨格轨迹的。
-  // 所以盘面上盖一层透明触摸层：开局量一次所有格子的视口矩形，再把相邻两次 move 之间的
-  // 线段按 10px 步长插值，补出手指快速掠过时的中间格——不然划快了会漏桩，白白判成劈空。
-  // 插值命中只认格子中心内圈（utils/swipe.js）：斜向两桩只共一个顶点，沿两桩中心直划
-  // 会擦到旁边那格的角，整格命中会把「擦角格」补进轨迹，斜斩就被误判成劈空。
+  // 量一次盘面几何：画布粒子按这一刻的真实格子矩形算坐标。
   measureBoard: function () {
     if (typeof wx === 'undefined' || !wx.createSelectorQuery) return;
     const self = this;
@@ -1279,13 +1261,6 @@ Page({
         const r = list[i];
         self.cellRects.push({ left: r.left, top: r.top, right: r.right, bottom: r.bottom });
       }
-      // 格子不是正方形（3 列约 203×156rpx），斜向箭头按 45° 画会比两桩中心连线偏 8°。
-      // 把实测宽高比回注给玩法层，箭头与掠过的白光都按真实连线校正。
-      const first = self.cellRects[0];
-      const w = first ? first.right - first.left : 0;
-      const h = first ? first.bottom - first.top : 0;
-      const ctl = self.controller || self.teachController;
-      if (w > 0 && h > 0 && ctl && ctl.setAspect) ctl.setAspect(w / h);
       // 盘面量好顺手量画布：画布盖在盘面上，几何要按这一刻的真实矩形算。
       self.initFxCanvas();
     }).exec();
@@ -1372,93 +1347,6 @@ Page({
     this.fxRaf = 0;
   },
 
-  // 教学态也算「盘面就绪」：划刀这一门教学里要能真的划一刀，
-  // 否则教学盘上显示着箭头，手指划过去却什么都没有——比没有教学更糟。
-  boardReady: function () {
-    if (this.data.tutorial) return !!(this.data.started && !this.data.showResult && this.teachController);
-    return !!(this.data.started && !this.data.showResult && this.controller);
-  },
-
-  // 整格命中只给起手与抬手这两个静止点用：手指按在桩边上也能认出来。
-  hitCell: function (x, y) {
-    return swipeInput.boxIndexOf(this.cellRects || [], x, y);
-  },
-
-  // 只有真的进了新格才算「又走了一步」。手指停在靶心上轻微抖动时坐标一直在变，
-  // 但格子没变，停留时间要照常累计，不然收势永远判不过。
-  // quiet 给抬手补定用：那一桩其实早就进了，不能再把停留时间清零。
-  pushCell: function (i, quiet) {
-    if (i < 0 || !this.swipePath) return false;
-    const path = this.swipePath;
-    if (path.length && path[path.length - 1] === i) return false;
-    path.push(i);
-    if (!quiet) this.lastStepAt = Date.now();
-    return true;
-  },
-
-  extendSwipe: function (x, y) {
-    const hits = swipeInput.sampleLine(
-      this.cellRects || [],
-      { x: this.lastTouchX, y: this.lastTouchY },
-      { x: x, y: y },
-      10
-    );
-    for (let i = 0; i < hits.length; i += 1) this.pushCell(hits[i]);
-    this.lastTouchX = x;
-    this.lastTouchY = y;
-  },
-
-  touchPoint: function (event) {
-    const list = (event.touches && event.touches.length) ? event.touches : event.changedTouches;
-    const t = list && list[0];
-    if (!t) return null;
-    // boundingClientRect 是视口坐标，优先用同坐标系的 clientX/clientY。
-    const x = typeof t.clientX === 'number' ? t.clientX : t.pageX;
-    const y = typeof t.clientY === 'number' ? t.clientY : t.pageY;
-    return (typeof x === 'number' && typeof y === 'number') ? { x: x, y: y } : null;
-  },
-
-  onBoardTouchStart: function (event) {
-    if (!this.boardReady() || !this.data.vm || !this.data.vm.extras.showSwipe) return;
-    const pt = this.touchPoint(event);
-    if (!pt) return;
-    if (!this.cellRects || !this.cellRects.length) this.measureBoard();
-    this.swipePath = [];
-    this.lastTouchX = pt.x;
-    this.lastTouchY = pt.y;
-    this.lastStepAt = Date.now();
-    this.pushCell(this.hitCell(pt.x, pt.y));
-  },
-
-  onBoardTouchMove: function (event) {
-    if (!this.boardReady() || !this.swipePath) return;
-    const pt = this.touchPoint(event);
-    if (!pt) return;
-    this.extendSwipe(pt.x, pt.y);
-  },
-
-  onBoardTouchEnd: function (event) {
-    if (!this.swipePath || !this.swipePath.length) { this.swipePath = null; return; }
-    // 抬手是静止点，用整格命中补定最后一桩：手指停在靶心边缘也算收势。
-    // 不刷新 lastStepAt，否则补这一下会把「停了一拍」清成 0，收势永远过不了。
-    const pt = this.touchPoint(event);
-    if (pt) this.pushCell(swipeInput.boxIndexOf(this.cellRects || [], pt.x, pt.y), true);
-    const path = this.swipePath;
-    this.swipePath = null;
-    if (!this.boardReady()) return;
-    const before = this.fx.fxKey();
-    // 抬手时刻减去最后一次换格的时刻，就是在最后那一桩停住的时长。
-    // 只在半途快速划过时它接近 0；到靶心压住不动再抬手就能过收势。
-    const hold = Math.max(0, Date.now() - (this.lastStepAt || Date.now()));
-    if (this.data.tutorial) {
-      if (this.teachController) this.teachController.swipe(path, { hold: hold });
-      return;
-    }
-    this.controller.swipe(path, { hold: hold });
-    // 轻点一下（路径不足两桩）玩法不判也不罚，这里补一声轻响当作「这一刀没递出去」。
-    if (this.fx.fxKey() === before) sfx.play('tap');
-  },
-
   // 四向推盘：手指从盘上往哪个方向划，全盘就往哪个方向挤。
   // 判据只用「起点 → 终点」的位移，不跟轨迹——推盘是一步决策，不是画线。
   // 24px 以下当作没划（手指抖一下不该把整盘推走）；斜划取主轴，不判无效。
@@ -1492,21 +1380,13 @@ Page({
     sfx.play('tap');
   },
 
-  // 方向键只给 vm.extras.showPad 的玩法（落石垒基）：统一走 controller.move(dir)。
+  // 方向键只给 vm.extras.showPad 的玩法（滑块 / 推箱 / 九宫）：统一走 controller.move(dir)。
   onPad: function (event) {
     const ctl = this.data.tutorial ? this.teachController : this.controller;
     if (!ctl || !this.data.started || this.data.showResult) return;
     const dir = event.currentTarget.dataset.dir;
     if (!dir) return;
     ctl.move(dir);
-    sfx.play('tap');
-  },
-
-  // 暂存：点右侧的暂存格。玩法层只知道 move('hold')，不碰坐标也不碰视觉。
-  onHold: function () {
-    const ctl = this.data.tutorial ? this.teachController : this.controller;
-    if (!ctl || !this.data.started || this.data.showResult) return;
-    ctl.move('hold');
     sfx.play('tap');
   },
 
