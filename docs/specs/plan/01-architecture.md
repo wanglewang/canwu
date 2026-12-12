@@ -44,8 +44,8 @@ styles/*.wxss                  ← 皮肤（唯一数值出处：tokens.wxss）
 | --- | --- | --- |
 | `economy.js` | 186 | 七条经济常量、`practiceQiCost()`、`qiCapOf()`、`breakthroughStone()` |
 | `world.js` | 155 | 四境界、四属性（含 `role`）、世界列表 |
-| `practice.js` | 834 | 15 门参悟方式、五段难度、`buildParams()`、`TIERS`、进度阶梯、`STAGE_RULES` |
-| `skills.js` | 327 | 15 门功法（属性加成、特效、价格、获取途径）+ `NAME_RULE` |
+| `practice.js` | 834 | 13 门参悟方式、五段难度、`buildParams()`、`TIERS`、进度阶梯、`STAGE_RULES` |
+| `skills.js` | 327 | 13 门功法（属性加成、特效、价格、获取途径）+ `NAME_RULE` |
 | `guides.js` | 397 | 每门的 `goal` / `steps` / `terms` / `scoring` / `tip` |
 | `help.js` | 565 | 说明页的静态主题表 + `practiceTopic()` 现拼 |
 | `copy.js` | 264 | 玩家文案、`TERMS`（术语词典）、`SHARE`、单位格式化 |
@@ -54,7 +54,6 @@ styles/*.wxss                  ← 皮肤（唯一数值出处：tokens.wxss）
 | `titles.js` | 22 | 14 个称号 |
 | `achievements.js` | 36 | 14 个成就 |
 | `opponents.js` | 102 | 七个同门 + 三处秘境 |
-| `weapons.js` | 136 | **兵器轴**：同一套「顺光划过刀桩」引擎靠 `profile` 分出刀与剑；当前只有 `dao` 启用（`剑` 是预留） |
 
 **为什么拆这么细**：一次「灵力上限」改动只该动 `economy.js` 与 `world.js`；一次「进度」改动只该动 `practice.js`。文件越大，改动越容易跨职责。
 
@@ -65,7 +64,6 @@ styles/*.wxss                  ← 皮肤（唯一数值出处：tokens.wxss）
 | `common.js` | 255 | `makeVm` / `TimerBag` / `shuffle` / `mmss` / `pct` / `fillController` / `flash` |
 | `theme.js` | 236 | 注入 `--acc / --soft / --ink / --bg / --frame`，每门的 banner / praise / miss |
 | `index.js` | 78 | 注册表 `MODULES` + `createGame` / `gradeLines` / `hasTeach` |
-| `click.js` | 796 | 顺光扫斩（最大） |
 | `klotski.js` / `pushbox.js` | 396 / 548 | 让路 / 入位（含 BFS 求解） |
 | 其余 17 个 | 124–603 | 各一套；最小的 `charge.js`（124）不进参悟，最大的 `lights.js`（603）是阵灯推演 |
 
@@ -205,7 +203,6 @@ styles/*.wxss                  ← 皮肤（唯一数值出处：tokens.wxss）
 
 ## 12. 待验
 
-- `data/weapons.js`（136 行）是**刀法的兵器轴**（`dao` 启用、剑 profile 预留），只被 `minigames/click.js`、`tests/minigames.test.js` 与 `tests/layout.test.js` 引用。它证明「加一门剑法不用新写玩法模块」这个设想——**但剑 profile 至今没落地**，这条轴只有一半被验证过。
 - `utils/workbuddy-cloud-diagnostics.js` / `workbuddy-data-access.js` 是云 SDK 的附属文件，**没有测试覆盖**。
 - 「`minigames/` 不许 require `data/visual.js`」目前只写在注释里，**没有静态断言**。
-- `click.js` 796 行是最大的玩法模块（刀法），它同时承担了「舞台玩法样板」的职责——两者耦合在一处，放开第二门舞台玩法时需要先看清它哪些部分是可复用的。
+- 最大的玩法模块随刀法删除一并移除，舞台玩法样板职责目前没有模块承担；放开第一门舞台玩法前，需要先把 HUD 与结算卡两套呈现逐字段对齐。

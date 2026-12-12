@@ -212,7 +212,7 @@ Node 测试里跑玩法不需要真机音效。
   （上缘 `2rpx` 最亮、左缘 `2rpx` 次亮、右缘压暗、下缘赭色厚度）；墨玉台叠横 `9rpx` / 竖 `11rpx`
   两道错开的 `1rpx` 石纹与一道 112° 斜光。选中格在玉絮上多一道釉光带，是同一块玉被点亮，不是换成塑料色。
 - **参数**：八个工艺常量收在 `styles/tokens.wxss` 的 `--jade-hi / --jade-rim / --jade-shade / --jade-lo /
-  --jade-veil / --jade-glaze / --well-vein / --well-sheen`，只定义一次，十五门共用一副牌；舞台固定深色，
+  --jade-veil / --jade-glaze / --well-vein / --well-sheen`，只定义一次，各门共用一副牌；舞台固定深色，
   不跟页面昼夜漂移。`.grid`、`.klotski / .scroll / .orbit` 及滑块的格线盘同步取同一份台纹。
 - **落位**：`crestFall` 到位后先 `scale(1.08, 0.86)` 压扁、再 `scale(0.97, 1.05)` 拍回；
   `litPop` 冲到 `1.09` 后回落到 `0.97` 再稳住；四向换位在 `86%` 越过本位 `4%` 再收回。
@@ -256,7 +256,7 @@ Node 测试里跑玩法不需要真机音效。
 | --- | --- | --- |
 | 单点 | 绝大多数 | `bindtap` |
 | 长按 | 参悟页部分格子 | `bindlongpress` |
-| 划动 | 刀法·开锋破军诀 | 透明 `.swipe-layer` + `catchtouchmove` 用手势坐标还原轨迹 |
+| 划动 | 推盘类玩法 | 透明 `.swipe-layer` 把划动手势转成方向输入 |
 | 按下 / 松开 | 蓄力停区 | `bindtouchstart` / `bindtouchend` / `bindtouchcancel` |
 
 **划刀为什么需要一层透明层**：格子本身要静态不动，划动需要连续坐标；盖一层 `.swipe-layer` 接管 `touchmove`，才能把离散的格子坐标还原成一条线。

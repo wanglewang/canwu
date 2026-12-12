@@ -25,7 +25,7 @@
 | t07 | 筑基修士 | 突破至筑基 | `realmIndex` 1 |
 | t08 | 金丹修士 | 突破至金丹 | `realmIndex` 2 |
 | t09 | 博闻强识 | 习得 5 门功法 | `unlockedCount` 5 |
-| t10 | 万法归一 | 习得全部功法（门槛按 `SKILLS.length` 现算，现存 15 门） | `unlockedCount` 15 |
+| t10 | 万法归一 | 习得全部功法（门槛按 `SKILLS.length` 现算，现存 13 门） | `unlockedCount` 13 |
 | t11 | 触类旁通 | 触发 10 次换门省气 | `comboCount` 10 |
 | t12 | 日日精进 | 领取 1 次份例 | `dailyClaimed` 1 |
 | t13 | 一击圆满 | 取得 10 次 S | `gradeS` 10 |
