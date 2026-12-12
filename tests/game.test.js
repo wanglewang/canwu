@@ -22,8 +22,8 @@ check('新档是 v10：带纪录与双货币身家，没有熟练度也没有连
   assert.strictEqual('avatar' in s, false, '头像已下线，存档里不该再留空字段');
   assert.deepStrictEqual(s.records, {});
   assert.strictEqual('sCombo' in s, false, '连 S 层数已随熟练度一起删掉');
-  assert.strictEqual('prof' in s.skills.jian, false, '功法记录里不该再有 prof');
-  assert.strictEqual(s.skills.jian.cleared, 0, '新档的已走通关数不是 0');
+  assert.strictEqual('prof' in s.skills.tuna, false, '功法记录里不该再有 prof');
+  assert.strictEqual(s.skills.tuna.cleared, 0, '新档的已走通关数不是 0');
   assert.strictEqual(game.COMBO_MAX, undefined, 'COMBO_MAX 这个常量已删');
 });
 
@@ -268,42 +268,42 @@ check('v5 存档升到 v10：旧 prof 摘掉，进度按旧规则折成 cleared'
   old.version = 5;
   // v5 存档里没有 cleared，只有 prof——插件的模拟要真删掉这个键，
   // 否则迁移会以为「已经有进度」而跳过折算（这条曾经把断言测成了空跑）。
-  delete old.skills.jian.cleared;
-  old.skills.jian.prof = 812;
-  old.records = { jian: { score: 42, grade: 'A', at: 1 } };
-  old.sStreak = { jian: 2 };
+  delete old.skills.tuna.cleared;
+  old.skills.tuna.prof = 812;
+  old.records = { tuna: { score: 42, grade: 'A', at: 1 } };
+  old.sStreak = { tuna: 2 };
   delete old.sCombo;
   const n = game.normalizeState(old);
   assert.strictEqual(n.version, game.SAVE_VERSION);
-  assert.strictEqual('prof' in n.skills.jian, false, '熟练度字段没摘干净');
+  assert.strictEqual('prof' in n.skills.tuna, false, '熟练度字段没摘干净');
   // 折算口径：旧熟练度 → 老 200 关制的关号 → ×5 成 1000 关制。
   const want = Math.min(levels.LEVEL_MAX, (levels.legacyLevelFromProf(812) - 1) * 5);
-  assert.strictEqual(n.skills.jian.cleared, want, '旧熟练度折成的关数不对');
-  assert.strictEqual(n.records.jian.score, 42);
+  assert.strictEqual(n.skills.tuna.cleared, want, '旧熟练度折成的关数不对');
+  assert.strictEqual(n.records.tuna.score, 42);
   assert.strictEqual('sCombo' in n, false, '连 S 层数没摘干净');
   assert.strictEqual('sStreak' in n, false, '旧字段没摘干净');
 });
 
 check('存档码往返带回 cleared，旧 prof / sCombo 不会复活', function () {
   const s = game.createNewState();
-  s.skills.jian.unlocked = true;
-  s.skills.jian.cleared = 37;
+  s.skills.tuna.unlocked = true;
+  s.skills.tuna.cleared = 37;
   const r = game.importSaveCode(game.exportSaveCode(s));
   assert.strictEqual(r.ok, true);
-  assert.strictEqual(r.state.skills.jian.cleared, 37, '走通关数没随存档码带回来');
-  assert.strictEqual('prof' in r.state.skills.jian, false, '读档又造出了 prof');
+  assert.strictEqual(r.state.skills.tuna.cleared, 37, '走通关数没随存档码带回来');
+  assert.strictEqual('prof' in r.state.skills.tuna, false, '读档又造出了 prof');
   assert.strictEqual('sCombo' in r.state, false, '读档又造出了连 S 层数');
 });
 
 check('一局只推一关：90 分与 0 分都只 +1，分数高低不换进度', function () {
   const s = game.createNewState();
   s.resources.qi = 100000;   // 参悟要先付灵力，这些断言测公式、不测钱包
-  s.skills.jian.unlocked = true;
+  s.skills.tuna.unlocked = true;
   // 第三参是旧 grade 位，现在只传 null；走通与否由 passed 决定。
-  const a = game.applyPractice(s, 'jian', null, { level: 1, score: 90, passed: true });
+  const a = game.applyPractice(s, 'tuna', null, { level: 1, score: 90, passed: true });
   assert.strictEqual(a.advanced, true, '90 分走通当前关没推进');
   assert.strictEqual(a.clearedAfter, 1);
-  const b = game.applyPractice(s, 'jian', null, { level: 2, score: 0, passed: true });
+  const b = game.applyPractice(s, 'tuna', null, { level: 2, score: 0, passed: true });
   assert.strictEqual(b.advanced, true, '0 分走通当前关也该推进');
   assert.strictEqual(b.clearedAfter, 2, '0 分推的关数与 90 分不一样');
   assert.strictEqual(b.clearedBefore, 1);
@@ -312,30 +312,30 @@ check('一局只推一关：90 分与 0 分都只 +1，分数高低不换进度'
 check('失败、回关、目标没达成都不推进度', function () {
   const s = game.createNewState();
   s.resources.qi = 100000;   // 参悟要先付灵力，这些断言测公式、不测钱包
-  s.skills.jian.unlocked = true;
-  s.skills.jian.cleared = 20;
-  const f = game.applyPractice(s, 'jian', 'F', { level: 21, score: 0 });
+  s.skills.tuna.unlocked = true;
+  s.skills.tuna.cleared = 20;
+  const f = game.applyPractice(s, 'tuna', 'F', { level: 21, score: 0 });
   assert.strictEqual(f.advanced, false, '失败推进了进度');
-  assert.strictEqual(s.skills.jian.cleared, 20);
+  assert.strictEqual(s.skills.tuna.cleared, 20);
   // 回关：打的是第 3 关，本门当前关是第 21 关。
-  const back = game.applyPractice(s, 'jian', 'S', { level: 3, score: 0 });
+  const back = game.applyPractice(s, 'tuna', 'S', { level: 3, score: 0 });
   assert.strictEqual(back.advanced, false, '回关推进了进度');
   assert.strictEqual(back.levelBelowCap, true, '回关没被标出来');
   assert.strictEqual(back.levelGap, 18, '回关退了几关报错了');
-  assert.strictEqual(s.skills.jian.cleared, 20, '回关推进了进度');
+  assert.strictEqual(s.skills.tuna.cleared, 20, '回关推进了进度');
   // 目标没达成：不推，但也不判失败——两件事要分开报。
-  const miss = game.applyPractice(s, 'jian', 'A', { level: 21, score: 0, goalMissed: true });
+  const miss = game.applyPractice(s, 'tuna', 'A', { level: 21, score: 0, goalMissed: true });
   assert.strictEqual(miss.advanced, false, '目标没达成也推进了');
   assert.strictEqual(miss.wiped, false, '目标没达成被当成失败');
-  assert.strictEqual(s.skills.jian.cleared, 20);
+  assert.strictEqual(s.skills.tuna.cleared, 20);
 });
 
 check('走通段界关当场晋段：走通第 50 关就是小成', function () {
   const s = game.createNewState();
   s.resources.qi = 100000;   // 参悟要先付灵力，这些断言测公式、不测钱包
-  s.skills.jian.unlocked = true;
-  s.skills.jian.cleared = 49;
-  const r = game.applyPractice(s, 'jian', 'A', { level: 50, score: 0 });
+  s.skills.tuna.unlocked = true;
+  s.skills.tuna.cleared = 49;
+  const r = game.applyPractice(s, 'tuna', 'A', { level: 50, score: 0 });
   assert.strictEqual(r.advanced, true);
   assert.strictEqual(r.tierBefore, 1, '走通前不是入门');
   assert.strictEqual(r.tierAfter, 2, '走通第 50 关没到小成');
@@ -365,12 +365,12 @@ check('六档门槛逐档等于段界关，段名与属性系数固定', functio
 check('走完 1000 关即大圆满：进度封顶，灵力照扣', function () {
   const s = game.createNewState();
   s.resources.qi = 100000;   // 参悟要先付灵力，这些断言测公式、不测钱包
-  s.skills.jian.unlocked = true;
-  s.skills.jian.cleared = 1000;
+  s.skills.tuna.unlocked = true;
+  s.skills.tuna.cleared = 1000;
   const before = s.resources.qi;
-  const r = game.applyPractice(s, 'jian', 'S', { level: 1000, score: 123 });
+  const r = game.applyPractice(s, 'tuna', 'S', { level: 1000, score: 123 });
   assert.strictEqual(r.advanced, false, '走完 1000 关还在推进');
-  assert.strictEqual(s.skills.jian.cleared, 1000, '走完 1000 关还往前推');
+  assert.strictEqual(s.skills.tuna.cleared, 1000, '走完 1000 关还往前推');
   assert.strictEqual(r.tierAfter, 5);
   // 到顶再练就是纯烧气：进度不涨，气照样烧掉——所以到顶就该换门。
   assert.strictEqual(s.resources.qi, before - r.qiCost, '到顶后灵力该照扣');
@@ -380,16 +380,16 @@ check('走完 1000 关即大圆满：进度封顶，灵力照扣', function () {
 check('一门 1000 关就是 1000 局：评级再高也缩短不了这条路', function () {
   const s = game.createNewState();
   s.resources.qi = 1000000;
-  s.skills.jian.unlocked = true;
+  s.skills.tuna.unlocked = true;
   let runs = 0;
-  while (s.skills.jian.cleared < 1000 && runs < 1500) {
+  while (s.skills.tuna.cleared < 1000 && runs < 1500) {
     runs += 1;
     const g = runs % 2 ? 'S' : 'C';
-    game.applyPractice(s, 'jian', g, { level: s.skills.jian.cleared + 1, score: 0 });
+    game.applyPractice(s, 'tuna', g, { level: s.skills.tuna.cleared + 1, score: 0 });
   }
   assert.strictEqual(runs, 1000, '走完 1000 关不是 1000 局');
-  assert.strictEqual(s.skills.jian.cleared, 1000);
-  assert.strictEqual(game.tierInfo(s.skills.jian.cleared).index, 5, '走完没到大圆满');
+  assert.strictEqual(s.skills.tuna.cleared, 1000);
+  assert.strictEqual(game.tierInfo(s.skills.tuna.cleared).index, 5, '走完没到大圆满');
 });
 
 check('中途结束在内核里没有入口：作废靠「不进 applyPractice」保证', function () {
@@ -403,9 +403,9 @@ check('中途结束在内核里没有入口：作废靠「不进 applyPractice�
 check('getSkillList 报出段位、段位色与已走通关数', function () {
   const world = require('../data/world.js');
   const s = game.createNewState();
-  s.skills.jian.unlocked = true;
-  s.skills.jian.cleared = 60;
-  const item = game.getSkillList(s).find(function (x) { return x.id === 'jian'; });
+  s.skills.tuna.unlocked = true;
+  s.skills.tuna.cleared = 60;
+  const item = game.getSkillList(s).find(function (x) { return x.id === 'tuna'; });
   assert.strictEqual(item.cleared, 60);
   assert.strictEqual(item.rankName, '小成');
   assert.strictEqual(item.rankIndex, 2);
@@ -416,10 +416,10 @@ check('getSkillList 报出段位、段位色与已走通关数', function () {
 check('同一门连练不减收益：换门只给正激励，不罚专精', function () {
   const solo = game.createNewState();
   solo.resources.qi = 100000;   // 参悟要先付灵力，这些断言测公式、不测钱包
-  solo.skills.jian.unlocked = true;
+  solo.skills.leifu.unlocked = true;
   const gains = [];
   for (let i = 0; i < 6; i += 1) {
-    gains.push(game.applyPractice(solo, 'jian', 'A', { score: 0 }).gain);
+    gains.push(game.applyPractice(solo, 'leifu', 'A', { score: 0 }).gain);
   }
   for (let i = 1; i < gains.length; i += 1) {
     assert.strictEqual(gains[i], gains[0], '第 ' + (i + 1) + ' 局收益变了，连练又被罚了');
@@ -428,9 +428,9 @@ check('同一门连练不减收益：换门只给正激励，不罚专精', func
 
   const alt = game.createNewState();
   alt.resources.qi = 100000;   // 参悟要先付灵力，这些断言测公式、不测钱包
-  alt.skills.jian.unlocked = true;
+  alt.skills.leifu.unlocked = true;
   alt.skills.tuna.unlocked = true;
-  const seq = ['jian', 'tuna', 'jian', 'tuna', 'jian', 'tuna'];
+  const seq = ['leifu', 'tuna', 'leifu', 'tuna', 'leifu', 'tuna'];
   const altGains = [];
   const altQi = [];
   seq.forEach(function (id) {
@@ -445,20 +445,20 @@ check('同一门连练不减收益：换门只给正激励，不罚专精', func
   // 触类旁通从「多拿资源」换成了「少花灵力」：换门那一局比同一门便宜。
   assert.ok(altQi[1] < altQi[0],
     '换门那一局没拿到触类旁通（' + altQi[1] + ' vs ' + altQi[0] + ' 点灵力）');
-  const r = game.applyPractice(solo, 'jian', 'A', { score: 0 });
+  const r = game.applyPractice(solo, 'leifu', 'A', { score: 0 });
   assert.strictEqual(r.restless, undefined, '结算里不该再出现递减文案的数据');
   assert.strictEqual(r.cross, false, '同一门连练不该算换门');
-  const crossRun = game.applyPractice(alt, 'jian', 'A', { score: 0 });
+  const crossRun = game.applyPractice(alt, 'leifu', 'A', { score: 0 });
   assert.strictEqual(crossRun.cross, true, '换回另一门没被认成触类旁通');
 });
 
 check('旧存档的连练计数字段被丢弃，上一门记录仍在', function () {
   const old = game.createNewState();
   old.repeatCount = 4;
-  old.lastPractice = { skillId: 'jian', at: 1 };
+  old.lastPractice = { skillId: 'tuna', at: 1 };
   const n = game.normalizeState(old);
   assert.strictEqual(n.repeatCount, undefined, '废弃字段不该被写回存档');
-  assert.strictEqual(n.lastPractice.skillId, 'jian', '换门加成要用的上一门记录仍在');
+  assert.strictEqual(n.lastPractice.skillId, 'tuna', '换门加成要用的上一门记录仍在');
 });
 
 check('功法页排序与主页推荐同源，境界吃亏的整段压后', function () {
@@ -466,7 +466,7 @@ check('功法页排序与主页推荐同源，境界吃亏的整段压后', func
   s.resources.qi = 100000;   // 参悟要先付灵力，这些断言测公式、不测钱包
   for (const id of Object.keys(s.skills)) s.skills[id].unlocked = true;
   s.skills.jingxin.prof = 392; // 距小成很近，但玄阶在炼气期只有三成收益
-  s.skills.jian.prof = 20;
+  s.skills.tuna.prof = 20;
   const scored = game.getSkillList(s).slice().sort(function (a, b) {
     return game.recommendScore(a).score - game.recommendScore(b).score;
   });
@@ -519,64 +519,64 @@ check('金丹期练得了黄阶：门槛管能不能开练，上限只管这一�
 check('首局引导标记：与技能同级存，老档读出来是「没看过」', function () {
   const s = game.createNewState();
   s.resources.qi = 100000;   // 参悟要先付灵力，这些断言测公式、不测钱包
-  assert.strictEqual(game.hasOnboarded(s, 'jian'), false, '新档不该已经标记看过引导');
+  assert.strictEqual(game.hasOnboarded(s, 'tuna'), false, '新档不该已经标记看过引导');
 
-  game.markOnboarded(s, 'jian');
-  assert.strictEqual(game.hasOnboarded(s, 'jian'), true);
+  game.markOnboarded(s, 'tuna');
+  assert.strictEqual(game.hasOnboarded(s, 'tuna'), true);
   // 存档回环：标记过的那门还在，别的门不受影响。
   const back = game.normalizeState(JSON.parse(JSON.stringify(s)));
-  assert.strictEqual(game.hasOnboarded(back, 'jian'), true, '引导标记被 normalizeState 丢了');
+  assert.strictEqual(game.hasOnboarded(back, 'tuna'), true, '引导标记被 normalizeState 丢了');
   assert.strictEqual(game.hasOnboarded(back, 'jingxin'), false, '标记串到别的门去了');
 
   // 老存档没有这个键：默认 false，等于老玩家第一次进也会看到一次引导。
   const old = game.createNewState();
   old.resources.qi = 100000;   // 参悟要先付灵力，这些断言测公式、不测钱包
-  delete old.skills.jian.onboarded;
+  delete old.skills.tuna.onboarded;
   old.version = 4;
   const migrated = game.normalizeState(old);
   assert.strictEqual(migrated.version, game.SAVE_VERSION);
-  assert.strictEqual(game.hasOnboarded(migrated, 'jian'), false);
+  assert.strictEqual(game.hasOnboarded(migrated, 'tuna'), false);
 });
 
 check('引导按段记：一门五格各记各的，老档的 onboarded 只等价第 0 段', function () {
   const s = game.createNewState();
-  assert.ok(Array.isArray(s.skills.jian.teachSeen), '新档该自带 teachSeen');
-  assert.strictEqual(s.skills.jian.teachSeen.length, 5, 'teachSeen 必须五格（一门五段）');
-  assert.ok(s.skills.jian.teachSeen.every(function (v) { return v === false; }), '新档不该有段被标成看过');
+  assert.ok(Array.isArray(s.skills.tuna.teachSeen), '新档该自带 teachSeen');
+  assert.strictEqual(s.skills.tuna.teachSeen.length, 5, 'teachSeen 必须五格（一门五段）');
+  assert.ok(s.skills.tuna.teachSeen.every(function (v) { return v === false; }), '新档不该有段被标成看过');
 
   // 一段一格：标了第 2 段（第 51 关）不等于标了首段。
-  game.markTaught(s, 'jian', 2);
-  assert.strictEqual(game.hasTaught(s, 'jian', 2), true);
-  assert.strictEqual(game.hasTaught(s, 'jian', 0), false, '标了第 2 段却把第 0 段也算看过');
-  assert.strictEqual(game.hasTaught(s, 'jian', 1), false, '标了第 2 段却把第 1 段也算看过');
-  assert.strictEqual(game.hasOnboarded(s, 'jian'), false, 'onboarded 只该跟首段走');
-  assert.strictEqual(s.skills.jian.onboarded, false, '第 2 段不该写旧的 onboarded');
+  game.markTaught(s, 'tuna', 2);
+  assert.strictEqual(game.hasTaught(s, 'tuna', 2), true);
+  assert.strictEqual(game.hasTaught(s, 'tuna', 0), false, '标了第 2 段却把第 0 段也算看过');
+  assert.strictEqual(game.hasTaught(s, 'tuna', 1), false, '标了第 2 段却把第 1 段也算看过');
+  assert.strictEqual(game.hasOnboarded(s, 'tuna'), false, 'onboarded 只该跟首段走');
+  assert.strictEqual(s.skills.tuna.onboarded, false, '第 2 段不该写旧的 onboarded');
 
   // 首段同时写旧字段：分享码与老断言还读 onboarded。
-  game.markTaught(s, 'jian', 0);
-  assert.strictEqual(s.skills.jian.onboarded, true, '首段看过没同步写 onboarded');
-  assert.strictEqual(game.hasOnboarded(s, 'jian'), true);
+  game.markTaught(s, 'tuna', 0);
+  assert.strictEqual(s.skills.tuna.onboarded, true, '首段看过没同步写 onboarded');
+  assert.strictEqual(game.hasOnboarded(s, 'tuna'), true);
   assert.strictEqual(game.hasTaught(s, 'jingxin', 0), false, '标记串到别的门去了');
 
   // 存档回环：五格原样回来，不塌成一个布尔。
   const back = game.normalizeState(JSON.parse(JSON.stringify(s)));
-  assert.deepStrictEqual(back.skills.jian.teachSeen, [true, false, true, false, false],
+  assert.deepStrictEqual(back.skills.tuna.teachSeen, [true, false, true, false, false],
     'teachSeen 过一遍 normalizeState 变形了');
 
   // 越界段号夹到两端，不抛错也不写进第 6 格。
-  game.markTaught(back, 'jian', 9);
-  assert.strictEqual(back.skills.jian.teachSeen.length, 5, '段号越界把数组撑长了');
-  assert.strictEqual(game.hasTaught(back, 'jian', 9), true, '越界段号该夹到末段');
+  game.markTaught(back, 'tuna', 9);
+  assert.strictEqual(back.skills.tuna.teachSeen.length, 5, '段号越界把数组撑长了');
+  assert.strictEqual(game.hasTaught(back, 'tuna', 9), true, '越界段号该夹到末段');
 
   // 老档只有 onboarded 一个布尔：等号右边是「首段看过」，其余四段按没看过处理。
   const old = game.createNewState();
-  delete old.skills.jian.teachSeen;
-  old.skills.jian.onboarded = true;
+  delete old.skills.tuna.teachSeen;
+  old.skills.tuna.onboarded = true;
   const mig = game.normalizeState(old);
-  assert.strictEqual(game.hasTaught(mig, 'jian', 0), true, '老档的 onboarded 没映射成首段');
-  assert.strictEqual(game.hasTaught(mig, 'jian', 1), false,
+  assert.strictEqual(game.hasTaught(mig, 'tuna', 0), true, '老档的 onboarded 没映射成首段');
+  assert.strictEqual(game.hasTaught(mig, 'tuna', 1), false,
     '老档被当成了「五段全看过」——升级上来的玩家就再也看不到段界引导了');
-  assert.strictEqual(mig.skills.jian.teachSeen.length, 5, '老档没补出五格');
+  assert.strictEqual(mig.skills.tuna.teachSeen.length, 5, '老档没补出五格');
 });
 
 check('气海：炼气 174 起，破境与真元都能把它拓深', function () {
@@ -647,12 +647,12 @@ check('功法特效按段位兑现：入门 25%，圆满满额，未入门不给
   const s = game.createNewState();
   const w = require('../data/world.js');
   assert.strictEqual(game.effectValue(s, 'power'), 0, '还没入门就给了特效');
-  s.skills.jian.cleared = w.TIERS[1].threshold;     // 入门（走通 10 关）
-  assert.ok(Math.abs(game.effectValue(s, 'power') - 0.06 * 0.25) < 1e-9, '入门不是 1/4');
-  s.skills.jian.cleared = w.TIERS[3].threshold;     // 大成（走通 200 关）
-  assert.ok(Math.abs(game.effectValue(s, 'power') - 0.06 * 0.75) < 1e-9, '大成不是 3/4');
-  s.skills.jian.cleared = w.TIERS[5].threshold;     // 大圆满（走通 1000 关）
-  assert.ok(Math.abs(game.effectValue(s, 'power') - 0.06) < 1e-9, '满级没给满额');
+  s.skills.heyuan.cleared = w.TIERS[1].threshold;     // 入门（走通 10 关）
+  assert.ok(Math.abs(game.effectValue(s, 'power') - 0.05 * 0.25) < 1e-9, '入门不是 1/4');
+  s.skills.heyuan.cleared = w.TIERS[3].threshold;     // 大成（走通 200 关）
+  assert.ok(Math.abs(game.effectValue(s, 'power') - 0.05 * 0.75) < 1e-9, '大成不是 3/4');
+  s.skills.heyuan.cleared = w.TIERS[5].threshold;     // 大圆满（走通 1000 关）
+  assert.ok(Math.abs(game.effectValue(s, 'power') - 0.05) < 1e-9, '满级没给满额');
 });
 
 check('四个属性各有一件正事：真元换气海、悟性省灵力、身法稳波动', function () {
@@ -789,7 +789,7 @@ check('今日机缘：同一天同条、跨天换条，且不碰存档不产资�
 
 check('晋段会记进日志并排在最新一条：打一局的进境可回看', function () {
   const s = game.createNewState();
-  const id = 'jian';
+  const id = 'tuna';
   s.skills[id].unlocked = true;
   s.skills[id].cleared = 9; // 第 10 关走通即入「入门」
   // 机缘是同一次结算里另一条事件，抽中时会排在晋段之后。这条用例验的是晋段日志本身，
@@ -819,7 +819,7 @@ check('道牒数据：从 state 现算的字段与人物页同源，且不缺项
   }
   assert.strictEqual(d.realmName, '炼气', '道牒境界与新档不符');
   assert.strictEqual(d.topSkills.length, 3, '道牒代表功法不是三门');
-  assert.ok(/习得 13 \/ 15 门/.test(d.statsLine), '道牒的习得数与图鉴不符：' + d.statsLine);
+  assert.ok(/习得 11 \/ 13 门/.test(d.statsLine), '道牒的习得数与图鉴不符：' + d.statsLine);
   // getTopSkills 的第一个参数是 state（不是 skillList）——曾经猜错过，这里钉住。
   assert.ok(d.topSkills[0].name && d.topSkills[0].rankName, '代表功法没有正名或段位');
 });

@@ -280,7 +280,7 @@ check('参悟吸底条只在有操作时出现', function () {
   const s = read('pages/practice/practice.wxml');
   const js = readPracticePage();
   assert.ok(/class="pg pg--imm pg--t-\{\{themeTone\}\} \{\{barMode \? 'pg--with-bar' : ''\}\}[^"]*"/.test(s), '页面未按 barMode 留底部空间（或根节点没挂 pg--t-{{themeTone}}）');
-  // 局内一律是夜舞台：刀法是整套山门（sceneOn），其余门是「气机」氛围（ambientOn）——两档都挂 .pg--scene。
+  // 局内一律是夜舞台：各门共用「气机」氛围（ambientOn），都挂 .pg--scene。
   assert.ok(/\(sceneOn \|\| ambientOn\) && started && !showResult \? 'pg--scene' : ''/.test(s), '沉浸舞台没有按样板开关与局内状态挂载');
   assert.ok(/sceneOn \? '' : 'scene--ambient'/.test(s), '气机氛围档没挂 scene--ambient');
   assert.ok(/barMode === 'start'/.test(s) && /barMode === 'tools'/.test(s), '吸底条缺少开始/工具两种形态');
@@ -378,30 +378,6 @@ check('规则分层：准备页一行、局内两行、整篇在说明页', func
   assert.ok(/guide\.steps/.test(help) && /guide\.terms/.test(help), '说明页没接住步骤与术语表');
   assert.ok(/practiceTopic/.test(read('pages/help/help.js')), '说明页没接上 practice 主题');
   assert.ok(/class="pr-hint__terms"[\s\S]*?guide\.inline/.test(s), '局内没有常驻术语速记');
-  const click = read('minigames/click.js');
-  assert.ok(/edgeName: '金锋'/.test(read('data/weapons.js')), '预留剑 profile 的金色长招没叫金锋');
-  assert.ok(/profile\.edgeName/.test(click), '金色长招名没走兵器轴，容易串回剑法');
-  assert.ok(/顺着每桩箭头把刀扫到靶心/.test(read('data/guides.js')), '刀法·开锋破军诀说明没讲清顺箭头扫到靶心');
-});
-
-check('顺光扫斩：透明触摸层 + 坐标插值还原划动轨迹', function () {
-  const s = read('pages/practice/practice.wxml');
-  const js = readPracticePage();
-  const css = read('pages/practice/practice.wxss');
-  const common = read('minigames/common.js');
-  assert.ok(/class="swipe-layer"/.test(s) && /catchtouchmove="onBoardTouchMove"/.test(s), '盘面没有独立的划动触摸层');
-  assert.ok(/bindtouchstart="onBoardTouchStart"/.test(s) && /bindtouchend="onBoardTouchEnd"/.test(s), '触摸层缺起手或抬手事件');
-  assert.ok(/measureBoard/.test(js) && /boundingClientRect/.test(js), '没有预先量格子矩形');
-  assert.ok(/Math\.sqrt\(dx \* dx \+ dy \* dy\)/.test(read('utils/swipe.js')), '相邻 move 之间没插值，划快了会漏桩');
-  assert.ok(/swipeInput\.sampleLine/.test(js), '页面没有用插值结果补格');
-  assert.ok(/controller\.swipe\(path, \{ hold: hold \}\)/.test(js), '页面没有把轨迹与收势停留交给玩法层');
-  assert.ok(/lastStepAt/.test(js), '页面没有记录最后一次换格的时刻，收势判不出来');
-  assert.ok(/showSwipe/.test(common) && /swipe: noop/.test(common), '统一协议里没有 swipe 与 showSwipe');
-  assert.ok(/\.grid__slash-beam/.test(css) && /slashSweep/.test(css), '斩中缺少按招式角度掠过的白光');
-  assert.ok(/\.cell--path\b/.test(css) && /\.cell--pathon/.test(css), '刀路缺光痕与光头两种状态');
-  assert.ok(/\.cell--pathfake/.test(css), '双锋的虚招没有单独的暗色刀路');
-  assert.ok(/\.cell--ban/.test(css), '禁桩没有盘面标记');
-  assert.ok(/endBreath/.test(css) && /\.cell__end--live/.test(css), '双锋的真招靶心没有呼吸');
 });
 
 check('音效保持柔和不叠加（刺耳问题不退回去）', function () {
@@ -500,11 +476,11 @@ check('吸底条适配安全区且有高优先级底部留白', function () {
   assert.ok(/\.pg\.pg--with-bar \{/.test(css), '留白选择器优先级不足');
 });
 
-check('视觉标准落在唯一真源，样板阶段只对刀法·开锋破军诀开', function () {
+check('视觉标准落在唯一真源，沉浸舞台暂无功法启用', function () {
   const v = require('../data/visual.js');
   assert.strictEqual(Object.keys(v.FAMILIES).length, 4, '四类主题色板不齐（兵刃 / 心法 / 丹道 / 阵法）');
-  assert.deepStrictEqual(Object.keys(v.ENABLED), ['forge'], '样板阶段不该一次改十套');
-  assert.ok(v.isOn('forge') && !v.isOn('seal'), '沉浸舞台开关没按主题生效');
+  assert.deepStrictEqual(Object.keys(v.ENABLED), [], '删门后不该还有功法占着沉浸舞台');
+  assert.ok(!v.isOn('forge') && !v.isOn('seal'), '沉浸舞台不该在删门后还开着');
   assert.ok(v.MOTION.particles <= v.MOTION.particleCap && v.MOTION.particleCap <= 12, '粒子超预算');
   assert.ok(v.MOTION.loops <= 3, '常驻循环动画超预算');
   assert.strictEqual(v.settleTimeline(true)[4], 1800, '走通结算不是 1.8 秒');
@@ -512,10 +488,10 @@ check('视觉标准落在唯一真源，样板阶段只对刀法·开锋破军�
   assert.ok(/@import\s+"\.\/styles\/scene\.wxss"/.test(read('app.wxss')), '场景样式没有全局引入');
 });
 
-check('三层场景与游戏化 HUD 已接线，玩法模块不碰视觉', function () {
+check('气机场景与游戏化 HUD 已接线，玩法模块不碰视觉', function () {
   const s = read('pages/practice/practice.wxml');
   const js = readPracticePage();
-  for (const cls of ['scene__sky', 'scene__moon', 'scene__ridge', 'scene__gate', 'scene__clouds', 'scene__qi']) {
+  for (const cls of ['scene__sky', 'scene__qi']) {
     assert.ok(s.indexOf(cls) >= 0, '缺少场景层：' + cls);
   }
   for (const cls of ['scene-hud__incense', 'scene-hud__lamp', 'scene-hud__meter', 'scene-hud__score-num']) {
@@ -557,41 +533,6 @@ check('舞台动画只动 transform / opacity，不超循环预算', function ()
   }
   const v = require('../data/visual.js');
   assert.ok((css.match(/infinite/g) || []).length <= v.MOTION.loops, '常驻循环动画超过 3 路');
-});
-
-check('刀路用形状指方向：箭头节点、纯 CSS 图形、盘面无汉字', function () {
-  const wxml = read('pages/practice/practice.wxml');
-  const css = read('pages/practice/practice.wxss');
-  const click = read('minigames/click.js');
-  assert.ok(/class="cell__arrow"/.test(wxml), '盘面没有箭头节点');
-  assert.ok(/rotate\(\{\{item\.arrow\}\}deg\)/.test(wxml), '箭头没有按格子方向旋转');
-  assert.ok(/class="cell__end/.test(wxml), '收势桩没有靶心节点');
-  assert.ok(/\.cell__arrow-head/.test(css) && /\.cell__arrow-shaft/.test(css), '箭头不是纯 CSS 画的，不能靠文字字形');
-  assert.ok(/function dirAngle/.test(click), '玩法层没有算相邻桩方向');
-  assert.ok(!/theme\.glyph \|\| '锋'/.test(click), '刀路还在写「锋」字');
-  assert.ok(!/回锋/.test(click), '还留着「回锋」这种反向招式名');
-  assert.ok(!/containsSeq\(path, form\.slice\(\)\.reverse\(\)\)/.test(click), '判定还允许反着划');
-});
-
-check('局内提示明确禁止反向，不再写「反着划也算」', function () {
-  const wxml = read('pages/practice/practice.wxml');
-  const guides = read('data/guides.js');
-  assert.ok(!/反着划也算/.test(wxml), 'HUD 还在说反着划也行');
-  assert.ok(/反向算劈空/.test(wxml), 'HUD 没写清方向约束');
-  assert.ok(/箭头/.test(guides) && /不能反/.test(guides), '玩法说明没讲箭头与禁反向');
-});
-
-check('兵器语言收在 data/weapons.js，玩法模块不硬编码招式名与称谓', function () {
-  const click = read('minigames/click.js');
-  const w = read('data/weapons.js');
-  assert.ok(/require\('\.\.\/data\/weapons\.js'\)/.test(click), 'click 引擎没接兵器轴');
-  assert.ok(/W\.weaponOf\(p\.weapon\)/.test(click), '兵器没从 params 读');
-  assert.ok(/profile\.names/.test(click) && /words\./.test(click), '招式名与文案没走 profile');
-  assert.ok(!/'平削'|'直刺'|'横劈'|'立劈'|'一剑中的'|'一刀斩中'/.test(click), '玩法模块里又硬编码了兵器称谓');
-  assert.ok(/PROFILES = \{[\s\S]*sword:[\s\S]*dao:/.test(w), '兵器表没有剑 / 刀两套 profile');
-  assert.ok(/weapon: 'dao'/.test(read('data/practice.js')), '刀法·开锋破军诀没标兵器');
-  // 剑法·截锋断岳诀 2026-11 退役，practice 里已经没有剑法门；weapons.js 的 sword 一套
-  // 留着待回填（它是兵器语言表，不是某一门的实现），所以这里只守「刀法标了兵器」。
 });
 
 check('战力明细收进「说明」真源，首屏只留数值；指南保留完整算法', function () {
@@ -698,7 +639,7 @@ check('战力是阶梯：结算与主页都要说「跳到多少」，不能只�
 
   // 属性 = 功法条目 × 段位系数，段位是阶梯。所以练一局常常「熟练度涨了、战力没动」，
   // 这不是 bug，是设计。界面必须能如实表达它，而不是每局丢一个 +0 给玩家。
-  const id = Object.keys(s.skills).filter(function (k) { return s.skills[k].unlocked; })[0];
+  const id = 'tuna';   // 黄阶入门门：按 id 取第一把会落到地阶阵灯，结算会被境界拦下
   const r = game.applyPractice(s, id, 'S', { difficulty: 'novice', score: 100 });
   assert.ok(r.ok, '参悟结算没跑通');
   assert.ok(typeof r.powerBefore === 'number' && typeof r.powerAfter === 'number', '结算没带战力前后值');
@@ -776,8 +717,8 @@ check('阶段新法可关：只有「改规矩」的才给开关，关了真的�
   const wxml = read('pages/practice/practice.wxml');
   const js = readPracticePage();
 
-  // 逆诵会改点击方向、死门会多一格不能碰的、收势要求停一拍——这些是「改规矩」，
-  // 练到解锁之后玩家该能关掉。照影 / 照纹 / 稳基是纯加成，关掉没有任何好处，
+  // 逆诵会改点击方向、死门会多一格不能碰的——这些是「改规矩」，
+  // 练到解锁之后玩家该能关掉。照影 / 照纹是纯加成，关掉没有任何好处，
   // 给它们开关只是多一处看不懂的东西。
   assert.ok(practice.STAGE_RULES.recite.some(function (r) { return r.name === '逆诵' && r.hard; }),
     '逆诵没被标成可关');
@@ -785,27 +726,25 @@ check('阶段新法可关：只有「改规矩」的才给开关，关了真的�
     '死门没被标成可关');
   assert.ok(!practice.STAGE_RULES.tanlei.some(function (r) { return r.hard; }),
     '洞微勘禁诀的纯加成也被给了开关');
-  assert.ok(!practice.STAGE_RULES.stackstone.some(function (r) { return r.hard; }),
-    '万石成岳诀的纯加成也被给了开关');
 
   // 开关要一路通到底：准备页有 UI、页面把开关塞进 perks、玩法模块真的读它。
   // 用自己的胶囊不用原生 switch：后者在墨底上未选中轨道是一块白，与皮肤冲突。
   assert.ok(/stage-rule__toggle/.test(wxml) && /onToggleTwist/.test(wxml), '准备页没有阶段新法的开关');
   assert.ok(!/stage-rule__switch/.test(wxml) && !/<switch/.test(wxml), '准备页又用回了原生 switch');
   assert.ok(/offTwists: engine\.twistsOff/.test(js), '开关没传进这一局');
-  for (const m of ['memory', 'lights', 'click']) {
+  for (const m of ['memory', 'lights']) {
     assert.ok(/perks\.offTwists/.test(read('minigames/' + m + '.js')), m + ' 玩法没读开关');
   }
 
   // 关掉的要跟着存档走，重开还在；新档默认全开。
   const s = engine.createNewState();
-  assert.deepStrictEqual(engine.twistsOff(s, 'jian'), [], '新档默认应是全开');
-  engine.setTwist(s, 'jian', '逆诵', false);
-  assert.deepStrictEqual(engine.twistsOff(s, 'jian'), ['逆诵'], '关掉的规则没记下来');
-  assert.deepStrictEqual(engine.normalizeState(JSON.parse(JSON.stringify(s))).twists.jian, ['逆诵'],
+  assert.deepStrictEqual(engine.twistsOff(s, 'tuna'), [], '新档默认应是全开');
+  engine.setTwist(s, 'tuna', '逆诵', false);
+  assert.deepStrictEqual(engine.twistsOff(s, 'tuna'), ['逆诵'], '关掉的规则没记下来');
+  assert.deepStrictEqual(engine.normalizeState(JSON.parse(JSON.stringify(s))).twists.tuna, ['逆诵'],
     '关掉的规则没跟着存档往返');
-  engine.setTwist(s, 'jian', '逆诵', true);
-  assert.deepStrictEqual(engine.twistsOff(s, 'jian'), [], '开回来之后还挂着关闭记录');
+  engine.setTwist(s, 'tuna', '逆诵', true);
+  assert.deepStrictEqual(engine.twistsOff(s, 'tuna'), [], '开回来之后还挂着关闭记录');
 });
 
 check('局内代价句用阿拉伯数字，与 HUD 的「余 12.3 息」同一套写法', function () {
@@ -818,76 +757,6 @@ check('局内代价句用阿拉伯数字，与 HUD 的「余 12.3 息」同一�
   assert.deepStrictEqual(bad, [], '代价句里还有中文数词：' + bad.join(' / '));
   assert.ok(/折 1 盏心神/.test(read('minigames/memory.js')), '记序复现的浮字又写成「一盏」');
   assert.ok(/罚 ' \+ DEAD_PENALTY \+ ' 步/.test(read('minigames/lights.js')), '阵灯推演的浮字又写成「三步」');
-});
-
-check('斜向擦角：插值只认中心内圈，抬手仍用整格命中补定', function () {
-  const swipeInput = require('../utils/swipe.js');
-  const rects = [];
-  const w = 100;
-  const h = 140;
-  for (let i = 0; i < 9; i += 1) {
-    const c = i % 3;
-    const r = Math.floor(i / 3);
-    rects.push({ left: c * w, top: r * h, right: (c + 1) * w, bottom: (r + 1) * h });
-  }
-  const center = function (i) {
-    return { x: (rects[i].left + rects[i].right) / 2, y: (rects[i].top + rects[i].bottom) / 2 };
-  };
-  // 0 → 4 是斜向一步：直线精确擦过 1 与 3 的公共顶点，两格都不该被当成走桩。
-  const diag = swipeInput.sampleLine(rects, center(0), center(4), 10);
-  assert.ok(diag.indexOf(1) < 0 && diag.indexOf(3) < 0, '斜划把擦角格补进了轨迹');
-  assert.ok(diag.indexOf(4) >= 0, '斜划连收势桩都没采到');
-  // 横向 0 → 2 仍要补出中间的 1，内圈不能把正常插值也挡掉。
-  const row = swipeInput.sampleLine(rects, center(0), center(2), 10);
-  assert.ok(row.indexOf(1) >= 0 && row.indexOf(2) >= 0, '横划漏了中间桩');
-  // 起手 / 抬手是静止点：按在桩边上也要认得出来。
-  assert.strictEqual(swipeInput.boxIndexOf(rects, 2, 2), 0, '整格命中丢了起手的边角');
-  assert.strictEqual(swipeInput.coreIndexOf(rects, 2, 2), -1, '内圈命中不该把桩边角算作走桩');
-  assert.ok(swipeInput.CORE_RATIO < 0.5, '内圈半径必须小于半格，否则挡不住擦角');
-});
-
-check('斜向擦角：页面接了输入工具，玩法层摘掉擦角桩再判，说明里讲清', function () {
-  const js = readPracticePage();
-  const click = read('minigames/click.js');
-  const g = read('data/guides.js');
-  assert.ok(/require\('\.\.\/\.\.\/utils\/swipe\.js'\)/.test(js), '页面没接划刀输入工具');
-  assert.ok(/swipeInput\.sampleLine/.test(js), '插值补格没走中心内圈命中');
-  assert.ok(/pushCell\(swipeInput\.boxIndexOf/.test(js), '抬手没用整格命中补定收势桩');
-  assert.ok(/if \(!quiet\) this\.lastStepAt/.test(js), '抬手补定会把收势停留时间清零');
-  assert.ok(/function cornerOf/.test(click) && /function trimCorners/.test(click), '玩法层没处理斜步擦角');
-  assert.ok(/trimCorners\(compress\(path\), form, cols, guarded\)/.test(click), '擦角桩没在判定前摘掉');
-  assert.ok(/guarded\.indexOf/.test(click), '禁桩 / 虚影不能被当擦角抹掉');
-  assert.ok(/斜斩的角/.test(g) && /斜斩擦角不算/.test(g), '玩法说明没讲清斜斩擦角');
-});
-
-check('刀法局内：得分不叫灵石，新法生效范围只说一次，两条阶段规则同屏', function () {
-  const wxml = read('pages/practice/practice.wxml');
-  const click = read('minigames/click.js');
-  const guides = read('data/guides.js');
-  const practice = read('data/practice.js');
-
-  // 灵石是能换功法的资源，局内分数一枚灵石都不是：同一局里「灵石 608」会和结算「灵石 +3」当场打架。
-  assert.ok(/scene-hud__score-label">得分</.test(wxml), '场次 HUD 又把局内得分写成了灵石');
-
-  // 新法生效范围：标题右侧一句说透，条目里不许逐条重复。
-  assert.ok(/习得后每局生效/.test(wxml), '本门新法没讲清是永久被动还是每局重来');
-  assert.ok(!/只在本局生效/.test(practice), '新法条目又逐条重复「只在本局生效」');
-
-  // 局内速记只写常驻规则：未入门的玩家不该在常驻行里读到「大成后……」。
-  const clickGuide = guides.slice(guides.indexOf('  click: {'));
-  const inline = (clickGuide.match(/inline: '([^']+)'/) || ['', ''])[1];
-  assert.ok(inline && !/大成|圆满/.test(inline), '局内速记又写死了阶段新法的触发条件');
-  assert.ok(/单点不判/.test(inline), '局内速记没讲「轻点一下不判也不罚」');
-
-  // 大圆满同时开着双锋与收势：只报一条，另一条就悄悄消失。
-  assert.ok(/bits\.push\('真招会呼吸'\)/.test(click) && /bits\.push\('停一拍再抬'\)/.test(click),
-    '两条阶段规则不能同时显示');
-  assert.ok(/bits\.join\(' · '\)/.test(click), '阶段规则没有拼成一句');
-
-  // 禁桩「划到就断势」，看不出来就是手感事故：玉牌底上必须用朱砂字 + 淡朱底单独标出来。
-  const scene = read('styles/scene.wxss');
-  assert.ok(/\.pg--scene \.cell--ban \{[^}]*?background: #f2dad4[^}]*?color: #a83b32/.test(scene),
-    '舞台上的禁桩又看不清了');
 });
 
 check('「圆满」是段位名：任何玩法都不许拿它讲评级', function () {
@@ -912,7 +781,7 @@ check('「息」有解释：HUD、香炷与罚时都按它走，名词速查里�
     '玩法说明的盘上所见里也该有「息」');
 });
 
-check('九套经典玩法落地：注册、黄阶定位、盘面与方向键都接进页面', function () {
+check('八套经典玩法落地：注册、黄阶定位、盘面与方向键都接进页面', function () {
   const skills = read('data/skills.js');
   const practice = read('data/practice.js');
   const index = read('minigames/index.js');
@@ -920,7 +789,7 @@ check('九套经典玩法落地：注册、黄阶定位、盘面与方向键都�
   const js = readPracticePage();
   const guides = read('data/guides.js');
   const classics = [
-    ['lingqi', 'link', '灵纹连线'], ['leiyue', 'blocks', '落石垒基'], ['sanxiu', 'match', '三连互换'],
+    ['lingqi', 'link', '灵纹连线'], ['sanxiu', 'match', '三连互换'],
     ['shudu', 'sudoku', '九宫填数'], ['heyuan', 'merge', '滑格相合'], ['shumu', 'schulte', '顺序点格'],
     ['rongdao', 'klotski', '滑块让路'], ['tuisuo', 'pushbox', '推石入位'], ['zeda', 'biggest', '数中取大'],
   ];
@@ -931,7 +800,7 @@ check('九套经典玩法落地：注册、黄阶定位、盘面与方向键都�
     assert.ok(new RegExp(game + ": '" + label + "'").test(practice), game + ' 的玩法名没登记');
     assert.ok(new RegExp('\\b' + game + ': \\{').test(guides), game + ' 没有「怎么玩」说明');
   }
-  assert.ok(/onPad/.test(js) && /data-dir/.test(wxml) && /controller\.move\(dir\)/.test(js), '落石玩法没有方向键');
+  assert.ok(/onPad/.test(js) && /data-dir/.test(wxml) && /controller\.move\(dir\)/.test(js), '方向键没有接进页面');
   assert.ok(/showPad/.test(wxml) && /grid--compact/.test(wxml), '盘面没接矮格与按键台');
 });
 
@@ -1318,11 +1187,10 @@ check('功法命名统一：类别·四到六字正名，前缀严格等于类�
     // 三字名一律退役：它们正是「看不懂这一门干什么」的来源。
     assert.notStrictEqual(parts[1].length, 3, s.id + ' 又出现了三字正名');
   }
-  // 十五门里不许再出现「有的没前缀」或「前缀和类别对不上」。
-  assert.strictEqual(skills.SKILLS.length, 15, '功法数变了，命名断言要同步');
+  // 现存功法里不许再出现「有的没前缀」或「前缀和类别对不上」。
+  assert.strictEqual(skills.SKILLS.length, 13, '功法数变了，命名断言要同步');
   const names = skills.SKILLS.map(function (s) { return s.name; });
   assert.strictEqual(new Set(names).size, names.length, '功法名重复');
-  assert.ok(names.indexOf('刀法·开锋破军诀') >= 0, '刀法·开锋破军诀没按规范统一');
   // 旧三字名不许回表。
   const legacy = ['阵法·点灯诀', '灵植·三秀诀', '合术·叠元诀', '辨术·辨魁诀', '御灵·并蒂引'];
   for (const old of legacy) {
@@ -1595,7 +1463,7 @@ check('评级机制整体退役：评级名与分档倍率都不再留真源', f
   assert.ok(!/copy\.GRADE_TITLE/.test(readEngine()), 'utils/game/ 还在读评级名');
 });
 
-check('15 套玩法的代价句在局内真的看得见（运行时探针）', function () {
+check('每套玩法的代价句在局内真的看得见（运行时探针）', function () {
   const pd = require('../data/practice.js');
   for (const m of pd.PRACTICE_METHODS) {
     const M = require('../minigames/' + m.game + '.js');
@@ -1656,7 +1524,7 @@ check('已持玉简按最近练过的在前，藏经阁仍是兑换顺序', func
     '已持玉简又改回推荐排序了：列表会跟着推荐算法天天变');
   // 第二级兜底必须是「已走通关数降序」，不能直接落到正名。
   // 2026-11 实测踩过：那份存档的 lastAt 与 records.at 全是 0，两级排序每次都落到
-  // 字典序（14 门按码点 4e00 / 4e07 / 4e09 / 4e5d … 严格递增），玩家看到的是
+  // 字典序（13 门按码点 4e00 / 4e07 / 4e09 / 4e5d … 严格递增），玩家看到的是
   // 「改了但跟没改一样」。字典序是最没有信息量的顺序，兜底必须再带一层「投入」。
   // 比较函数在引擎里（`orderLearned`），另一头有跑结果的断言（`rank.test`）。
   assert.ok(/function orderLearned[\s\S]{0,600}a\.cleared !== b\.cleared/.test(engine),
@@ -1943,8 +1811,8 @@ check('功法页两个分区叫「已持玉简 / 藏经阁」，不再另立一�
 
 check('藏经阁分区装全部未习得，不是只装能换的那几门', function () {
   const js = read('pages/skills/skills.js');
-  // 2026-11 删门之后：15 门里只剩 1 门（澄心默诵诀）挂在藏经阁卖，1 门（太虚照见诀）靠切磋首胜，
-  // 13 门初始赠送。若这一区只装 canBuy 的，那门掉落功法在没拿到之前就没有图鉴与路径可看——
+  // 2026-11 与 2026-12 两轮删门之后：13 门里只剩 1 门（澄心默诵诀）挂在藏经阁卖，
+  // 1 门（太虚照见诀）靠切磋首胜，12 门初始赠送。若这一区只装 canBuy 的，那门掉落功法在没拿到之前就没有图鉴与路径可看——
   // 合并时最容易挨的一刀，正是「反正按钮只对能换的画，那就先滤一道」。
   assert.ok(js.indexOf('if (s.unlocked) learned.push(s);') >= 0,
     '已持与未得没有分开归堆');
@@ -2141,8 +2009,7 @@ check('参悟结算：金按钮再来一局、留在本页留的是刚打完那�
     '终局底栏缺去处');
   // 盘面已终：结束与操作提示都不该还在邀请玩家点。
   assert.ok(/wx:if="\{\{!boardHeld\}\}" class="scene-hud__quit"/.test(wxml)
-    && /wx:if="\{\{!tutorial && !boardHeld\}\}" class="pr-hint"/.test(wxml)
-    && /vm\.trail && started && !boardHeld/.test(wxml),
+    && /wx:if="\{\{!tutorial && !boardHeld\}\}" class="pr-hint"/.test(wxml),
     '本局已终还挂着结束 / 操作提示');
   // 留住的盘面是「这一局」的，不能在换局路上活着：建局与再来一局都要把标记清掉，
   // 否则下一局开局就被当成已终局，底栏摆着终局三项却点不动盘面。
@@ -2394,7 +2261,7 @@ check('国风色板与盘面读数：矿物色不回退、雕花框只装裱、�
   assert.ok(/remaining: '剩余'/.test(copySrc), '读数标签没进 copy 文案真源');
 });
 
-check('15 门盘面图案化：果器纹 / 卦象器物纹 / 数字纸纹三层覆盖，盘上不留汉字', function () {
+check('每门盘面图案化：果器纹 / 卦象器物纹 / 数字纸纹三层覆盖，盘上不留汉字', function () {
   const pd = require('../data/practice.js');
   const wxml = read('pages/practice/practice.wxml');
   // 渲染优先级只有一条链：灵纹牌画 crest → 其余盘画 emblem → 都不是才退回文字。
@@ -2805,7 +2672,7 @@ check('文档明细表与代码同源：门数、effect 门面词、F 列', func
   }
 
   // 评级退役后，结算只剩「走通 / 失败」。失败条件只有一处真源：data/practice.js 的
-  // FAIL_TEXT。这里守两件事：十五门一门不落都登记了（漏一门等于玩家不知道什么算输），
+  // FAIL_TEXT。这里守两件事：每门一门不落都登记了（漏一门等于玩家不知道什么算输），
   // 且说明页对每一门都写了「什么算失败」——没有失败态的门 null，说明里也不许凭空造一个。
   const noFail = [];
   const hasFail = [];
@@ -2932,7 +2799,7 @@ check('文案用现代汉语：仿古词不许进玩家文案', function () {
   blobs.push(JSON.stringify(opponents));
   blobs.push(read('pages/guide/guide.js'));
   pageFiles('.wxml').forEach(function (f) { blobs.push(read(f.rel)); });
-  // 说明页按功法现拼，十五门都要过一遍（写「每门都」就得逐门验，见 05-待修欠账.md）。
+  // 说明页按功法现拼，每门都要过一遍（写「每门都」就得逐门验，见 05-待修欠账.md）。
   skillData.SKILLS.forEach(function (s) {
     blobs.push(JSON.stringify(help.practiceTopic({ method: s.method })));
   });

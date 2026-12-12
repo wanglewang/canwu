@@ -68,8 +68,6 @@ const NO_SCENE = { sceneOn: false, haptic: {} };
     assert.deepStrictEqual(p.heartList, []);
     assert.strictEqual(p.meterPercent, 0);
     assert.strictEqual(p.incensePercent, 100);
-    assert.deepStrictEqual(p.nextList, []);
-    assert.deepStrictEqual(p.holdCells, []);
     assert.deepStrictEqual(p.burstList, []);
     assert.strictEqual(vibrations.length, 0, '没有任何信号却震了');
     assert.strictEqual(p.gradeNowColor, undefined, '评级已退役，派生字段不该再带评级色');
@@ -83,19 +81,15 @@ const NO_SCENE = { sceneOn: false, haptic: {} };
     vm.charge = { start: 20, end: 70 };
     vm.hearts = { max: 3, value: 2 };
     vm.meter = { value: 3, max: 4 };
-    vm.slash = { key: 1, angle: 30 };
-    vm.trail = { path: [1, 2, 3, 4, 5] };
     vm.progress = 40;
     const p = L.fx.frame(vm, { burstList: [], sparkList: [], mineFxList: [], linkPathList: [], lineFlashList: [] }, NO_SCENE);
     assert.strictEqual(p.chargeWidth, 50, '蓄力条宽度应是 end - start');
     assert.deepStrictEqual(p.heartList.map(function (h) { return h.on; }), [true, true, false], '心形灯没按 value/max 亮');
     assert.strictEqual(p.meterPercent, 75, '计量条百分比错了');
-    assert.strictEqual(p.slashList.length, 1, '有刀光信号却没画');
-    assert.strictEqual(p.trailLen, 5, '轨迹长度没带到补丁');
     assert.strictEqual(p.incensePercent, 60, '香火进度应随 progress 递减');
     vm.charge = { start: 80, end: 30 };
     assert.strictEqual(L.fx.frame(vm, { burstList: [], sparkList: [], mineFxList: [], linkPathList: [], lineFlashList: [] }, NO_SCENE).chargeWidth, 0, 'end < start 时应为 0 而不是负数');
-    ok('HUD 派生字段：蓄力 / 心灯 / 计量 / 刀光 / 轨迹');
+    ok('HUD 派生字段：蓄力 / 心灯 / 计量 / 香火');
   }
 
   // ---- 浮字：key 去重、震动分档、爆发等级 ----
@@ -256,27 +250,18 @@ const NO_SCENE = { sceneOn: false, haptic: {} };
     ok('探禁反馈：按 type 取配置、下标夹界、未知 type 不画');
   }
 
-  // ---- 落石垒基：暂存格 + 预告、化行闪光 ----
+  // ---- 化行闪光：按 vm.match.rows 折算 ----
   {
     const L = makeLayer();
     const cur = { burstList: [], sparkList: [], mineFxList: [], linkPathList: [], lineFlashList: [] };
-    const piece = { cells: [[0, 0], [0, 1], [1, 0]], tone: 2 };
     let vm = bareVm();
-    vm.blocks = { hold: piece, queue: [piece, null], rows: 10 };
-    let p = L.fx.frame(vm, cur, NO_SCENE);
-    assert.strictEqual(p.nextList.length, 2, '预告块数应等于队列长度');
-    assert.strictEqual(p.nextList[0].cells.length, 16, '预告应是 4×4 格');
-    assert.strictEqual(p.nextList[0].cells.filter(function (c) { return c.on; }).length, 3, 'L 形应点亮 3 格');
-    assert.strictEqual(p.nextList[1].cells.filter(function (c) { return c.on; }).length, 0, '空块应全灭');
-    assert.strictEqual(p.holdCells.filter(function (c) { return c.on; }).length, 3);
-    vm = bareVm();
-    vm.blocks = { rows: 10 };
+    vm.match = { rows: 10 };
     vm.linesClear = { key: 2, rows: [3, 9] };
-    p = L.fx.frame(vm, cur, NO_SCENE);
+    const p = L.fx.frame(vm, cur, NO_SCENE);
     assert.deepStrictEqual(p.lineFlashList.map(function (l) { return l.top; }), ['30.00', '90.00'], '化行闪光 top 应按行号 / 行数');
     assert.deepStrictEqual(p.lineFlashList.map(function (l) { return l.height; }), ['10.00', '10.00']);
-    assert.strictEqual(p.nextList.length, 0, '没有预告却摆了块');
-    ok('落石垒基：暂存 / 预告 / 化行闪光按行数算');
+    assert.strictEqual(p.lineFlashList.length, 2, '两行该出两条扫光');
+    ok('化行闪光按行数算');
   }
 
   // ---- 连连看连线：转折点拆横竖段 ----
@@ -390,16 +375,17 @@ const NO_SCENE = { sceneOn: false, haptic: {} };
     assert.strictEqual(p.lineFlashList[1].width, '10.00');
     assert.strictEqual(p.lineFlashList[1].top, '0.00');
     assert.strictEqual(p.lineFlashList[1].height, '100.00');
-    // 落石垒基只报 rows、没有 vm.match：行数按老路取 vm.blocks.rows，老断言不能被这次改动带偏。
+    // 只报 rows、不报 match 的玩法：行数按格数反推，不能因此丢掉扫光。
     const L2 = makeLayer();
     vm = bareVm();
-    vm.blocks = { rows: 10 };
+    vm.cells = new Array(60).fill(0);
+    vm.cols = 6;
     vm.linesClear = { key: 2, rows: [3] };
     p = L2.fx.frame(vm, cur, NO_SCENE);
     assert.strictEqual(p.lineFlashList.length, 1);
     assert.strictEqual(p.lineFlashList[0].dir, 'h');
     assert.strictEqual(p.lineFlashList[0].top, '30.00');
-    ok('整行 / 整列扫光：四边都给，落石只报行的老路不受影响');
+    ok('整行 / 整列扫光：四边都给，只有格数时也能按 cols 反推行数');
   }
 
   console.log('\nfx-layer.test: ' + passed + ' assertions passed');

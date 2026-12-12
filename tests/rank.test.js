@@ -166,8 +166,8 @@ check('评级倍率整体退役：走通与失败之外没有第二档收益', f
   assert.strictEqual(world.CROSS_BONUS, undefined, 'CROSS_BONUS 已换成「触类旁通耗气 ×0.92」');
 });
 
-check('数据层：十五门功法、品阶合法（天阶 2026-11 起暂空）', function () {
-  assert.strictEqual(skills.SKILLS.length, 15);
+check('数据层：十三门功法、品阶合法（天阶 2026-11 起暂空）', function () {
+  assert.strictEqual(skills.SKILLS.length, 13);
   const tiers = {};
   for (const s of skills.SKILLS) {
     assert.ok(practice.TIERS.some(function (t) { return t.key === s.tier; }), s.name + ' 品阶非法');
@@ -207,7 +207,7 @@ check('同族同阶可并列，谱系不再按阶取槽丢门', function () {
 check('阵法难，挂地阶；扫雷轻，挂黄阶', function () {
   const zhen = skills.getSkill('zhen');
   const leifu = skills.getSkill('leifu');
-  assert.strictEqual(zhen.tier, 'di', '阵灯推演是十五门里最费脑的一门，不该留在低阶');
+  assert.strictEqual(zhen.tier, 'di', '阵灯推演是现存功法里最费脑的一门，不该留在低阶');
   assert.strictEqual(leifu.tier, 'huang', '数格辨禁难度低于阵法，应挂黄阶');
   // 改名不动 id：存档、纪录、参悟进度都按 id 索引。
   assert.strictEqual(zhen.id, 'zhen');
@@ -246,7 +246,7 @@ check('段位只由「已走通几关」判定，与熟练度、品阶无关', f
 
 check('进度不吃品阶：各阶走通都只推一关，品阶只抬高耗气', function () {
   const cases = [
-    { id: 'jian', realm: 0 },
+    { id: 'zeda', realm: 0 },
     { id: 'jingxin', realm: 1 },
     { id: 'zhen', realm: 2 },
   ];
@@ -493,7 +493,7 @@ check('一关一段：段内只往难走，每门规格台阶不少于本条门�
       if (prev) {
         const keys = Object.keys(p).filter(function (k) { return k !== 'level' && k !== 'stage' && p[k] !== prev[k]; });
         if (keys.length) changed += 1;
-        for (const k of ['duration', 'timeLimit', 'flashMs', 'gapMs', 'flipMs', 'dropMs', 'msPerNote', 'capFactor', 'budgetSlack']) {
+        for (const k of ['duration', 'timeLimit', 'flashMs', 'gapMs', 'flipMs', 'msPerNote', 'capFactor', 'budgetSlack']) {
           if (typeof p[k] !== 'number' || typeof prev[k] !== 'number') continue;
           // 段界或并蒂换盘台阶的「回弹」是换盘面的代价，只在同一个台阶内要求单调。
           if (L.stageOfLevel(lv) !== L.stageOfLevel(lv - 1)) continue;
@@ -599,49 +599,49 @@ check('段内结构副轴：数距沿全书只紧不松，换段不回卷', func
 check('关卡由走通推进：越权回落、回关与失败都不推进、满关不越界', function () {
   const s = game.createNewState();
   // 一关都没走通时只有第 1 关：传第 40 关一律回落到第 1 关。
-  const r1 = game.applyPractice(s, 'jian', 'B', { level: 40, score: 10 });
+  const r1 = game.applyPractice(s, 'zeda', 'B', { level: 40, score: 10 });
   assert.strictEqual(r1.levelFellBack, true, '越权挑关没被回落');
   assert.strictEqual(r1.curLevel, 1);
   assert.strictEqual(r1.level, 1);
   assert.strictEqual(r1.advanced, true, '走通了第 1 关却没推进');
-  assert.strictEqual(s.skills.jian.cleared, 1, '进度没记到存档里');
+  assert.strictEqual(s.skills.zeda.cleared, 1, '进度没记到存档里');
   // 下一局接第 2 关。
-  const r2 = game.applyPractice(s, 'jian', 'B', { level: 2, score: 10 });
+  const r2 = game.applyPractice(s, 'zeda', 'B', { level: 2, score: 10 });
   assert.strictEqual(r2.levelFellBack, false);
   assert.strictEqual(r2.level, 2);
-  assert.strictEqual(s.skills.jian.cleared, 2);
+  assert.strictEqual(s.skills.zeda.cleared, 2);
   // 回关：能打，但不推进（已经走过的那一关不该再算一次）。
-  const r3 = game.applyPractice(s, 'jian', 'B', { level: 1, score: 10 });
+  const r3 = game.applyPractice(s, 'zeda', 'B', { level: 1, score: 10 });
   assert.strictEqual(r3.advanced, false, '回关也推进了进度');
-  assert.strictEqual(s.skills.jian.cleared, 2);
+  assert.strictEqual(s.skills.zeda.cleared, 2);
   // 失败：不推进。
-  const before = s.skills.jian.cleared;
-  const r4 = game.applyPractice(s, 'jian', 'F', { level: 3, score: 0 });
+  const before = s.skills.zeda.cleared;
+  const r4 = game.applyPractice(s, 'zeda', 'F', { level: 3, score: 0 });
   assert.strictEqual(r4.wiped, true);
   assert.strictEqual(r4.advanced, false, '失败把进度推上去了');
-  assert.strictEqual(s.skills.jian.cleared, before);
+  assert.strictEqual(s.skills.zeda.cleared, before);
   // 没做成目标（三连互换的终点是「做成即收工」）：这一关也不算走通。
   // 但它不是「打崩」——失败要写「本局无所得」，这一种要写「目标未达成」，两句不能混。
-  const beforeMiss = s.skills.jian.cleared;
-  const r4b = game.applyPractice(s, 'jian', 'C', { level: 3, score: 40, goalMissed: true });
+  const beforeMiss = s.skills.zeda.cleared;
+  const r4b = game.applyPractice(s, 'zeda', 'C', { level: 3, score: 40, goalMissed: true });
   assert.strictEqual(r4b.goalMissed, true, '结算没标出「目标未达成」');
   assert.strictEqual(r4b.advanced, false, '没做成目标却把进度推上去了');
   assert.strictEqual(r4b.wiped, false, '没做成目标被当成了打崩');
   assert.ok(/目标未达成/.test(s.log[0].text), '日志没写清是「目标未达成」：' + s.log[0].text);
-  assert.strictEqual(s.skills.jian.cleared, beforeMiss);
+  assert.strictEqual(s.skills.zeda.cleared, beforeMiss);
   assert.ok(!r4b.fortune, '没走通还能拾到残卷：那「没过」就只是句空话');
   // 满关不越界：重打第 1000 关不再推进，也不会算出第 1001 关。
   const t = game.createNewState();
-  t.skills.jian.cleared = L.LEVEL_MAX;
-  const r5 = game.applyPractice(t, 'jian', 'S', { level: L.LEVEL_MAX, score: 99 });
-  assert.strictEqual(t.skills.jian.cleared, L.LEVEL_MAX, '满关还往前推了');
+  t.skills.zeda.cleared = L.LEVEL_MAX;
+  const r5 = game.applyPractice(t, 'zeda', 'S', { level: L.LEVEL_MAX, score: 99 });
+  assert.strictEqual(t.skills.zeda.cleared, L.LEVEL_MAX, '满关还往前推了');
   assert.strictEqual(r5.advanced, false);
   assert.strictEqual(r5.level, L.LEVEL_MAX);
   assert.strictEqual(r5.curLevel, L.LEVEL_MAX);
   // 老存档里还带着 levelBest，读档时整条忽略、不报错，也不会再被当成进度。
-  const loaded = game.normalizeState({ skills: s.skills, worldId: s.worldId, levelBest: { jian: 999 } });
+  const loaded = game.normalizeState({ skills: s.skills, worldId: s.worldId, levelBest: { zeda: 999 } });
   assert.ok(!('levelBest' in loaded), 'levelBest 该已退役，却还在存档结构里');
-  assert.strictEqual(loaded.skills.jian.cleared, 2, '老字段把关卡进度带偏了');
+  assert.strictEqual(loaded.skills.zeda.cleared, 2, '老字段把关卡进度带偏了');
 });
 
 check('关卡越界夹回，段内第几关与段内进度都对得上', function () {
@@ -695,8 +695,8 @@ check('滑块让路：预算系数随档收紧，但预算永不低于最优步�
 });
 
 check('越权挑关自动回落到本门当前关', function () {
-  const s = freshState('jian', 0, 0);
-  const r = game.applyPractice(s, 'jian', 'B', { level: 200, score: 0 });
+  const s = freshState('zeda', 0, 0);
+  const r = game.applyPractice(s, 'zeda', 'B', { level: 200, score: 0 });
   assert.strictEqual(r.levelFellBack, true);
   assert.strictEqual(r.curLevel, 1);
   assert.strictEqual(r.stageKey, 'novice');
@@ -724,25 +724,25 @@ check('耗气叠乘有底：地阶圆满段最贵，但也压不穿最低 1 点'
     '地阶各段耗气没有一段比一段贵：' + got.join(' / '));
   // 反向：悟性拉满 + 心法省气封顶，也不能把耗气压到 0 或负数。
   const cheap = game.createNewState();
-  cheap.skills.jian.unlocked = true;
-  cheap.skills.jian.cleared = 700;
+  cheap.skills.zeda.unlocked = true;
+  cheap.skills.zeda.cleared = 700;
   cheap.resources.qi = 1e6;
   for (const id of Object.keys(cheap.skills)) {
     cheap.skills[id].unlocked = true;
     cheap.skills[id].cleared = 700;   // 大成：心法省气满格
   }
-  const floor = game.applyPractice(cheap, 'jian', 'C', { score: 0 });
+  const floor = game.applyPractice(cheap, 'zeda', 'C', { score: 0 });
   assert.ok(floor.qiCost >= economy.QI_COST_MIN, '堆满省气后耗气压到了 ' + floor.qiCost + ' 点');
 });
 
 check('境界超上限只加价 1.5 倍，不禁练也不减进度', function () {
   const economy = require('../data/economy.js');
   // 黄阶（门槛炼气、上限筑基）：炼气正常，金丹超上限要加价
-  const low = freshState('jian', 0, 0);
-  const r0 = game.applyPractice(low, 'jian', 'B', {});
+  const low = freshState('zeda', 0, 0);
+  const r0 = game.applyPractice(low, 'zeda', 'B', {});
   assert.strictEqual(r0.realmOverCost, 1);
-  const old = freshState('jian', 0, 2);
-  const r1 = game.applyPractice(old, 'jian', 'B', {});
+  const old = freshState('zeda', 0, 2);
+  const r1 = game.applyPractice(old, 'zeda', 'B', {});
   assert.strictEqual(r1.realmAbove, true);
   assert.strictEqual(r1.realmOverCost, economy.REALM_OVER);
   assert.ok(r1.realmReason.indexOf('上限') >= 0);
@@ -771,7 +771,7 @@ check('属性加成乘品阶系数：同段位下地阶高于黄阶', function (
   const base = game.createNewState();
   const baseAttrs = game.computeAttributes(base);
   // 走通 10 关 = 入门（属性 ×1），三门同一段位，倍数不进来才分得清「加的是点数」还是「乘了品阶」。
-  const a = freshState('jian', 10, 0);   // 黄阶 shen +3 × 1.0
+  const a = freshState('zeda', 10, 0);   // 黄阶 shen +3 × 1.0
   const b = freshState('leifu', 10, 0);  // 黄阶 ling +4 × 1.0（对照：同一品阶不出偏差）
   const c = freshState('zhen', 10, 0);   // 地阶 ling +3 × 1.7
   const addA = Math.round((game.computeAttributes(a).shen - baseAttrs.shen) * 10) / 10;
@@ -800,12 +800,12 @@ check('藏经阁按品阶拦境界：炼气买不了玄阶', function () {
 // ---------------------------------------------------------------- 参数与展示
 
 check('难度档缩放不碰盘面尺寸，且各档参数确有区分', function () {
-  // 规格按档递增的几门由各自的档位表管（lights / sudoku / klotski / click / mines / link），
+  // 规格按档递增的几门由各自的档位表管（lights / sudoku / klotski / mines / link），
   // 见下面的专条断言。它们的盘面「该变」，所以不在这条里被判。
   // link 的 4×6 → 5×7 → 6×8 是 LINK_LEVELS 显式表：连连看加行加列买的是搜索空间，
   // 与「缩场地把手感挤成手速」不是一回事。
   // match 也进表了：MATCH_LEVELS 五段各给一副盘，不经通用缩放。
-  const tableGames = ['lights', 'sudoku', 'klotski', 'click', 'mines', 'link', 'match'];
+  const tableGames = ['lights', 'sudoku', 'klotski', 'mines', 'link', 'match'];
   // 档位表住在玩法模块里的四门（merge / schulte / pushbox / biggest）：params 只有 depth，
   // 「难度确实变了」要看它们的评级线随档收紧——线不变才是真没区分度。
   const internalGames = ['merge', 'schulte', 'pushbox', 'biggest'];
@@ -867,30 +867,11 @@ check('顺序点格：五档两两不同，同盘面的那两档必须差一条�
     '顺序点格只有 ' + Object.keys(specs).length + ' 种盘面规格，撑不起五档阶梯');
 });
 
-check('换承重轴的两门：变的是复杂度与盘面，不是时间', function () {
+check('换承重轴的盘面门：变的是复杂度与盘面，不是时间', function () {
   // 起因：五档时间参数走同一套 pace / TIME_LEVELS，跨度天然只有 1.7–2.3 倍，
   // 而且反应速度练不出来——把难度压在「快」上，玩家只会更焦虑。
-  // 这两门把承重交给盘面、刀路与禁制，时间只负责让节奏别拖。
-  // （原来第三门是步法连环，2026-11 随截锋断岳诀一起退役，所以只剩两门。）
-  let prevGrid = 0;
-  let prevLen = -1;
-  for (const d of practice.STAGES) {
-    const lv = practice.CLICK_LEVELS[d.depth];
-    assert.ok(lv.grid >= prevGrid, d.name + ' 开锋破军诀盘面反而变小');
-    assert.strictEqual(lv.cols * lv.cols, lv.grid, d.name + ' 开锋破军诀的 grid 与 cols 对不上');
-    assert.ok(lv.lenStep >= prevLen, d.name + ' 开锋破军诀刀路变短');
-    prevGrid = lv.grid;
-    prevLen = lv.lenStep;
-  }
-  const c0 = practice.CLICK_LEVELS[0];
-  const c4 = practice.CLICK_LEVELS[4];
-  assert.ok(c4.grid / c0.grid >= 2.5,
-    '开锋破军诀盘面跨度只有 ' + (c4.grid / c0.grid).toFixed(2) + ' 倍，承重轴没立起来');
-  assert.ok((3 + c4.lenStep) / (3 + c0.lenStep) >= 2.5,
-    '开锋破军诀刀路跨度只有 ' + ((3 + c4.lenStep) / (3 + c0.lenStep)).toFixed(2) + ' 倍');
-  // 简单档的刀路要短到「一眼扫得完」：3 桩是 3×3 小盘上的直线，读完不用二次思考。
-  assert.strictEqual(3 + c0.lenStep, 3, '开锋破军诀简单档刀路不是最短的 3 桩');
-
+  // 勘禁把承重交给盘面与禁制，时间只负责让节奏别拖。
+  // （刀法的承重轴随 2026-12 删门一起退役，这里只留勘禁一门。）
   let prevCells = 0;
   let prevMines = 0;
   for (const d of practice.STAGES) {
@@ -978,7 +959,7 @@ check('节奏不越过触屏安全下限', function () {
 check('getSkillList 输出品阶、可修境界与难度档', function () {
   const s = freshState('', 0, 0);
   const list = game.getSkillList(s);
-  assert.strictEqual(list.length, 15);
+  assert.strictEqual(list.length, 13);
   for (const item of list) {
     assert.ok(item.tierName && item.tierLabel && item.tierColor);
     assert.ok(item.starsText.length === 4);
@@ -1000,7 +981,7 @@ check('getTopSkills 与 getSkillList 报同一套段位与关数（人物页照�
   // 「吐纳周天诀 · undefined · 已走通 undefined / undefined 关」。
   // 同一件事两处各算一套，字段名对不上时没有任何断言会红——所以这条按**两处相等**断言。
   const s = freshState('', 0, 0);
-  s.skills.jian.unlocked = true; s.skills.jian.cleared = 37;
+  s.skills.zeda.unlocked = true; s.skills.zeda.cleared = 37;
   s.skills.zhen.unlocked = true; s.skills.zhen.cleared = 5;
   const list = game.getSkillList(s);
   const top = game.getTopSkills(s, 3);
@@ -1023,10 +1004,10 @@ check('getTopSkills 与 getSkillList 报同一套段位与关数（人物页照�
 
 check('功法页顺序三级：无时间戳的老存档不许退成按门名', function () {
   // 2026-11 真机翻车复现：那份存档有进度，但 lastAt 与 records.at 全是 0，
-  // 于是「时间 → 正名」两级排序每次都落到字典序，14 门按码点严格递增，
+  // 于是「时间 → 正名」两级排序每次都落到字典序，13 门按码点严格递增，
   // 玩家看到的结论是「你改了，但跟没改一样」。这条按排序**结果**断言，不是静态匹配。
   const s = freshState('', 0, 0);
-  const cleared = { tuna: 700, shumu: 300, leifu: 260, jian: 230, lingqi: 150, zeda: 20, shudu: 6 };
+  const cleared = { tuna: 700, shumu: 300, leifu: 260, rongdao: 230, lingqi: 150, zeda: 20, shudu: 6 };
   const ids = Object.keys(cleared);
   for (const id of ids) {
     s.skills[id].unlocked = true;
@@ -1062,10 +1043,9 @@ check('getFamilies 四档刻度齐全，缺变体的档位标空档', function (
   const s = freshState('', 0, 0);
   const fams = game.getFamilies(s);
   assert.ok(fams.length >= 5);
-  const dao = fams.find(function (f) { return f.type === '刀法'; });
-  assert.ok(dao && dao.core, '新增的刀法族没进功法谱系');
-  // 剑法 / 水术 / 身法三族 2026-11 起暂无功法：chainsOf 不分组，谱系里就不该冒出空族。
-  for (const gone of ['剑法', '水术', '身法']) {
+  // 剑法 / 水术 / 身法三族 2026-11 起、刀法 2026-12 起暂无功法：
+  // chainsOf 不分组，谱系里就不该冒出空族。
+  for (const gone of ['剑法', '水术', '身法', '刀法']) {
     assert.ok(!fams.some(function (f) { return f.type === gone; }),
       gone + '族已经一门不剩，谱系里还挂着空壳');
   }
@@ -1088,36 +1068,36 @@ check('getFamilies 四档刻度齐全，缺变体的档位标空档', function (
 });
 
 check('纪录只记最高分，低分不覆盖', function () {
-  const s = freshState('jian', 0, 0);
-  game.applyPractice(s, 'jian', 'B', { score: 30 });
-  const r = game.applyPractice(s, 'jian', 'S', { score: 8 });
+  const s = freshState('zeda', 0, 0);
+  game.applyPractice(s, 'zeda', 'B', { score: 30 });
+  const r = game.applyPractice(s, 'zeda', 'S', { score: 8 });
   assert.strictEqual(r.newRecord, false);
   assert.strictEqual(r.bestScore, 30);
-  assert.strictEqual(s.records.jian.score, 30);
+  assert.strictEqual(s.records.zeda.score, 30);
 });
 
 check('v3 存档升到 v10：旧 prof 折成 cleared、纪录原样保留，灵力补到身家并夹到气海', function () {
-  const old = freshState('jian', 812, 0);
+  const old = freshState('zeda', 812, 0);
   old.version = 3;
-  old.records = { jian: { score: 42, grade: 'A', at: 1 } };
+  old.records = { zeda: { score: 42, grade: 'A', at: 1 } };
   old.resources.qi = 0;   // 老档的灵力没有任何意义（旧版参悟产灵力，攒下来的没处花）
-  delete old.skills.jian.cleared;   // v3 存档里没有关卡进度这个字段，全靠迁移补
-  old.skills.jian.prof = 812;       // 当年只有熟练度
+  delete old.skills.zeda.cleared;   // v3 存档里没有关卡进度这个字段，全靠迁移补
+  old.skills.zeda.prof = 812;       // 当年只有熟练度
   const n = game.normalizeState(old);
   assert.strictEqual(n.version, game.SAVE_VERSION);
-  assert.strictEqual('prof' in n.skills.jian, false, '迁移没摘掉旧 prof');
-  assert.strictEqual(n.records.jian.score, 42);
+  assert.strictEqual('prof' in n.skills.zeda, false, '迁移没摘掉旧 prof');
+  assert.strictEqual(n.records.zeda.score, 42);
   // 迁移补齐关卡进度：老档只有 prof，按 legacyLevelFromProf 反推老 200 关制的关号再 ×5。
-  assert.ok(typeof n.skills.jian.cleared === 'number', '迁移没补出关卡进度');
-  assert.strictEqual(n.skills.jian.cleared,
+  assert.ok(typeof n.skills.zeda.cleared === 'number', '迁移没补出关卡进度');
+  assert.strictEqual(n.skills.zeda.cleared,
     (L.legacyLevelFromProf(812) - 1) * 5, '老档关卡进度折算不是 (老关号 − 1) × 5');
-  assert.ok(!('levels' in n.skills.jian), '老档的五档进度字段没清掉');
+  assert.ok(!('levels' in n.skills.zeda), '老档的五档进度字段没清掉');
   // 只补不削：抬到开局身家，否则更新后一局都开不了。
   const economy = require('../data/economy.js');
   assert.strictEqual(n.resources.qi, economy.START_QI, '老档灵力没补到开局身家');
   // 灵力有了气海上限：旧版没有上限，老档可能攒到几百点。读档时一次夹平，
   // 否则主页会写出「660 / 174」——上限在那一天才出现，玩家只会以为算错了。
-  const rich = freshState('jian', 812, 0);
+  const rich = freshState('zeda', 812, 0);
   rich.version = 3;
   rich.resources.qi = economy.START_QI + 500;
   const richState = game.normalizeState(rich);
@@ -1129,10 +1109,10 @@ check('v3 存档升到 v10：旧 prof 折成 cleared、纪录原样保留，灵�
 });
 
 check('九套经典 + 洞微勘禁诀默认已习得，藏经阁只留非经典', function () {
-  // 经典盘面（连连看 / 俄罗斯方块 / 三消 / 数独 / 2048 / 舒尔特 / 华容道 / 推箱子 / 挑最大）
+  // 经典盘面（连连看 / 三消 / 数独 / 2048 / 舒尔特 / 华容道 / 推箱子 / 挑最大）
   // 加上扫雷，是「点进去就知道怎么玩」的那一批。这一批不该拿去卖：
   // 玩家第一次打开游戏，最想玩的正是它们，摆一道灵石墙只会把人挡在门口。
-  const free = ['lingqi', 'leiyue', 'sanxiu', 'shudu', 'heyuan', 'shumu', 'rongdao', 'tuisuo', 'zeda', 'leifu'];
+  const free = ['lingqi', 'sanxiu', 'shudu', 'heyuan', 'shumu', 'rongdao', 'tuisuo', 'zeda', 'leifu'];
   for (const id of free) {
     const s = skills.getSkill(id);
     assert.strictEqual(s.tier, 'huang', id + ' 不是黄阶');
@@ -1220,8 +1200,10 @@ check('三连互换：五档整表同管盘面、时辰与罚息，不再只改�
   })).size, 5, '五档的准备页文案有重复：档差没写出来');
   // 代价句按档变，不许五档共用一句写死的「降 2 手当量」。
   assert.strictEqual(new Set(keys.map(function (k) { return practice.tipFor(method, k); })).size, 3);
-  assert.strictEqual(practice.tipFor(practice.getMethod('forge'), 'novice'),
-    practice.tipFor(practice.getMethod('forge'), 'full'), '别的门不该被按档改写代价句');
+  const other = practice.getMethod('tanlei');
+  assert.strictEqual(other.id, 'tanlei', '夹具必须是现存参悟方式：getMethod 对未知 id 会静默回落');
+  assert.strictEqual(practice.tipFor(other, 'novice'),
+    practice.tipFor(other, 'full'), '别的门不该被按档改写代价句');
 });
 
 check('时辰尺子与四门补的档位参数都只收紧不放宽，且玩法层真的拿得到', function () {
@@ -1243,13 +1225,12 @@ check('时辰尺子与四门补的档位参数都只收紧不放宽，且玩法�
     assert.strictEqual(get('tuisuo', keys[i], 'capFactor'), practice.PUSHBOX_CAP_FACTORS[i]);
   }
   // 时辰收紧对带限时的门生效，但准备页不许再写「入门基准」。
-  assert.ok(get('forge', 'novice', 'duration') > get('forge', 'full', 'duration'));
   assert.ok(get('seal', 'novice', 'timeLimit') > get('seal', 'full', 'timeLimit'));
   const detail = practice.stageDetail(practice.getMethod('tanlei'), 'full');
   assert.ok(detail.changes.length >= 2, '绝境档的难度说明没写出两处收紧');
 });
 
-check('十五门五档都至少两个可见参数在变，且准备页能给出对照', function () {
+check('每门五档都至少两个可见参数在变，且准备页能给出对照', function () {
   const keys = ['novice', 'entry', 'minor', 'major', 'full'];
   const internal = practice.INTERNAL_PARAM_KEYS;   // 与 difficulty-audit.js 同一份，不许各抄
   for (const m of practice.PRACTICE_METHODS) {
@@ -1391,29 +1372,29 @@ check('熟练度 / 连 S 那整套已彻底退役：常量、导出与存档字�
 // ---------------------------------------------------------------- 练功 → 战力 → 破境
 //
 // 这一段的由来：玩家在功法卡上看到「体魄 +0.8」，破境门槛读的是「战力 170」，
-// 中间那次换算从来没人算给他看。于是「练这门有什么用」只能猜，十五门就成了
+// 中间那次换算从来没人算给他看。于是「练这门有什么用」只能猜，各门就成了
 // 十五个互不相干的小游戏。这两个函数就是那座桥，所以它们必须与重算同源。
 
 check('战力增量：与把已走通关数换成下一档门槛后重算的战力同源', function () {
-  const s = freshState('jian', 100);
-  const gain = game.skillPowerGain(s, 'jian');
+  const s = freshState('zeda', 100);
+  const gain = game.skillPowerGain(s, 'zeda');
   const info = game.tierInfo(100);
   const now = game.computePower(s);
   const clone = Object.assign({}, s, { skills: Object.assign({}, s.skills) });
-  clone.skills.jian = Object.assign({}, s.skills.jian, { cleared: info.nextThreshold });
+  clone.skills.zeda = Object.assign({}, s.skills.zeda, { cleared: info.nextThreshold });
   assert.strictEqual(gain, game.computePower(clone) - now, '战力增量与重算不一致');
   assert.ok(gain > 0, '未圆满的功法应当有正的战力增量');
 
   // 已大圆满没有下一段；未习得的功法不算——否则「还没学」会显示成「练了能涨」。
-  assert.strictEqual(game.skillPowerGain(freshState('jian', 1000), 'jian'), 0,
+  assert.strictEqual(game.skillPowerGain(freshState('zeda', 1000), 'zeda'), 0,
     '大圆满还报战力增量');
   assert.strictEqual(game.skillPowerGain(freshState(), 'jingxin'), 0, '未习得的功法给了战力增量');
   // 只读：算完之后存档里的进度不能变。
-  assert.strictEqual(s.skills.jian.cleared, 100, 'skillPowerGain 改到了存档');
+  assert.strictEqual(s.skills.zeda.cleared, 100, 'skillPowerGain 改到了存档');
 });
 
 check('破境建议：给的是离下一段最近的那门，不是加成最大的那门', function () {
-  const s = freshState('jian', 0);
+  const s = freshState('zeda', 0);
   s.skills.zhen = { unlocked: true, cleared: 190, onboarded: true }; // 差 10 关到大成
   s.skills.tuna = { unlocked: true, cleared: 0, onboarded: true };   // 差 10 关到入门
   const step = game.nextPowerStep(s);
@@ -1427,13 +1408,13 @@ check('破境建议：给的是离下一段最近的那门，不是加成最大�
   assert.strictEqual(bt.lack, Math.max(0, bt.need - bt.power), 'lack 与 need/power 不一致');
   assert.ok(bt.fastest && bt.fastest.gain > 0, '差战力时没给出最快的路');
   // 战力够了 / 已是大境界顶点时，不再给「该练哪门」——那时这句话是废话。
-  const strong = freshState('jian', 0);
+  const strong = freshState('zeda', 0);
   Object.keys(strong.skills).forEach(function (id) { strong.skills[id].cleared = 1000; });
   assert.strictEqual(game.breakthroughInfo(strong).fastest, null, '全员大圆满还给了练功建议');
 });
 
 
-check('本场运功：十五门各炼成一式，招式名两字且首字互不复用', function () {
+check('本场运功：每门各炼成一式，招式名两字且首字互不复用', function () {
   const moves = require('../data/moves.js');
   const names = [];
   skills.SKILLS.forEach(function (sk) {
@@ -1460,15 +1441,15 @@ check('本场运功：选中才生效，至多三式，没入门运不出去', f
 
   // 段位 0（未入门）的式运不出去：这一式还没成形。
   const raw = freshState();
-  raw.skills.jian.unlocked = true;
-  raw.skills.jian.cleared = 0;
-  assert.strictEqual(game.battleMoves(raw, ['jian']).entries.length, 0, '未入门的功法被运出去了');
+  raw.skills.heyuan.unlocked = true;
+  raw.skills.heyuan.cleared = 0;
+  assert.strictEqual(game.battleMoves(raw, ['heyuan']).entries.length, 0, '未入门的功法被运出去了');
 
   // 入门之后同一式才有值。
   const inited = freshState();
-  inited.skills.jian.unlocked = true;
-  inited.skills.jian.cleared = 10;   // 走通 10 关 = 入门
-  const one = game.battleMoves(inited, ['jian']);
+  inited.skills.heyuan.unlocked = true;
+  inited.skills.heyuan.cleared = 10;   // 走通 10 关 = 入门
+  const one = game.battleMoves(inited, ['heyuan']);
   assert.strictEqual(one.entries.length, 1, '入门的功法没被运出去');
   assert.ok(one.entries[0].percent > 0, '起手式没有百分数');
 
@@ -1510,10 +1491,10 @@ check('本场运功：三处对战共用同一份掷骰，谁也不许自己拼�
   assert.ok(/function rollWithMoves\(/.test(src), '没有 rollWithMoves');
   // 押上运功之后战力必须真的变：只改展示不改算，等于没做。
   const s = freshState();
-  s.skills.leiyue.unlocked = true;
-  s.skills.leiyue.cleared = 1000;
+  s.skills.heyuan.unlocked = true;
+  s.skills.heyuan.cleared = 1000;
   const bare = game.computePower(s);
-  const mv = game.battleMoves(s, ['leiyue']);
+  const mv = game.battleMoves(s, ['heyuan']);
   assert.ok(mv.powerBonus > 0);
   assert.ok(Math.round(bare * (1 + mv.powerBonus)) > bare, '运功没有抬高出战战力');
 });

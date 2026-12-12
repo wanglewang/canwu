@@ -1,6 +1,6 @@
 'use strict';
 
-// 小游戏层常驻断言：用假时钟把每一局真的跑完，验证 15 套玩法各自独立、机制互不复用、HUD 齐全。
+// 小游戏层常驻断言：用假时钟把每一局真的跑完，验证每套玩法各自独立、机制互不复用、HUD 齐全。
 // 零依赖，直接 node tests/minigames.test.js 即可跑。
 const assert = require('assert');
 const index = require('../minigames/index.js');
@@ -8,7 +8,6 @@ const themes = require('../minigames/theme.js');
 const data = require('../data/practice.js');
 const skills = require('../data/skills.js');
 const guides = require('../data/guides.js');
-const weapons = require('../data/weapons.js');
 const worldData = require('../data/world.js');
 const lightsMod = require('../minigames/lights.js');
 const sudokuMod = require('../minigames/sudoku.js');
@@ -20,7 +19,7 @@ const path = require('path');
 const MOD_ROOT = path.join(__dirname, '..', 'minigames');
 const readMod = function (f) { return fs.readFileSync(path.join(MOD_ROOT, f + '.js'), 'utf8'); };
 
-// getMethod 对未知 id 会静默回落到第一门（拿循光斩桩的参数去开三秀的盘，测试照样能绿）。
+// getMethod 对未知 id 会静默回落到第一门（拿已删门的参数去开三秀的盘，测试照样能绿）。
 // 三秀的两个测试都要真参数，所以取法门时当场验 game，取错就红。
 const sanxiu = function () {
   const m = data.getMethod('harvest');
@@ -160,12 +159,6 @@ function solve(board, size) {
 }
 
 function actionFor(game) {
-  if (game === 'click') {
-    return function (vm, c) {
-      // 这一门现在是「划」：沿 vm.trail 给出的刀路把整条轨迹送进去，点格子已经不判了。
-      if (vm.trail && vm.trail.path) c.swipe(vm.trail.path.slice());
-    };
-  }
   if (game === 'memory') {
     return function (vm, c, st) {
       if (vm.phase !== 'input' || !vm.meter || vm.meter.value >= st.flash.length) return;
@@ -237,10 +230,6 @@ function actionFor(game) {
       const move = index.MODULES.match.findMove(vm.match.board, vm.match.cols, vm.match.rows);
       if (move) { c.tap(move[0]); c.tap(move[1]); }
     };
-  }
-  if (game === 'blocks') {
-    // 灵石自己会落、堆到顶就完成；方向键的手感由下面的专项断言单独验。
-    return function () {};
   }
   if (game === 'sudoku') {
     // 先按题面把解算出来，再一格一格填：这条路就是玩家照着排除法推到底的那条。
@@ -341,14 +330,12 @@ function withFixedRandom(seed, fn) {
 }
 
 const LIMITS = {
-  click: [20000, 60],
   memory: [140000, 60],
   tempo: [80000, 40],
   lights: [46000, 80],
   mines: [20000, 80],
   seal: [75000, 60],
   link: [70000, 60],
-  blocks: [80000, 80],
   match: [70000, 60],
   sudoku: [220000, 60],
   merge: [30000, 60],
@@ -359,24 +346,24 @@ const LIMITS = {
   charge: [20000, 55],
 };
 
-// ---------------------------------------------------------------- 断言：十五门十五套
-check('15 套常规玩法 + 突破专用玩法全部注册', function () {
+// ---------------------------------------------------------------- 断言：现存功法与玩法一一对应
+check('13 套常规玩法 + 突破专用玩法全部注册', function () {
   assert.deepStrictEqual(Object.keys(index.MODULES).sort(), [
-    'biggest', 'blocks', 'charge', 'click', 'klotski', 'lights', 'link',
+    'biggest', 'charge', 'klotski', 'lights', 'link',
     'match', 'memory', 'merge', 'mines', 'pushbox', 'schulte', 'seal', 'sudoku',
     'tempo',
   ]);
-  assert.strictEqual(index.PRACTICE_GAMES.length, 15);
+  assert.strictEqual(index.PRACTICE_GAMES.length, 13);
 });
 
-check('15 门功法对应 15 套互不重复的玩法', function () {
+check('13 门功法对应 13 套互不重复的玩法', function () {
   const games = data.PRACTICE_METHODS.map(function (m) { return m.game; });
-  assert.strictEqual(games.length, 15);
-  assert.strictEqual(new Set(games).size, 15, '仍有功法共用同一套玩法内核');
+  assert.strictEqual(games.length, 13);
+  assert.strictEqual(new Set(games).size, 13, '仍有功法共用同一套玩法内核');
   for (const g of games) assert.ok(index.MODULES[g], g + ' 未注册');
 });
 
-check('同类功法（刀法/阵法/心法）也各用各的玩法', function () {
+check('同类功法（阵法/心法/神识）也各用各的玩法', function () {
   const byType = {};
   for (const s of skills.SKILLS) {
     const m = data.getMethod(s.method);
@@ -386,7 +373,6 @@ check('同类功法（刀法/阵法/心法）也各用各的玩法', function ()
   for (const type of Object.keys(byType)) {
     assert.strictEqual(new Set(byType[type]).size, byType[type].length, type + ' 里有两门功法共用玩法');
   }
-  assert.strictEqual(new Set(byType['刀法']).size, 1, '刀法这一门只有一套内核');
   // 阵法三档：黄阶勘禁（数格辨禁）、黄阶九宫（填数推演）、地阶点灯（阵灯推演），
   // 三套内核互不复用——同族不等于同玩法，这是「一门功法一套内核」在最挤的族里的验。
   assert.strictEqual(new Set(byType['阵法']).size, 3);
@@ -436,7 +422,7 @@ check('参悟方式、玩法名、本门玄机三层互不撞词', function () {
   }
 });
 
-check('15 套玩法覆盖 3 种舞台形态', function () {
+check('13 套玩法覆盖 3 种舞台形态', function () {
   const stages = {};
   for (const m of data.PRACTICE_METHODS) {
     const ctx = makeCtx(m);
@@ -445,17 +431,17 @@ check('15 套玩法覆盖 3 种舞台形态', function () {
   }
   // 删掉辨锋截击（lane）/ 五行相生（orbit）/ 步法连环（scroll）后，舞台只剩三种形态。
   assert.ok(Object.keys(stages).length >= 3, '舞台形态不足：' + JSON.stringify(stages));
-  assert.strictEqual(stages.board, 13);
+  assert.strictEqual(stages.board, 11);
   assert.strictEqual(stages.klotski, 1);
   assert.strictEqual(stages.ring, 1);
 });
 
 check('每门功法的独有机制互不重复', function () {
   const twists = new Set(data.PRACTICE_METHODS.map(function (m) { return m.twist; }));
-  assert.strictEqual(twists.size, 15);
+  assert.strictEqual(twists.size, 13);
 });
 
-check('15 门功法各有完整主题字段', function () {
+check('13 门功法各有完整主题字段', function () {
   const keys = ['accent', 'soft', 'ink', 'bg', 'frame', 'glyph', 'motif', 'hit', 'miss', 'banner', 'praise'];
   for (const m of data.PRACTICE_METHODS) {
     const t = themes.themeOf(m.id, m.game);
@@ -473,77 +459,6 @@ check('所有本门玩法都有名称与说明', function () {
 });
 
 // ---------------------------------------------------------------- 断言：各自独有机制
-check('顺光扫斩：刀路亮完才起寿命线，没划到就算漏', function () {
-  installClock();
-  try {
-    const ctx = makeCtx(data.getMethod('forge'));
-    ctx.c.start();
-    const trail = ctx.st.vm.trail;
-    assert.ok(trail && trail.path.length >= 2, '开局没有连成刀路');
-    assert.strictEqual(ctx.st.vm.cells.filter(function (c) { return c.cls.indexOf('cell--path') >= 0; }).length,
-      trail.path.length, '亮起的桩数与刀路长度不符');
-    const last = trail.path[trail.path.length - 1];
-    assert.strictEqual(ctx.st.vm.cells[last].life, 0, '光还没走到收势桩就开始倒计时了');
-    advance(720);                       // 刀势起手沉，3 桩两步才走到收势桩（简单档 273ms/桩）
-    assert.ok(ctx.st.vm.cells[last].life > 0, '收势桩没有寿命线，玩家看不出还剩多久');
-    const before = ctx.st.vm.scoreText;
-    // 站着不动等寿命线走完。这里不写死「推到第几毫秒」：漏刀报出状态之后 170ms
-    // 就出新招，而新招会把 status 覆盖掉——写死一个数会被时序调整悄悄打红。
-    // 逐小步推进，见到「慢」就停，测的是「漏刀有没有提示」这件事本身。
-    let sawMiss = false;
-    for (let i = 0; i < 40 && !sawMiss; i += 1) {
-      advance(100);
-      if (ctx.st.vm.status.indexOf('慢') >= 0) sawMiss = true;
-    }
-    assert.ok(sawMiss, '漏刀没有给出提示');
-    assert.strictEqual(ctx.st.vm.scoreText, before, '漏刀不该加分');
-    assert.strictEqual(ctx.st.vm.comboText, '', '漏刀之后刀势该断');
-    ctx.c.destroy();
-  } finally { restoreClock(); }
-});
-
-check('顺光扫斩：划偏罚一息，断刀势', function () {
-  installClock();
-  try {
-    const ctx = makeCtx(data.getMethod('forge'));
-    ctx.c.start();
-    const path = ctx.st.vm.trail.path.slice();
-    const others = [];
-    for (let i = 0; i < ctx.st.vm.cells.length; i += 1) if (path.indexOf(i) < 0) others.push(i);
-    ctx.c.swipe(others.slice(0, 3));
-    assert.strictEqual(ctx.st.vm.progressText, '14 息', '划偏没有扣掉一息');
-    assert.ok(/劈空/.test(ctx.st.vm.fx.text), '划偏没有失手反馈');
-    ctx.c.destroy();
-  } finally { restoreClock(); }
-});
-
-check('顺光扫斩：连击 5 记起算刀势，第 5 道换成重斩长招', function () {
-  installClock();
-  try {
-    const ctx = makeCtx(data.getMethod('forge'));
-    ctx.c.start();
-    let normalLen = 0;
-    for (let n = 0; n < 4; n += 1) {
-      const t = ctx.st.vm.trail;
-      assert.ok(t && !t.gold, '第 ' + (n + 1) + ' 道刀路没有亮起');
-      normalLen = t.path.length;
-      ctx.c.swipe(t.path.slice());
-      advance(450);                     // 刀的后摇 418ms，要等过换气空档
-    }
-    assert.strictEqual(ctx.st.vm.scoreText, '得分 80', '四道三桩刀路的分数不对');
-    assert.ok(ctx.st.vm.meter && ctx.st.vm.meter.label.indexOf('刀势') >= 0, '没有刀势条');
-
-    const gold = ctx.st.vm.trail;
-    assert.ok(gold && gold.gold, '第 5 道没有换成重斩');
-    assert.ok(gold.path.length > normalLen, '重斩没有比寻常刀路更长');
-    assert.ok(ctx.st.vm.cells.some(function (x) { return x.cls.indexOf('cell--pathgold') >= 0; }), '盘面没有金色刀路');
-    ctx.c.swipe(gold.path.slice());
-    // 第 5 记刀势 ×1.5，重斩四桩 24 分 × 重斩 ×2 × 刀势 ×1.5 = 72
-    assert.strictEqual(ctx.st.vm.scoreText, '得分 152');
-    ctx.c.destroy();
-  } finally { restoreClock(); }
-});
-
 check('成对翻牌：十二处气窍阖着，入定能照见一对', function () {
   installClock();
   try {
@@ -1539,7 +1454,7 @@ check('突破瓶颈的蓄力停区也能跑完', function () {
   } finally { restoreClock(); }
 });
 
-check('15 套玩法都有「怎么玩」说明，盘面符号讲得清', function () {
+check('每套玩法都有「怎么玩」说明，盘面符号讲得清', function () {
   for (const id of Object.keys(index.MODULES)) {
     const g = guides.guideOf(id);
     assert.ok(g, id + ' 缺玩法说明');
@@ -1551,582 +1466,9 @@ check('15 套玩法都有「怎么玩」说明，盘面符号讲得清', functio
       assert.ok(t.name && t.desc, id + ' 的术语缺名字或解释：' + JSON.stringify(t));
     }
   }
-  const click = guides.guideOf('click');
-  assert.ok(click.terms.some(function (t) { return /刀路/.test(t.name); }), '刀法·开锋破军诀没解释「刀路」');
-  assert.ok(click.terms.some(function (t) { return /重斩/.test(t.name); }), '刀法·开锋破军诀没解释「重斩」');
-  assert.ok(/扫到靶心/.test(click.inline), '局内速记没说这一门是把刀扫到靶心');
-  assert.ok(/重斩/.test(click.inline), '局内速记没写重斩');
 });
 
-// ---------------------------------------------------------------- 顺光扫斩专项
-check('顺光扫斩：轻点不判，得顺着箭头正向划过整条刀路', function () {
-  installClock();
-  try {
-    const m = data.getMethod('forge');
-    const ctx = makeCtx(m, {}, Object.assign({}, m.params, { depth: 0, duration: 12, life: 700 }));
-    ctx.c.start();
-    const path = ctx.st.vm.trail.path.slice();
-    assert.ok(path.length >= 2, '刀路至少两桩');
-    assert.ok(ctx.st.vm.extras.showSwipe, '没有打开划刀输入');
-    ctx.c.tap(path[0]);
-    assert.ok(ctx.st.vm.trail, '轻点一下不该把刀路判掉');
-    ctx.c.swipe([path[0]]);
-    assert.ok(ctx.st.vm.trail, '只划一桩也不该算一刀');
-    ctx.c.swipe(path.slice());
-    assert.ok(!ctx.st.vm.trail, '正向划过竟然没斩中');
-    assert.ok(Number((ctx.st.vm.scoreText.match(/\d+/) || [0])[0]) > 0, '斩中没有得分');
-    advance(20);
-    assert.ok(ctx.st.vm.slash && typeof ctx.st.vm.slash.angle === 'number', '斩中没有扫过盘面的白光');
-    ctx.c.destroy();
-  } finally { restoreClock(); }
-});
-
-check('顺光扫斩：反向判劈空，扣一息且不得分', function () {
-  installClock();
-  try {
-    const m = data.getMethod('forge');
-    const ctx = makeCtx(m, {}, Object.assign({}, m.params, { depth: 0, duration: 12, life: 700 }));
-    ctx.c.start();
-    const path = ctx.st.vm.trail.path.slice();
-    const before = ctx.st.vm.progressText;
-    ctx.c.swipe(path.slice().reverse());
-    assert.ok(!ctx.st.vm.trail, '反向没有把这一招判掉');
-    assert.notStrictEqual(ctx.st.vm.progressText, before, '反向没扣息');
-    assert.strictEqual(ctx.st.vm.scoreText, '得分 0', '反向竟然得分');
-    assert.ok(/劈空/.test(ctx.st.vm.fx.text), '反向没有给出劈空浮字');
-    assert.strictEqual(ctx.st.vm.comboText, '', '反向没有断刀势');
-    ctx.c.destroy();
-  } finally { restoreClock(); }
-});
-
-check('顺光扫斩：刀路每桩箭头指向下一桩，收势是靶心，盘面不放汉字', function () {
-  installClock();
-  try {
-    const m = data.getMethod('forge');
-    for (let t = 0; t < 15; t += 1) {
-      const ctx = makeCtx(m, {}, Object.assign({}, m.params, { depth: t % 5, duration: 12, life: 700 }));
-      ctx.c.start();
-      const path = ctx.st.vm.trail.path.slice();
-      for (let i = 0; i < path.length; i += 1) {
-        const cell = ctx.st.vm.cells[path[i]];
-        assert.strictEqual(cell.label, '', '刀路桩上还留着汉字：' + cell.label);
-        if (i === path.length - 1) {
-          assert.strictEqual(cell.end, true, '收势桩没有靶心');
-          assert.strictEqual(cell.arrow, -1, '收势桩不该有方向箭头');
-          continue;
-        }
-        // 期望角度同样按宽高比算：格子高瘦时斜向不是 45°，照箭头划才不会偏。
-        const want = index.MODULES.click.dirAngle(path[i], path[i + 1], 3, index.MODULES.click.DEFAULT_ASPECT);
-        assert.strictEqual(cell.arrow, want, '箭头角度与下一桩中心连线不符：' + path.join(','));
-        assert.strictEqual(cell.end, false, '中途桩不该是靶心');
-      }
-      ctx.c.swipe(path.slice());
-      for (let i = 0; i < path.length; i += 1) {
-        assert.strictEqual(ctx.st.vm.cells[path[i]].arrow, -1, '斩中后箭头没清掉');
-        assert.strictEqual(ctx.st.vm.cells[path[i]].end, false, '斩中后靶心没清掉');
-      }
-      ctx.c.destroy();
-    }
-  } finally { restoreClock(); }
-});
-
-check('斜向箭头按实测宽高比校正，页面回注比例会重画当前刀路', function () {
-  const click = index.MODULES.click;
-  // 正方形格子退回原来的八方向 45° 一档；3 列宽格（203/156≈1.30）右下只该是 127°。
-  assert.strictEqual(click.dirAngle(0, 4, 3, 1), 135, '正方形盘面的斜向箭头算错了');
-  assert.strictEqual(click.dirAngle(0, 4, 3, 1.30), 128, '宽格盘的右下箭头没按宽高比校正');
-  assert.strictEqual(click.dirAngle(0, 2, 3, 1.30), 90, '正下方不该被校正偏');
-  assert.strictEqual(click.angleOf([0, 4], 3, 1), 45, '正方形盘面白光应是 45°');
-  assert.strictEqual(click.angleOf([0, 4], 3, 1.30), 38, '宽格盘白光没跟着校正');
-  installClock();
-  try {
-    const m = data.getMethod('forge');
-    const ctx = makeCtx(m, {}, Object.assign({}, m.params, { depth: 0, duration: 12, life: 700 }));
-    ctx.c.start();
-    const path = ctx.st.vm.trail.path.slice();
-    ctx.c.setAspect(1);
-    for (let i = 0; i < path.length - 1; i += 1) {
-      assert.strictEqual(ctx.st.vm.cells[path[i]].arrow, click.dirAngle(path[i], path[i + 1], 3, 1),
-        '回注实测比例后当前刀路的箭头没重画');
-    }
-    ctx.c.destroy();
-  } finally { restoreClock(); }
-});
-
-check('顺光扫斩：划偏罚一息、断刀势，重斩漏了不断势', function () {
-  installClock();
-  try {
-    const m = data.getMethod('forge');
-    const ctx = makeCtx(m, {}, Object.assign({}, m.params, { depth: 0, duration: 12, life: 700 }));
-    ctx.c.start();
-    const path = ctx.st.vm.trail.path.slice();
-    const others = [];
-    for (let i = 0; i < 9; i += 1) if (path.indexOf(i) < 0) others.push(i);
-    const before = ctx.st.vm.timeText;
-    ctx.c.swipe(others.slice(0, 3));
-    assert.notStrictEqual(ctx.st.vm.timeText, before, '划偏没有罚一息');
-    assert.ok(/劈空/.test(ctx.st.vm.fx.text), '划偏没有给出失手反馈');
-    assert.strictEqual(ctx.st.vm.combo, 0, '划偏没有断刀势');
-    ctx.c.destroy();
-  } finally { restoreClock(); }
-});
-
-check('顺光扫斩：斜步擦到（或从角边那格拐过去）仍算同一刀', function () {
-  installClock();
-  try {
-    const m = data.getMethod('forge');
-    let covered = 0;
-    for (let round = 0; round < 60; round += 1) {
-      const ctx = makeCtx(m, {}, Object.assign({}, m.params, { depth: round % 3, duration: 20, life: 900 }));
-      ctx.c.start();
-      const form = ctx.st.vm.trail.path.slice();
-      const cols = ctx.st.vm.cols;
-      // 找一处斜步，把一个「共边邻」塞进两桩之间，模拟直划擦角 / 绕角走 L。
-      let carved = null;
-      for (let k = 1; k < form.length; k += 1) {
-        const a = form[k - 1];
-        const b = form[k];
-        const ar = Math.floor(a / cols);
-        const ac = a % cols;
-        const br = Math.floor(b / cols);
-        const bc = b % cols;
-        if (Math.abs(br - ar) !== 1 || Math.abs(bc - ac) !== 1) continue;
-        const cand = [ar * cols + bc, br * cols + ac];
-        let x = -1;
-        for (let t = 0; t < cand.length; t += 1) {
-          if (form.indexOf(cand[t]) < 0) { x = cand[t]; break; }
-        }
-        if (x < 0) continue;
-        carved = form.slice(0, k).concat([x], form.slice(k));
-        break;
-      }
-      if (carved) {
-        ctx.c.swipe(carved);
-        assert.ok(!ctx.st.vm.trail, '斜步擦角被判掉：' + carved.join(',') + ' / 刀路 ' + form.join(','));
-        assert.ok(Number((ctx.st.vm.scoreText.match(/\d+/) || [0])[0]) > 0, '斜步擦角没得分');
-        covered += 1;
-      }
-      ctx.c.destroy();
-    }
-    assert.ok(covered >= 5, '没测够带斜步的刀路：' + covered);
-  } finally { restoreClock(); }
-});
-
-check('顺光扫斩：放宽斜步后，绕盘面乱划一大圈仍判劈空', function () {
-  installClock();
-  try {
-    const m = data.getMethod('forge');
-    const ctx = makeCtx(m, {}, Object.assign({}, m.params, { depth: 0, duration: 12, life: 700 }));
-    ctx.c.start();
-    ctx.c.swipe([0, 1, 2, 5, 8, 7, 6, 3, 4]);
-    assert.ok(/劈空/.test(ctx.st.vm.fx.text), '绕一大圈没有判劈空');
-    assert.strictEqual(ctx.st.vm.scoreText, '得分 0', '绕一大圈竟然得分');
-    ctx.c.destroy();
-  } finally { restoreClock(); }
-});
-
-check('顺光扫斩：档位越高刀路越长，重斩是更长的金桩长招', function () {
-  installClock();
-  try {
-    const m = data.getMethod('forge');
-    const keys = ['novice', 'entry', 'minor', 'major', 'full'];
-    const maxLens = [];
-    let sawGold = false;
-    for (let d = 0; d <= 4; d += 1) {
-      // 用 buildParams 而不是手拼 params：刀路桩数与盘面规格都是按档整表注入的
-      // （CLICK_LEVELS），手拼会把 len / grid / cols 漏掉，五档就测成同一个盘面。
-      // 时长与寿命仍然放宽，好让 30 挥之内能撞见重斩。
-      const pr = data.buildParams(m, keys[d]);
-      const ctx = makeCtx(m, {}, Object.assign({}, pr, { duration: 30, life: 700 }));
-      ctx.c.start();
-      let longest = 0;
-      for (let k = 0; k < 30; k += 1) {
-        if (ctx.st.vm.trail) {
-          const t = ctx.st.vm.trail;
-          longest = Math.max(longest, t.path.length);
-          if (t.gold) sawGold = true;
-          ctx.c.swipe(t.path.slice());
-        }
-        advance(450);
-      }
-      maxLens.push(longest);
-      ctx.c.destroy();
-    }
-    assert.ok(sawGold, '整局都没出现重斩');
-    assert.ok(maxLens[0] <= 4, '简单档不该出现 5 桩长招：' + maxLens[0]);
-    assert.ok(maxLens[4] >= 6, '绝境档刀路太短（整表给的是 8 桩）：' + maxLens[4]);
-    assert.ok(maxLens[0] < maxLens[4], '五档刀路长度没有拉开');
-    for (let i = 1; i < maxLens.length; i += 1) {
-      assert.ok(maxLens[i] >= maxLens[i - 1], '刀路长度随档位倒退了：' + maxLens.join(','));
-    }
-  } finally { restoreClock(); }
-});
-
-// ---------------------------------------------------------------- 刀法难度：数值与阶段
-check('刀法四档：后摇更短、重斩更密、连击门槛更高、劈空更疼', function () {
-  installClock();
-  try {
-    const m = data.getMethod('forge');
-    function open(depth) {
-      const ctx = makeCtx(m, {}, Object.assign({}, m.params, { depth: depth, duration: 40, life: 700 }));
-      ctx.c.start();
-      return ctx;
-    }
-
-    // 后摇：斩中之后多少毫秒接下一招。简单档 418ms，绝境 142ms。
-    const slow = open(0);
-    slow.c.swipe(slow.st.vm.trail.path.slice());
-    advance(145);
-    assert.ok(!slow.st.vm.trail, '简单档的后摇不该短到 145ms');
-    advance(300);
-    assert.ok(slow.st.vm.trail, '简单档后摇过长，接不上下一招');
-    slow.c.destroy();
-
-    const fast = open(4);
-    fast.c.swipe(fast.st.vm.trail.path.slice());
-    advance(145);
-    assert.ok(fast.st.vm.trail, '绝境档后摇没收紧到 145ms 以内');
-    fast.c.destroy();
-
-    // 重斩密度：绝境档每 3 道一记，第 3 道就该是。
-    const dense = open(4);
-    for (let n = 1; n <= 2; n += 1) {
-      assert.ok(!dense.st.vm.trail.gold, '第 ' + n + ' 道还不该是重斩');
-      dense.c.swipe(dense.st.vm.trail.path.slice());
-      advance(160);
-    }
-    assert.ok(dense.st.vm.trail && dense.st.vm.trail.gold, '绝境档第 3 道没换成重斩');
-    dense.c.destroy();
-
-    // 劈空罚时：简单档一息，绝境两息。
-    function costOf(depth) {
-      const ctx = open(depth);
-      const before = parseInt(ctx.st.vm.progressText, 10);
-      ctx.c.swipe(ctx.st.vm.trail.path.slice().reverse());
-      const after = parseInt(ctx.st.vm.progressText, 10);
-      ctx.c.destroy();
-      return before - after;
-    }
-    assert.strictEqual(costOf(0), 1, '简单档劈空不只罚一息');
-    assert.strictEqual(costOf(4), 2, '绝境档劈空没有加重');
-  } finally { restoreClock(); }
-});
-
-// 入门档是教学档：光得慢慢走，玩家才来得及看清整条刀路再起手。
-// 这条断言盯的是「每桩耗时」，不是到达时间——简单档 3 桩、绝境档 5 桩，
-// 比总时长会得出「简单档更慢」的假象。
-check('刀法入门档留出读图时间：每桩明显慢于高档', function () {
-  installClock();
-  try {
-    const m = data.getMethod('forge');
-    function perStep(depth) {
-      const ctx = makeCtx(m, {}, Object.assign({}, m.params, { depth: depth, duration: 40, life: 700 }));
-      ctx.c.start();
-      const tl = ctx.st.vm.trail;
-      const last = tl.path[tl.path.length - 1];
-      const steps = tl.path.length - 1;
-      let t = 0;
-      while (t < 4000 && !(ctx.st.vm.cells[last].life > 0)) { advance(10); t += 10; }
-      ctx.c.destroy();
-      return t / steps;
-    }
-    const easy = perStep(0);
-    const desperate = perStep(4);
-    assert.ok(easy >= 300, '简单档每桩只要 ' + Math.round(easy) + 'ms，来不及读图');
-    assert.ok(desperate <= 140, '绝境档每桩 ' + Math.round(desperate) + 'ms，没有收紧');
-    assert.ok(easy > desperate * 1.7, '入门档与绝境档的光速没拉开：' + Math.round(easy) + ' / ' + Math.round(desperate));
-  } finally { restoreClock(); }
-});
-
-// 这一门曾经有一条按「每秒划 4 刀」机器人配的分数线，人力只能靠抢划去刷——
-// 那是「明明调慢了还是觉得被催」的根源。评级退役后它只剩下走通判定，
-// 这条断言改成守**手感**：按正常节奏整局跑完，要真的划中、要真的收工。
-check('刀法按正常节奏能打完整局且划中', function () {
-  installClock();
-  try {
-    const m = data.getMethod('forge');
-    const ctx = makeCtx(m, {}, Object.assign({}, m.params, { depth: 0, duration: 15, life: 700 }));
-    ctx.c.start();
-    let guard = 0;
-    while (!ctx.st.finished && guard < 3000) {
-      guard += 1;
-      const vm = ctx.st.vm;
-      if (!vm.trail) { advance(40); continue; }
-      const last = vm.trail.path[vm.trail.path.length - 1];
-      // 光还没走到收势桩就继续等——这就是「不抢划」的定义。
-      if (!vm.cells[last] || !(vm.cells[last].life > 0)) { advance(40); continue; }
-      ctx.c.swipe(vm.trail.path.slice());
-    }
-    assert.ok(ctx.st.finished, '一局没跑完');
-    const r = ctx.st.finished;
-    assert.ok(r.score > 0, '正常节奏一分没拿到');
-    assert.strictEqual(r.passed, true, '正常节奏走完却没判走通');
-    ctx.c.destroy();
-  } finally { restoreClock(); }
-});
-
-check('刀法连击门槛随档抬：绝境档要连中 9 记才到 ×1.5', function () {
-  installClock();
-  try {
-    const m = data.getMethod('forge');
-    const ctx = makeCtx(m, {}, Object.assign({}, m.params, { depth: 4, duration: 60, life: 700 }));
-    ctx.c.start();
-    for (let n = 1; n <= 8; n += 1) {
-      assert.ok(ctx.st.vm.trail, '第 ' + n + ' 招没出来');
-      ctx.c.swipe(ctx.st.vm.trail.path.slice());
-      advance(150);
-    }
-    assert.strictEqual(ctx.st.vm.combo, 8);
-    assert.ok(/×1$/.test(ctx.st.vm.meter.label), '绝境档连中 8 记就给到倍率了：' + ctx.st.vm.meter.label);
-    ctx.c.swipe(ctx.st.vm.trail.path.slice());
-    advance(150);
-    assert.ok(/×1\.5/.test(ctx.st.vm.meter.label), '第 9 记没进 ×1.5：' + ctx.st.vm.meter.label);
-    ctx.c.destroy();
-  } finally { restoreClock(); }
-});
-
-check('连招：连中三记起接招更快，断了就恢复', function () {
-  installClock();
-  try {
-    const m = data.getMethod('forge');
-    const ctx = makeCtx(m, {}, Object.assign({}, m.params, { depth: 0, duration: 60, life: 700 }));
-    ctx.c.start();
-    ctx.c.swipe(ctx.st.vm.trail.path.slice());
-    advance(120);
-    assert.ok(!ctx.st.vm.trail, '第一招之后就开始连招了');
-    advance(300);
-    assert.ok(ctx.st.vm.trail, '单招之后接不上下一招');
-    for (let n = 0; n < 2; n += 1) {
-      ctx.c.swipe(ctx.st.vm.trail.path.slice());
-      advance(450);
-    }
-    assert.strictEqual(ctx.st.vm.combo, 3);
-    ctx.c.swipe(ctx.st.vm.trail.path.slice());
-    advance(250);
-    assert.ok(ctx.st.vm.trail, '连中三记后没有把接招间隔压短');
-    ctx.c.destroy();
-  } finally { restoreClock(); }
-});
-
-check('收势：大成后到靶心不停住算收势未成，断势但不扣息', function () {
-  installClock();
-  try {
-    const m = data.getMethod('forge');
-    const ctx = makeCtx(m, { tier: 3 }, Object.assign({}, m.params, { depth: 0, duration: 30, life: 700 }));
-    ctx.c.start();
-    const before = parseInt(ctx.st.vm.progressText, 10);
-    assert.ok(ctx.st.vm.trail.hold, '大成后没开出收势');
-    assert.ok(/停一拍/.test(ctx.st.vm.trail.rule), '局内提示没写收势');
-    ctx.c.swipe(ctx.st.vm.trail.path.slice(), { hold: 0 });
-    const weak = Number((ctx.st.vm.scoreText.match(/\d+/) || [0])[0]);
-    assert.ok(weak > 0, '收势未成也该算斩中，只是半分');
-    assert.ok(/收势/.test(ctx.st.vm.fx.text), '收势未成没有反馈');
-    assert.strictEqual(ctx.st.vm.comboText, '', '收势未成没有断势');
-    assert.strictEqual(parseInt(ctx.st.vm.progressText, 10), before, '收势未成不该扣息');
-    advance(450);
-    ctx.c.swipe(ctx.st.vm.trail.path.slice(), { hold: 160 });
-    const full = Number((ctx.st.vm.scoreText.match(/\d+/) || [0])[0]) - weak;
-    assert.ok(full > weak, '收住之后的得分没有明显高于半分：' + full + ' vs ' + weak);
-    ctx.c.destroy();
-  } finally { restoreClock(); }
-});
-
-check('禁桩：圆满后红叉一定不在刀路上，划到即断势不罚息', function () {
-  installClock();
-  try {
-    const m = data.getMethod('forge');
-    const ctx = makeCtx(m, { tier: 4 }, Object.assign({}, m.params, { depth: 0, duration: 30, life: 700 }));
-    ctx.c.start();
-    const path = ctx.st.vm.trail.path.slice();
-    let ban = -1;
-    for (let i = 0; i < ctx.st.vm.cells.length; i += 1) {
-      if (ctx.st.vm.cells[i].cls.indexOf('cell--ban') >= 0) { ban = i; break; }
-    }
-    assert.ok(ban >= 0, '圆满后盘上没出现禁桩');
-    assert.strictEqual(path.indexOf(ban), -1, '禁桩压到刀路上了');
-    const before = parseInt(ctx.st.vm.progressText, 10);
-    ctx.c.swipe([path[0], ban]);
-    assert.ok(/禁桩/.test(ctx.st.vm.fx.text), '划到禁桩没有反馈');
-    assert.strictEqual(ctx.st.vm.scoreText, '得分 0');
-    assert.strictEqual(parseInt(ctx.st.vm.progressText, 10), before, '划到禁桩不该扣息');
-    ctx.c.destroy();
-  } finally { restoreClock(); }
-});
-
-check('双锋：大圆满后两道刀路，只有靶心在呼吸的那道是真招', function () {
-  installClock();
-  try {
-    const m = data.getMethod('forge');
-    const ctx = makeCtx(m, { tier: 5 }, Object.assign({}, m.params, { depth: 0, duration: 30, life: 700 }));
-    ctx.c.start();
-    const t = ctx.st.vm.trail;
-    assert.ok(t.double && t.fake && t.fake.length >= 3, '大圆满没有同时亮两道刀路');
-    assert.strictEqual(t.fake.filter(function (i) { return t.path.indexOf(i) >= 0; }).length, 0, '真假两条路共用格子');
-    assert.ok(ctx.st.vm.cells.some(function (c) { return c.end && c.endLive; }), '真招靶心没有呼吸');
-    assert.ok(ctx.st.vm.cells.some(function (c) { return c.end && !c.endLive; }), '虚招靶心不该呼吸');
-    const before = parseInt(ctx.st.vm.progressText, 10);
-    ctx.c.swipe(t.fake.slice());
-    assert.ok(/虚影/.test(ctx.st.vm.fx.text), '划到虚影没有反馈');
-    assert.strictEqual(ctx.st.vm.scoreText, '得分 0');
-    assert.strictEqual(parseInt(ctx.st.vm.progressText, 10), before, '划到虚影不该扣息');
-    advance(200);
-    const real = ctx.st.vm.trail;
-    ctx.c.swipe(real.path.slice(), { hold: 160 });
-    assert.ok(Number((ctx.st.vm.scoreText.match(/\d+/) || [0])[0]) > 0, '划真招反而没斩中');
-    ctx.c.destroy();
-  } finally { restoreClock(); }
-});
-
-check('刀法三重新法挂在大成 / 圆满 / 大圆满，准备页读得到', function () {
-  const rules = data.stageRulesOf('forge');
-  assert.strictEqual(rules.length, 3, '刀法阶段新法数量不对');
-  assert.deepStrictEqual(rules.map(function (r) { return r.at; }), [3, 4, 5]);
-  for (const r of rules) {
-    assert.ok(r.name && r.desc, '阶段新法缺名字或说明');
-    assert.ok(!/剑/.test(r.name + r.desc), '刀法新法里混进了剑字：' + r.name);
-  }
-});
-
-check('生成层按 grid / cols 走：4×4 盘面也能连续出合法刀路', function () {
-  installClock();
-  try {
-    const m = data.getMethod('forge');
-    const ctx = makeCtx(m, {}, Object.assign({}, m.params, { grid: 16, cols: 4, depth: 2, duration: 40, life: 700 }));
-    ctx.c.start();
-    assert.strictEqual(ctx.st.vm.cells.length, 16, '4×4 盘面格数不对');
-    assert.strictEqual(ctx.st.vm.cols, 4);
-    let saw = 0;
-    for (let n = 0; n < 60 && saw < 8; n += 1) {
-      const t = ctx.st.vm.trail;
-      if (!t) { advance(220); continue; }
-      saw += 1;
-      for (let i = 0; i < t.path.length; i += 1) {
-        const idx = t.path[i];
-        assert.ok(idx >= 0 && idx < 16, '4×4 刀路越界：' + idx);
-        assert.strictEqual(t.path.indexOf(idx), i, '4×4 刀路出现重复桩');
-        if (i) {
-          const dr = Math.abs(Math.floor(idx / 4) - Math.floor(t.path[i - 1] / 4));
-          const dc = Math.abs((idx % 4) - (t.path[i - 1] % 4));
-          assert.ok(dr <= 1 && dc <= 1 && dr + dc > 0, '4×4 刀路跳格了');
-        }
-      }
-      ctx.c.swipe(t.path.slice());
-      advance(200);
-    }
-    assert.ok(saw >= 8, '4×4 盘面没能连续出招，只出了 ' + saw + ' 招');
-    ctx.c.destroy();
-  } finally { restoreClock(); }
-});
-
-// ---------------------------------------------------------------- 兵器轴
-check('兵器轴：剑与刀在轨迹、判定、节奏、称谓上都可区分', function () {
-  const sw = weapons.PROFILES.sword;
-  const dao = weapons.PROFILES.dao;
-  assert.ok(dao.baseLen > sw.baseLen && dao.maxLen > sw.maxLen, '刀法招式没有更长');
-  assert.ok(dao.bentBase > sw.bentBase, '刀法折线招没有更多');
-  assert.ok(dao.slack > sw.slack, '刀法没有更宽的带桩容差');
-  assert.ok(dao.gap > sw.gap, '刀法后摇没有更沉');
-  assert.ok(dao.gradeScale > sw.gradeScale, '刀法长招分数更高却没同步抬评级门槛');
-  assert.ok(JSON.stringify(dao.names) !== JSON.stringify(sw.names), '两种兵器招式名没分开');
-  assert.ok(sw.stepMs < dao.stepMs, '剑光没有比刀势更快');
-});
-
-check('刀法标 dao，buildParams 原样透传兵器字段', function () {
-  const m = data.getMethod('forge');
-  assert.strictEqual(m.params.weapon, 'dao', '刀法·开锋破军诀没标兵器');
-  for (const k of ['novice', 'entry', 'minor', 'major', 'full']) {
-    assert.strictEqual(data.buildParams(m, k).weapon, 'dao', k + ' 档把兵器字段弄丢了');
-  }
-  assert.strictEqual(weapons.weaponOf('nope'), weapons.PROFILES.dao, '漏标兵器时没回落到当前启用的刀法');
-});
-
-check('同一套 click 引擎，两套兵器 profile 仍分得开（剑预留、刀启用）', function () {
-  installClock();
-  try {
-    function sample(weapon) {
-      const m = data.getMethod('forge');
-      const params = Object.assign({}, data.buildParams(m, 'novice'), { weapon: weapon, duration: 12, life: 700 });
-      const ctx = makeCtx(m, {}, params);
-      ctx.c.start();
-      let total = 0;
-      let n = 0;
-      let bladeName = false;
-      const flashes = [];
-      for (let k = 0; k < 30; k += 1) {
-        const t = ctx.st.vm.trail;
-        if (t) {
-          total += t.path.length;
-          n += 1;
-          if (/劈|斩|游龙/.test(t.name)) bladeName = true;
-          ctx.c.swipe(t.path.slice());
-          // 只记命中类浮字，别把随后「漏了一刀」这类失手浮字当成命中样本。
-          if (ctx.st.vm.fx && ctx.st.vm.fx.text && ctx.st.vm.fx.tone !== 'bad') flashes.push(ctx.st.vm.fx.text);
-        }
-        advance(450);
-      }
-      const out = {
-        avg: n ? total / n : 0,
-        bladeName: bladeName,
-        flashes: flashes,
-        meter: ctx.st.vm.meter ? ctx.st.vm.meter.label : '',
-      };
-      ctx.c.destroy();
-      return out;
-    }
-    const sw = sample('sword');
-    const dao = sample('dao');
-    assert.ok(n_ok(sw.avg) && n_ok(dao.avg), '采样没跑出刀路');
-    assert.ok(dao.avg > sw.avg + 0.4, '刀法招式没有明显更长：剑 ' + sw.avg + ' / 刀 ' + dao.avg);
-    assert.ok(/剑势/.test(sw.meter) && /刀势/.test(dao.meter), '剑势 / 刀势槽没跟着兵器换');
-    assert.ok(!sw.bladeName, '剑法招式名里混进了刀字');
-    assert.ok(dao.bladeName, '刀法招式名没换成刀的称谓');
-    assert.ok(sw.flashes.some(function (x) { return /剑/.test(x); }), '剑法没有「一剑中的」这类命中浮字');
-    assert.ok(dao.flashes.some(function (x) { return /斩|刀/.test(x); }), '刀法没有刀味命中浮字');
-    assert.ok(sw.flashes.every(function (x) { return !/劈|斩|砍|刀锋|一刀/.test(x); }), '剑法命中浮字串进了刀字');
-  } finally { restoreClock(); }
-});
-
-function n_ok(v) { return typeof v === 'number' && v > 0; }
-
-check('刀法可见文案零剑字：招式、浮字、说明、命名、主题都对得上', function () {
-  const bad = weapons.forbiddenOf('dao');
-  function clean(label, text) {
-    for (let i = 0; i < bad.length; i += 1) {
-      assert.ok(text.indexOf(bad[i]) < 0, label + ' 混进剑味词「' + bad[i] + '」：' + text);
-    }
-  }
-  const dao = weapons.PROFILES.dao;
-  for (const k of Object.keys(dao.names)) clean('刀招名', dao.names[k]);
-  for (const k of Object.keys(dao.words)) clean('刀法浮字 ' + k, dao.words[k]);
-  clean('金色长招', dao.edgeName);
-  const g = guides.guideOf('click');
-  clean('玩法目标', g.goal);
-  for (let i = 0; i < g.steps.length; i += 1) clean('玩法步骤', g.steps[i]);
-  clean('局内速记', g.inline);
-  clean('诀窍', g.tip);
-  for (let i = 0; i < g.terms.length; i += 1) clean('术语名', g.terms[i].name);
-  const m = data.getMethod('forge');
-  clean('参悟方式', m.name);
-  clean('准备页描述', m.desc);
-  clean('准备页提示', m.tip);
-  clean('玩法名', m.gameName);
-  clean('forge 命中浮字', themes.THEMES.forge.hit);
-  clean('forge 失手浮字', themes.THEMES.forge.miss);
-});
-
-check('预留的剑 profile 仍零刀字，等真做剑法时可直接挂', function () {
-  const bad = weapons.forbiddenOf('sword');
-  function clean(label, text) {
-    for (let i = 0; i < bad.length; i += 1) {
-      assert.ok(text.indexOf(bad[i]) < 0, label + ' 混进刀味词「' + bad[i] + '」：' + text);
-    }
-  }
-  const sw = weapons.PROFILES.sword;
-  for (const k of Object.keys(sw.names)) clean('剑招名', sw.names[k]);
-  for (const k of Object.keys(sw.words)) clean('剑法浮字 ' + k, sw.words[k]);
-  clean('金色长招', sw.edgeName);
-});
-
+// ---------------------------------------------------------------- 阵灯推演专项
 check('阵灯推演：首局手把手两步走完就全亮，点错不推进', function () {
   installClock();
   try {
@@ -2168,14 +1510,14 @@ check('阵灯推演：首局手把手两步走完就全亮，点错不推进', f
   } finally { restoreClock(); }
 });
 
-// 15 门参悟 × 5 段，每段的第 1 关各有一盘教学盘。判据在 docs/specs/spec/界面设计/12-teach-boards.md：
+// 每门参悟 × 5 段，每段的第 1 关各有一盘教学盘。判据在 docs/specs/spec/界面设计/12-teach-boards.md：
 // ① 每一步只有一处可操作，点别处不推进；② 不计步、不评档、无命灯；
 // ③ 走完停一拍再交棒，且只交棒一次；④ 首段讲整门机制（≥2 步），段界只讲这一段变的那件事（≤3 步）。
 //
 // 驱动方式改了：不再为每门手写一串输入，而是让教学盘把自己的「正确那一手」报出来
-// （vm.teachPlan）。75 盘（15×5）不可能一条条手写，手写的那套每加一段就要补五行，
+// （vm.teachPlan）。几十盘（门数 × 5）不可能一条条手写，手写的那套每加一段就要补五行，
 // 而漏补的那一段恰恰没人跑过——正是这一轮要修的问题。
-check('引导：15 门 × 5 段各有教学盘，首段讲机制、段界讲变化，走完只交棒一次', function () {
+check('引导：每门 × 5 段各有教学盘，首段讲机制、段界讲变化，走完只交棒一次', function () {
   installClock();
   try {
     // 靠时间推进才能开始点的两门：记序复现要等闪完，节律判定要等环压到红圈。
@@ -2567,140 +1909,6 @@ check('推石入位：图每局现抽，可解、落在本档区间、同档不�
   }
   // 二十五局里至少二十张互不相同：生成器一旦退回「固定几张图」，这条立刻红。
   assert.ok(seen.size >= 20, '25 局只抽出 ' + seen.size + ' 张不同的图，图又固化了');
-});
-
-check('落石垒基：10×20 标准场地、7-bag、三块预告、落定延迟与 SRS 踢墙', function () {
-  // 这一门的九样东西都查得到出处（Tetris Guideline），这一条逐样验：
-  // 场地 10×20、重力表、每 N 层一级、7-bag、三块预告、暂存、落定延迟、踢墙、阶梯计分。
-  // 少一样，这一门就退回「块自己掉、人跟着慌」的反应游戏。
-  const mod = require('../minigames/blocks.js');
-  const params = data.buildParamsAt(data.getMethod('stackstone'), 1);
-  installClock();
-  try {
-    let vm = null;
-    let res = null;
-    const ctrl = mod.create({
-      params: params, difficulty: 1, perks: { tier: 0 }, tip: 't', theme: {},
-      render: function (v) { vm = v; }, finish: function (r) { res = r; },
-    });
-    ctrl.start();
-
-    // ① 场地：10 列 × 20 行。行数不是难度旋钮，削行数等于削掉「留缝」。
-    assert.strictEqual(vm.cols, 10, '盘面不是 10 列');
-    assert.strictEqual(vm.cells.length, 200, '盘面不是 10×20');
-    assert.strictEqual(vm.blocks.rows, 20, 'vm.blocks.rows 不是 20');
-
-    // ② 三块预告：每一块都是四格，且都放得进四乘四的预告格。
-    assert.strictEqual(vm.blocks.queue.length, 3, '预告不是三块');
-    for (const q of vm.blocks.queue) {
-      assert.strictEqual(q.cells.length, 4, '预告里的块不是四格');
-      for (const c of q.cells) {
-        assert.ok(c[0] >= 0 && c[0] <= 3 && c[1] >= 0 && c[1] <= 3, '预告块放不进 4×4 格');
-      }
-    }
-
-    // ③ 落点虚影：四格，且只落在空格上。
-    const ghosts = vm.cells.filter(function (c) { return String(c.cls).indexOf('cell--ghost') >= 0; });
-    assert.strictEqual(ghosts.length, 4, '落点虚影不是四格（' + ghosts.length + '）');
-    for (const g of ghosts) assert.ok(!g.label, '虚影格不该带内容');
-
-    // ④ 7-bag：每一包都恰好七个形状各一个。
-    for (let k = 0; k < 30; k += 1) {
-      assert.deepStrictEqual(mod.bagOf().slice().sort(), [0, 1, 2, 3, 4, 5, 6], '这一包不是七种各一');
-    }
-    assert.strictEqual(mod.SHAPES.length, 7, '块型不是七种');
-
-    // ⑤ 重力表：1 级 1 秒一格，15 级 7 毫秒（20G），再往上不再变。
-    assert.strictEqual(mod.gravityOf(1), 1000);
-    assert.strictEqual(mod.gravityOf(2), 793);
-    assert.strictEqual(mod.gravityOf(15), 7);
-    assert.strictEqual(mod.gravityOf(99), 7, '15 级以上还在加速');
-    for (let lv = 2; lv <= 15; lv += 1) {
-      assert.ok(mod.gravityOf(lv) < mod.gravityOf(lv - 1), '重力表第 ' + lv + ' 级没有更快');
-    }
-
-    // ⑥ 每 N 层一级 + 阶梯计分（× 级数，四行连出 1.5 倍）。
-    assert.strictEqual(mod.levelOf(0, 1, 10), 1);
-    assert.strictEqual(mod.levelOf(9, 1, 10), 1, '不到 10 层就升级了');
-    assert.strictEqual(mod.levelOf(10, 1, 10), 2);
-    assert.strictEqual(mod.levelOf(10, 4, 5), 6, '起手级数与每级层数没算进级数');
-    assert.strictEqual(mod.clearScore(1, 1, false), 100);
-    assert.strictEqual(mod.clearScore(2, 1, false), 300);
-    assert.strictEqual(mod.clearScore(4, 1, false), 800);
-    assert.strictEqual(mod.clearScore(4, 3, false), 2400, '四行没乘级数');
-    assert.strictEqual(mod.clearScore(4, 3, true), 3600, '连续四行没有 1.5 倍');
-    assert.strictEqual(mod.clearScore(4, 3, true) > mod.clearScore(3, 3, true), true);
-
-    // ⑦ 落定延迟：落地之后还能挪，500ms 才写进盘面（旧版是撞到就锁，慢半拍等于白放）。
-    const filled = function () { return vm.blocks.board.filter(function (v) { return v; }).length; };
-    // 用导出的 cellsFit 判「这一块能不能再往下一格」：落地那一刻就是落定计时开始，
-    // 不能靠「r 不再变」去猜——那要跨过一个完整的重力间隔，落定早就在窗口里发生了。
-    const restingNow = function () {
-      const pc = vm.blocks.piece;
-      return !pc || !mod.cellsFit(vm.blocks.board, 10, 20, pc.cells, pc.r + 1, pc.c);
-    };
-    let guard = 0;
-    while (guard < 400 && vm.blocks.piece && !restingNow()) {
-      guard += 1;
-      advance(100);
-    }
-    assert.strictEqual(filled(), 0, '还没到落定延迟就写进盘面了');
-    assert.ok(vm.blocks.piece, '落地的块被直接抹掉了');
-    const colBefore = vm.blocks.piece.c;
-    ctrl.move('left');
-    assert.notStrictEqual(vm.blocks.piece.c, colBefore, '落地后挪不动（没有落定延迟）');
-    advance(300);
-    assert.strictEqual(filled(), 0, '落定延迟不足 500ms');
-    advance(250);
-    assert.ok(filled() > 0, '过了 500ms 还没落定');
-
-    // ⑧ 暂存：换出来的块回到出生朝向，同一块只能暂存一次。
-    const shapeNow = vm.blocks.piece.shape;
-    ctrl.move('hold');
-    assert.ok(vm.blocks.hold, '暂存里没有块');
-    assert.strictEqual(vm.blocks.hold.shape, shapeNow, '暂存的不是刚才那一块');
-    assert.strictEqual(vm.blocks.holdUsed, true, '暂存没有记成「这一块已用掉」');
-    const holdShape = vm.blocks.hold.shape;
-    ctrl.move('hold');
-    assert.strictEqual(vm.blocks.hold.shape, holdShape, '同一块被暂存了两次');
-
-    // ⑨ SRS 踢墙：贴着障碍转不动时，按表上的顺位踢开，而不是直接判「转不动」。
-    const T = mod.SHAPES.filter(function (s) { return s.key === 'T'; })[0];
-    const board = new Array(200).fill(0);
-    // 挡住「原地转」新占的那一格：T 原地转之后会往右多伸出一格，正好压在这块石上。
-    board[5 * 10 + 1] = 1;
-    const pc = { shape: T, rot: 0, cells: T.cells.map(function (x) { return x.slice(); }), tone: 3, r: 3, c: 0 };
-    const moved = mod.planRotation(board, 10, 20, pc);
-    assert.ok(moved, '贴着一格障碍就完全转不动了（没有踢墙）');
-    // 原地转被挡，SRS 的第二顺位是「左移一格」——踢墙表真的被读走了。
-    assert.deepStrictEqual([moved.r - pc.r, moved.c - pc.c], [0, -1], '没有按 SRS 的第二顺位（左移一格）踢墙');
-    assert.strictEqual(moved.rot, 1, '转完的朝向不对');
-    // 空盘上不该乱踢：原地转就够，偏移必须是 [0, 0]。
-    const free = new Array(200).fill(0);
-    const noKick = mod.planRotation(free, 10, 20, pc);
-    assert.deepStrictEqual([noKick.r - pc.r, noKick.c - pc.c], [0, 0], '空盘上也踢墙了');
-    assert.strictEqual(mod.cellsFit(board, 10, 20, moved.cells, moved.r, moved.c), true, '踢完还压着障碍');
-    // 四个顺时针档、每档五个偏移，第一个是「原地转」。
-    assert.strictEqual(mod.KICKS_JLSTZ.length, 4);
-    for (const set of mod.KICKS_JLSTZ.concat(mod.KICKS_I)) {
-      assert.strictEqual(set.length, 5, '踢墙表不是五个偏移');
-      assert.deepStrictEqual(set[0], [0, 0], '第一个偏移不是原地转');
-    }
-
-    // ⑩ 满行判定与化层仍然是对的（纯函数，页面与测试同一份）。
-    const b2 = new Array(10 * 4).fill(0);
-    for (let c = 0; c < 10; c += 1) b2[3 * 10 + c] = 1;
-    for (let c = 0; c < 10; c += 1) b2[2 * 10 + c] = 2;
-    b2[10] = 1;
-    assert.deepStrictEqual(mod.fullRows(b2, 10, 4), [2, 3], '满行报错');
-    assert.strictEqual(mod.clearLines(b2, 10, 4).lines, 2, '化的行数与满行不符');
-
-    // ⑪ 结束：中途结束只该报中途结束这一个 F，不能把「时间到」也判成失败。
-    ctrl.destroy();
-    assert.strictEqual(res, null, '还没结束就结算了');
-  } finally {
-    restoreClock();
-  }
 });
 
 check('同数相合：合并处迸溅、合并格弹、新块由小长出来', function () {
@@ -3503,7 +2711,7 @@ check('三门的复位都要写清代价：复位记 3 步 / 3 推', function ()
   }
 });
 
-check('五档各生成一局：15 门 × 5 档都能开局，盘面不出空值', function () {
+check('五档各生成一局：每门 × 5 档都能开局，盘面不出空值', function () {
   // 上面那条整局驱动只跑「本门基础参数」一档。难度是五档，参数差最大的一档
   // （绝境：九宫 46 洞、毫厘 6×6、入位 3 处阵位、合数目标 1024）恰恰最少被走到，
   // 而「参数拼出一个不存在的盘面」这类错在低档看不出来。这里只建局、不跑完。
