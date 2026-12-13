@@ -61,8 +61,7 @@
     <view class="code-box mt12">{{myCode}}</view>
     <button class="imm-btn imm-btn--block mt12" bindtap="onCopyCode">复制我的战力码</button>
     <view class="imm-strip mt16">
-      <info title="镜像过招"><text>与朋友的镜像过招</text></info>
-      <text class="imm-strip__value">粘贴对方发来的码</text>
+      <info title="镜像过招"><text>与朋友的镜像过招。粘贴对方发来的码，打的是他的镜像。</text></info>
     </view>
     <input class="code-input mt12" value="{{inputCode}}" bindinput="onInputCode" placeholder="CW1- 开头的战力码" placeholder-class="code-ph" />
     <view class="imm-btn-row">

@@ -28,7 +28,8 @@
         <text class="pr-seal__glyph">{{theme.motif}}</text>
       </view>
     </view>
-    <text class="quote pr-desc">{{subtitle}}</text>
+    <!-- 门面介绍是一句解释：收进问号，标题下只留干净的题名。 -->
+    <info wx:if="{{subtitle}}" class="pr-desc-info" title="这门在玩什么"><text class="quote pr-desc">{{subtitle}}</text></info>
     <!-- 竞技局：一眼看清在破谁的纪录、要用哪一门、打哪一关。 -->
     <view wx:if="{{mode === 'duel' && duel}}" class="duel-banner">
       <text class="duel-banner__title">与 {{duel.name}} 论道</text>
@@ -49,7 +50,7 @@
         <view class="bar__fill" style="width:{{percent}}%;background:{{tierColor}}"></view>
       </view>
       <!-- 下一段给什么：只写「还差 114」等于只给了个数字，练到头才发现没好处。 -->
-      <info wx:if="{{nextBenefit}}" label="下一段" title="下一段所得">
+      <info wx:if="{{nextBenefit}}" title="下一段所得">
         <text class="body">{{nextBenefit}}</text>
       </info>
     </view>
@@ -66,16 +67,22 @@
        首屏只回答两个问题：这一局做什么、打多难。 -->
   <!-- 入门卡：第一次进这一门先读三句。不占第二屏、不挡开局——就在规则上面，
        看完点「知道了」就收，写进存档不再出现。 -->
+  <!-- 入门卡的全文收进问号：屏上只留「入门」这个名词和「知道了」，三句怎么玩点开才铺。
+       「知道了」仍负责写存档，第一次进这门提示一次的逻辑不变。 -->
   <view wx:if="{{introOn && !started && !showResult}}" class="card intro-card">
     <view class="row--between">
       <text class="tag tag--gold">入门</text>
-      <text class="text-link text-link--muted pressable" hover-class="pressable--on" bindtap="onCloseIntro">知道了 ›</text>
+      <view class="row">
+        <info title="怎么玩这门">
+          <text class="body">{{intro.goal}}</text>
+          <view class="intro-steps">
+            <text wx:for="{{intro.steps}}" wx:key="*this" class="tiny intro-step">{{index + 1}} · {{item}}</text>
+          </view>
+          <text wx:if="{{intro.inline}}" class="tiny intro-inline">{{intro.inline}}</text>
+        </info>
+        <text class="text-link text-link--muted pressable" hover-class="pressable--on" bindtap="onCloseIntro">知道了 ›</text>
+      </view>
     </view>
-    <text class="body mt8">{{intro.goal}}</text>
-    <view class="intro-steps">
-      <text wx:for="{{intro.steps}}" wx:key="*this" class="tiny intro-step">{{index + 1}} · {{item}}</text>
-    </view>
-    <text wx:if="{{intro.inline}}" class="tiny intro-inline">{{intro.inline}}</text>
   </view>
 
   <view wx:if="{{!started && !showResult}}" class="card">
@@ -89,7 +96,7 @@
     </view>
     <!-- 本局规则是一句解释：按强制原则收进问号，点开才铺全文；首屏只留「本局规则」这个名词入口。
          整篇步骤与术语仍在说明页，不往首屏堆。 -->
-    <info label="本局规则" title="本局规则"><text class="body">{{ruleText}}</text></info>
+    <info title="本局规则"><text class="body">{{ruleText}}</text></info>
     <!-- 冲关要备的灵石是数字，留常驻；「冲关不成退一半」是规则解释，收进同一个问号里。 -->
     <view wx:if="{{stoneCost > 0}}" class="row--between diff-brief">
       <text class="tiny {{canStart ? '' : 'start-cost--lack'}}">布阵灵石 {{stoneCost}} · 余 {{stone}}</text>
@@ -135,7 +142,7 @@
         <text class="text-link tiny pressable" hover-class="pressable--on" bindtap="onLevelResume">回到本门当前第 {{curLevel}} 关</text>
       </view>
       <!-- 本段换了什么：想对照时点开看，不占开局前的首屏。 -->
-      <info wx:if="{{stageChange}}" label="本段变化" title="本段规格">
+      <info wx:if="{{stageChange}}" title="本段规格">
         <text class="body">{{stageChange}}</text>
       </info>
       <!-- 这一局花多少、还剩多少：紧贴关卡块，别的都排在它后面。
@@ -160,13 +167,13 @@
       <text wx:if="{{roundGoalText}}" class="lv-goal">{{roundGoalText}}</text>
       <!-- 盘面规格与本关变化：读起来是三段话，开局前只需要知道目标与代价，
            细节收进问号，想核对时一次看完。 -->
-      <info label="盘面详情" title="本段盘面与本关变化">
+      <info title="本段盘面与本关变化">
         <text wx:if="{{stageBoardBrief}}" class="body">{{stageBoardBrief}}</text>
         <text class="body">{{levelChange}}</text>
         <text wx:if="{{goalText}}" class="body">{{goalText}}</text>
       </info>
       <!-- 耗气口径单独收起：换门省气是收益，不是开局前必读。 -->
-      <info wx:if="{{repeatNote}}" label="耗气口径" title="本局耗气">
+      <info wx:if="{{repeatNote}}" title="本局耗气">
         <text class="body">{{repeatNote}}</text>
       </info>
     </block>
@@ -322,7 +329,7 @@
     <!-- 局内操作提示与速记收成一枚问号：盘面要跳出来，常驻两行字会把视线拉走。
          目标、得分、进度仍在 HUD 上常驻；这里只放「忘了怎么操作再看」的解释。 -->
     <view wx:if="{{!tutorial && !boardHeld}}" class="pr-hint">
-      <info label="{{copy.actions.help}}" title="本局操作">
+      <info title="本局操作">
         <text class="body">{{vm.hint}}</text>
         <view wx:if="{{guide}}" class="pr-hint__terms"><text class="body">{{guide.inline}}</text></view>
       </info>
