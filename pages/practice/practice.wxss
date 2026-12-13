@@ -85,14 +85,6 @@
     line-height: 1;
 }
 
-.pr-desc {
-    display: block;
-    margin-top: 12rpx;
-    color: var(--c-imm-text-2);
-    font-size: 25rpx;
-    line-height: 1.7;
-}
-
 /* 竞技局横幅：一眼看清「跟谁比、打哪关、要过多少」。
    左侧一道竖线把它与普通的功法简介区分开，颜色走墨金，不另起一套色板。 */
 .duel-banner {
@@ -1878,12 +1870,6 @@
    这条规则统一在下面「难度档」那组里写一次，这里只补预览卡片的次行字色。 */
 .diff-chip--on .diff-chip__mult { color: var(--c-imm-text-2); }
 
-/* 入门卡：左侧一道旧金细线，读完就收。不铺底色——它和规则卡是同一层，
-   铺色会把它变成第二个「主卡」，一屏里就有两个重点了。 */
-.intro-card { border-left: 4rpx solid var(--c-imm-gold-dim); }
-.intro-steps { display: flex; flex-direction: column; gap: var(--sp-2); margin-top: var(--sp-3); }
-.intro-step { color: var(--c-imm-text-2); line-height: 1.6; }
-.intro-inline { display: block; margin-top: var(--sp-3); color: var(--c-imm-text-3); }
 /* 关卡条：一左一右两个翻页格，中间写「第几关 + 本章第几关」。
    不用滚轮也不用长列表——999 关铺出来只会变成一张没人看得完的图。 */
 .lv-row {

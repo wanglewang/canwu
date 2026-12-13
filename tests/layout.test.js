@@ -3097,9 +3097,13 @@ check('规则收进可点开的本局规则块，实时数字与入口常驻', f
     '布阵灵石的数字与余额不在常驻层');
   assert.ok(/class="lv-cost__v">\{\{qiCost\}\}/.test(visible) && /\{\{qi\}\} \/ \{\{qiMax\}\}/.test(visible),
     '耗气与余额数字不在常驻层');
-  // 门面介绍与入门引导卡是认门、教玩法的，不是规则平铺，常驻。
-  assert.ok(/class="quote pr-desc">\{\{subtitle\}\}/.test(visible), '门面介绍被误收了');
-  assert.ok(/class="body mt8">\{\{intro.goal\}\}/.test(visible), '入门引导卡被误收了');
+  // 门面介绍与玩法三句也收进说明页：首屏不摆介绍，靠一步步教学教会玩法。
+  assert.ok(visible.indexOf('{{subtitle}}') < 0 && visible.indexOf('intro-card') < 0,
+    '门面介绍或入门卡又铺回准备屏首屏了');
+  const help = read('data/help.js');
+  assert.ok(/key: 'about'/.test(help) && /key: 'goal'/.test(help)
+    && /lines: \[guide\.goal\]\.concat\(guide\.steps\)/.test(help),
+    '撤掉首屏介绍后，说明页没接住门面介绍与玩法三句');
 
   // 右上角「说明 ›」是整页唯一的解释总入口；问号组件只剩 slot 机制备用，准备页一个都不挂。
   assert.ok(/bindtap="onGoHelp"/.test(p), '右上角说明入口没了，次要解释无处可去');

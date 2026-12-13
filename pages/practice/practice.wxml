@@ -29,8 +29,8 @@
         <text class="pr-seal__glyph">{{theme.motif}}</text>
       </view>
     </view>
-    <!-- 门面介绍是玩家认这门在玩什么的关键一句，直接常驻；孤零零一个问号反而看不懂。 -->
-    <text wx:if="{{subtitle}}" class="quote pr-desc">{{subtitle}}</text>
+    <!-- 门面介绍与玩法三句都不铺在首屏：全文在右上「说明 ›」的「这一门 / 这一局做什么」两节，
+         玩法靠开局后的一步步教学教会。首屏只留标题、实时数字与可点入口。 -->
     <!-- 竞技局：一眼看清在破谁的纪录、要用哪一门、打哪一关。 -->
     <view wx:if="{{mode === 'duel' && duel}}" class="duel-banner">
       <text class="duel-banner__title">与 {{duel.name}} 论道</text>
@@ -62,21 +62,9 @@
 
   <!-- 开局卡：一行规则 + 难度，一屏读完。
        规则全文、盘上符号、本门机制都不在这里——它们是说明页的事，
-       首屏只回答两个问题：这一局做什么、打多难。 -->
-  <!-- 入门卡：第一次进这一门先读三句。不占第二屏、不挡开局——就在规则上面，
-       看完点「知道了」就收，写进存档不再出现。 -->
-  <!-- 入门卡第一次进这门才出现，就三句怎么玩，直接常驻；孤问号看不懂。「知道了」仍负责写存档。 -->
-  <view wx:if="{{introOn && !started && !showResult}}" class="card intro-card">
-    <view class="row--between">
-      <text class="tag tag--gold">入门</text>
-      <text class="text-link text-link--muted pressable" hover-class="pressable--on" bindtap="onCloseIntro">知道了 ›</text>
-    </view>
-    <text class="body mt8">{{intro.goal}}</text>
-    <view class="intro-steps">
-      <text wx:for="{{intro.steps}}" wx:key="*this" class="tiny intro-step">{{index + 1}} · {{item}}</text>
-    </view>
-    <text wx:if="{{intro.inline}}" class="tiny intro-inline">{{intro.inline}}</text>
-  </view>
+       首屏只回答两个问题：这一局做什么、打多难。
+       玩法三句原是这里的一张入门卡，现已撤掉：全文在说明页，
+       真正的引导是开局后的一步步教学（teachController，做一步提示一步）。 -->
 
   <view wx:if="{{!started && !showResult}}" class="card">
     <!-- 本局规则是一处点击折叠：规则、代价、盘面规格都在里面，不铺在首屏。

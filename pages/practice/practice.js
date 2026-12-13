@@ -46,7 +46,6 @@ Page({
     mode: 'practice',
     showDifficulty: true,
     title: '',
-    subtitle: '',
     gameName: '',
     tip: '',
     tierName: '',
@@ -129,10 +128,8 @@ Page({
     showResult: false,
     result: null,
     barMode: '',
-    // 本门玩法说明（guides.guideOf）：入门卡取前三步，整篇在说明页；局内不摆操作与术语。
+    // 本门玩法说明（guides.guideOf）：整篇在说明页，首屏不摆入门卡，局内不摆操作与术语。
     guide: null,
-    introOn: false,
-    intro: null,
     // 收起结算后准备页顶部还留一行「上局战绩」，随时能把结算明细叫回来重看。
     recordBrief: '',
     sceneOn: false,
@@ -397,7 +394,6 @@ Page({
       const btCost = economyData.breakthroughStone(state.realmIndex + 1);
       this.setData({
         title: '冲关 · ' + info.nextName,
-        subtitle: '战力 ' + info.power + ' 已过 ' + info.need + ' 的门槛。',
         qi: state.resources.qi,
         stone: state.resources.stone,
         qiCost: 0,
@@ -537,14 +533,8 @@ Page({
     // 开局卡那一行：整篇规则在说明页，首屏只留「这一局做什么」。
     const guideData = guides.guideOf(method.game);
     const ruleText = guideData ? guideData.goal : method.desc;
-    // 入门卡：第一次进这一门先摆三句「怎么玩」。教学盘（只有阵法·星罗烛天诀有）是跟着走一遍，
-    // 入门卡是进门前读三行——每门都得有，不然新门道只能靠试错。
-    const introOn = !rec.introed && !!guideData;
-    const intro = introOn ? {
-      goal: guideData.goal,
-      steps: (guideData.steps || []).slice(0, 3),
-      inline: guideData.inline || '',
-    } : null;
+    // 入门卡已撤：玩法三句全文在右上「说明」的 goal 节，真正的引导是开局后的
+    // 一步步教学（teachController）。这里不再摆一张文字卡占首屏。
 
     // 本门的来历、风味与练成所得都在右上「说明」现拼，页面不再取一份详情铺在准备屏。
     const swapList = engine.getSkillList(state)
@@ -563,7 +553,6 @@ Page({
     this.twist = method.twist;
     this.setData({
       title: skill.name,
-      subtitle: skill.desc,
       gameName: minigames.gameName(method.game),
       // 盘面配色的作用域钩子。扫雷挂 board--mines：它的「未探 / 已探」是正反两种
       // 牌面，而数独的已填格虽同名（cell--open），语义是「这一格定了」，要留亮纸。
@@ -574,8 +563,6 @@ Page({
       // 与局内那一行同源：三连互换的罚息按档变，这里不许留一句写死的「少 2 息」。
       tip: practiceData.tipFor(method, stageIdx),
       ruleText: ruleText,
-      introOn: introOn,
-      intro: intro,
       tierName: info.name,
       tierColor: info.color,
       percent: info.percent,
@@ -674,7 +661,6 @@ Page({
       const d = this.duel;
       this.setData({
         title: '破记录 · ' + d.rivalName,
-        subtitle: '打他「' + skill.name + '」第 ' + d.level + ' 关 · 超过 ' + d.score + ' 分',
         ruleText: '用这一关的盘面比一场：分数比对方高就算破。这一局不推进你的关卡，破了给灵石。',
         levelSub: '对方第 ' + d.level + ' 关 · 你已走通 ' + cleared + ' 关',
         retreatText: '',
@@ -952,14 +938,6 @@ Page({
     this.buildGame();
     if (skipped) sfx.play('tap');
     this.onStart();
-  },
-
-  // 读完入门卡：记进存档，这一门以后不再弹；想重看走右上「说明」。
-  onCloseIntro: function () {
-    const self = this;
-    store.commitCritical(function (s) { return engine.markIntroed(s, self.skillId); });
-    this.setData({ introOn: false });
-    sfx.play('tap');
   },
 
   onSkipTeach: function () {
