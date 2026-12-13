@@ -1065,9 +1065,9 @@ check('术语解释：组件、词典与指南速查读同一份数据', functio
   const demoTerm = /DEMO_TERM = '([^']+)'/.exec(read('pages/guide/guide.js'));
   assert.ok(demoTerm && keys.has(demoTerm[1]),
     '指南名词速查的示范术语不存在：' + (demoTerm ? demoTerm[1] : '未声明 DEMO_TERM'));
-  // 改版后术语角标不再常驻首屏：解释统一进说明页的「名词速查」，
-  // 只在局内准备页、人物设置等少数地方保留就地角标。
-  assert.ok(used >= 4, '局内 / 设置的就地术语角标被删光了：' + used + ' 处');
+  // 术语释义统一进说明页的「名词速查」；就地角标按「一页最多一个问号」收敛，
+  // 不设下限（能进说明页的不再单挂），但要挡住角标反弹成满屏「名词?」。
+  assert.ok(used <= 4, '就地术语角标又铺开了：' + used + ' 处，应收敛进说明页名词速查');
   assert.ok(/copy\.TERMS/.test(read('pages/help/help.js')) && /help-term/.test(read('pages/help/help.wxml')),
     '说明页没有由词典生成的名词速查');
   for (const rel of WXML) {
@@ -3022,54 +3022,57 @@ check('落位与命中动效带回弹挤压，不靠透明度起跳', function (
   assert.ok(!/opacity/.test(press[1]), '按压靠透明度，关动效就没反馈了');
 });
 
-// 【强制原则·用户拍板】界面只显示名词与数字，一切解释性文字一律收进问号或说明页。
-// 这条守卫两种回退：一是解释文字（规则、代价、折减、盘面细节）又裸铺回首屏；
-// 二是解释文案在页面里抄成两份，问号里一份、常驻一份，改一处忘一处。
-// 注意：藏进问号不是删掉——点开仍读得到全文，符合「要么点提示、要么去别处看」。
-check('说明文字按需披露：一切解释收进问号，名词与数字仍常驻', function () {
-  const info = read('components/info/info.wxml');
-  assert.ok(/<slot>\s*<\/slot>/.test(info), '问号组件没有 slot：解释文案会被抄成第二份');
-  assert.ok(/wx:if="\{\{open\}\}"/.test(info), '问号组件没有按需开关，文字仍是常驻');
-  const infoJs = read('components/info/info.js');
-  assert.ok(/copy\.UI\.actions\.confirm/.test(infoJs),
-    '问号组件的确认词没走文案真源');
-  assert.ok(/styleIsolation:\s*'apply-shared'/.test(infoJs),
-    '问号组件没开 apply-shared：浮层按钮拿不到全局 .imm-btn 样式');
-  assert.ok(/min-width:\s*var\(--touch-xs\)/.test(read('components/info/info.wxss')),
-    '纯问号态没有横向热区，圆点只有 28rpx');
-
+// 【强制原则·用户拍板】关键文字常驻、次要解释集中、一页最多一个问号。
+// 真机截图证实：把规则代价全藏进问号，玩家看不见代价，满屏只剩问号更难看。
+// 这条守卫两件事：决定必看的文字确实常驻；问号没有反弹成一片。
+check('关键文字常驻首屏，问号收敛到一处', function () {
   const p = read('pages/practice/practice.wxml');
-  assert.ok(/<info[\s\S]*?\{\{stageBoardBrief\}\}/.test(p), '盘面细节没收进问号');
-  assert.ok(/<info[\s\S]*?\{\{stageChange\}\}/.test(p), '本段变化没收进问号');
-  assert.ok(/<info[\s\S]*?\{\{guide\.inline\}\}/.test(p), '局内速记没收进问号');
-  // 解释句必须待在问号里；裸铺成 <text> 就是回退到旧版「解释常驻首屏」。
-  assert.ok(/<info[\s\S]*?\{\{ruleText\}\}[\s\S]*?<\/info>/.test(p),
-    '本局规则没收进问号，又裸铺回准备页了');
-  assert.ok(/<info[\s\S]*?\{\{decayTip\}\}[\s\S]*?<\/info>/.test(p)
-    && /<info[\s\S]*?\{\{retreatText\}\}[\s\S]*?<\/info>/.test(p),
-    '耗气加价或回关折减没收进问号，又常驻首屏了');
-  // 数字与状态仍要常驻：代价收起不等于数字消失，玩家一眼要看到要花几点、剩几点。
-  assert.ok(/class="lv-cost__v">\{\{qiCost\}\}/.test(p) && /\{\{qi\}\} \/ \{\{qiMax\}\}/.test(p),
-    '耗气与余额数字被连解释一起藏了');
-
-  for (const name of ['battle', 'secret', 'login', 'practice']) {
-    assert.ok(/components\/info\/info/.test(read('pages/' + name + '/' + name + '.json')),
-      name + ' 没注册问号组件');
+  // 这些是开局做决定必须看到的，必须在「抠掉 info 块后的可见层」里出现。
+  const visible = p.replace(/<info\b[^>]*>[\s\S]*?<\/info>/g, '');
+  for (const v of ['{{ruleText}}', '{{decayTip}}', '{{retreatText}}',
+    '{{stageBoardBrief}}', '{{stageChange}}', '{{guide.inline}}']) {
+    assert.ok(visible.indexOf(v) >= 0, '关键文字 ' + v + ' 被收进问号了，做决定时看不到');
   }
+  assert.ok(/布阵灵石 \{\{stoneCost\}\} · 余 \{\{stone\}\}（冲关不成，退一半）/.test(p),
+    '布阵代价的「退一半」被藏了');
+  assert.ok(/走通第 1000 关即大圆满/.test(p), '段位口径被藏了');
+  assert.ok(/回洞府闭关可补上/.test(p), '灵力不足的补足句被藏了');
+  assert.ok(/class="lv-cost__v">\{\{qiCost\}\}/.test(p) && /\{\{qi\}\} \/ \{\{qiMax\}\}/.test(p),
+    '耗气与余额数字不在常驻层');
+  // 门面介绍与本门规则是认门、做决定的关键句，也常驻。
+  assert.ok(/class="quote pr-desc">\{\{subtitle\}\}/.test(p), '门面介绍又收进问号了');
+  assert.ok(/class="body mt8">\{\{intro.goal\}\}/.test(p), '入门卡的三句玩法又收进问号了');
+
+  // 右上角「说明 ›」是整页唯一的解释总入口；问号组件只剩 slot 机制备用，准备页一个都不挂。
+  assert.ok(/bindtap="onGoHelp"/.test(p), '右上角说明入口没了，次要解释无处可去');
+  const marks = (p.match(/<info\b|<term\b/g) || []).length;
+  assert.ok(marks <= 1, '准备页问号又铺开了：' + marks + ' 个，一页最多一个');
+
+  // 问号组件本身仍守着「点开才读、藏而不删」的机制，供真正需要就地补充时用。
+  const info = read('components/info/info.wxml');
+  assert.ok(/<slot>\s*<\/slot>/.test(info) && /wx:if="\{\{open\}\}"/.test(info),
+    '问号组件的按需开关或 slot 被拆了');
 });
 
-// 【强制原则·用户拍板】解释句不许直接出现在游戏页面的可见层。
-// 逐条典型解释句反查各页面：剥掉 WXML 注释后，句子若出现，必须落在某个 <info>…</info> 内。
-// 只查「有没有包进问号」，不查「有没有写」——藏进问号不是删，点开仍读得到全文。
-check('解释句只能待在问号里：游戏页面可见层不裸铺解释文字', function () {
-  // 句子片段 → 它应当所在的页面。这里列的是已整改的典型样本，新增解释句照此登记。
+// 逐条典型解释句反查：准备页的关键文字必须常驻可见，不许再藏回问号；
+// 其余页面沿用的问号收纳保持「藏而不删」。只查句子在不在、有没有抄成两份。
+check('准备页关键句常驻可见，其余页解释句藏在问号里不丢失', function () {
+  // 准备页：这些是做决定必看的，必须在去掉注释与 info 后的可见层里出现。
+  const practiceBare = read('pages/practice/practice.wxml')
+    .replace(/<!--[\s\S]*?-->/g, '')
+    .replace(/<info\b[^>]*>[\s\S]*?<\/info>/g, '');
+  const keyLines = [
+    '只比成绩，不推进你的关卡', '走通第 1000 关即大圆满', '习得后每局生效',
+    '松手停在红线之间', '照卷轴依次踏位', '冲关不成，退一半', '回洞府闭关可补上',
+    '一紧一松，选完才发盘', '换的是本页对着哪一门',
+  ];
+  for (const phrase of keyLines) {
+    assert.ok(practiceBare.indexOf(phrase) >= 0,
+      '准备页关键句「' + phrase + '」被藏起来了，做决定时看不到');
+  }
+
+  // 其余页面：解释句仍收在问号里，且没被整段删掉（藏而不删）。
   const cases = {
-    'practice': [
-      '只比成绩，不推进你的关卡', '走通第 1000 关即大圆满', '习得后每局生效',
-      '松手停在红线之间', '照卷轴依次踏位', '冲关不成，退一半', '回洞府闭关可补上',
-      '一紧一松，选完才发盘', '换的是本页对着哪一门',
-      '{{subtitle}}', '{{intro.goal}}', 'wx:for="{{intro.steps}}"', '{{intro.inline}}',
-    ],
     'battle': ['首胜功法已得', '不用同时在线', '与朋友的镜像过招', '粘贴对方发来的码'],
     'login': ['登录后接续你的修行'],
     'secret': ['不掉功法，只出灵石', '再走一遍同样要运功', '首次走通再'],
@@ -3080,15 +3083,13 @@ check('解释句只能待在问号里：游戏页面可见层不裸铺解释文�
   };
   for (const name of Object.keys(cases)) {
     const rel = 'pages/' + name + '/' + name + '.wxml';
-    // 去掉 WXML 注释：注释里的句子是给维护者看的，不算玩家可见层。
     const body = read(rel).replace(/<!--[\s\S]*?-->/g, '');
-    // 把每个 <info…>…</info> 整块抠掉，剩下的就是裸铺在页面上的可见文字。
     const outside = body.replace(/<info\b[^>]*>[\s\S]*?<\/info>/g, '');
     for (const phrase of cases[name]) {
       assert.ok(outside.indexOf(phrase) < 0,
-        rel + ' 的解释句「' + phrase + '」又裸铺到页面上了，没待在问号里');
+        rel + ' 的解释句「' + phrase + '」裸铺到页面上了');
       assert.ok(body.indexOf(phrase) >= 0,
-        rel + ' 的解释句「' + phrase + '」被整段删掉了：藏进问号不是删，点开要读得到');
+        rel + ' 的解释句「' + phrase + '」被整段删掉了：藏进问号不是删');
     }
   }
 });

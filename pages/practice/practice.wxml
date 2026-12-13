@@ -15,8 +15,6 @@
       <view class="row">
         <text wx:if="{{rankLabel}}" class="rank-badge rank-badge--sm" style="background:{{rankColor}}">{{rankChar}}</text>
         <text class="tag tag--dark">{{gameName}}</text>
-        <!-- 黄阶／天阶这套四阶叫「品阶」，新玩家看到只是两个陌生字，就地给一个解释入口。 -->
-        <term wx:if="{{rankLabel}}" term-key="rank" />
       </view>
       <!-- 长解释只有一个入口：这一门的整篇规则、本门机制、品阶与一脉都在说明页。
            准备页只留一行「这一局做什么」，局内只留两行速记——这是「去说明页看」的落点。 -->
@@ -28,13 +26,13 @@
         <text class="pr-seal__glyph">{{theme.motif}}</text>
       </view>
     </view>
-    <!-- 门面介绍是一句解释：收进问号，标题下只留干净的题名。 -->
-    <info wx:if="{{subtitle}}" class="pr-desc-info" title="这门在玩什么"><text class="quote pr-desc">{{subtitle}}</text></info>
+    <!-- 门面介绍是玩家认这门在玩什么的关键一句，直接常驻；孤零零一个问号反而看不懂。 -->
+    <text wx:if="{{subtitle}}" class="quote pr-desc">{{subtitle}}</text>
     <!-- 竞技局：一眼看清在破谁的纪录、要用哪一门、打哪一关。 -->
     <view wx:if="{{mode === 'duel' && duel}}" class="duel-banner">
       <text class="duel-banner__title">与 {{duel.name}} 论道</text>
       <text class="duel-banner__sub">{{duel.skillName}} · 第 {{duel.level}} 关 · 要过 {{duel.score}} 分</text>
-      <info title="此局说明"><text class="duel-banner__note">只比成绩，不推进你的关卡</text></info>
+      <text class="duel-banner__note">只比成绩，不推进你的关卡</text>
     </view>
     <!-- 参悟与「这一门」合并成一屏之后，换门就在这一行：不必先退回功法页再点进来。 -->
     <view wx:if="{{mode === 'practice'}}" class="pr-links">
@@ -49,10 +47,8 @@
       <view class="bar bar--dark mt8">
         <view class="bar__fill" style="width:{{percent}}%;background:{{tierColor}}"></view>
       </view>
-      <!-- 下一段给什么：只写「还差 114」等于只给了个数字，练到头才发现没好处。 -->
-      <info wx:if="{{nextBenefit}}" title="下一段所得">
-        <text class="body">{{nextBenefit}}</text>
-      </info>
+      <!-- 下一段给什么是做决定要紧的信息，直接常驻：只写「还差 114」等于只给了数字。 -->
+      <text wx:if="{{nextBenefit}}" class="body">{{nextBenefit}}</text>
     </view>
     <!-- 留在本页时这一行还在：随时能把刚收起的结算明细叫回来重看，不必再打一局。 -->
     <view wx:if="{{recordBrief && !showResult}}" class="pr-record pressable" hover-class="pressable--on" bindtap="onOpenRecord">
@@ -67,22 +63,17 @@
        首屏只回答两个问题：这一局做什么、打多难。 -->
   <!-- 入门卡：第一次进这一门先读三句。不占第二屏、不挡开局——就在规则上面，
        看完点「知道了」就收，写进存档不再出现。 -->
-  <!-- 入门卡的全文收进问号：屏上只留「入门」这个名词和「知道了」，三句怎么玩点开才铺。
-       「知道了」仍负责写存档，第一次进这门提示一次的逻辑不变。 -->
+  <!-- 入门卡第一次进这门才出现，就三句怎么玩，直接常驻；孤问号看不懂。「知道了」仍负责写存档。 -->
   <view wx:if="{{introOn && !started && !showResult}}" class="card intro-card">
     <view class="row--between">
       <text class="tag tag--gold">入门</text>
-      <view class="row">
-        <info title="怎么玩这门">
-          <text class="body">{{intro.goal}}</text>
-          <view class="intro-steps">
-            <text wx:for="{{intro.steps}}" wx:key="*this" class="tiny intro-step">{{index + 1}} · {{item}}</text>
-          </view>
-          <text wx:if="{{intro.inline}}" class="tiny intro-inline">{{intro.inline}}</text>
-        </info>
-        <text class="text-link text-link--muted pressable" hover-class="pressable--on" bindtap="onCloseIntro">知道了 ›</text>
-      </view>
+      <text class="text-link text-link--muted pressable" hover-class="pressable--on" bindtap="onCloseIntro">知道了 ›</text>
     </view>
+    <text class="body mt8">{{intro.goal}}</text>
+    <view class="intro-steps">
+      <text wx:for="{{intro.steps}}" wx:key="*this" class="tiny intro-step">{{index + 1}} · {{item}}</text>
+    </view>
+    <text wx:if="{{intro.inline}}" class="tiny intro-inline">{{intro.inline}}</text>
   </view>
 
   <view wx:if="{{!started && !showResult}}" class="card">
@@ -94,23 +85,19 @@
            冲关局没有功法，twistName 是空串——那时整段不出现，不能只留一个「本门规矩 ·」的尾巴。 -->
       <text wx:if="{{twistName}}" class="tiny">本门规矩 · {{twistName}}</text>
     </view>
-    <!-- 本局规则是一句解释：按强制原则收进问号，点开才铺全文；首屏只留「本局规则」这个名词入口。
-         整篇步骤与术语仍在说明页，不往首屏堆。 -->
-    <info title="本局规则"><text class="body">{{ruleText}}</text></info>
-    <!-- 冲关要备的灵石是数字，留常驻；「冲关不成退一半」是规则解释，收进同一个问号里。 -->
+    <!-- 本局规则是做决定必看的一句，直接常驻；成篇步骤与术语仍在说明页。 -->
+    <text class="body">{{ruleText}}</text>
+    <!-- 布阵灵石是数字、「冲关不成退一半」是代价，两者都要在开始前看到，直接常驻。 -->
     <view wx:if="{{stoneCost > 0}}" class="row--between diff-brief">
-      <text class="tiny {{canStart ? '' : 'start-cost--lack'}}">布阵灵石 {{stoneCost}} · 余 {{stone}}</text>
-      <info title="冲关代价"><text class="tiny">冲关不成，退一半</text></info>
+      <text class="tiny {{canStart ? '' : 'start-cost--lack'}}">布阵灵石 {{stoneCost}} · 余 {{stone}}（冲关不成，退一半）</text>
     </view>
 
     <block wx:if="{{showDifficulty}}">
       <view class="divider"></view>
       <view class="row--between">
         <text class="section__title">段位</text>
-        <!-- 段仍只由走通推进，但已走到的段可点回去：点到那一段已至的最高关。
-             选关弹层里不再摆段位条——段在外面切，里面只列当前段。
-             「走通第 1000 关即大圆满」是解释，收进问号。 -->
-        <info title="段位说明"><text class="tiny">走通第 1000 关即大圆满</text></info>
+        <!-- 段只由走通推进，已走到的段可点回去；段位口径是做决定必看的，直接常驻。 -->
+        <text class="tiny">走通第 1000 关即大圆满</text>
       </view>
       <view class="diff-row mt12">
         <view wx:for="{{stages}}" wx:key="key" data-idx="{{index}}"
@@ -141,10 +128,8 @@
       <view wx:if="{{level < curLevel}}" class="mt8">
         <text class="text-link tiny pressable" hover-class="pressable--on" bindtap="onLevelResume">回到本门当前第 {{curLevel}} 关</text>
       </view>
-      <!-- 本段换了什么：想对照时点开看，不占开局前的首屏。 -->
-      <info wx:if="{{stageChange}}" title="本段规格">
-        <text class="body">{{stageChange}}</text>
-      </info>
+      <!-- 本段换了什么：开局前要对照的规格，直接常驻。 -->
+      <text wx:if="{{stageChange}}" class="body">{{stageChange}}</text>
       <!-- 这一局花多少、还剩多少：紧贴关卡块，别的都排在它后面。
            灵力不够时不给「开始」，先说明差多少、去哪儿补，以及气海能装多少。 -->
       <view wx:if="{{canStart}}" class="lv-cost">
@@ -152,30 +137,24 @@
         <text class="lv-cost__v">{{qiCost}}</text>
         <text class="lv-cost__r">余 {{qi}} / {{qiMax}}</text>
       </view>
-      <!-- 灵力不足：差多少是数字，留常驻；「回洞府闭关可补上…」是解释，收进问号。 -->
-      <view wx:else class="row--between warn-note mt8">
-        <text>灵力 {{qi}} / {{qiMax}}，本局要 {{qiCost}} 点</text>
-        <info title="如何补足"><text>回洞府闭关可补上；气海不够用时，破境或练真元都能拓深。</text></info>
+      <!-- 灵力不足：差多少、去哪补，都是开局前必看的，直接常驻。 -->
+      <view wx:else class="warn-note mt8">
+        <text>灵力 {{qi}} / {{qiMax}}，本局要 {{qiCost}} 点。回洞府闭关可补上；气海不够用时，破境或练真元都能拓深。</text>
       </view>
-      <!-- 境界门槛/超限的耗气修正、回关折减都是解释：收进问号，点开才铺。断言要求 {{decayTip}} 在源码里，slot 里仍在。 -->
-      <info wx:if="{{decayTip}}" title="耗气修正"><text class="warn-note">{{decayTip}}</text></info>
-      <info wx:if="{{retreatText}}" title="回关折减"><text class="warn-note">{{retreatText}}</text></info>
+      <!-- 境界门槛/超限的耗气修正、回关折减是这一局的代价，直接常驻。 -->
+      <text wx:if="{{decayTip}}" class="warn-note mt8">{{decayTip}}</text>
+      <text wx:if="{{retreatText}}" class="warn-note mt8">{{retreatText}}</text>
       <!-- 本局盘面是一组：先说整盘规格，再说这一关动了哪一处。
            这一段还收紧了哪几处（亮起时长 / 口诀轮数…）与 S 线门槛都归这一组。 -->
       <!-- 本局目标常驻：这是终点条件，不是又一条盘面规格。
            数量由本关 params 给，和局内目标进度条同一句真源。 -->
       <text wx:if="{{roundGoalText}}" class="lv-goal">{{roundGoalText}}</text>
-      <!-- 盘面规格与本关变化：读起来是三段话，开局前只需要知道目标与代价，
-           细节收进问号，想核对时一次看完。 -->
-      <info title="本段盘面与本关变化">
-        <text wx:if="{{stageBoardBrief}}" class="body">{{stageBoardBrief}}</text>
-        <text class="body">{{levelChange}}</text>
-        <text wx:if="{{goalText}}" class="body">{{goalText}}</text>
-      </info>
-      <!-- 耗气口径单独收起：换门省气是收益，不是开局前必读。 -->
-      <info wx:if="{{repeatNote}}" title="本局耗气">
-        <text class="body">{{repeatNote}}</text>
-      </info>
+      <!-- 盘面规格与本关变化：开局前核对的细节，直接常驻。 -->
+      <text wx:if="{{stageBoardBrief}}" class="body">{{stageBoardBrief}}</text>
+      <text class="body">{{levelChange}}</text>
+      <text wx:if="{{goalText}}" class="body">{{goalText}}</text>
+      <!-- 换门省气是本局耗气口径，直接常驻。 -->
+      <text wx:if="{{repeatNote}}" class="body">{{repeatNote}}</text>
     </block>
 
     <block wx:if="{{stageRules.length}}">
@@ -193,7 +172,7 @@
       <block wx:if="{{stageOpen}}">
         <!-- 展开后先答一句「这是永久被动还是只有本局」：习得是永久的，效果每局从头算。
              折叠态不放它——那时玩家要的是「现在多了什么」，不是生效范围。 -->
-        <info class="mt8" title="生效说明"><text class="tiny">习得后每局生效 · 改规矩的可关</text></info>
+        <text class="tiny mt8">习得后每局生效 · 改规矩的可关</text>
         <view wx:for="{{stageRules}}" wx:key="name" class="stage-rule">
           <text class="tag {{item.tagCls}}">{{item.stateText}}</text>
           <text class="tiny grow stage-rule__text">{{item.name}} · {{item.desc}}</text>
@@ -326,13 +305,10 @@
       </view>
     </view>
 
-    <!-- 局内操作提示与速记收成一枚问号：盘面要跳出来，常驻两行字会把视线拉走。
-         目标、得分、进度仍在 HUD 上常驻；这里只放「忘了怎么操作再看」的解释。 -->
+    <!-- 当前怎么操作是看着盘面就要照做的，直接常驻；目标、得分、进度在 HUD 上。 -->
     <view wx:if="{{!tutorial && !boardHeld}}" class="pr-hint">
-      <info title="本局操作">
-        <text class="body">{{vm.hint}}</text>
-        <view wx:if="{{guide}}" class="pr-hint__terms"><text class="body">{{guide.inline}}</text></view>
-      </info>
+      <text class="body">{{vm.hint}}</text>
+      <view wx:if="{{guide}}" class="pr-hint__terms"><text class="body">{{guide.inline}}</text></view>
     </view>
 
     <view class="stage">
@@ -341,7 +317,7 @@
           <view class="charge__zone" style="left:{{vm.charge.start}}%;width:{{chargeWidth}}%"></view>
           <view class="charge__cursor" style="left:{{vm.charge.value}}%"></view>
         </view>
-        <info class="mt8" title="蓄力说明"><text class="tiny">松手停在红线之间，越居中越好</text></info>
+        <text class="tiny mt8">松手停在红线之间，越居中越好</text>
         <button class="btn btn--gold btn--block mt16" bindtouchstart="onPress" bindtouchend="onRelease" bindtouchcancel="onRelease" bindtap="onChargeTap">按住蓄力 · 松手定住</button>
       </view>
 
@@ -467,7 +443,7 @@
       <view wx:if="{{vm.stage === 'scroll' && vm.scroll}}" class="scroll">
         <view class="row--between">
           <text class="tiny">第 {{vm.scroll.segment}} / {{vm.scroll.total}} 段</text>
-          <info title="踏位说明"><text class="tiny">照卷轴依次踏位</text></info>
+          <text class="tiny">照卷轴依次踏位</text>
         </view>
         <view class="scroll__ribbon">
           <view wx:for="{{vm.scroll.moves}}" wx:key="id" class="scroll__move scroll__move--{{item.state}}">
@@ -522,7 +498,7 @@
   <view wx:if="{{vm.twistPick && vm.phase === 'twist'}}" class="mask">
     <view class="modal">
       <text class="modal__title">本局劫变 · 二选一</text>
-      <info title="劫变说明"><text class="modal__sub">一紧一松，选完才发盘、才开始走手数</text></info>
+      <text class="modal__sub">一紧一松，选完才发盘、才开始走手数</text>
       <view wx:for="{{vm.twistPick}}" wx:key="id" class="twist-choice" data-id="{{item.id}}" bindtap="onPickTwist">
         <text class="twist-choice__name">{{item.name}}</text>
         <text class="twist-choice__line">紧 · {{item.tight}}</text>
@@ -544,7 +520,7 @@
   <view class="mask" wx:if="{{swapOpen}}" bindtap="onToggleSwap">
     <view class="modal" catchtap="noop">
       <text class="modal__title">{{copy.sections.swapTitle}}</text>
-      <info title="换门说明"><text class="modal__sub">换的是本页对着哪一门，进度一点不动</text></info>
+      <text class="modal__sub">换的是本页对着哪一门，进度一点不动</text>
       <view class="imm-list mt12">
         <view class="imm-row pressable" hover-class="pressable--on" wx:for="{{swapList}}" wx:key="id" data-id="{{item.id}}" bindtap="onSwapTo">
           <view class="imm-row__mark">{{item.mark}}</view>
