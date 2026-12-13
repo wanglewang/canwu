@@ -53,7 +53,6 @@ Page({
     tierColor: '#3d8c74',
     percent: 0,
     nextText: '',
-    nextBenefit: '',
     stageBoardBrief: '',
     stageBoardShort: '',
     goalText: '',
@@ -84,7 +83,9 @@ Page({
     rankLabel: '黄阶',
     rankChar: '黄',
     rankColor: '#8a8f83',
-    rankRewardText: '×1.00',
+    // 档位收益面板：点段位印才弹出，平时不铺在准备屏。
+    tierBoardOpen: false,
+    tierBoard: [],
     decayTip: '',
     bestText: '',
     // 规则口径一行：只奖不罚，开局前就写清这一局会不会拿到换门省气。
@@ -101,17 +102,14 @@ Page({
     costText: '',
     // 回关时的折减提示；没回关就是空串，整行不出现。
     retreatText: '',
-    // 「这一门」= 原来功法详情页那几段（来历 / 风味 / 练成之后）。
-    // 合并之后它折在开局卡最后：想看的点开，不想看的当它不存在，首屏不多一个字。
-    archive: null,
-    archiveOpen: false,
+    // 本门来历 / 风味 / 练成所得与本门新法全文都在右上「说明」；准备屏不再为它们立块。
     // 换一门在页内解决：弹一层已持功法，点一门就换掉本页这一门。
     swapOpen: false,
     swapList: [],
-    // 本门新法默认折叠：开关要在开局前能改，但七条规则不该铺在首屏。
-    stageOpen: false,
-    stageSummary: '',
-    stageBrief: '',
+    // 本局规则默认折叠：规则、代价、盘面规格都不铺在首屏，点开才读。
+    // 玩法由首次进入的一步步教学教会；这里只给一个短摘要提示可点。
+    rulesOpen: false,
+    ruleBrief: '规则与代价',
     theme: themes.themeOf('recite', 'memory'),
     twistName: '常规功课',
     stageRules: [],
@@ -131,7 +129,7 @@ Page({
     showResult: false,
     result: null,
     barMode: '',
-    // 局内那一行速记（guide.inline）。整篇规则在说明页，这里只留操作，不留解释。
+    // 本门玩法说明（guides.guideOf）：入门卡取前三步，整篇在说明页；局内不摆操作与术语。
     guide: null,
     introOn: false,
     intro: null,
@@ -413,12 +411,12 @@ Page({
         tierColor: '#b8893b',
         percent: 100,
         nextText: '目标 ' + info.nextName,
-        nextBenefit: '',
         stageBoardBrief: '',
         stageBoardShort: '',
         rankLabel: '',
         rankChar: '',
-        rankRewardText: '',
+        tierBoardOpen: false,
+        tierBoard: [],
         decayTip: '',
         bestText: '',
         theme: this.theme,
@@ -426,13 +424,9 @@ Page({
         // 冲关只有一句话的规则，不存在「本门新法」与难度块。
         ruleText: '按住蓄力，松手停在两道红线之间；越贴近正中，评级越高。',
         retreatText: '',
-        stageOpen: false,
-        stageSummary: '',
-        stageBrief: '',
+        rulesOpen: false,
         stageRules: [],
-        // 冲关局没有功法，也就没有「这一门」与换门可讲。
-        archive: null,
-        archiveOpen: false,
+        // 冲关局没有功法，也就没有档位面板与换门可讲。
         swapOpen: false,
         swapList: [],
       });
@@ -492,10 +486,8 @@ Page({
     }
 
     const offTwists = engine.twistsOff(state, this.skillId);
-    let stageOn = 0;
     const stageRules = practiceData.stageRulesOf(method.id).map(function (r) {
       const on = rec.cleared >= worldData.TIERS[r.at].threshold;
-      if (on) stageOn += 1;
       // 只有 hard 类（改规矩的）才给开关；勘位、稳基那种纯加成关了没好处，
       // 多一个开关只是多一处看不懂。
       const toggle = !!r.hard && on;
@@ -511,15 +503,30 @@ Page({
         tagCls: on && enabled ? 'tag--jade' : 'tag--grey',
       };
     });
-    const stageSummary = stageOn ? '共 ' + stageRules.length + ' 项 · 已得 ' + stageOn : '共 ' + stageRules.length + ' 项';
-    // 折叠态只留一行「已得的那几条长什么样」：名字 + 速记写法（死门＝✕ 格点不得）。
-    // 这是原来「怎么玩」收起态里那半句的落点——开局前该知道这一门现在多了什么，
-    // 但不值得为它铺开五条正文。
-    const stageBrief = stageRules.filter(function (r) { return r.enabled; })
-      .map(function (r) { return r.name + '＝' + r.short; }).join(' · ');
-    // 下一段给什么：只写「还差 114」，玩家不知道练到那一步能得到什么。
-    // 好处就在 world.TIERS[].desc 里（属性加成 / 本门新法），原样搬一句，不另编。
-    const nextTier = info.maxed ? null : worldData.TIERS[info.index + 1];
+    // 六档收益面板：点段位印才弹出，不预先写成文字铺在准备屏。
+    // 每档写清「走通到第几关、属性加成、这一档开了哪条新法」，全从真源现拼；
+    // 已达 / 当前 / 未到只作标记，未到的照样能查——玩家该能提前知道练下去得到什么。
+    // 可关的新法开关也搬进这里：开关是玩家决定，不是解释文字，仍留在可点层。
+    const clearedNow = rec.cleared;
+    const tierBoard = worldData.TIERS.map(function (t, i) {
+      const reached = clearedNow >= t.threshold;
+      const laws = stageRules.filter(function (r) { return r.at === i; });
+      return {
+        key: t.key,
+        name: t.name,
+        color: t.color,
+        gate: t.threshold === 0 ? '起始' : '走通第 ' + t.threshold + ' 关',
+        // 加成只说倍数；属性加成按段位兑现的细则在说明页，这里不铺第二份口径。
+        gain: t.bonus > 0 ? '属性加成 ×' + t.bonus : '暂无属性加成',
+        law: laws.map(function (r) { return r.name; }).join(' · '),
+        toggle: laws.some(function (r) { return r.toggle; }),
+        switches: laws.filter(function (r) { return r.toggle; }).map(function (r) {
+          return { name: r.name, enabled: r.enabled };
+        }),
+        now: i === info.index,
+        locked: !reached,
+      };
+    });
     // 本关档位简介只写在准备页：盘面 / 手数 / 余量都由 practiceData 同源生成，换段跟着变。
     const levelLine = practiceData.levelBrief(method, level);
     // 本关目标单独成行：简介讲的是「这一局怎么打」，
@@ -539,14 +546,7 @@ Page({
       inline: guideData.inline || '',
     } : null;
 
-    // 详情页已经不在了：这一门的来历、风味与「练成之后」跟着准备页走。
-    // 只取前两行：属性加成与本门特效（都已是按段位兑现的真实数字），代价与气海留给图鉴。
-    const detail = engine.getSkillDetail(state, skill.id);
-    const archive = detail ? {
-      desc: detail.desc,
-      flavor: detail.flavor,
-      gains: (detail.gainLines || []).slice(0, 2),
-    } : null;
+    // 本门的来历、风味与练成所得都在右上「说明」现拼，页面不再取一份详情铺在准备屏。
     const swapList = engine.getSkillList(state)
       .filter(function (x) { return x.unlocked; })
       .map(function (x) {
@@ -580,7 +580,6 @@ Page({
       tierColor: info.color,
       percent: info.percent,
       nextText: info.maxed ? '已至大圆满' : '距 ' + info.nextName + ' 还差 ' + (info.nextThreshold - rec.cleared) + ' 关',
-      nextBenefit: nextTier ? '到「' + nextTier.name + '」：' + nextTier.desc : '',
       stageKey: stageDef.key,
       level: level,
       levelTotal: levelData.LEVEL_MAX,
@@ -659,18 +658,13 @@ Page({
       rankLabel: tier.label,
       rankChar: tier.name,
       rankColor: tier.color,
-      // 品阶这一行不再写「收益 ×3.20」——参悟不产资源了。
-      // 它现在唯一的作用是耗气系数，具体数字已经算进 qiCost，这里只说「更费气」。
-      rankRewardText: tier.stars > 1 ? '耗气 ×' + tier.qiCost.toFixed(2) : '',
       decayTip: decayTip,
       bestText: bestText,
       repeatNote: repeatNote,
       theme: theme,
       twistName: twist.name,
       stageRules: stageRules,
-      stageSummary: stageSummary,
-      stageBrief: stageBrief,
-      archive: archive,
+      tierBoard: tierBoard,
       swapList: swapList,
     });
 
@@ -1038,14 +1032,22 @@ Page({
 
   onResize: function () { this.measureBoard(); },
 
-  // 本门新法默认折叠：开关要在开局前能改，但七条规则不该铺在首屏。
-  onToggleStage: function () {
-    this.setData({ stageOpen: !this.data.stageOpen });
+  // 本局规则点击折叠：规则、代价、盘面规格都在里面，首屏只留实时数字。
+  onToggleRules: function () {
+    this.setData({ rulesOpen: !this.data.rulesOpen });
     sfx.play('tap');
   },
 
-  onToggleArchive: function () {
-    this.setData({ archiveOpen: !this.data.archiveOpen });
+  // 档位收益点出来看：平时准备屏一个收益字都没有，点段位印才弹这层。
+  // 局中不提供——打一半翻档位表等于变相读规则，和「局中不能开说明」一个道理。
+  onOpenTierBoard: function () {
+    if (this.data.started || this.data.countdown > 0) return;
+    this.setData({ tierBoardOpen: true });
+    sfx.play('tap');
+  },
+
+  onCloseTierBoard: function () {
+    this.setData({ tierBoardOpen: false });
     sfx.play('tap');
   },
 
@@ -1155,7 +1157,15 @@ Page({
         tagCls: enabled ? 'tag--jade' : 'tag--grey',
       });
     });
-    this.setData({ stageRules: stageRules });
+    // 档位面板里的开关也是同一个开关，两处一起翻，免得面板里显示旧状态。
+    const tierBoard = this.data.tierBoard.map(function (t) {
+      return Object.assign({}, t, {
+        switches: t.switches.map(function (sw) {
+          return sw.name === name ? Object.assign({}, sw, { enabled: enabled }) : sw;
+        }),
+      });
+    });
+    this.setData({ stageRules: stageRules, tierBoard: tierBoard });
     // 开关进的是 perks，得重建一次 controller 才带上；准备页还没开局，重建是安全的。
     this.buildGame();
     toast(enabled ? '「' + name + '」已开' : '「' + name + '」已关 · 此后本门不再生发');

@@ -470,6 +470,18 @@ function practiceTopic(opts) {
     }
 
     if (method) {
+        // 这一门：来历与风味原是准备屏的一个折叠块，现在整块搬到这里。
+        // 练成所得不再抄第二份数字——属性加成按段位兑现、新法从大成起解锁，
+        // 下面「段位」与「本门新法」两节已经写全，这里只把它们指出来。
+        const thisSkill = findSkillByMethod(method.id);
+        if (thisSkill) {
+            const about = [thisSkill.desc];
+            if (thisSkill.flavor) about.push(thisSkill.flavor);
+            about.push('练成之后的属性加成按段位给，「段位 · 关卡 · 耗气」一节有各档倍数；'
+                + '本门新法从大成起逐条解锁，见下面「本门新法」。');
+            sections.push({ key: 'about', title: '这一门', lines: about });
+        }
+
         const tw = themes.twistOf(method.twist);
         sections.push({
             key: 'twist',
@@ -503,7 +515,7 @@ function practiceTopic(opts) {
                     // 有些 desc 自己就以「大成起」开头，再拼一遍就成了「大成起 · 照畦：大成起…」。
                     const body = r.desc.indexOf(gate + '起') === 0 ? r.desc.slice(gate.length + 1) : r.desc;
                     return gate + '起 · ' + r.name + '：' + body;
-                }).concat(['改规矩的那几条可以在准备页关掉，专心练基础；照见、稳基这类纯便利不给开关。']),
+                }).concat(['改规矩的那几条可以在准备页点段位印弹出的各档收益里关掉，专心练基础；照见、稳基这类纯便利不给开关。']),
             });
         }
 

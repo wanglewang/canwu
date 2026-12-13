@@ -357,7 +357,7 @@ check('说明页每一行都是给人读的话：不冒 NaN、不丢句', functi
     '耗气节丢了「段位就是这门功法的级」那句——不许靠删行掩盖 NaN');
 });
 
-check('规则分层：准备页一行、局内两行、整篇在说明页', function () {
+check('规则分层：准备页一行、说明页整篇、局内不摆操作与术语', function () {
   const s = read('pages/practice/practice.wxml');
   const js = readPracticePage();
   // 准备页只留一行「这一局做什么」：整篇步骤与术语表搬去了说明页。
@@ -377,7 +377,9 @@ check('规则分层：准备页一行、局内两行、整篇在说明页', func
     '说明页没有按功法现拼规则');
   assert.ok(/guide\.steps/.test(help) && /guide\.terms/.test(help), '说明页没接住步骤与术语表');
   assert.ok(/practiceTopic/.test(read('pages/help/help.js')), '说明页没接上 practice 主题');
-  assert.ok(/class="pr-hint__terms"[\s\S]*?guide\.inline/.test(s), '局内没有常驻术语速记');
+  // 局内不摆操作与术语：整篇在说明页，局内只留横幅与盘面。
+  assert.ok(!/class="pr-hint/.test(s) && !/\{\{guide\.inline\}\}/.test(s),
+    '局内又常驻了操作与术语速记，应统一进右上角说明页');
 });
 
 check('音效保持柔和不叠加（刺耳问题不退回去）', function () {
@@ -678,15 +680,18 @@ check('局内两行不说同一句话：tip 讲代价，inline 讲操作', funct
   }
 });
 
-check('准备页交代「下一段给什么」与「这一段收紧了什么」', function () {
+check('各档收益点段位印才弹出，不预先写在准备屏；本段收紧照常交代', function () {
   const wxml = read('pages/practice/practice.wxml');
   const js = readPracticePage();
   const world = require('../data/world.js');
   const practice = require('../data/practice.js');
-  // 只写「距小成还差 114」等于只给数字：练到那一步能拿什么，得从 world.TIERS 里搬出来。
-  assert.ok(/nextBenefit/.test(wxml) && /nextTier\.desc/.test(js), '准备页没交代下一段给什么');
+  // 收益从 world.TIERS 现拼进 tierBoard，点段位印弹出；页面不再预先写「会获得啥」。
+  assert.ok(/bindtap="onOpenTierBoard"/.test(wxml) && /tierBoardOpen/.test(wxml)
+    && /tierBoard: tierBoard/.test(js) && /worldData\.TIERS\.map/.test(js),
+    '点段位印弹出各档收益的机制没接上');
+  assert.ok(!/nextBenefit|rankRewardText/.test(wxml + js), '收益预告文字又写回页面了');
   for (const t of world.TIERS) assert.ok(t.desc && t.desc.length >= 4, t.name + ' 没写收益');
-  // 难度档：倍率之外实际收紧了哪几处，diffDetail.brief 早就算好了，以前没渲染。
+  // 难度档：倍率之外实际收紧了哪几处，仍收在折叠的规则块里。
   assert.ok(/stageBoardBrief/.test(wxml) && /stageBoardBrief: stageInfo\.brief/.test(js), '段位只摆了名号，没摆本段收紧了什么');
   const d = practice.stageDetail(practice.getMethod('recite'), 'entry');
   assert.ok(d.brief.indexOf('→') >= 0, '难度对比没算出任何变化：' + d.brief);
@@ -699,10 +704,12 @@ check('局内速记只列已解锁的进阶机制，收起态不吓新手', func
   // 逆诵（大成）与死门（大成）都是后面才有的规则，收起态里不该先出现。
   assert.ok(guides.guideOf('memory').inline.indexOf('逆诵') < 0, '记序复现的速记又提前写了逆诵');
   assert.ok(guides.guideOf('lights').inline.indexOf('忌') < 0, '阵灯推演的速记又提前写了死门');
-  // 折叠态把「已解锁且开着」的阶段新法缩成一行（死门＝✕ 格点不得）；
-  // 未解锁的、被玩家关掉的都不列——速记里也不许提前剧透。
-  assert.ok(/stageBrief/.test(wxml) && /'＝' \+ r\.short/.test(readPracticePage()),
-    '折叠态没接已解锁的阶段新法');
+  // 阶段新法的名字按档归进点开的收益面板（tier-row__law），未到的档压暗但仍可查；
+  // 准备屏不再单列一行速记，也没给新法单独立折叠块。
+  assert.ok(/tier-row__law/.test(wxml) && /laws\.map/.test(readPracticePage()),
+    '各档收益面板没接本门新法');
+  assert.ok(!/stageBrief|onToggleStage|onToggleArchive/.test(wxml + readPracticePage()),
+    '本门新法 / 简介又在准备屏立了折叠块');
   assert.ok(!/guide__inline-more/.test(wxml), '速记里又塞了一遍未解锁的规则');
   for (const id of Object.keys(practice.STAGE_RULES)) {
     for (const r of practice.STAGE_RULES[id]) {
@@ -727,10 +734,11 @@ check('阶段新法可关：只有「改规矩」的才给开关，关了真的�
   assert.ok(!practice.STAGE_RULES.tanlei.some(function (r) { return r.hard; }),
     '洞微勘禁诀的纯加成也被给了开关');
 
-  // 开关要一路通到底：准备页有 UI、页面把开关塞进 perks、玩法模块真的读它。
+  // 开关要一路通到底：点段位印弹出的档位面板里有它、页面把开关塞进 perks、玩法模块真的读它。
   // 用自己的胶囊不用原生 switch：后者在墨底上未选中轨道是一块白，与皮肤冲突。
-  assert.ok(/stage-rule__toggle/.test(wxml) && /onToggleTwist/.test(wxml), '准备页没有阶段新法的开关');
-  assert.ok(!/stage-rule__switch/.test(wxml) && !/<switch/.test(wxml), '准备页又用回了原生 switch');
+  assert.ok(/tier-switch/.test(wxml) && /onToggleTwist/.test(wxml), '档位面板里没有阶段新法的开关');
+  assert.ok(/tierBoard: tierBoard/.test(js) && /switches/.test(js), '开关状态没进档位面板');
+  assert.ok(!/<switch/.test(wxml), '档位面板又用回了原生 switch');
   assert.ok(/offTwists: engine\.twistsOff/.test(js), '开关没传进这一局');
   for (const m of ['memory', 'lights']) {
     assert.ok(/perks\.offTwists/.test(read('minigames/' + m + '.js')), m + ' 玩法没读开关');
@@ -1834,8 +1842,10 @@ check('参悟页带 ?skillId 认门，「这一门」与换门都在页内', fun
   assert.strictEqual(cfg.navigationBarTitleText, '参悟', '参悟页导航标题被改成别的了');
   // 详情页并进来之后，换门与档案都得在本页解决，否则等于把那一页又建回来。
   assert.ok(/onToggleSwap/.test(js) && /onSwapTo/.test(js), '换功法又退回列表页了，页内弹层没了');
-  assert.ok(/onToggleArchive/.test(js) && /copy\.sections\.archive/.test(wxml),
-    '「这一门」没并进参悟页');
+  assert.ok(/key: 'about'/.test(read('data/help.js')) && /thisSkill\.flavor/.test(read('data/help.js')),
+    '本门来历与风味没收进说明页');
+  assert.ok(!/onToggleArchive/.test(js) && !/copy\.sections\.archive/.test(wxml),
+    '本门简介又在准备屏立了块');
   assert.ok(/wx\.redirectTo\(\{ url: '\/pages\/practice\/practice\?skillId=' \+ id \}\)/.test(js),
     '换门没有整页重开：难度、规则、盘面都得跟着新功法重算');
 });
@@ -2007,10 +2017,9 @@ check('参悟结算：金按钮再来一局、留在本页留的是刚打完那�
   const bar = /barMode === 'done'[\s\S]{0,520}?<\/view>/.exec(wxml);
   assert.ok(bar && /onOpenRecord/.test(bar[0]) && /onBack/.test(bar[0]) && /onAgain/.test(bar[0]),
     '终局底栏缺去处');
-  // 盘面已终：结束与操作提示都不该还在邀请玩家点。
-  assert.ok(/wx:if="\{\{!boardHeld\}\}" class="scene-hud__quit"/.test(wxml)
-    && /wx:if="\{\{!tutorial && !boardHeld\}\}" class="pr-hint"/.test(wxml),
-    '本局已终还挂着结束 / 操作提示');
+  // 盘面已终：结束按钮不该还在邀请玩家点。操作提示已整块撤出局内，不再单独守卫。
+  assert.ok(/wx:if="\{\{!boardHeld\}\}" class="scene-hud__quit"/.test(wxml),
+    '本局已终还挂着结束按钮');
   // 留住的盘面是「这一局」的，不能在换局路上活着：建局与再来一局都要把标记清掉，
   // 否则下一局开局就被当成已终局，底栏摆着终局三项却点不动盘面。
   // 上一帧纹样游标（lastTones）已随特效层搬进 fx-layer.js，这里只按方法边界截 buildGame。
@@ -2259,6 +2268,31 @@ check('国风色板与盘面读数：矿物色不回退、雕花框只装裱、�
     && /readout__field-mark.*vm\.progressText/.test(wxml),
     '剩余没顶到读数格里，或标签写死在 WXML 里');
   assert.ok(/remaining: '剩余'/.test(copySrc), '读数标签没进 copy 文案真源');
+});
+
+check('局内收成目标横幅 + 盘面，操作与术语不在局内', function () {
+  const wxml = read('pages/practice/practice.wxml');
+  const wxss = read('pages/practice/practice.wxss');
+  // 顶上四块合成一条目标横幅：包裹层起于 HUD 之前、止于读数条之后。
+  const head = /class="play-head"[\s\S]*?<\/view><!-- \/play-head 目标横幅 -->/.exec(wxml);
+  assert.ok(head, '目标横幅包裹层没了，四块文字又散回盘面上方');
+  assert.ok(/class="hud"/.test(head[0]) && /class="banner"/.test(head[0])
+    && /class="readout"/.test(head[0]), 'HUD / 判定 / 读数没有都收进目标横幅');
+  // 只套壳还不够：内部各块必须去掉自己的边框与底色，用一条底线统一收口，
+  // 否则视觉上仍是四个带框的焦点，等于没收敛。
+  assert.ok(/\.play-head \{[\s\S]{0,220}border-bottom/.test(wxss),
+    '目标横幅没有统一收口线');
+  assert.ok(/\.play-head \.readout \{[\s\S]{0,220}background: transparent/.test(wxss),
+    '读数条还留着独立卡片的底色，仍是第二个焦点');
+  assert.ok(/\.play-head \.banner \{[\s\S]{0,220}border-top: 0/.test(wxss),
+    '判定口播还带着上下金线框，仍自成一个焦点');
+  // 操作与术语整块撤出局内：盘面是唯一的下方焦点，不再有底部细提示。
+  assert.ok(/<view class="stage">/.test(wxml) && !/class="pr-hint/.test(wxml),
+    '局内又摆回了操作与术语提示');
+  // 得分只在读数条报一次，不在 HUD 里重复第二遍。
+  assert.ok(/class="tiny hud__goal mt8">\{\{vm\.goal \|\| vm\.status\}\}/.test(wxml)
+    && !/hud__goal[\s\S]{0,120}vm\.scoreText/.test(wxml),
+    '得分又在 HUD 里报了一遍，横幅内信息重复');
 });
 
 check('每门盘面图案化：果器纹 / 卦象器物纹 / 数字纸纹三层覆盖，盘上不留汉字', function () {
@@ -3022,26 +3056,50 @@ check('落位与命中动效带回弹挤压，不靠透明度起跳', function (
   assert.ok(!/opacity/.test(press[1]), '按压靠透明度，关动效就没反馈了');
 });
 
-// 【强制原则·用户拍板】关键文字常驻、次要解释集中、一页最多一个问号。
-// 真机截图证实：把规则代价全藏进问号，玩家看不见代价，满屏只剩问号更难看。
-// 这条守卫两件事：决定必看的文字确实常驻；问号没有反弹成一片。
-check('关键文字常驻首屏，问号收敛到一处', function () {
+// 【强制原则·用户拍板】规则与代价收进点击可见处、实时数字留常驻、一页最多一个问号。
+// 这条守卫三件事：规则文字确实进了「本局规则」折叠块而不是裸铺；
+// 做决定要用的数字与三个折叠入口确实常驻；问号没有反弹成一片。
+// 玩法由首次进入的一步步教学教会，规则细看时点开——不再是满屏文字平铺。
+check('规则收进可点开的本局规则块，实时数字与入口常驻', function () {
   const p = read('pages/practice/practice.wxml');
-  // 这些是开局做决定必须看到的，必须在「抠掉 info 块后的可见层」里出现。
-  const visible = p.replace(/<info\b[^>]*>[\s\S]*?<\/info>/g, '');
-  for (const v of ['{{ruleText}}', '{{decayTip}}', '{{retreatText}}',
-    '{{stageBoardBrief}}', '{{stageChange}}', '{{guide.inline}}']) {
-    assert.ok(visible.indexOf(v) >= 0, '关键文字 ' + v + ' 被收进问号了，做决定时看不到');
+  const js = readPracticePage();
+  // 折叠块必须存在且默认收起，有点击开关、有短摘要。
+  assert.ok(/bindtap="onToggleRules"/.test(p), '本局规则没有点击入口，规则又裸铺了');
+  assert.ok(/<block wx:if="\{\{rulesOpen\}\}">/.test(p), '本局规则没有折叠块');
+  assert.ok(/rulesOpen: false/.test(js) && /onToggleRules: function/.test(js),
+    '规则折叠没有默认收起或没有开关方法');
+  assert.ok(/ruleBrief/.test(p) && /ruleBrief:/.test(js), '规则折叠缺点击摘要');
+
+  // 这段区间是折叠块内部；规则、代价、盘面规格都必须在这里，而不是裸铺。
+  const openAt = p.indexOf('<block wx:if="{{rulesOpen}}">');
+  const closeAt = p.indexOf('</block>', openAt);
+  assert.ok(openAt > 0 && closeAt > openAt, '规则折叠块的边界找不到');
+  const folded = p.slice(openAt, closeAt);
+  for (const v of ['{{ruleText}}', '{{decayTip}}', '{{retreatText}}', '{{repeatNote}}',
+    '{{stageBoardBrief}}', '{{stageChange}}', '{{levelChange}}', '{{roundGoalText}}']) {
+    assert.ok(folded.indexOf(v) >= 0, '规则文字 ' + v + ' 没进折叠块，仍裸铺在首屏');
   }
-  assert.ok(/布阵灵石 \{\{stoneCost\}\} · 余 \{\{stone\}\}（冲关不成，退一半）/.test(p),
-    '布阵代价的「退一半」被藏了');
-  assert.ok(/走通第 1000 关即大圆满/.test(p), '段位口径被藏了');
-  assert.ok(/回洞府闭关可补上/.test(p), '灵力不足的补足句被藏了');
-  assert.ok(/class="lv-cost__v">\{\{qiCost\}\}/.test(p) && /\{\{qi\}\} \/ \{\{qiMax\}\}/.test(p),
+  assert.ok(/冲关不成，退一半/.test(folded), '布阵代价的「退一半」没进折叠块');
+  assert.ok(/走通第 1000 关即大圆满/.test(folded), '段位口径没进折叠块');
+  assert.ok(/回洞府闭关可补上/.test(folded), '灵力不足的补足句没进折叠块');
+
+  // 裸铺层（去掉注释与折叠块）不许再出现这些文字；数字与入口才留在这里。
+  const visible = p.slice(0, openAt) + p.slice(closeAt);
+  for (const v of ['{{ruleText}}', '{{decayTip}}', '{{retreatText}}',
+    '{{stageBoardBrief}}', '{{stageChange}}', '{{roundGoalText}}']) {
+    assert.ok(visible.indexOf(v) < 0, '规则文字 ' + v + ' 又裸铺到首屏了');
+  }
+  assert.ok(!/tier-row__gain|各档收益一档一行/.test(p.slice(0, openAt)),
+    '各档收益又写成文字铺在准备屏了');
+  assert.ok(visible.indexOf('{{guide.inline}}') < 0, '操作术语速记又回到了游戏页面');
+  assert.ok(!/（冲关不成，退一半）/.test(visible), '代价口径又贴回布阵灵石数字行了');
+  assert.ok(/布阵灵石 \{\{stoneCost\}\} · 余 \{\{stone\}\}/.test(visible),
+    '布阵灵石的数字与余额不在常驻层');
+  assert.ok(/class="lv-cost__v">\{\{qiCost\}\}/.test(visible) && /\{\{qi\}\} \/ \{\{qiMax\}\}/.test(visible),
     '耗气与余额数字不在常驻层');
-  // 门面介绍与本门规则是认门、做决定的关键句，也常驻。
-  assert.ok(/class="quote pr-desc">\{\{subtitle\}\}/.test(p), '门面介绍又收进问号了');
-  assert.ok(/class="body mt8">\{\{intro.goal\}\}/.test(p), '入门卡的三句玩法又收进问号了');
+  // 门面介绍与入门引导卡是认门、教玩法的，不是规则平铺，常驻。
+  assert.ok(/class="quote pr-desc">\{\{subtitle\}\}/.test(visible), '门面介绍被误收了');
+  assert.ok(/class="body mt8">\{\{intro.goal\}\}/.test(visible), '入门引导卡被误收了');
 
   // 右上角「说明 ›」是整页唯一的解释总入口；问号组件只剩 slot 机制备用，准备页一个都不挂。
   assert.ok(/bindtap="onGoHelp"/.test(p), '右上角说明入口没了，次要解释无处可去');
@@ -3054,18 +3112,21 @@ check('关键文字常驻首屏，问号收敛到一处', function () {
     '问号组件的按需开关或 slot 被拆了');
 });
 
-// 逐条典型解释句反查：准备页的关键文字必须常驻可见，不许再藏回问号；
-// 其余页面沿用的问号收纳保持「藏而不删」。只查句子在不在、有没有抄成两份。
-check('准备页关键句常驻可见，其余页解释句藏在问号里不丢失', function () {
+// 逐条典型解释句反查：准备页的规则与代价句收进「本局规则」折叠块（藏而不删），
+// 不是裸铺也不是整段删掉；其余页面沿用的问号收纳同样保持「藏而不删」。
+// 只查句子在不在、有没有抄成两份。
+check('准备页规则句收进折叠块不丢失，其余页解释句藏在问号里不丢失', function () {
   // 准备页：这些是做决定必看的，必须在去掉注释与 info 后的可见层里出现。
   const practiceBare = read('pages/practice/practice.wxml')
     .replace(/<!--[\s\S]*?-->/g, '')
     .replace(/<info\b[^>]*>[\s\S]*?<\/info>/g, '');
   const keyLines = [
-    '只比成绩，不推进你的关卡', '走通第 1000 关即大圆满', '习得后每局生效',
+    '只比成绩，不推进你的关卡', '走通第 1000 关即大圆满',
     '松手停在红线之间', '照卷轴依次踏位', '冲关不成，退一半', '回洞府闭关可补上',
     '一紧一松，选完才发盘', '换的是本页对着哪一门',
   ];
+  // 「习得后每局生效」这类新法口径随本门新法整块收进说明页，不再算准备页必看句。
+  assert.ok(/每局生效|逐条解锁/.test(read('data/help.js')), '新法生效口径没进说明页');
   for (const phrase of keyLines) {
     assert.ok(practiceBare.indexOf(phrase) >= 0,
       '准备页关键句「' + phrase + '」被藏起来了，做决定时看不到');

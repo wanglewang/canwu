@@ -224,10 +224,44 @@
     box-shadow: none;
 }
 
-/* HUD 与盘面之间一条发丝线收口：读数区与操作区从这里分开。 */
+/* 目标横幅：身份、目标、判定、读数并成一条带，盘面才是这一屏唯一的焦点。
+   原来这四层各带一道框、依次堆在盘面上方，那是「文字平铺」在局内的样子；
+   这里用一条底线统一收口，内部各块去掉自己的边框与底色，读起来是一条横幅的四个分区。
+   只合并视觉层次，承重字段（剩余、得分、目标、进度）一个不删。 */
+.play-head {
+    padding-bottom: 14rpx;
+    border-bottom: 1rpx solid var(--c-imm-gold-dim);
+}
+
+/* 判定口播降为横幅内一行：去掉上下金线，靠字色区分，不再自成一个带框的焦点 */
+.play-head .banner {
+    margin-top: 10rpx;
+    padding: 4rpx 0;
+    border-top: 0;
+    border-bottom: 0;
+    font-size: 26rpx;
+}
+
+/* 读数并进横幅：去掉独立卡片的边框与底色 */
+.play-head .readout {
+    margin-top: 10rpx;
+    padding: 4rpx 0;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+}
+
+/* 舞台 HUD 也归进这条横幅：去掉悬浮墨玉牌的框与投影，两种模式读起来一致 */
+.play-head .scene-hud {
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+}
+
+/* 横幅内的 HUD 不再自带底线，底线由横幅统一给 */
 .hud {
-    padding-bottom: 18rpx;
-    border-bottom: 1rpx solid var(--c-imm-line-soft);
+    padding-bottom: 10rpx;
 }
 
 /* 局内不再显示功法头卡，靠这一行小字交代「在练哪门、什么难度」 */
@@ -307,29 +341,8 @@
     line-height: 1.4;
 }
 
-.pr-hint {
-    margin-top: 16rpx;
-    padding-left: 16rpx;
-    border-left: 2rpx solid var(--c-imm-gold-dim);
-}
-
-.pr-hint .tiny {
-    line-height: 1.55;
-}
-
-/* 局内常驻一行术语速记：玩到一半看不懂符号时不用退出查说明 */
-.pr-hint__terms {
-    margin-top: 10rpx;
-    padding: 10rpx 14rpx;
-    border-left: 4rpx solid var(--c-imm-gold-dim);
-    border-radius: 0 var(--r-xs) var(--r-xs) 0;
-    background: rgba(207, 174, 109, 0.06);
-}
-
-.pr-hint__terms .tiny {
-    color: var(--c-imm-text-2);
-    line-height: 1.5;
-}
+/* 局内不再摆操作与术语：规则、术语、代价与诀窍统一进右上角「说明」。
+   原先这里的 pr-hint / pr-hint__terms 两组样式随视图一起撤掉，不留死样式。 */
 
 .combo-chip {
     color: var(--c-imm-gold-text);
@@ -2008,6 +2021,68 @@
 }
 /* 网格与底部按钮之间比别处稍宽一点：按钮是出口，不跟格子连成一片。 */
 .lv-picker .modal__actions { margin-top: var(--sp-5); }
+
+/* ---------- 各档收益：点段位印才弹出的面板 ----------
+   收益不预先铺在准备屏，这里一档一行：走到第几关、加成多少、开了哪条新法。
+   当前档靠藤黄文字与底色从六行里挑出来，未到的压暗但照样能查——
+   不是禁用，是「还没走到」，玩家该能提前看清练下去得到什么。 */
+.tier-board { max-height: 80vh; }
+.tier-board__scroll { margin-top: var(--sp-4); height: 54vh; }
+.tier-row {
+    position: relative;
+    padding: var(--sp-3) var(--sp-4);
+    margin-bottom: var(--sp-2);
+    border: 1rpx solid var(--c-imm-line-soft);
+    border-radius: var(--r-sm);
+    background: var(--c-imm-bg-2);
+}
+.tier-row--now {
+    border-color: var(--c-imm-gold-text);
+    background: var(--c-imm-gold-soft);
+}
+.tier-row--lock { opacity: 0.5; }
+.tier-row__head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+}
+.tier-row__name { font-size: var(--fs-body); font-weight: 600; }
+.tier-row__gate { font-size: var(--fs-note); color: var(--c-imm-text-2); }
+.tier-row__gain {
+    display: block;
+    margin-top: var(--sp-1);
+    font-size: var(--fs-note);
+    color: var(--c-imm-text);
+}
+.tier-row__law {
+    display: block;
+    margin-top: var(--sp-1);
+    font-size: var(--fs-note);
+    color: var(--c-imm-gold-text);
+}
+.tier-row__now {
+    position: absolute;
+    right: var(--sp-4);
+    top: var(--sp-3);
+    font-size: var(--fs-caption);
+    color: var(--c-imm-gold-text);
+}
+.tier-row__switches {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--sp-2);
+    margin-top: var(--sp-2);
+}
+.tier-switch {
+    display: flex;
+    align-items: center;
+    gap: var(--sp-2);
+    padding: var(--sp-1) var(--sp-3);
+    border: 1rpx solid var(--c-imm-line);
+    border-radius: var(--r-xs);
+}
+.tier-switch__name { font-size: var(--fs-note); color: var(--c-imm-text-2); }
+.tier-board .modal__actions { margin-top: var(--sp-5); }
 
 /* ---------- 难度档：五条并列的线 ----------
    五档不是「同一个盘的五个容差」，是五副盘。做成一行并列的按钮，

@@ -284,15 +284,7 @@
 
 .pg--scene .tiny,
 .pg--scene .body,
-.pg--scene .hud__goal,
-.pg--scene .pr-hint .tiny { color: #9fc3d4; }
-
-.pg--scene .pr-hint__terms {
-    background: rgba(11, 35, 49, 0.82);
-    border-left-color: var(--glow, #6FD4E8);
-}
-
-.pg--scene .pr-hint__terms .tiny { color: #cfe6f2; }
+.pg--scene .hud__goal { color: #9fc3d4; }
 
 /* 盘面外观只在 practice.wxss 里定义一套（墨玉台 + 暖白玉牌），舞台不再另造一套深色格子：
    两套并存时，同一门功法开局前后会「换一副棋子」，而深盘上的深格子本来就糊成一片。
