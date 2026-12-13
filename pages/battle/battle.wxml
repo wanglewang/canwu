@@ -38,7 +38,7 @@
           <text class="riv-tone--{{item.hintTone}}">{{item.hint}}</text>
         </view>
         <text wx:if="{{item.dropName && !item.cleared}}" class="riv-drop">首胜掉落《{{item.dropName}}》</text>
-        <text wx:elif="{{item.dropName}}" class="riv-note">首胜功法已得，再战只给灵石</text>
+        <info wx:elif="{{item.dropName}}" title="再战所得"><text class="riv-note">首胜功法已得，再战只给灵石</text></info>
         <text wx:else class="riv-note">运功 −{{item.qiCost}} 灵力 · 灵石 +{{item.stoneNow}}<text wx:if="{{item.stoneFactor < 1}}">（今日第 {{ov.battleWins + 1}} 场 ×{{item.stoneFactor}}）</text></text>
       </view>
       <button class="imm-btn imm-btn--sm {{item.cleared ? 'imm-btn--ghost' : ''}}" data-id="{{item.id}}" bindtap="onFight">{{item.cleared ? copy.actions.rechallenge : copy.actions.challenge}}</button>
@@ -50,7 +50,7 @@
     <view class="imm-row pressable" hover-class="pressable--on" bindtap="onToggleCode">
       <view class="imm-row__body">
         <text class="imm-row__name">{{copy.sections.battleCode}}</text>
-        <text class="imm-row__sub">不用同时在线：给对方一个码，打的是他的镜像</text>
+        <info title="战力码说明"><text class="imm-row__sub">不用同时在线：给对方一个码，打的是他的镜像</text></info>
       </view>
       <text class="imm-row__value">{{codeOpen ? copy.actions.collapse : copy.actions.expand}}</text>
     </view>
@@ -61,7 +61,7 @@
     <view class="code-box mt12">{{myCode}}</view>
     <button class="imm-btn imm-btn--block mt12" bindtap="onCopyCode">复制我的战力码</button>
     <view class="imm-strip mt16">
-      <text>与朋友的镜像过招</text>
+      <info title="镜像过招"><text>与朋友的镜像过招</text></info>
       <text class="imm-strip__value">粘贴对方发来的码</text>
     </view>
     <input class="code-input mt12" value="{{inputCode}}" bindinput="onInputCode" placeholder="CW1- 开头的战力码" placeholder-class="code-ph" />

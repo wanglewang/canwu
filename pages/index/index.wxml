@@ -134,7 +134,10 @@
   <view class="mask" wx:if="{{showOffline && offline}}">
     <view class="modal">
       <text class="modal__title">闭关收获</text>
-      <text class="modal__sub">离线 {{offline.duration}} · 最多累计 8 小时</text>
+      <view class="row--between">
+        <text class="modal__sub">离线 {{offline.duration}}</text>
+        <info title="累计规则"><text class="modal__sub">最多累计 8 小时</text></info>
+      </view>
       <view class="modal__body">
         <view class="res-line">
           <text class="muted">灵力</text>
@@ -174,7 +177,10 @@
   <view class="mask" wx:if="{{showExchange && exchange}}" bindtap="onCloseExchange">
     <view class="modal" catchtap="noop">
       <text class="modal__title">灵石兑灵力</text>
-      <text class="modal__sub">1 枚灵石 = {{exchange.rate}} 点灵力 · 换来即刻可用</text>
+      <view class="row--between">
+        <text class="modal__sub">1 枚灵石 = {{exchange.rate}} 点灵力</text>
+        <info title="兑换说明"><text class="modal__sub">换来即刻可用</text></info>
+      </view>
       <view class="modal__body">
         <view class="res-line">
           <text class="muted">灵石</text>

@@ -1,6 +1,7 @@
 {
   "navigationBarTitleText": "",
   "usingComponents": {
-    "guide-tour": "../../components/guide-tour/guide-tour"
+    "guide-tour": "../../components/guide-tour/guide-tour",
+    "info": "../../components/info/info"
   }
 }

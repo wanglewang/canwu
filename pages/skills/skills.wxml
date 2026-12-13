@@ -113,8 +113,9 @@
           <view wx:if="{{detail.unlock.percent > 0}}" class="imm-bar imm-bar--thin">
             <view class="imm-bar__fill" style="width:{{detail.unlock.percent}}%"></view>
           </view>
-          <!-- 门槛只挡「还没到」：已到门槛但超了收益上限的（金丹练黄阶），照样能修习，只是收益打折。 -->
-          <text wx:if="{{!detail.realmReady}}" class="codex__note codex__warn">需「{{detail.needRealmName}}」境界才能修炼</text>
+          <!-- 门槛只挡「还没到」：已到门槛但超了收益上限的（金丹练黄阶），照样能修习，只是收益打折。
+               门槛句与超限句都是解释，收进问号；wx:if 留在文本上，断言仍钉得住门槛判定。 -->
+          <info wx:if="{{!detail.realmReady}}" title="修习门槛"><text wx:if="{{!detail.realmReady}}" class="codex__note codex__warn">需「{{detail.needRealmName}}」境界才能修炼</text></info>
         </block>
         <block wx:else>
           <view class="codex__kv">
@@ -125,8 +126,9 @@
             <view class="imm-bar__fill" style="width:{{detail.percent}}%"></view>
           </view>
           <text wx:if="{{detail.bestText}}" class="codex__note">最佳 {{detail.bestText}}</text>
-          <!-- 已习得的门如果超出可修上限，说清「还能练，只是这一局更费气」，不要让人以为这门作废了。 -->
-          <text wx:if="{{detail.decayed}}" class="codex__note codex__warn">{{detail.decayText}}</text>
+          <!-- 已习得的门如果超出可修上限，说清「还能练，只是这一局更费气」，不要让人以为这门作废了。
+               这句是解释，收进问号，点开才铺。 -->
+          <info wx:if="{{detail.decayed}}" title="超限说明"><text class="codex__note codex__warn">{{detail.decayText}}</text></info>
         </block>
       </view>
 

@@ -33,7 +33,7 @@
     <view wx:if="{{mode === 'duel' && duel}}" class="duel-banner">
       <text class="duel-banner__title">与 {{duel.name}} 论道</text>
       <text class="duel-banner__sub">{{duel.skillName}} · 第 {{duel.level}} 关 · 要过 {{duel.score}} 分</text>
-      <text class="duel-banner__note">只比成绩，不推进你的关卡</text>
+      <info title="此局说明"><text class="duel-banner__note">只比成绩，不推进你的关卡</text></info>
     </view>
     <!-- 参悟与「这一门」合并成一屏之后，换门就在这一行：不必先退回功法页再点进来。 -->
     <view wx:if="{{mode === 'practice'}}" class="pr-links">
@@ -87,19 +87,23 @@
            冲关局没有功法，twistName 是空串——那时整段不出现，不能只留一个「本门规矩 ·」的尾巴。 -->
       <text wx:if="{{twistName}}" class="tiny">本门规矩 · {{twistName}}</text>
     </view>
-    <!-- 这一句是本局目标，不是解释：玩家得先知道要做什么才会开局，所以常驻。
-         整篇步骤与术语在说明页，不往首屏堆。 -->
-    <text class="body mt8">{{ruleText}}</text>
-    <!-- 冲关要先备灵石：写在规则下面，而不是等打完才从结算里发现被扣了钱。 -->
-    <text wx:if="{{stoneCost > 0}}" class="tiny diff-brief {{canStart ? '' : 'start-cost--lack'}}">布阵灵石 {{stoneCost}} · 余 {{stone}}（冲关不成，退一半）</text>
+    <!-- 本局规则是一句解释：按强制原则收进问号，点开才铺全文；首屏只留「本局规则」这个名词入口。
+         整篇步骤与术语仍在说明页，不往首屏堆。 -->
+    <info label="本局规则" title="本局规则"><text class="body">{{ruleText}}</text></info>
+    <!-- 冲关要备的灵石是数字，留常驻；「冲关不成退一半」是规则解释，收进同一个问号里。 -->
+    <view wx:if="{{stoneCost > 0}}" class="row--between diff-brief">
+      <text class="tiny {{canStart ? '' : 'start-cost--lack'}}">布阵灵石 {{stoneCost}} · 余 {{stone}}</text>
+      <info title="冲关代价"><text class="tiny">冲关不成，退一半</text></info>
+    </view>
 
     <block wx:if="{{showDifficulty}}">
       <view class="divider"></view>
       <view class="row--between">
         <text class="section__title">段位</text>
         <!-- 段仍只由走通推进，但已走到的段可点回去：点到那一段已至的最高关。
-             选关弹层里不再摆段位条——段在外面切，里面只列当前段。 -->
-        <text class="tiny">走通第 1000 关即大圆满</text>
+             选关弹层里不再摆段位条——段在外面切，里面只列当前段。
+             「走通第 1000 关即大圆满」是解释，收进问号。 -->
+        <info title="段位说明"><text class="tiny">走通第 1000 关即大圆满</text></info>
       </view>
       <view class="diff-row mt12">
         <view wx:for="{{stages}}" wx:key="key" data-idx="{{index}}"
@@ -141,11 +145,14 @@
         <text class="lv-cost__v">{{qiCost}}</text>
         <text class="lv-cost__r">余 {{qi}} / {{qiMax}}</text>
       </view>
-      <text wx:else class="warn-note mt8">灵力 {{qi}} / {{qiMax}}，本局要 {{qiCost}} 点。回洞府闭关可补上；气海不够用时，破境或练真元都能拓深。</text>
-      <!-- 境界门槛/超限的耗气修正算过却没接，玩家只在结算 notes 里才知道被 ×1.5。 -->
-      <text wx:if="{{decayTip}}" class="warn-note mt8">{{decayTip}}</text>
-      <!-- 折减只在真的回关时出现一行：说清退了几关、为什么这一局不推进度。 -->
-      <text wx:if="{{retreatText}}" class="warn-note mt8">{{retreatText}}</text>
+      <!-- 灵力不足：差多少是数字，留常驻；「回洞府闭关可补上…」是解释，收进问号。 -->
+      <view wx:else class="row--between warn-note mt8">
+        <text>灵力 {{qi}} / {{qiMax}}，本局要 {{qiCost}} 点</text>
+        <info title="如何补足"><text>回洞府闭关可补上；气海不够用时，破境或练真元都能拓深。</text></info>
+      </view>
+      <!-- 境界门槛/超限的耗气修正、回关折减都是解释：收进问号，点开才铺。断言要求 {{decayTip}} 在源码里，slot 里仍在。 -->
+      <info wx:if="{{decayTip}}" title="耗气修正"><text class="warn-note">{{decayTip}}</text></info>
+      <info wx:if="{{retreatText}}" title="回关折减"><text class="warn-note">{{retreatText}}</text></info>
       <!-- 本局盘面是一组：先说整盘规格，再说这一关动了哪一处。
            这一段还收紧了哪几处（亮起时长 / 口诀轮数…）与 S 线门槛都归这一组。 -->
       <!-- 本局目标常驻：这是终点条件，不是又一条盘面规格。
@@ -179,7 +186,7 @@
       <block wx:if="{{stageOpen}}">
         <!-- 展开后先答一句「这是永久被动还是只有本局」：习得是永久的，效果每局从头算。
              折叠态不放它——那时玩家要的是「现在多了什么」，不是生效范围。 -->
-        <text class="tiny mt8">习得后每局生效 · 改规矩的可关</text>
+        <info class="mt8" title="生效说明"><text class="tiny">习得后每局生效 · 改规矩的可关</text></info>
         <view wx:for="{{stageRules}}" wx:key="name" class="stage-rule">
           <text class="tag {{item.tagCls}}">{{item.stateText}}</text>
           <text class="tiny grow stage-rule__text">{{item.name}} · {{item.desc}}</text>
@@ -327,7 +334,7 @@
           <view class="charge__zone" style="left:{{vm.charge.start}}%;width:{{chargeWidth}}%"></view>
           <view class="charge__cursor" style="left:{{vm.charge.value}}%"></view>
         </view>
-        <text class="tiny mt8">松手停在红线之间，越居中越好</text>
+        <info class="mt8" title="蓄力说明"><text class="tiny">松手停在红线之间，越居中越好</text></info>
         <button class="btn btn--gold btn--block mt16" bindtouchstart="onPress" bindtouchend="onRelease" bindtouchcancel="onRelease" bindtap="onChargeTap">按住蓄力 · 松手定住</button>
       </view>
 
@@ -451,7 +458,10 @@
       </view>
 
       <view wx:if="{{vm.stage === 'scroll' && vm.scroll}}" class="scroll">
-        <text class="tiny">第 {{vm.scroll.segment}} / {{vm.scroll.total}} 段 · 照卷轴依次踏位</text>
+        <view class="row--between">
+          <text class="tiny">第 {{vm.scroll.segment}} / {{vm.scroll.total}} 段</text>
+          <info title="踏位说明"><text class="tiny">照卷轴依次踏位</text></info>
+        </view>
         <view class="scroll__ribbon">
           <view wx:for="{{vm.scroll.moves}}" wx:key="id" class="scroll__move scroll__move--{{item.state}}">
             <view class="step step--{{item.dir}}">
@@ -505,7 +515,7 @@
   <view wx:if="{{vm.twistPick && vm.phase === 'twist'}}" class="mask">
     <view class="modal">
       <text class="modal__title">本局劫变 · 二选一</text>
-      <text class="modal__sub">一紧一松，选完才发盘、才开始走手数</text>
+      <info title="劫变说明"><text class="modal__sub">一紧一松，选完才发盘、才开始走手数</text></info>
       <view wx:for="{{vm.twistPick}}" wx:key="id" class="twist-choice" data-id="{{item.id}}" bindtap="onPickTwist">
         <text class="twist-choice__name">{{item.name}}</text>
         <text class="twist-choice__line">紧 · {{item.tight}}</text>
@@ -527,7 +537,7 @@
   <view class="mask" wx:if="{{swapOpen}}" bindtap="onToggleSwap">
     <view class="modal" catchtap="noop">
       <text class="modal__title">{{copy.sections.swapTitle}}</text>
-      <text class="modal__sub">换的是本页对着哪一门，进度一点不动</text>
+      <info title="换门说明"><text class="modal__sub">换的是本页对着哪一门，进度一点不动</text></info>
       <view class="imm-list mt12">
         <view class="imm-row pressable" hover-class="pressable--on" wx:for="{{swapList}}" wx:key="id" data-id="{{item.id}}" bindtap="onSwapTo">
           <view class="imm-row__mark">{{item.mark}}</view>

@@ -124,7 +124,8 @@
           <button class="imm-btn--ghost imm-btn--sm" bindtap="onExportSave">导出存档</button>
           <button class="imm-btn--ghost imm-btn--sm" bindtap="openImport">导入存档</button>
         </view>
-        <text class="fold-row__desc">以下操作不可撤销，动手前建议先导出存档码</text>
+        <!-- 不可逆的后果说明是解释，收进问号；危险按钮仍以红色分区，作可见的操作警示。 -->
+        <info title="操作后果"><text class="fold-row__desc">以下操作不可撤销，动手前建议先导出存档码</text></info>
         <view class="btn-row btn-row--tight">
           <button class="imm-btn--ghost imm-btn--sm imm-btn--danger" bindtap="onReset">重置存档</button>
           <button class="imm-btn--ghost imm-btn--sm imm-btn--danger" bindtap="onSignOut">退出登录</button>

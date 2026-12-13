@@ -73,7 +73,7 @@
   <view class="mask" wx:if="{{challenge}}" bindtap="onCloseChallenge">
     <view class="modal" catchtap="noop">
       <text class="modal__title">破 {{challenge.name}} 的纪录</text>
-      <text class="modal__sub">打他那关的盘面，比这门最好成绩 · 不推进你的关卡</text>
+      <info title="此局说明"><text class="modal__sub">打他那关的盘面，比这门最好成绩 · 不推进你的关卡</text></info>
       <view class="modal__body">
         <view wx:if="{{!challengeSkills.length}}" class="state state--inline">
           <text class="state__desc">这位道友还没有留下可破的纪录</text>

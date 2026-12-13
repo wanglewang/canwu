@@ -1,3 +1,6 @@
 {
-  "navigationBarTitleText": "战力仙榜"
+  "navigationBarTitleText": "战力仙榜",
+  "usingComponents": {
+    "info": "../../components/info/info"
+  }
 }
