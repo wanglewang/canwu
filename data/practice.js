@@ -758,12 +758,21 @@ function klotskiLevelOf(stageIndex) {
 // 「这一档换成了什么」，不然高档位那行会照旧写「入门基准」。
 // 模块里的默认表只在没带参数时兜底（测试探针直接 create 就是走那条路）。
 const MERGE_TARGETS = [128, 256, 256, 512, 1024];
-// 顺序点格：盘面 4→5→6→7，且「困难」之后不再只靠秒表收紧。
-// 旧表是 4/5/6/6/6：后三档同一个 6×6，档与档只差 1–3 秒 S 线，
-// 而同一尺寸换个随机布局的成绩本来就波动 3–5 秒——段差被方差吃掉，三档在体感上是同一局。
-// 现在最后一档换 7×7（每格仍 98×96rpx，两倍于「每格 ≥25px」的下限），
-// 中间那一对同盘面的档改用一条规则分开：极难起点过的格不再退场。
-const SCHULTE_SIZES = [4, 5, 6, 6, 7];
+// 顺序点格：盘面 4×6 → 5×7 → 5×8 → 6×9 → 6×10（竖盘），每档都换盘面或换规则。
+// 旧表是正方 4/5/6/6/7：在 2.2 竖横比的机型上正方盘只能占屏高四成半，
+// 上下空出小半屏；而把正方盘拉高，格子就成了竖条。竖盘是唯一既不亏格形、
+// 又能把盘面撑起来的路子——格子仍见方，行数多于列数，盘面自然占屏六到七成。
+// 列数到 6 封顶：7 列每格只剩 98rpx（49px），两位数扫起来吃力。
+// 中间那一对不再同盘面的档（5×8 与 6×9）除盘面外还差一条规则：大成起点过的格不再退场。
+// 与 minigames/schulte.js 的 LEVELS 必须逐档同值：两处分叉时准备页写「5×8 盘」、
+// 局内却按表兜底成 4×6，只有连打两局才看得出来。
+const SCHULTE_GRIDS = [
+  { cols: 4, rows: 6 },
+  { cols: 5, rows: 7 },
+  { cols: 5, rows: 8 },
+  { cols: 6, rows: 9 },
+  { cols: 6, rows: 10 },
+];
 // 与 minigames/schulte.js 的 PENALTIES 同值：这里只给准备页写「这一档罚几秒」，
 // 局内判定仍以模块为准。
 const SCHULTE_PENALTIES = [2, 3, 4, 5, 6];
@@ -1113,11 +1122,13 @@ function rawParams(method, depthIndex) {
   }
   // 段位表住在模块里的四门：只注入本段最关键的那个数，给准备页的难度说明用。
   if (method && method.game === 'merge') out.target = MERGE_TARGETS[d.depth];
-  // 顺序点格注三样：盘面边长、点错罚几秒、点过的格退不退场。
-  // 前两样决定「换了几格」与「一次失误多贵」，第三样是高档唯一的新规则，
-  // 三样玩法层都真的读（`size` 定生成、`penaltySec` 进罚时、`fade` 进 paint）。
+  // 顺序点格注四样：盘面列数、行数、点错罚几秒、点过的格退不退场。
+  // 前两样决定「换了几格」，第三样决定「一次失误多贵」，第四样是高档的规则差，
+  // 四样玩法层都真的读（`cols`/`rows` 定生成与布局、`penaltySec` 进罚时、`fade` 进 paint）。
   if (method && method.game === 'schulte') {
-    out.size = SCHULTE_SIZES[d.depth];
+    const g = SCHULTE_GRIDS[d.depth];
+    out.cols = g.cols;
+    out.rows = g.rows;
     out.fade = SCHULTE_FADE[d.depth];
     out.penaltySec = SCHULTE_PENALTIES[d.depth];
   }
@@ -1825,7 +1836,7 @@ function stageDetail(method, stageIndex) {
   } else if (method && method.game === 'merge') {
     brief = '本段要合出 ' + now.target + ' 一块 · 起手 ' + now.startTiles + ' 块';
   } else if (method && method.game === 'schulte') {
-    brief = now.size + '×' + now.size + ' 盘 · ' + now.size * now.size + ' 个数 · 误点罚 '
+    brief = now.cols + '×' + now.rows + ' 盘 · ' + now.cols * now.rows + ' 个数 · 误点罚 '
       + SCHULTE_PENALTIES[d.depth] + ' 秒'
       + (SCHULTE_FADE[d.depth] ? ' · 点过的格退场' : ' · 点过的格不退场');
   } else if (method && method.game === 'pushbox') {
@@ -2040,7 +2051,7 @@ module.exports = {
   // 四门的「兜底值」真源：模块里各留一份不带 params 时的默认数组，
   // 但必须是这一份的拷贝——两处一旦分叉，准备页写「合出 512」、局内却收 1024。
   MERGE_TARGETS: MERGE_TARGETS,
-  SCHULTE_SIZES: SCHULTE_SIZES,
+  SCHULTE_GRIDS: SCHULTE_GRIDS,
   SCHULTE_PENALTIES: SCHULTE_PENALTIES,
   SCHULTE_FADE: SCHULTE_FADE,
   PUSHBOX_LEVELS: PUSHBOX_LEVELS,

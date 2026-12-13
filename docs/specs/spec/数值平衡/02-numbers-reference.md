@@ -171,7 +171,7 @@ SPEED_KEY   = 'speed'   // 方向相反：除以 pace
 | `KLOTSKI_LEVELS` | 滑块让路 | minOpt / maxOpt |
 | `MERGE_TARGETS` | 滑格相合 | 128 / 256 / 256 / 512 / 1024 |
 | `MERGE_START_TILES` | 滑格相合 | 2 / 2 / 3 / 3 / 4 |
-| `SCHULTE_SIZES` | 顺序点格 | 4 / 5 / 6 / 6 / 7 |
+| `SCHULTE_GRIDS` | 顺序点格 | 4×6 / 5×7 / 5×8 / 6×9 / 6×10（竖盘） |
 | `SCHULTE_PENALTIES` | 顺序点格 | 2 / 3 / 4 / 5 / 6 |
 | `SCHULTE_FADE` | 顺序点格 | 退场 / 退场 / 退场 / 不退场 / 不退场 |
 | `PUSHBOX_LEVELS` | 推石入位 | 0 / 1 / 2 / 3 / 4 |

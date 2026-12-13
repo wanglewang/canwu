@@ -1661,6 +1661,7 @@ check('顺序点格：盘上不标「下一个在哪」，五档各自换盘面�
   try {
     const method = data.getMethod('shumu');
     const sizes = [];
+    const shapes = [];
     for (let depth = 0; depth < 5; depth += 1) {
       const params = data.buildParams(method, data.STAGES[depth].key);
       const ctx = makeCtx(method, {}, params);
@@ -1668,6 +1669,11 @@ check('顺序点格：盘上不标「下一个在哪」，五档各自换盘面�
       const vm = ctx.st.vm;
       const n = vm.cells.length;
       sizes.push(n);
+      // 盘面行列必须与注入值一致：vm.cols 走网格布局、schulte 那对走判定文案，
+      // 任一处没读走，准备页写「5×8」、局内却画成 4×6，只有连打两局才看得出来。
+      shapes.push({ cols: vm.schulte.cols, rows: vm.schulte.rows });
+      assert.strictEqual(vm.cols, params.cols, '第 ' + (depth + 1) + ' 档网格列数没读注入值');
+      assert.strictEqual(n, params.cols * params.rows, '第 ' + (depth + 1) + ' 档格数与规格不符');
       // 开局：盘上只有「没点过的数」，没有任何一格被标成「下一个」。
       // 一旦替玩家描出目标格，这一门就退化成「点发亮的格子」，舒尔特方格练的目光扫盘全没了。
       const marked = vm.cells.filter(function (x) { return /cell--next|cell--lit|cell--hint|cell--hot/.test(x.cls); });
@@ -1701,13 +1707,21 @@ check('顺序点格：盘上不标「下一个在哪」，五档各自换盘面�
       assert.ok(ctx.st.finished, '点完整盘没有结算');
       ctx.c.destroy();
     }
-    // 格子数随档不降，且最大到 7×7：8×8 每格只剩 84rpx、字 22rpx，两位数认不快就成了猜。
+    // 格子数随档不降，且必须是竖盘：行多于列，列数不超过 6。
+    // 竖盘不是为了好看——盘宽被屏宽钉死在约 686rpx，正方盘满宽也只能占屏高四成半，
+    // 想再高就得拉长格子（2026-12-13 真机截图：6×6 被拉成竖条）。列数封顶 6 是为了
+    // 每格仍有 686÷6 ≈ 114rpx（57px），两位数一眼认得；7 列只剩 98rpx，扫起来就成猜。
     for (let i = 1; i < sizes.length; i += 1) {
       assert.ok(sizes[i] >= sizes[i - 1], '第 ' + (i + 1) + ' 档格子比上一档还少：' + sizes.join('/'));
     }
-    assert.ok(sizes[sizes.length - 1] <= 49, '盘面超过 7×7：' + sizes.join('/'));
-    // 五档里至少四种规格：后三档同为 6×6 的那一版，档差全落在一两秒的秒表上，
-    // 而同一尺寸换个布局本来就波动 3–5 秒——那样的五档在体感上是同一局。
+    for (let i = 0; i < shapes.length; i += 1) {
+      const s = shapes[i];
+      assert.ok(s.rows > s.cols, '第 ' + (i + 1) + ' 档不是竖盘：' + s.cols + '×' + s.rows + '，行必须多于列');
+      assert.ok(s.cols <= 6, '第 ' + (i + 1) + ' 档列数超过 6：每格只剩 ' + Math.round(686 / s.cols) + 'rpx，两位数认不快');
+      assert.ok(686 / s.cols >= 100, '第 ' + (i + 1) + ' 档每格宽度跌破 100rpx：' + Math.round(686 / s.cols));
+    }
+    // 五档里至少四种规格：同盘面的那一版，档差全落在一两秒的秒表上，
+    // 而同一盘面换个布局本来就波动 3–5 秒——那样的五档在体感上是同一局。
     const uniq = {};
     sizes.forEach(function (s) { uniq[s] = true; });
     assert.ok(Object.keys(uniq).length >= 4, '只有 ' + Object.keys(uniq).length + ' 种盘面规格：' + sizes.join('/'));
@@ -1766,26 +1780,26 @@ check('顺序点格：200 关的时辰都够点完整盘', function () {
 });
 
 check('顺序点格：布局的走盘长度压在带宽内，一局一图', function () {
-  // 档与档之间只差 1–3 秒，而同一尺寸换个随机布局的成绩波动就有 3–5 秒。
+  // 档与档之间只差一两秒，而同一盘面换个随机布局的成绩波动就有 3–5 秒。
   // 不控制布局就等于让方差吃掉档差：玩家感受到的是「今天手气」，不是「这档更难」。
   for (let depth = 0; depth < 5; depth += 1) {
     const row = schulteMod.LEVELS[depth];
-    const ideal = schulteMod.idealStep(row.size);
+    const ideal = schulteMod.idealStep(row.cols, row.rows);
     const lo = ideal * (1 - 0.12);
     const hi = ideal * (1 + 0.12);
     let prev = null;
     let same = 0;
     for (let k = 0; k < 40; k += 1) {
-      const order = schulteMod.deal(row.size);
-      assert.strictEqual(order.length, row.size * row.size, '抽出来的盘少了几格');
-      const m = schulteMod.pathMean(row.size, order);
+      const order = schulteMod.deal(row.cols, row.rows);
+      assert.strictEqual(order.length, row.cols * row.rows, '抽出来的盘少了几格');
+      const m = schulteMod.pathMean(row.cols, order);
       assert.ok(m >= lo - 1e-9 && m <= hi + 1e-9,
-        row.size + '×' + row.size + ' 第 ' + k + ' 局的走盘长度 ' + m.toFixed(2) + ' 秒偏离带宽 ' + lo.toFixed(2) + '–' + hi.toFixed(2));
+        row.cols + '×' + row.rows + ' 第 ' + k + ' 局的走盘长度 ' + m.toFixed(2) + ' 秒偏离带宽 ' + lo.toFixed(2) + '–' + hi.toFixed(2));
       if (prev && prev === order.join(',')) same += 1;
       prev = order.join(',');
     }
     // 40 局里连出两次同图的概率应当极低——固定布局会被背下来，这一门就只剩手速。
-    assert.ok(same <= 1, row.size + '×' + row.size + ' 的布局重复了 ' + same + ' 次：一局一图退化了');
+    assert.ok(same <= 1, row.cols + '×' + row.rows + ' 的布局重复了 ' + same + ' 次：一局一图退化了');
   }
 });
 
@@ -3759,10 +3773,13 @@ check('遍观毫厘：流转每点 5 个挪一行、双序两头往中间，关�
       Array.from({ length: n }, function (_, i) { return i + 1; }), '双序 ' + n + ' 没把 1..N 各点一次');
   }
   const before = [1, 2, 3, 4, 5, 6, 7, 8, 9];
-  const shifted = schulteMod.shiftRows(before, 3);
+  const shifted = schulteMod.shiftRows(before, 3, 3);
   assert.deepStrictEqual(shifted, [7, 8, 9, 1, 2, 3, 4, 5, 6], '整盘行应往下挪一行、末行绕回首行');
-  assert.deepStrictEqual(schulteMod.shiftRows(shifted, 3), [4, 5, 6, 7, 8, 9, 1, 2, 3], '第二次挪应从挪过的盘再挪');
-  assert.strictEqual(schulteMod.shiftRows(before, 3).length, before.length, '挪行丢了格');
+  assert.deepStrictEqual(schulteMod.shiftRows(shifted, 3, 3), [4, 5, 6, 7, 8, 9, 1, 2, 3], '第二次挪应从挪过的盘再挪');
+  assert.strictEqual(schulteMod.shiftRows(before, 3, 3).length, before.length, '挪行丢了格');
+  // 竖盘也要只挪整行、行内次序不动：4 列 3 行，走成 6 列 2 行就说明列数被当成行数用了。
+  assert.deepStrictEqual(schulteMod.shiftRows([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12], 4, 3),
+    [9, 10, 11, 12, 1, 2, 3, 4, 5, 6, 7, 8], '竖盘挪行把列数当成行数用了');
   assert.strictEqual(schulteMod.FLOW_EVERY, 5, '流转的节拍应是每点 5 个');
   assert.strictEqual(schulteMod.FLOW_TIER, 3, '流转应大成起');
   assert.strictEqual(schulteMod.DUAL_TIER, 5, '双序应大圆满起');
@@ -3775,7 +3792,8 @@ check('遍观毫厘：流转每点 5 个挪一行、双序两头往中间，关�
     const flow = makeCtx(method, { tier: 3 }, params);
     flow.c.start();
     let vm = flow.st.vm;
-    const size = vm.schulte.size;
+    const cols = vm.schulte.cols;
+    const rows = vm.schulte.rows;
     assert.strictEqual(vm.schulte.flow, true, '大成起 vm.schulte.flow 应为真');
     assert.strictEqual(vm.schulte.dual, false, '大成还没到双序');
     let order = vm.schulte.order.slice();
@@ -3785,7 +3803,7 @@ check('遍观毫厘：流转每点 5 个挪一行、双序两头往中间，关�
     }
     // 第 5 下点完，盘挪了一行
     const after = vm.schulte.order;
-    assert.deepStrictEqual(after, schulteMod.shiftRows(order, size), '点满 5 个没有挪一行');
+    assert.deepStrictEqual(after, schulteMod.shiftRows(order, cols, rows), '点满 5 个没有挪一行');
     assert.strictEqual(vm.fx.cell, order.indexOf(5), '点对那一下的斩光没落在点的那一格（flash 没交格号）');
     assert.ok(flow.st.vm.fx && flow.st.vm.fx.text.indexOf('流转') === 0, '挪行没报「流转」');
     assert.strictEqual(flow.st.vm.fx.tone, 'gold', '挪行是金招（盘变了），不是普通正判');

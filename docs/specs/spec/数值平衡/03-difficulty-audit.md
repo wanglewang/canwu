@@ -313,22 +313,26 @@ const INTERNAL = new Set(practice.INTERNAL_PARAM_KEYS);  // 真源 ['depth']，�
    等于同时改四个数，五段实际只有一维。
 
 修法不是压 `PER_CELL[2]`（那只把反向差挪到别处），而是**让每段换点东西**：
-4 / 5 / 6 / 6 / 7，中间那一对同盘面的段改用规则分开——极难起点过的格不再退场。
+先改成正方 4 / 5 / 6 / 6 / 7，中间那一对同盘面的段用规则分开（极难起点过的格不再退场）。
+2026-12 又往前走了一步：正方盘在 2.2 竖横比的机型上只占屏高四成半，把盘拉高就成竖条，
+于是整门改成竖盘 4×6 / 5×7 / 5×8 / 6×9 / 6×10——格形仍见方，盘面高度随行数长出来，
+每一档的段差同时落在「格数」与「退场规则」上。
 
 | 段 | 盘面 | 点过的格 | 罚时 | 时辰（段首 → 段末） | 每格时辰 |
 | --- | --- | --- | --- | --- | --- |
-| 未入门 | 4×4 | 退场 | 2 秒 | 38 → 37 秒 | 2.38 秒 |
-| 入门 | 5×5 | 退场 | 3 秒 | 52 → 50 秒 | 2.16 秒 |
-| 小成 | 6×6 | 退场 | 4 秒 | 69 → 66 秒 | 2.06 秒 |
-| 大成 | 6×6 | **不退场** | 5 秒 | 64 → 62 秒 | 2.00 秒 |
-| 圆满 | 7×7 | **不退场** | 6 秒 | 81 → 78 秒 | 1.94 秒 |
+| 未入门 | 4×6 | 退场 | 2 秒 | 57 → 55 秒 | 2.38 秒 |
+| 入门 | 5×7 | 退场 | 3 秒 | 73 → 71 秒 | 2.17 秒 |
+| 小成 | 5×8 | 退场 | 4 秒 | 76 → 73 秒 | 2.05 秒 |
+| 大成 | 6×9 | **不退场** | 5 秒 | 96 → 92 秒 | 2.00 秒 |
+| 圆满 | 6×10 | **不退场** | 6 秒 | 99 → 95 秒 | 1.93 秒 |
 
-同盘面的困难 → 极难现在只看两件事：时辰短 2 秒、每格时辰紧 0.06 秒——都不是难点；
-难点全在「盘面不退场」上。这两段的秒表差故意留得很小，因为**同盘面的两段
-靠秒表分不开**（方差大于段差），分得开的只有规则。
+三 → 四这一对既换规则又换盘面（40 → 54 格），难度不压在秒表上：**同盘面的两段
+靠秒表分不开**（方差大于段差），分得开的只有规则与规模。五段的每格时辰仍然逐段递减，
+「越往上越紧」在每格口径上成立。
 
 审计仍然判不出「段差够不够大」——它只数「变了几个参数」。这条得靠
-`tests/rank.test.js` 的「同盘面的两段必须差一条规则」「每格预算必须递减」两条专门断言兜。
+`tests/rank.test.js` 的「同盘面的两段必须差一条规则」「每格预算必须递减」两条专门断言兜，
+以及 `tests/minigames.test.js` 里「五档都是竖盘、列数 ≤ 6、每格宽 ≥ 100rpx」那三条。
 
 ### 特例四：滑格相合——只有 2 个可见参数
 
@@ -344,9 +348,12 @@ const INTERNAL = new Set(practice.INTERNAL_PARAM_KEYS);  // 真源 ['depth']，�
 // 四门原本只有一个可见参数在变：把第二个数按段注入，玩法层逐个读走（见上方表注释）。
 if (method && method.game === 'mines') out.hearts = MINES_HEARTS[d.depth];
 if (method && method.game === 'merge') out.startTiles = MERGE_START_TILES[d.depth];
-// 顺序点格后来又补了第三个：点过的格退不退场（极难起不退，盘面始终是满的）。
+// 顺序点格后来又补了第三、第四样：点过的格退不退场（大成起不退，盘面始终是满的），
+// 以及竖盘的行列（2026-12 起不再是正方边长）。
 if (method && method.game === 'schulte') {
-  out.size = SCHULTE_SIZES[d.depth];
+  const g = SCHULTE_GRIDS[d.depth];
+  out.cols = g.cols;
+  out.rows = g.rows;
   out.fade = SCHULTE_FADE[d.depth];
   out.penaltySec = SCHULTE_PENALTIES[d.depth];
 }
@@ -359,7 +366,7 @@ if (method && method.game === 'pushbox') out.capFactor = PUSHBOX_CAP_FACTORS[d.d
 | --- | --- | --- | --- |
 | 数格辨禁 | `mines`（5→8） | `hearts` 3/3/2/1/1（后补 `deduce` 0/0/1/2/3 与 `allowGuess` 关/关/关/开/开 当段差主轴） | 3 |
 | 滑格相合 | `target` | `startTiles` 2/2/3/3/4 | 2 |
-| 顺序点格 | `size` | `penaltySec` 2/3/4/5/6（后又补 `fade` 与 7×7） | 3 |
+| 顺序点格 | `cols` / `rows`（竖盘） | `penaltySec` 2/3/4/5/6（后又补 `fade` 与竖盘行列） | 4 |
 | 推石入位 | `level` | `capFactor` 2.2→1.6 | 2 |
 
 四条补丁的选型原则一致：**补的那个参数必须改变「容错」「起手条件」或「看得见的盘面」，不许只是让同样的操作变慢。** 心神减一、起手块加一、罚时加一秒、预算系数收紧、点过的格不再退场，都是玩家一进局就感受得到的；如果当初补的是「时长 ×0.9」，审计会过，但玩家感受不到。
@@ -392,7 +399,7 @@ npm run audit:diff
 | `scripts/stage-gap.js` | 第二问：段界换没换结构、有没有倒退、段内可报变化率、最长冻结段（`npm run audit:gap`） |
 | `data/practice.js` `buildParams`（搜索函数名，不写行号） | 五段参数的施加顺序与六份整表覆盖 |
 | `data/practice.js` 的 `TIME_LEVELS` / `MINES_HEARTS` 等整表 | `TIME_LEVELS` / `MINES_HEARTS` / `MERGE_START_TILES` / `PUSHBOX_CAP_FACTORS` |
-| `data/practice.js` 的各关规格表 | `KLOTSKI_LEVELS` / `MERGE_TARGETS` / `SCHULTE_SIZES` / `SCHULTE_PENALTIES` / `PUSHBOX_LEVELS` / `BIGGEST_LEVELS` |
+| `data/practice.js` 的各关规格表 | `KLOTSKI_LEVELS` / `MERGE_TARGETS` / `SCHULTE_GRIDS` / `SCHULTE_PENALTIES` / `PUSHBOX_LEVELS` / `BIGGEST_LEVELS` |
 | `data/practice.js` 的 `PACE_KEYS` / `WINDOW_KEYS` 等名单 | `PACE_KEYS` / `WINDOW_KEYS` / `GOAL_KEYS` / `SPEED_KEY` 四张名单 |
 | `data/practice.js` `stageDetail`（搜索函数名） | 准备页「本段紧在哪」的拼装，含阵灯单独分支 |
 | `minigames/*.js` 各自的 `LEVELS` 整表 | 段参数的兜底真源，审计只读不改 |

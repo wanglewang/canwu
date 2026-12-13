@@ -6,7 +6,7 @@
 // 这里数不动，考的是目光按 1→N 一路扫过去、不乱、不回头。
 // 与「辨伪择真」的区别：剑法是「认准一个真招」，这里是「按序把一整个盘走完」。
 //
-// 一局一盘：N×N 格上打乱写着 1 到 N²，按序点过去，点完即完成。
+// 一局一盘：cols×rows 的**竖盘**上打乱写着 1 到 n（n = cols×rows），按序点过去，点完即完成。
 // 点错不换格，罚时并重记一次错；时辰到还没点完是失败 F。
 // 得分看用时（含罚时）：每剩 1 秒 10 分，另按格数给 n × 10。评级已退役，只留结论与分数。
 //
@@ -14,37 +14,44 @@
 // 这一门练的就是目光按序扫过整盘、不乱不回头；一旦替玩家把目标格圈亮，
 // 就只剩「点发亮的格子」，与舒尔特方格本身无关了。
 //
-// 五档的难度只走两根轴，不许退化成「同一盘棋换个秒表」：
-//   ① 盘面 4 → 5 → 6 → 7（规模）；② 点过的格退不退场（信息）。
-// 尺寸到 7×7 封顶：8×8 每格只剩 84rpx，两位数在 22rpx 字号下认不快；
-// 而 7×7 的每格仍有约 100×76rpx（50×38px），远在项目「每格 ≥25px」的下限之上。
+// 为什么是竖盘而不是传统 N×N 正方：这是竖屏片刻意做的变体。盘宽被屏宽钉死
+// （页面左右各 28rpx 留白之后约 686rpx），正方 6×6 的盘面高度也只有 686rpx，
+// 在 2.2 竖横比的机型上只占屏高四成半，上下空出小半屏；而想把它撑满，唯一不亏
+// 格形的手段就是让行数多于列数——格子仍见方，盘面自然变高。正方盘一旦被拉高，
+// 格子就成了竖条，数字与图案都认不出（2026-12-13 真机截图）。
 //
-// 为什么必须每档换点东西：6×6 上两档只差 2 秒时，档差小于同一尺寸不同布局的
+// 五档的难度只走两根轴，不许退化成「同一盘棋换个秒表」：
+//   ① 盘面 4×6 → 5×7 → 5×8 → 6×9 → 6×10（规模）；② 点过的格退不退场（信息）。
+// 列数到 6 封顶：7 列每格只剩 98rpx（49px），两位数在 26rpx 字号下扫起来吃力；
+// 六列每格仍有 114rpx 宽（57px），远在项目「每格 ≥25px」的下限之上。
+//
+// 为什么必须每档换点东西：同盘面两档只差 1–3 秒时，档差小于同一盘面不同布局的
 // 成绩波动（多方舒尔特参照都指向 3–5 秒），玩家感受到的是「今天手气」而不是「这档更难」。
-// 所以「困难 → 极难」这一对同盘面，差别只有一条规则：极难起，点过的格不再退场。
+// 所以每一档都同时动「盘面」或「规则」，不靠秒表制造台阶。
 
 const C = require('./common.js');
 const K = require('./teach-kit.js');
 
 // 五档整表。每一列都是玩家看得见、且玩法层真的读走的：
-//   size    盘面边长（规格）；fade 点过的格退不退场（信息；不退色 = 盘面始终是满的）；
-//   limit   时辰；penalty 点错罚时。评级已退役，表里不再留三条用时线。
+//   cols / rows 盘面列数与行数（规格，rows > cols 即竖盘）；fade 点过的格退不退场
+//   （信息；不退色 = 盘面始终是满的）；limit 时辰；penalty 点错罚时。
+//   评级已退役，表里不再留三条用时线。
 //
 // 时辰按「成人 18–40 岁舒尔特参照」乘一个宽裕系数定：走通只看点完没有，快慢只进得分，
 // 所以时辰必须宽到「点得不快的人也能点完」。每格时辰（时辰 ÷ 格数）逐档递减：
-//   简单 4×4 2.38 秒/格（参照「一般」的 2.7 倍）｜普通 5×5 2.16（2.2 倍）
-//   困难 6×6 2.06（约 2 倍）                      ｜极难 6×6 2.00（另有「不退场」加码）
-//   绝境 7×7 1.94（1.6 倍）
-// 倍数逐档收窄，所以「越往上越紧」在每格口径上成立；秒数随盘面变大而变大。
+//   未入门 4×6 2.38 秒/格（参照「一般」的 2.7 倍）｜入门 5×7 2.16（2.2 倍）
+//   小成 5×8 2.06（约 2 倍）                        ｜大成 6×9 2.00（另有「不退场」加码）
+//   圆满 6×10 1.94（1.6 倍）
+// 倍数逐档收窄，所以「越往上越紧」在每格口径上成立；秒数随格数变大而变大。
 const LEVELS = [
-  { size: 4, fade: true, limit: 38, penalty: 2 },
-  { size: 5, fade: true, limit: 54, penalty: 3 },
-  { size: 6, fade: true, limit: 74, penalty: 4 },
-  { size: 6, fade: false, limit: 72, penalty: 5 },
-  { size: 7, fade: false, limit: 95, penalty: 6 },
+  { cols: 4, rows: 6, fade: true, limit: 57, penalty: 2 },
+  { cols: 5, rows: 7, fade: true, limit: 76, penalty: 3 },
+  { cols: 5, rows: 8, fade: true, limit: 82, penalty: 4 },
+  { cols: 6, rows: 9, fade: false, limit: 108, penalty: 5 },
+  { cols: 6, rows: 10, fade: false, limit: 116, penalty: 6 },
 ];
 
-const SIZES = LEVELS.map(function (l) { return l.size; });
+const GRIDS = LEVELS.map(function (l) { return { cols: l.cols, rows: l.rows }; });
 const PENALTIES = LEVELS.map(function (l) { return l.penalty; });
 const FADE = LEVELS.map(function (l) { return l.fade; });
 
@@ -78,10 +85,11 @@ function sequenceOf(n, dual) {
 }
 
 // 整盘的行往下挪一行：第 r 行的内容到第 r+1 行，末行绕回首行。列不动。
-function shiftRows(order, size) {
+// 竖盘（rows > cols）下这一步仍然只是整行平移，行内次序不变。
+function shiftRows(order, cols, rows) {
   const out = new Array(order.length);
-  for (let r = 0; r < size; r += 1) {
-    for (let c = 0; c < size; c += 1) out[((r + 1) % size) * size + c] = order[r * size + c];
+  for (let r = 0; r < rows; r += 1) {
+    for (let c = 0; c < cols; c += 1) out[((r + 1) % rows) * cols + c] = order[r * cols + c];
   }
   return out;
 }
@@ -99,13 +107,13 @@ function levelOf(depth) {
   return LEVELS[d];
 }
 
-// 布局的「走盘长度」：把 1→N 一路走完，平均每一步横竖挪几格。
-// 纯随机的均值是 2(size²−1)/(3size)（每轴 |Δ| 的期望 × 2），实测同一尺寸上下浮动可达 ±15%；
-// 而档与档之间只差 1–3 秒——布局方差大于档差，档位就退化成运气。
+// 布局的「走盘长度」：把 1→n 一路走完，平均每一步横竖挪几格。
+// 纯随机排列下每轴 |Δ| 的期望是 (L²−1)/(3L)，两轴相加即 idealStep；实测同一盘面上下
+// 浮动可达 ±15%，而档与档之间只差一两秒——布局方差大于档差，档位就退化成运气。
 const DEAL_BAND = 0.12;
 const DEAL_TRIES = 60;
 
-function pathMean(size, order) {
+function pathMean(cols, order) {
   const n = order.length;
   const pos = new Array(n + 1);
   for (let i = 0; i < n; i += 1) pos[order[i]] = i;
@@ -113,30 +121,29 @@ function pathMean(size, order) {
   for (let v = 2; v <= n; v += 1) {
     const p = pos[v - 1];
     const q = pos[v];
-    sum += Math.abs((p % size) - (q % size)) + Math.abs(Math.floor(p / size) - Math.floor(q / size));
+    sum += Math.abs((p % cols) - (q % cols)) + Math.abs(Math.floor(p / cols) - Math.floor(q / cols));
   }
   return sum / Math.max(1, n - 1);
 }
 
-function idealStep(size) {
-  const n = size * size;
-  return 2 * (n - 1) / (3 * size);
+function idealStep(cols, rows) {
+  return (cols * cols - 1) / (3 * cols) + (rows * rows - 1) / (3 * rows);
 }
 
 // 抽一局：随机打乱后按「走盘长度落在带宽内」筛一遍，超带宽就重抽；
 // 抽满次数仍不合格时退而取最接近的那一局（宁可偏慢，不许卡死）。
 // 内容仍然是一局一图，不固定——固定布局会被背下来，这一门就只剩手速。
-function deal(size) {
-  const n = size * size;
+function deal(cols, rows) {
+  const n = cols * rows;
   const bag = [];
   for (let v = 1; v <= n; v += 1) bag.push(v);
-  const ideal = idealStep(size);
+  const ideal = idealStep(cols, rows);
   const tol = ideal * DEAL_BAND;
   let best = null;
   let bestGap = Infinity;
   for (let t = 0; t < DEAL_TRIES; t += 1) {
     const order = C.shuffle(bag.slice());
-    const gap = Math.abs(pathMean(size, order) - ideal);
+    const gap = Math.abs(pathMean(cols, order) - ideal);
     if (gap <= tol) return order;
     if (gap < bestGap) { bestGap = gap; best = order; }
   }
@@ -166,11 +173,12 @@ function create(ctx) {
   const theme = ctx.theme || {};
   const depth = Math.max(0, Math.min(LEVEL_MAX, typeof p.depth === 'number' ? p.depth : 0));
   const row = levelOf(depth);
-  // 盘面边长优先读注入值，与 penaltySec / fade 一个口径：三样都由 buildParams 按档注入，
-  // 玩法层就得真的读走（不然准备页写「7×7 盘」、局内却按表兜底成 6×6，只有连打两局才看得出）。
+  // 盘面行列优先读注入值，与 penaltySec / fade 一个口径：都由 buildParams 按档注入，
+  // 玩法层就得真的读走（不然准备页写「5×8 盘」、局内却按表兜底成 4×6，只有连打两局才看得出）。
   // 注入值与模块表同源，两处不许分叉。
-  const size = typeof p.size === 'number' && p.size >= 3 && p.size <= 7 ? Math.round(p.size) : row.size;
-  const n = size * size;
+  const cols = typeof p.cols === 'number' && p.cols >= 3 && p.cols <= 8 ? Math.round(p.cols) : row.cols;
+  const rows = typeof p.rows === 'number' && p.rows >= 3 && p.rows <= 12 ? Math.round(p.rows) : row.rows;
+  const n = cols * rows;
   const lim = linesOf(Object.assign({}, p, { depth: depth }));
   // 罚时由 buildParams 按档注入（与 LEVELS 同源）；
   // 不带 params 的测试探针仍走模块里那张兜底表。
@@ -192,8 +200,9 @@ function create(ctx) {
   for (let i = 0; i < n; i += 1) seqPos[seq[i]] = i;
 
   const bag = C.TimerBag();
-  const vm = C.makeVm(size, n, '按 1 到 ' + n + ' 的顺序点过去', costText);
-  vm.extras.compact = size >= 6;
+  const vm = C.makeVm(cols, n, '按 1 到 ' + n + ' 的顺序点过去', costText);
+  // 六列起走紧凑一档：沟槽与字号都收细，一百格以上的盘才不显挤。
+  vm.extras.compact = cols >= 6;
 
   let order = [];
   let stepIdx = 0;        // 已点几个 = 下一个该点的数在 seq 里的下标
@@ -226,7 +235,7 @@ function create(ctx) {
       if (flowTick) cell.cls += ' cell--flow' + flowSeq;
     }
     flowTick = false;
-    vm.schulte = { size: size, order: order.slice(), next: seq[stepIdx] || 0, fade: fade, flow: flowOn, dual: dualOn };
+    vm.schulte = { cols: cols, rows: rows, order: order.slice(), next: seq[stepIdx] || 0, fade: fade, flow: flowOn, dual: dualOn };
   }
 
   function syncHud() {
@@ -235,7 +244,7 @@ function create(ctx) {
     vm.progressText = '已点 ' + stepIdx + ' / ' + n;
     vm.scoreText = '用时 ' + used() + ' 秒';
     vm.goal = stepIdx >= n ? '已点完' : '下一个 ' + seq[stepIdx] + (wrong ? ' · 点错 ' + wrong + ' 次' : '');
-    vm.hint = costText + ' · ' + size + '×' + size + ' · 时辰 ' + timeLimit + ' 秒';
+    vm.hint = costText + ' · ' + cols + '×' + rows + ' · 时辰 ' + timeLimit + ' 秒';
   }
 
   // 只有两种结局：时辰到之前把整盘点完（走通），或时辰到还没点完（失败）。
@@ -269,7 +278,7 @@ function create(ctx) {
     vm.phase = 'playing';
     vm.banner = theme.banner || '';
     vm.status = '从 1 开始，按顺序点';
-    order = deal(size);
+    order = deal(cols, rows);
     stepIdx = 0;
     vm.status = dualOn ? '两头往中间：1、' + n + '、2、' + (n - 1) + ' …' : '从 1 开始，按顺序点';
     paint();
@@ -321,7 +330,7 @@ function create(ctx) {
       // 流转：每点 5 个挪一行。刚好点完那一下不挪（盘都要收了）。
       const shifted = flowOn && stepIdx % FLOW_EVERY === 0;
       if (shifted) {
-        order = shiftRows(order, size);
+        order = shiftRows(order, cols, rows);
         flowSeq ^= 1;
         flowTick = true;
       }
@@ -339,28 +348,38 @@ function create(ctx) {
 
 // 引导按段走。首段那盘走两步（点 1、再点 2）——「顺序是死的」这件事，
 // 走一步看不出来，走两步才看得出「跳号不算」是在跟谁较劲。
-// 段界那四盘只走一步，盘面按本段规格（SIZES）摆：5×5 就真的摆 25 个数，
-// 让玩家自己看见「格子变多了」，而不是听一句「5×5」。
+// 段界那四盘只走一步，盘面按本段规格（GRIDS）摆：5×8 就真的摆 40 个数，
+// 让玩家自己看见「格子变多了」，而不是听一句「5×8」。
 //
-// 数固定排布，不现抽：同一尺寸每次进来都是同一条路，别让「下一步点哪」变成碰运气。
-// i×step+5 mod n 是一个全排列（step 与 n 互质），既保证 1..N 各出现一次，
+// 数固定排布，不现抽：同一盘面每次进来都是同一条路，别让「下一步点哪」变成碰运气。
+// i×k+5 mod n 是一个全排列（k 与 n 互质），既保证 1..n 各出现一次，
 // 又不按行排——按行排的话「1 在左上」这种位置会被记成规则。
-function teachDeal(size) {
-  const n = size * size;
-  // 与 n 互质的步长：4×4 用 7、5×5 用 11、6×6 与 7×7 用 13，都是全排列。
-  const k = size === 4 ? 7 : size === 5 ? 11 : 13;
+function teachDeal(n) {
+  // 与 n 互质的步长从 7 起往上找：4×6（24）用 7、5×7（35）用 11……找不到就继续加。
+  let k = 7;
+  while (gcd(k, n) !== 1) k += 1;
   const out = [];
   for (let i = 0; i < n; i += 1) out.push(((i * k + 5) % n) + 1);
   return out;
 }
 
+function gcd(a, b) {
+  let x = Math.abs(a);
+  let y = Math.abs(b);
+  while (y) { const t = x % y; x = y; y = t; }
+  return x;
+}
+
 function createTeach(ctx) {
   const stage = Math.max(0, Math.min(4, (ctx && ctx.stage) | 0));
-  const size = SIZES[stage];
+  const grid = GRIDS[stage];
+  const cols = grid.cols;
+  const rows = grid.rows;
+  const n = cols * rows;
   const fade = FADE[stage];
   const penalty = PENALTIES[stage];
-  const board = teachDeal(size);
-  const cells = K.blank(size, board.length);
+  const board = teachDeal(n);
+  const cells = K.blank(cols, board.length);
   let next = 1;
   const steps = [];
   // 首段两步，其余一段一步。
@@ -384,9 +403,9 @@ function createTeach(ctx) {
     });
   }
   return K.run(ctx, {
-    cols: size,
+    cols: cols,
     cells: cells,
-    status: stage === 0 ? '教学 · 从 1 点到 ' + board.length : '教学 · 这一段 ' + size + '×' + size,
+    status: stage === 0 ? '教学 · 从 1 点到 ' + board.length : '教学 · 这一段 ' + cols + '×' + rows,
     steps: steps,
     paint: function (vm) {
       for (let i = 0; i < cells.length; i += 1) {
@@ -394,11 +413,11 @@ function createTeach(ctx) {
         cells[i].cls = gone ? 'cell cell--gone' : 'cell cell--num';
         cells[i].label = gone ? '' : String(board[i]);
       }
-      vm.schulte = { cols: size, order: board.slice(), next: next };
+      vm.schulte = { cols: cols, rows: rows, order: board.slice(), next: next };
     },
     doneText: stage === 0
       ? '顺序是死的：1 之后是 2 · 点错罚 ' + penalty + ' 秒'
-      : '这一段 ' + size + '×' + size + ' · '
+      : '这一段 ' + cols + '×' + rows + ' · '
         + (fade ? '点过的格会退场' : '点过的格不再退场，得自己记')
         + ' · 点错罚 ' + penalty + ' 秒',
   });
@@ -412,7 +431,7 @@ module.exports = {
   create: create,
   teach: teach,
   LEVELS: LEVELS,
-  SIZES: SIZES,
+  GRIDS: GRIDS,
   PENALTIES: PENALTIES,
   FADE: FADE,
   MIN_LIMIT_SEC: MIN_LIMIT_SEC,

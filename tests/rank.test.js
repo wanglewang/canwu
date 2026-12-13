@@ -837,9 +837,8 @@ check('难度档缩放不碰盘面尺寸，且各档参数确有区分', functio
 });
 
 check('顺序点格：五档两两不同，同盘面的那两档必须差一条规则', function () {
-  // 旧表是 4/5/6/6/6：后三档同一个 6×6，档与档只差 1–3 秒 S 线。
-  // 而同一尺寸换个随机布局，成绩本来就波动 3–5 秒——档差被方差吃掉，
-  // 三档在体感上是同一局，评级就变成「结算时乘个数」。
+  // 旧表是正方 4/5/6/6/7：同盘面两档只差 1–3 秒，而同一盘面换个随机布局，
+  // 成绩本来就波动 3–5 秒——档差被方差吃掉，两档在体感上是同一局。
   // 所以判据不是「参数不同」（罚时也不同，照样过），而是「同盘面就必须差一条规则」。
   const schulte = require('../minigames/schulte.js');
   const method = practice.getMethod('shumu');
@@ -847,7 +846,7 @@ check('顺序点格：五档两两不同，同盘面的那两档必须差一条�
   const seen = keys.map(function (k) {
     const p = practice.buildParams(method, k);
     // 评级退役后没有说明页的「三条线」可比，判据直接落在规格行上：
-    // 同一行规格（尺寸 + 退场规则 + 罚时）就是同一局。
+    // 同一行规格（盘面 + 退场规则 + 罚时）就是同一局。
     return { key: k, text: JSON.stringify(schulte.LEVELS[p.depth]), row: schulte.LEVELS[p.depth] };
   });
   const uniq = {};
@@ -856,13 +855,15 @@ check('顺序点格：五档两两不同，同盘面的那两档必须差一条�
   for (let i = 1; i < seen.length; i += 1) {
     assert.notStrictEqual(seen[i].text, seen[i - 1].text,
       seen[i].key + ' 的规格与 ' + seen[i - 1].key + ' 完全相同');
-    if (seen[i].row.size !== seen[i - 1].row.size) continue;
+    const sameBoard = seen[i].row.cols === seen[i - 1].row.cols
+      && seen[i].row.rows === seen[i - 1].row.rows;
+    if (!sameBoard) continue;
     assert.notStrictEqual(seen[i].row.fade, seen[i - 1].row.fade,
       seen[i - 1].key + ' → ' + seen[i].key + ' 同盘面、同退场规则：这两档只差秒表');
   }
   // 盘面规格至少四种：五档挤在三种规格里，「盘面变难」只是名义上的。
   const specs = {};
-  seen.forEach(function (s) { specs[s.row.size] = true; });
+  seen.forEach(function (s) { specs[s.row.cols + '×' + s.row.rows] = true; });
   assert.ok(Object.keys(specs).length >= 4,
     '顺序点格只有 ' + Object.keys(specs).length + ' 种盘面规格，撑不起五档阶梯');
 });
