@@ -1123,6 +1123,9 @@
     animation: cellEtch 420ms ease-out 1 forwards;
 }
 
+/* 下面各列的 height 只是「这一档本该多高」的写法参考，也是首帧前的兜底：
+   局内每格的高度由 practice.js 的 boardCellHeight() 按格宽现算并内联，
+   内联样式优先，读这里的数字改不出效果。要调盘面尺寸改那一处（宽仍是这里的百分比）。 */
 .grid--c3 .cell { width: 33.3333%; height: 156rpx; }
 .grid--c4 .cell { width: 25%; height: 128rpx; font-size: 26rpx; }
 .grid--c6 .cell { width: 16.6666%; height: 104rpx; font-size: 26rpx; border-radius: 12rpx; }

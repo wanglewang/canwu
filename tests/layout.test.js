@@ -2273,7 +2273,7 @@ check('国风色板与盘面读数：矿物色不回退、雕花框只装裱、�
   assert.ok(/remaining: '剩余'/.test(copySrc), '读数标签没进 copy 文案真源');
 });
 
-check('局内收成目标横幅 + 七成盘面，操作与术语不在局内', function () {
+check('局内收成目标横幅 + 满宽盘面，格子不拉变形，操作与术语不在局内', function () {
   const wxml = read('pages/practice/practice.wxml');
   const wxss = read('pages/practice/practice.wxss');
   const js = readPracticePage();
@@ -2298,12 +2298,17 @@ check('局内收成目标横幅 + 七成盘面，操作与术语不在局内', f
     && !/hud__goal[\s\S]{0,120}vm\.scoreText/.test(wxml),
     '得分又在 HUD 里报了一遍，横幅内信息重复');
 
-  // 盘面占屏不是一句口号：格高按视口和行数现算，至少七成竖屏给盘。
-  // 写死 rpx 时 8×8 / 10×7 永远只占半屏，正是真机截图里那个毛病。
+  // 盘面满宽，但格子不许被拉成竖条：格高从格宽来，最多比格宽高一成。
+  // 上一版拿「视口高度 ÷ 行数」当格高，6×6 在长屏上算出 200rpx 高、116rpx 宽，
+  // 玉牌变形（2026-12-13 真机截图）。宽度是上限，高度只能往下让。
   assert.ok(/boardCellHeight: function \(vm\)/.test(js), '页面没有按视口算格高');
-  assert.ok(/Math\.max\(vh \* 0\.7, vh - 300\)/.test(js), '盘面七成底线被改掉或写死了');
+  assert.ok(/const cellW = \(750 - 56 - 8\) \/ cols/.test(js), '格宽没按盘宽 ÷ 列数算');
+  assert.ok(/Math\.min\(cellW \* 1\.1, fit\)/.test(js), '格高又反超格宽，格子会被拉成竖条');
+  assert.ok(/const room = Math\.max\(vh \* 0\.7, vh - 300\)/.test(js),
+    '可用高度兜底被改掉：小屏多行的盘会顶出屏外');
+  assert.ok(!/Math\.min\(320, target \/ rows\)/.test(js), '格高又按视口高度反推，盘面会变形');
   assert.ok(/fr\.cellH = self\.boardCellHeight\(vm\)/.test(js), '算出的格高没送进渲染补丁');
-  assert.ok(/height:\{\{cellH\}\}rpx/.test(wxml), '格子没吃上按视口算出的高度');
+  assert.ok(/height:\{\{cellH\}\}rpx/.test(wxml), '格子没吃上算出的高度');
   assert.ok(/\.pg--scene \.grid \{ margin-top: 8rpx; \}/.test(wxss),
     '盘面上方仍留着旧提示的空白，盘面被顶小');
 });

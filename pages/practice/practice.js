@@ -611,9 +611,12 @@ Page({
     }
   },
 
-  // 盘面至少吃满七成竖屏。原来每门在 wxss 里写死格高，8×8 的盘画到哪算哪，
-  // 顶部横幅与底栏一挤就只剩半屏。这里按行数反推格高：视口扣除横幅、底栏与留白后，
-  // 剩下的全给盘；小屏再矮也不会跌破 70% 这条线。宽度仍由百分比给，格子可以略高于宽。
+  // 格高从格宽来，不从视口高度来。
+  // 上一版按「视口高度 ÷ 行数」反推格高，想把盘面顶到七成屏：6×6 的盘在长屏手机上
+  // 算出 200rpx 左右的高、宽度却只有 116rpx，玉牌被拉成竖条，数字与图案全认不出
+  // （2026-12-13 真机截图）。宽度是物理上限——盘面满宽之后，格子只能在这个宽度里分，
+  // 高度反超宽度就是变形。所以这里改成：格宽先定，格高最多比格宽高一成；
+  // 行数多、小屏装不下时再按可用高度往回压，最低 56rpx 保住点击面（约 28px）。
   boardCellHeight: function (vm) {
     const cols = Math.max(1, (vm && vm.cols) || 6);
     const total = (vm && vm.cells && vm.cells.length) || cols * cols;
@@ -628,11 +631,15 @@ Page({
           viewH = info.windowHeight;
         }
       }
-    } catch (e) { /* 取不到视口就按小屏兜底，盘照样放大 */ }
-    // 750rpx 基准换算；横幅压到 ~140rpx、底栏 ~160rpx，另留少量呼吸。
+    } catch (e) { /* 取不到视口就按小屏兜底，盘按格宽照样铺满 */ }
     const vh = viewH * 750 / viewW;
-    const target = Math.max(vh * 0.7, vh - 300);
-    return Math.round(Math.max(56, Math.min(320, target / rows)));
+    // 盘宽：屏宽 750rpx 扣掉页面左右留白 28rpx×2 与盘面自身内衬 4rpx×2（.grid 的 padding）。
+    // 这两个数在 tokens.wxss / practice.wxss 各有一处真源，改页面留白要连这里一起改。
+    const cellW = (750 - 56 - 8) / cols;
+    // 可用高度：视口扣掉目标横幅与底栏后剩下的；小屏按七成视口兜底，别把格子压到看不清。
+    const room = Math.max(vh * 0.7, vh - 300);
+    const fit = room / rows;
+    return Math.round(Math.max(56, Math.min(cellW * 1.1, fit)));
   },
 
   buildGame: function () {
