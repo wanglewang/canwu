@@ -52,9 +52,7 @@ Page({
     tierColor: '#3d8c74',
     percent: 0,
     nextText: '',
-    stageBoardBrief: '',
     stageBoardShort: '',
-    goalText: '',
     stageKey: 'novice',
     // 关卡：一门一条 1–1000 的长线，五段。关只由「走通了几关」定——
     // 这也是功法的级：属性加成、本门新法、特效全读同一个数。
@@ -78,19 +76,13 @@ Page({
     pickerLevels: [],
     pickerScrollTo: '',
     levelChange: '',
-    stageChange: '',
     rankLabel: '黄阶',
     rankChar: '黄',
     rankColor: '#8a8f83',
     // 档位收益面板：点段位印才弹出，平时不铺在准备屏。
     tierBoardOpen: false,
     tierBoard: [],
-    decayTip: '',
     bestText: '',
-    // 规则口径一行：只奖不罚，开局前就写清这一局会不会拿到换门省气。
-    repeatNote: '',
-    // 开局卡第一行：这一局做什么。整篇规则在说明页，这里只留一句。
-    ruleText: '',
     // 开局前要先付的两笔：参悟烧灵力、突破备灵石。数字全部由 economy 同源给，
     // 页面只负责显示与拦截——两处各算一遍，就会出现「面板写 17、结算扣 24」。
     qi: 0,
@@ -99,18 +91,11 @@ Page({
     stoneCost: 0,
     canStart: true,
     costText: '',
-    // 回关时的折减提示；没回关就是空串，整行不出现。
-    retreatText: '',
     // 本门来历 / 风味 / 练成所得与本门新法全文都在右上「说明」；准备屏不再为它们立块。
     // 换一门在页内解决：弹一层已持功法，点一门就换掉本页这一门。
     swapOpen: false,
     swapList: [],
-    // 本局规则默认折叠：规则、代价、盘面规格都不铺在首屏，点开才读。
-    // 玩法由首次进入的一步步教学教会；这里只给一个短摘要提示可点。
-    rulesOpen: false,
-    ruleBrief: '规则与代价',
     theme: themes.themeOf('recite', 'memory'),
-    twistName: '常规功课',
     stageRules: [],
     hintLabel: '提示',
     copy: copy.UI,
@@ -407,20 +392,14 @@ Page({
         tierColor: '#b8893b',
         percent: 100,
         nextText: '目标 ' + info.nextName,
-        stageBoardBrief: '',
         stageBoardShort: '',
         rankLabel: '',
         rankChar: '',
         tierBoardOpen: false,
         tierBoard: [],
-        decayTip: '',
         bestText: '',
         theme: this.theme,
-        twistName: '',
-        // 冲关只有一句话的规则，不存在「本门新法」与难度块。
-        ruleText: '按住蓄力，松手停在两道红线之间；越贴近正中，评级越高。',
-        retreatText: '',
-        rulesOpen: false,
+        // 冲关没有「本门新法」与难度块；玩法口径在右上「说明」。
         stageRules: [],
         // 冲关局没有功法，也就没有档位面板与换门可讲。
         swapOpen: false,
@@ -454,7 +433,6 @@ Page({
     const stageIdx = levelData.stageOfLevel(level);
     const stageDef = practiceData.STAGES[stageIdx];
     const stageInfo = practiceData.stageDetail(method, stageIdx);
-    const retreatText = practiceData.retreatText(level, curNo);
     // 本局要烧的灵力，与结算走同一个函数（engine.practiceCostOf）。
     // 耗气只看本关所在的段，与段内第几关无关。面板与结算各算一遍的话，
     // 最后一定会出现「写 17、扣 24」这种对不上的账。
@@ -466,21 +444,8 @@ Page({
     const best = state.records ? state.records[skill.id] : null;
     const bestText = best ? '本门最佳 ' + best.score + ' 分' : '';
 
-    // 这一局是不是「换门」由存档里的上一门决定，和结算用的是同一条判定。
-    const crossNow = !!state.lastPractice.skillId && state.lastPractice.skillId !== skill.id;
-    const repeatNote = copy.practiceNote(crossNow, economyData.CROSS_QI);
-
-    const realms = worldData.getWorld(state.worldId).realms;
-    const realmNow = state.realmIndex + 1;
-    const maxRealmName = realms[Math.min(realms.length - 1, tier.maxRealm - 1)].name;
-    const needRealmName = realms[Math.min(realms.length - 1, tier.needRealm - 1)].name;
-    let decayTip = '';
-    if (realmNow < tier.needRealm) {
-      decayTip = copy.decayText('below', needRealmName);
-    } else if (realmNow > tier.maxRealm) {
-      decayTip = copy.decayText('above', maxRealmName);
-    }
-
+    // 换门省气、境界超限/不足的耗气修正、回关折减这些口径全部收进右上「说明」
+    // （practiceTopic 的「段位 · 关卡 · 耗气」节逐条写了公式），准备屏不再各摆一行。
     const offTwists = engine.twistsOff(state, this.skillId);
     const stageRules = practiceData.stageRulesOf(method.id).map(function (r) {
       const on = rec.cleared >= worldData.TIERS[r.at].threshold;
@@ -523,18 +488,8 @@ Page({
         locked: !reached,
       };
     });
-    // 本关档位简介只写在准备页：盘面 / 手数 / 余量都由 practiceData 同源生成，换段跟着变。
-    const levelLine = practiceData.levelBrief(method, level);
-    // 本关目标单独成行：简介讲的是「这一局怎么打」，
-    // 不写「这一局要收几株 / 连几次」，玩家就不知道自己在赶什么。
-    // 按本关参数现算，和局内 meter 共用 matchGoalLine 一处真源。
-    const roundGoalText = method && method.game === 'match'
-      ? practiceData.matchGoalLine(practiceData.buildParamsAt(method, level)) : '';
-    // 开局卡那一行：整篇规则在说明页，首屏只留「这一局做什么」。
-    const guideData = guides.guideOf(method.game);
-    const ruleText = guideData ? guideData.goal : method.desc;
-    // 入门卡已撤：玩法三句全文在右上「说明」的 goal 节，真正的引导是开局后的
-    // 一步步教学（teachController）。这里不再摆一张文字卡占首屏。
+    // 本关规格短版 stageBoardShort 留给局内 HUD 与结算卡（它们是「看着盘面核对」用的）；
+    // 长版简介、本关目标、规则口径都不上准备屏——全文在右上「说明」，玩法靠局内教学。
 
     // 本门的来历、风味与练成所得都在右上「说明」现拼，页面不再取一份详情铺在准备屏。
     const swapList = engine.getSkillList(state)
@@ -560,9 +515,7 @@ Page({
       // 格子高度必须跟着列数走；别的门拿到这个类会被带歪。
       // 两个钩子都只在 wxss 里挑一组尺寸与颜色，不入样式判断。
       boardCls: fxLayer.BOARD_CLS[method.game] || '',
-      // 与局内那一行同源：三连互换的罚息按档变，这里不许留一句写死的「少 2 息」。
       tip: practiceData.tipFor(method, stageIdx),
-      ruleText: ruleText,
       tierName: info.name,
       tierColor: info.color,
       percent: info.percent,
@@ -626,7 +579,6 @@ Page({
       }),
       stageIndex: stageIdx,
       stageName: stageDef.name,
-      stageChange: practiceData.stageSpec(method, level),
       qi: qiNow,
       qiMax: qiMax,
       stone: state.resources.stone,
@@ -634,22 +586,13 @@ Page({
       stoneCost: 0,
       canStart: canStart,
       costText: costText,
-      retreatText: retreatText,
-      // 这一段除了更贵还收紧了什么：stageDetail 已经算好了（亮起时长、口诀轮数…），
-      // 以前只在数据里躺着没渲染，玩家只能看到「×1.70」。
-      stageBoardBrief: stageInfo.brief,
-      // 局内只报短版：整句罚时与 S 线留在准备页，盘上这一行要一眼读完。
+      // 局内 HUD 与结算卡用短版盘面规格：看着盘面核对的那一行，要一眼读完。
       stageBoardShort: stageInfo.short,
-      goalText: levelLine,
-      roundGoalText: roundGoalText,
       rankLabel: tier.label,
       rankChar: tier.name,
       rankColor: tier.color,
-      decayTip: decayTip,
       bestText: bestText,
-      repeatNote: repeatNote,
       theme: theme,
-      twistName: twist.name,
       stageRules: stageRules,
       tierBoard: tierBoard,
       swapList: swapList,
@@ -661,9 +604,7 @@ Page({
       const d = this.duel;
       this.setData({
         title: '破记录 · ' + d.rivalName,
-        ruleText: '用这一关的盘面比一场：分数比对方高就算破。这一局不推进你的关卡，破了给灵石。',
         levelSub: '对方第 ' + d.level + ' 关 · 你已走通 ' + cleared + ' 关',
-        retreatText: '',
       });
     }
   },
@@ -1009,12 +950,6 @@ Page({
   },
 
   onResize: function () { this.measureBoard(); },
-
-  // 本局规则点击折叠：规则、代价、盘面规格都在里面，首屏只留实时数字。
-  onToggleRules: function () {
-    this.setData({ rulesOpen: !this.data.rulesOpen });
-    sfx.play('tap');
-  },
 
   // 档位收益点出来看：平时准备屏一个收益字都没有，点段位印才弹这层。
   // 局中不提供——打一半翻档位表等于变相读规则，和「局中不能开说明」一个道理。

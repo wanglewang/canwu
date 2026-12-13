@@ -67,46 +67,17 @@
        真正的引导是开局后的一步步教学（teachController，做一步提示一步）。 -->
 
   <view wx:if="{{!started && !showResult}}" class="card">
-    <!-- 本局规则是一处点击折叠：规则、代价、盘面规格都在里面，不铺在首屏。
-         首屏只留做决定要用的实时数字（布阵灵石、耗气、段位、关卡）与三个可点入口；
-         玩法由首次进入的一步步教学教会，规则与代价想细看时点这里展开。 -->
-    <view class="row--between pressable" hover-class="pressable--on" bindtap="onToggleRules">
-      <text class="section__title">{{copy.sections.rule}}</text>
-      <text class="text-link text-link--muted">{{rulesOpen ? copy.actions.collapse : ruleBrief}}<text wx:if="{{!rulesOpen}}"> ›</text></text>
-    </view>
-    <block wx:if="{{rulesOpen}}">
-      <!-- 右边这个短词（「两折可连」「只推不拉」）是一门的关键约束名，和规则放一起。
-           冲关局没有功法，twistName 是空串——那时整段不出现，不能只留一个「本门规矩 ·」的尾巴。 -->
-      <text wx:if="{{twistName}}" class="tiny mt8">本门规矩 · {{twistName}}</text>
-      <text class="body mt8">{{ruleText}}</text>
-      <!-- 代价口径：冲关不成退一半、耗气修正、回关折减、换门省气，都归这一处。 -->
-      <text class="body mt8">布阵灵石 · 冲关不成，退一半</text>
-      <text wx:if="{{decayTip}}" class="body mt8">{{decayTip}}</text>
-      <text wx:if="{{retreatText}}" class="body mt8">{{retreatText}}</text>
-      <text wx:if="{{repeatNote}}" class="body mt8">{{repeatNote}}</text>
-      <text class="body mt8">回洞府闭关可补上；气海不够用时，破境或练真元都能拓深。</text>
-      <!-- 段位收益说明也归这一处：段位条是数字，收益与口径是文字。 -->
-      <text class="body mt8">走通第 1000 关即大圆满</text>
-      <!-- 各档给什么不写在这里：点段位印弹出六档面板才看，见 tierBoardOpen。 -->
-      <!-- 目标与盘面规格：这一局做什么、盘面变了哪一处，也归这一处。 -->
-      <text wx:if="{{roundGoalText}}" class="lv-goal">{{roundGoalText}}</text>
-      <text wx:if="{{goalText}}" class="body mt8">{{goalText}}</text>
-      <text wx:if="{{stageChange}}" class="body mt8">{{stageChange}}</text>
-      <text wx:if="{{stageBoardBrief}}" class="body mt8">{{stageBoardBrief}}</text>
-      <text class="body mt8">{{levelChange}}</text>
-    </block>
-    <!-- 布阵灵石的数字与余额是做决定要用的，留在常驻层；代价口径已收进上面的规则块。 -->
+    <!-- 规则、代价、盘面规格与段位口径全部收进右上「说明」，首屏不再留折叠入口——
+         一个「说明」总入口比「说明 + 本局规则」两个入口更干净；玩法靠局内一步步教学教会。 -->
+    <!-- 布阵灵石的数字与余额是做决定要用的，留在常驻层；代价口径在说明页。 -->
     <view wx:if="{{stoneCost > 0}}" class="row--between diff-brief">
       <text class="tiny {{canStart ? '' : 'start-cost--lack'}}">布阵灵石 {{stoneCost}} · 余 {{stone}}</text>
     </view>
 
     <block wx:if="{{showDifficulty}}">
-      <view class="divider"></view>
-      <view class="row--between">
-        <text class="section__title">段位</text>
-        <!-- 段只由走通推进，已走到的段可点回去；「走通第 1000 关即大圆满」的口径收在「本局规则」块。 -->
-      </view>
-      <view class="diff-row mt12">
+      <!-- 段位 chimp 行与关卡行不挂「段位 / 关卡」小标题和分隔线：chip 上的段名、
+           关卡格上的「第几关」已经自解释，再标一遍只是重复文字。靠间距自然分组。 -->
+      <view class="diff-row mt8">
         <view wx:for="{{stages}}" wx:key="key" data-idx="{{index}}"
               class="diff-chip pressable {{item.on ? 'diff-chip--on' : ''}} {{item.locked ? 'diff-chip--lock' : ''}}"
               hover-class="pressable--on" bindtap="onPickStage">
@@ -114,11 +85,9 @@
           <text class="diff-chip__hint">{{item.hint}}</text>
         </view>
       </view>
-      <view class="divider"></view>
-      <view class="row--between">
-        <text class="section__title">关卡</text>
-        <!-- 关卡行只报一件标题行该报的事：哪一段、这一段走到第几关。
-             关号交给下面那一格，耗气交给再下面那行账——同一件事在这一屏只出现一次。 -->
+      <!-- 关卡行只报一件标题行该报的事：哪一段、这一段走到第几关。
+           关号交给下面那一格，耗气交给再下面那行账——同一件事在这一屏只出现一次。 -->
+      <view class="row--between mt12">
         <text class="tiny">{{stageName}} · 本段 {{stageLv}} / {{stageSize}} 关</text>
       </view>
       <!-- 一关一格：关号由「走通了几关」定，只能往回翻找手感，不能往上挑。

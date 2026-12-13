@@ -195,13 +195,16 @@ check('每次结算都拦住引擎的 ok:false，不读空结果的字段', func
   assert.strictEqual(calls, 3, '结算调用点数量变了，守卫要跟着加');
 });
 
-// decayTip 算过两轮（境界门槛 / 超限 ×1.5）却只写进 setData，没接 WXML，
-// 玩家只在结算 notes 里才知道被加了价。补这类「算了不显示」的守卫。
-check('准备页算出的境界耗气提示有渲染端', function () {
+// 境界门槛 / 超限 ×1.5 这些耗气修正口径已从准备屏撤走：
+// 公式全文在说明页「段位 · 关卡 · 耗气」，加价结果在结算 notes 逐条给出。
+// 反向守卫：准备页不再算、也不渲染，避免旧口径贴回首屏。
+check('耗气修正口径收进说明页，准备页不算不渲染', function () {
   const js = readPracticePage();
   const wxml = read('pages/practice/practice.wxml');
-  assert.ok(js.indexOf('decayTip: decayTip') >= 0, '准备页不再算 decayTip');
-  assert.ok(/\{\{decayTip\}\}/.test(wxml), 'decayTip 算了没渲染：耗气加价玩家看不见');
+  const help = read('data/help.js');
+  assert.ok(js.indexOf('decayTip') < 0, '准备页又在算 decayTip：耗气修正该在说明页');
+  assert.ok(wxml.indexOf('{{decayTip}}') < 0, 'decayTip 又贴回准备屏了');
+  assert.ok(/境界超限（超可修上限时 ×1\.5）/.test(help), '说明页没写境界超限的修正口径');
 });
 
 // 突破结算的金按钮写「回洞府」=主页，但 onPrimary 走 onBack()：
@@ -357,13 +360,11 @@ check('说明页每一行都是给人读的话：不冒 NaN、不丢句', functi
     '耗气节丢了「段位就是这门功法的级」那句——不许靠删行掩盖 NaN');
 });
 
-check('规则分层：准备页一行、说明页整篇、局内不摆操作与术语', function () {
+check('规则分层：准备页不摆规则、说明页整篇、局内不摆操作与术语', function () {
   const s = read('pages/practice/practice.wxml');
   const js = readPracticePage();
-  // 准备页只留一行「这一局做什么」：整篇步骤与术语表搬去了说明页。
-  assert.ok(/\{\{ruleText\}\}/.test(s), '准备页没有一行「本局规则」');
-  assert.ok(/guides\.guideOf\(method\.game\)/.test(js) && /ruleText: ruleText/.test(js),
-    '本局规则没从 guides 取，又抄了一遍');
+  // 连「本局规则一行」也撤了：整篇步骤与术语表只在说明页，准备页一句规则都不摆。
+  assert.ok(s.indexOf('{{ruleText}}') < 0, '准备页又摆回一行「本局规则」');
   assert.ok(!/guide\.steps/.test(s) && !/guide\.terms/.test(s),
     '准备页又在铺整篇步骤与术语表（一屏塞不下，等于没人看）');
   // 长解释只有一个入口：按功法现拼的说明页。局中切页即本局作废，所以入口只能在开局前。
@@ -691,8 +692,8 @@ check('各档收益点段位印才弹出，不预先写在准备屏；本段收�
     '点段位印弹出各档收益的机制没接上');
   assert.ok(!/nextBenefit|rankRewardText/.test(wxml + js), '收益预告文字又写回页面了');
   for (const t of world.TIERS) assert.ok(t.desc && t.desc.length >= 4, t.name + ' 没写收益');
-  // 难度档：倍率之外实际收紧了哪几处，仍收在折叠的规则块里。
-  assert.ok(/stageBoardBrief/.test(wxml) && /stageBoardBrief: stageInfo\.brief/.test(js), '段位只摆了名号，没摆本段收紧了什么');
+  // 难度档：倍率之外实际收紧了哪几处，收进说明页——准备屏不摆 stageBoardBrief 文字。
+  assert.ok(!/stageBoardBrief/.test(wxml + js), '本段收紧的文字又写回准备屏了');
   const d = practice.stageDetail(practice.getMethod('recite'), 'entry');
   assert.ok(d.brief.indexOf('→') >= 0, '难度对比没算出任何变化：' + d.brief);
 });
@@ -1343,10 +1344,10 @@ check('三连互换：目标文案与提示按钮名各只有一份真源', func
       assert.ok(goalLines[i].indexOf(want) >= 0, '第 ' + (i + 1) + ' 段目标没写出数量：' + goalLines[i]);
     });
   const pgJs = readPracticePage();
-  assert.ok(/class="lv-goal">\{\{roundGoalText\}\}/.test(read('pages/practice/practice.wxml')),
-    '准备页没渲染本局目标那一行');
-  assert.ok(/roundGoalText: roundGoalText/.test(pgJs) && /practiceData\.matchGoalLine\(/.test(pgJs),
-    '准备页没从目标真源取文案');
+  assert.ok(read('pages/practice/practice.wxml').indexOf('roundGoalText') < 0,
+    '准备页又摆回本局目标那一行：目标在局内横幅给');
+  assert.ok(/function goalText\(\)/.test(matchSrc),
+    '局内目标没由玩法模块从真源给');
   // 局内那张「评级卡」随评级一起撤了；留下的是计数型目标句（goalText）与进度条。
   assert.ok(/function goalText\(\)/.test(matchSrc) && /goalText\(\)/.test(matchSrc),
     '局内目标句不见了，玩家看不出这一局要收多少');
@@ -1434,8 +1435,8 @@ check('境界超限：文案只从 copy.js 出，讲清加价的是耗气而不�
   const copy = require('../data/copy.js');
   const page = readPracticePage();
   const eng = readEngine();
-  assert.ok(/copy\.decayText\('below'/.test(page) && /copy\.decayText\('above'/.test(page),
-    '准备页又自己拼衰减文案');
+  // 准备屏不再摆境界修正句（公式全文在说明页），只保留图鉴从真源出文案。
+  assert.ok(!/copy\.decayText\(/.test(page), '准备页又拼回衰减文案，该只在说明页讲口径');
   assert.ok(/copy\.decayText\(/.test(eng), '图鉴又自己拼衰减文案');
   assert.ok(!/收益只剩三成/.test(page) && !/收益仅剩 30%/.test(eng), '还有硬编码的衰减句');
   // 超上限是加价，还能练：三句都要在。
@@ -1505,9 +1506,10 @@ check('只奖不罚：连练递减全站清零，换门的「省气」有单一�
     'practiceQiCost 没把换门省气乘进去');
   const world = require('../data/world.js');
   assert.strictEqual(world.CROSS_BONUS, undefined, 'world.js 还留着旧换门倍率');
-  assert.ok(/copy\.practiceNote/.test(readPracticePage())
-    && /repeatNote/.test(read('pages/practice/practice.wxml')),
-    '准备页没把「连练不减收益」写在开局前');
+  // 换门省气 / 连练不减的口径已收进说明页，准备屏不再摆 repeatNote 文字。
+  assert.ok(!/copy\.practiceNote|repeatNote/.test(readPracticePage() + read('pages/practice/practice.wxml')),
+    '换门口径文字又贴回准备屏了');
+  assert.ok(/连练不减所得/.test(read('data/help.js')), '说明页没接住连练不减的口径');
   // 回关护栏：现在这条是**结构性**的，不再靠折减系数。
   // 「回关不推进度」⇒ 往回刷的进度恒为 0，所以「哪条曲线更划算」这个问题不再需要算折减。
   // 旧版的「6000 点预算下只刷第 1 关不许反超逐关进」从 v9 起就空跑：刷法名改名之后
@@ -1952,8 +1954,9 @@ check('阵灯推演：盘面规格与步数预算同源、阵眼术语收敛、H
   // 预算不再是写死的参数：它是「本盘最优 + 余量」，在玩法层现算。表里若又出现 cap，
   // 说明那两处迟早会脱钩（旧表预算是最优的 3–4.5 倍，文档却写着「够 A、不够乱点」）。
   assert.ok(!/cap:/.test(JSON.stringify(pd.LIGHTS_LEVELS)), '档位表又写回了绝对步数预算');
-  assert.ok(/goalText: .*levelBrief/.test(readPracticePage()) || /practiceData\.levelBrief\(/.test(readPracticePage()),
-    '准备页的规格说明没走同源文案');
+  // 规格长句已从准备屏撤走（全文在说明页），页面不再调用 levelBrief 摆字。
+  assert.ok(!/practiceData\.levelBrief\(/.test(readPracticePage()),
+    '准备页又摆回规格长句：该在说明页讲，或由局内短版 stageBoardShort 给');
 
   // 「阵眼」只留给提示技能：开局横幅、印章、风味与特效不再混用这个词。
   assert.ok(themes.themeOf('arrayEye', 'lights').banner.indexOf('阵眼') < 0,
@@ -2038,7 +2041,7 @@ check('参悟结算：金按钮再来一局、留在本页留的是刚打完那�
   // 金按钮直接把下一局开起来：默认动作就是连刷，不再绕准备页。
   const primary = /onPrimary: function \(\) \{[\s\S]*?\n  \}/.exec(js);
   assert.ok(primary && /onAgain\(\)/.test(primary[0]), '金按钮没把下一局开起来');
-  assert.ok(/goalText/.test(wxml), '准备页没显示本档 S 线');
+  assert.ok(!/goalText/.test(wxml), '本档规格/S 线文字又摆回准备页了，该在说明页');
 });
 
 check('首局手把手：盘上引导而不是全屏弹窗，跳过有入口、文案走真源', function () {
@@ -3056,54 +3059,39 @@ check('落位与命中动效带回弹挤压，不靠透明度起跳', function (
   assert.ok(!/opacity/.test(press[1]), '按压靠透明度，关动效就没反馈了');
 });
 
-// 【强制原则·用户拍板】规则与代价收进点击可见处、实时数字留常驻、一页最多一个问号。
-// 这条守卫三件事：规则文字确实进了「本局规则」折叠块而不是裸铺；
-// 做决定要用的数字与三个折叠入口确实常驻；问号没有反弹成一片。
-// 玩法由首次进入的一步步教学教会，规则细看时点开——不再是满屏文字平铺。
-check('规则收进可点开的本局规则块，实时数字与入口常驻', function () {
+// 【强制原则·用户拍板·2026-12-13 三次收口】游戏与准备页不摆规则文字：
+// 规则、代价、盘面规格、门面介绍、入门卡一律不进页面，全文只在右上「说明」一处；
+// 玩法靠局内一步步教学教会；首屏只留做决定要用的数字与控件。
+// 与此前「收进本局规则折叠块」版相比，这一版连折叠入口都撤了——一个说明总入口足够。
+check('规则全收进说明页，准备屏只留数字与控件', function () {
   const p = read('pages/practice/practice.wxml');
   const js = readPracticePage();
-  // 折叠块必须存在且默认收起，有点击开关、有短摘要。
-  assert.ok(/bindtap="onToggleRules"/.test(p), '本局规则没有点击入口，规则又裸铺了');
-  assert.ok(/<block wx:if="\{\{rulesOpen\}\}">/.test(p), '本局规则没有折叠块');
-  assert.ok(/rulesOpen: false/.test(js) && /onToggleRules: function/.test(js),
-    '规则折叠没有默认收起或没有开关方法');
-  assert.ok(/ruleBrief/.test(p) && /ruleBrief:/.test(js), '规则折叠缺点击摘要');
-
-  // 这段区间是折叠块内部；规则、代价、盘面规格都必须在这里，而不是裸铺。
-  const openAt = p.indexOf('<block wx:if="{{rulesOpen}}">');
-  const closeAt = p.indexOf('</block>', openAt);
-  assert.ok(openAt > 0 && closeAt > openAt, '规则折叠块的边界找不到');
-  const folded = p.slice(openAt, closeAt);
-  for (const v of ['{{ruleText}}', '{{decayTip}}', '{{retreatText}}', '{{repeatNote}}',
-    '{{stageBoardBrief}}', '{{stageChange}}', '{{levelChange}}', '{{roundGoalText}}']) {
-    assert.ok(folded.indexOf(v) >= 0, '规则文字 ' + v + ' 没进折叠块，仍裸铺在首屏');
-  }
-  assert.ok(/冲关不成，退一半/.test(folded), '布阵代价的「退一半」没进折叠块');
-  assert.ok(/走通第 1000 关即大圆满/.test(folded), '段位口径没进折叠块');
-  assert.ok(/回洞府闭关可补上/.test(folded), '灵力不足的补足句没进折叠块');
-
-  // 裸铺层（去掉注释与折叠块）不许再出现这些文字；数字与入口才留在这里。
-  const visible = p.slice(0, openAt) + p.slice(closeAt);
-  for (const v of ['{{ruleText}}', '{{decayTip}}', '{{retreatText}}',
-    '{{stageBoardBrief}}', '{{stageChange}}', '{{roundGoalText}}']) {
-    assert.ok(visible.indexOf(v) < 0, '规则文字 ' + v + ' 又裸铺到首屏了');
-  }
-  assert.ok(!/tier-row__gain|各档收益一档一行/.test(p.slice(0, openAt)),
-    '各档收益又写成文字铺在准备屏了');
-  assert.ok(visible.indexOf('{{guide.inline}}') < 0, '操作术语速记又回到了游戏页面');
-  assert.ok(!/（冲关不成，退一半）/.test(visible), '代价口径又贴回布阵灵石数字行了');
-  assert.ok(/布阵灵石 \{\{stoneCost\}\} · 余 \{\{stone\}\}/.test(visible),
-    '布阵灵石的数字与余额不在常驻层');
-  assert.ok(/class="lv-cost__v">\{\{qiCost\}\}/.test(visible) && /\{\{qi\}\} \/ \{\{qiMax\}\}/.test(visible),
-    '耗气与余额数字不在常驻层');
-  // 门面介绍与玩法三句也收进说明页：首屏不摆介绍，靠一步步教学教会玩法。
-  assert.ok(visible.indexOf('{{subtitle}}') < 0 && visible.indexOf('intro-card') < 0,
-    '门面介绍或入门卡又铺回准备屏首屏了');
   const help = read('data/help.js');
+  // 页面不再有任何规则折叠入口或规则文字，JS 也不再算这些字段。
+  assert.ok(!/onToggleRules|rulesOpen|ruleBrief/.test(p + js), '本局规则折叠入口又回来了');
+  for (const v of ['{{ruleText}}', '{{decayTip}}', '{{retreatText}}', '{{repeatNote}}',
+    '{{stageBoardBrief}}', '{{stageChange}}', '{{roundGoalText}}', '{{goalText}}',
+    '{{levelChange}}', '{{subtitle}}', '{{intro.goal}}', '{{guide.inline}}']) {
+    assert.ok(p.indexOf(v) < 0, '规则/介绍文字 ' + v + ' 又铺回准备屏了');
+  }
+  assert.ok(!/本局规则没有点击入口|section__title">段位/.test(p),
+    '规则或「段位」重复文字标签又上首屏了');
+  assert.ok(!/退一半|1000 关即大圆满|闭关可补上/.test(p), '代价与口径文字又贴回页面了');
+
+  // 做决定要用的数字与控件常驻。
+  assert.ok(/布阵灵石 \{\{stoneCost\}\} · 余 \{\{stone\}\}/.test(p),
+    '布阵灵石的数字与余额不在常驻层');
+  assert.ok(/class="lv-cost__v">\{\{qiCost\}\}/.test(p) && /\{\{qi\}\} \/ \{\{qiMax\}\}/.test(p),
+    '耗气与余额数字不在常驻层');
+  assert.ok(/bindtap="onPickStage"/.test(p) && /bindtap="onOpenLevelPicker"/.test(p),
+    '段位与选关控件没了');
+
+  // 说明页必须全文承载：本门介绍、玩法三句、耗气公式、回关口径。
   assert.ok(/key: 'about'/.test(help) && /key: 'goal'/.test(help)
     && /lines: \[guide\.goal\]\.concat\(guide\.steps\)/.test(help),
-    '撤掉首屏介绍后，说明页没接住门面介绍与玩法三句');
+    '说明页没接住门面介绍与玩法三句');
+  assert.ok(/境界超限（超可修上限时 ×1\.5）/.test(help) && /回关/.test(help),
+    '说明页没接住耗气修正与回关口径');
 
   // 右上角「说明 ›」是整页唯一的解释总入口；问号组件只剩 slot 机制备用，准备页一个都不挂。
   assert.ok(/bindtap="onGoHelp"/.test(p), '右上角说明入口没了，次要解释无处可去');
@@ -3116,24 +3104,24 @@ check('规则收进可点开的本局规则块，实时数字与入口常驻', f
     '问号组件的按需开关或 slot 被拆了');
 });
 
-// 逐条典型解释句反查：准备页的规则与代价句收进「本局规则」折叠块（藏而不删），
-// 不是裸铺也不是整段删掉；其余页面沿用的问号收纳同样保持「藏而不删」。
-// 只查句子在不在、有没有抄成两份。
-check('准备页规则句收进折叠块不丢失，其余页解释句藏在问号里不丢失', function () {
-  // 准备页：这些是做决定必看的，必须在去掉注释与 info 后的可见层里出现。
-  const practiceBare = read('pages/practice/practice.wxml')
+// 逐条典型解释句反查：准备页的规则与代价句已整块收进右上「说明」（藏而不删，
+// 连折叠入口都不留）；其余页面沿用的问号收纳同样保持「藏而不删」。
+check('准备页规则句全收进说明不丢失，其余页解释句藏在问号里不丢失', function () {
+  const whole = read('pages/practice/practice.wxml');
+  // 只看准备屏这一段：局内教学条、劫变/换门弹窗里的句子是交互必要文字，不算规则平铺。
+  const endAt = whole.indexOf('<view wx:if="{{started && !showResult && vm}}" class="card pr-play">');
+  assert.ok(endAt > 0, '准备屏与局内屏的边界找不到了');
+  const practiceBare = whole.slice(0, endAt)
     .replace(/<!--[\s\S]*?-->/g, '')
     .replace(/<info\b[^>]*>[\s\S]*?<\/info>/g, '');
-  const keyLines = [
-    '只比成绩，不推进你的关卡', '走通第 1000 关即大圆满',
-    '松手停在红线之间', '照卷轴依次踏位', '冲关不成，退一半', '回洞府闭关可补上',
-    '一紧一松，选完才发盘', '换的是本页对着哪一门',
+  const ruleLines = [
+    '走通第 1000 关即大圆满', '冲关不成，退一半', '回洞府闭关可补上',
   ];
-  // 「习得后每局生效」这类新法口径随本门新法整块收进说明页，不再算准备页必看句。
-  assert.ok(/每局生效|逐条解锁/.test(read('data/help.js')), '新法生效口径没进说明页');
-  for (const phrase of keyLines) {
-    assert.ok(practiceBare.indexOf(phrase) >= 0,
-      '准备页关键句「' + phrase + '」被藏起来了，做决定时看不到');
+  const help = read('data/help.js');
+  assert.ok(/每局生效|逐条解锁/.test(help), '新法生效口径没进说明页');
+  for (const phrase of ruleLines) {
+    assert.ok(practiceBare.indexOf(phrase) < 0,
+      '准备页规则句「' + phrase + '」又摆回页面了，该在说明页');
   }
 
   // 其余页面：解释句仍收在问号里，且没被整段删掉（藏而不删）。
