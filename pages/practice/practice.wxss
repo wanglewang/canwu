@@ -218,30 +218,101 @@
 
 /* 目标横幅：身份、目标、判定、读数并成一条带，盘面才是这一屏唯一的焦点。
    原来这四层各带一道框、依次堆在盘面上方，那是「文字平铺」在局内的样子；
-   这里用一条底线统一收口，内部各块去掉自己的边框与底色，读起来是一条横幅的四个分区。
-   只合并视觉层次，承重字段（剩余、得分、目标、进度）一个不删。 */
+   这里不只合并视觉层次，还把四块压进同一行：横幅越薄，盘面越有机会吃满一屏。
+   承重字段（剩余、得分、目标、进度）一个不删，只是不再各占一整行。 */
 .play-head {
-    padding-bottom: 14rpx;
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: center;
+    column-gap: 12rpx;
+    padding-bottom: 8rpx;
     border-bottom: 1rpx solid var(--c-imm-gold-dim);
 }
 
-/* 判定口播降为横幅内一行：去掉上下金线，靠字色区分，不再自成一个带框的焦点 */
+/* 判定口播降为横幅内一格：去掉上下金线，靠字色区分，不再自成一个带框的焦点 */
 .play-head .banner {
-    margin-top: 10rpx;
-    padding: 4rpx 0;
+    margin: 0;
+    padding: 0;
     border-top: 0;
     border-bottom: 0;
-    font-size: 26rpx;
+    font-size: 20rpx;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
 }
 
-/* 读数并进横幅：去掉独立卡片的边框与底色 */
+/* 读数并进横幅：去掉独立卡片的边框与底色，也去掉上面那 10rpx 空档 */
 .play-head .readout {
-    margin-top: 10rpx;
-    padding: 4rpx 0;
+    margin: 0;
+    padding: 0;
     border: 0;
     border-radius: 0;
     background: transparent;
+    gap: 8rpx;
 }
+
+/* 横幅里的 HUD 只留「在哪一关 / 还剩多少 / 结束」这一行，规格与目标全文都在说明页。
+   盘面是主角，盘面上方不许再堆四五行小字。 */
+.play-head .hud,
+.play-head .scene-hud {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    gap: 10rpx;
+    min-width: 0;
+    padding-bottom: 0;
+}
+
+.play-head .hud__top,
+.play-head .scene-hud__top {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    gap: 10rpx;
+    min-width: 0;
+}
+
+.play-head .hud__id,
+.play-head .scene-hud__id {
+    flex-direction: row;
+    align-items: baseline;
+    gap: 10rpx;
+}
+
+.play-head .hud__skill,
+.play-head .scene-hud__name { font-size: 18rpx; letter-spacing: 0; }
+
+.play-head .hud__time,
+.play-head .scene-hud__incense {
+    margin-top: 0;
+    font-size: 28rpx;
+}
+
+.play-head .hud__speed { margin-top: 0; font-size: 18rpx; }
+
+.play-head .hud__quit,
+.play-head .scene-hud__quit {
+    min-height: 40rpx;
+    padding: 0 10rpx;
+    font-size: 18rpx;
+}
+
+/* 这些行在横幅里重复了读数条 / 盘面本身已经给出的信息，压掉它们换取盘面高度。 */
+.play-head .hud__track,
+.play-head .hud__spec,
+.play-head .hud__goal,
+.play-head .meter,
+.play-head .scene-hud__incense-track,
+.play-head .scene-hud__spec,
+.play-head .scene-hud__meter,
+.play-head .scene-hud__score { display: none; }
+
+.play-head .hearts { margin-top: 0; gap: 4rpx; font-size: 18rpx; }
+.play-head .combo-chip { font-size: 20rpx; }
+.play-head .readout__field-name { font-size: 18rpx; letter-spacing: 0; }
+.play-head .readout__field-mark { font-size: 28rpx; }
+.play-head .readout__score { font-size: 20rpx; }
+.play-head .readout__progress { font-size: 18rpx; }
 
 /* 舞台 HUD 也归进这条横幅：去掉悬浮墨玉牌的框与投影，两种模式读起来一致 */
 .play-head .scene-hud {
@@ -573,8 +644,13 @@
     flex-direction: column;
     justify-content: center;
     min-height: 0;
-    margin-top: 40rpx;
+    /* 横幅已经压到一行，盘面没必要再为旧版的多行提示留 40rpx 空档。 */
+    margin-top: 8rpx;
 }
+
+/* 格高由页面按视口算好内联到每格，这里只把盘面自己的上边距收回：
+   旧版 22rpx 是给「盘面上方那行提示」留的，那行早就撤了。 */
+.pg--scene .grid { margin-top: 8rpx; }
 
 /* 盘外一圈本族柔光：让盘面像被一盏灯从底下托着，而不是贴在一块黑纸上。
    只挂在 .stage 的伪元素上，盘面本身的层叠一分不动。 */

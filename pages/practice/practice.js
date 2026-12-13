@@ -100,6 +100,8 @@ Page({
     hintLabel: '提示',
     copy: copy.UI,
     vm: null,
+    // 局内格高（rpx）：按视口和行数现算，盘面至少吃掉七成竖屏；固定 rpx 会让 8×8 只占半屏。
+    cellH: 96,
     chargeWidth: 0,
     heartList: [],
     meterPercent: 0,
@@ -609,6 +611,30 @@ Page({
     }
   },
 
+  // 盘面至少吃满七成竖屏。原来每门在 wxss 里写死格高，8×8 的盘画到哪算哪，
+  // 顶部横幅与底栏一挤就只剩半屏。这里按行数反推格高：视口扣除横幅、底栏与留白后，
+  // 剩下的全给盘；小屏再矮也不会跌破 70% 这条线。宽度仍由百分比给，格子可以略高于宽。
+  boardCellHeight: function (vm) {
+    const cols = Math.max(1, (vm && vm.cols) || 6);
+    const total = (vm && vm.cells && vm.cells.length) || cols * cols;
+    const rows = Math.max(1, Math.ceil(total / cols));
+    let viewW = 375;
+    let viewH = 667;
+    try {
+      if (typeof wx !== 'undefined') {
+        const info = wx.getWindowInfo ? wx.getWindowInfo() : wx.getSystemInfoSync();
+        if (info && info.windowWidth > 0 && info.windowHeight > 0) {
+          viewW = info.windowWidth;
+          viewH = info.windowHeight;
+        }
+      }
+    } catch (e) { /* 取不到视口就按小屏兜底，盘照样放大 */ }
+    // 750rpx 基准换算；横幅压到 ~140rpx、底栏 ~160rpx，另留少量呼吸。
+    const vh = viewH * 750 / viewW;
+    const target = Math.max(vh * 0.7, vh - 300);
+    return Math.round(Math.max(56, Math.min(320, target / rows)));
+  },
+
   buildGame: function () {
     if (this.controller) this.controller.destroy();
     // 演出序号归零：连开两局时上一局末帧的键值还留着，新局第一次消行/连线
@@ -670,6 +696,7 @@ Page({
         // 画布事件不是渲染数据，不进 setData；拿出去了再整份挂上屏。
         const events = fr.fxEvents;
         delete fr.fxEvents;
+        fr.cellH = self.boardCellHeight(vm);
         self.setData(fr);
         if (events.length) self.emitFx(events);
         self.syncBar();
@@ -848,6 +875,7 @@ Page({
         // 教学盘没有命灯、刻度与连击：只给盘面 + 一句该怎么做。
         self.setData({
           vm: vm, tutorial: true, started: true,
+          cellH: self.boardCellHeight(vm),
           chargeWidth: 0, heartList: [], meterPercent: 0, burstList: [],
         });
         self.syncBar();

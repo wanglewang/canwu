@@ -2273,9 +2273,10 @@ check('国风色板与盘面读数：矿物色不回退、雕花框只装裱、�
   assert.ok(/remaining: '剩余'/.test(copySrc), '读数标签没进 copy 文案真源');
 });
 
-check('局内收成目标横幅 + 盘面，操作与术语不在局内', function () {
+check('局内收成目标横幅 + 七成盘面，操作与术语不在局内', function () {
   const wxml = read('pages/practice/practice.wxml');
   const wxss = read('pages/practice/practice.wxss');
+  const js = readPracticePage();
   // 顶上四块合成一条目标横幅：包裹层起于 HUD 之前、止于读数条之后。
   const head = /class="play-head"[\s\S]*?<\/view><!-- \/play-head 目标横幅 -->/.exec(wxml);
   assert.ok(head, '目标横幅包裹层没了，四块文字又散回盘面上方');
@@ -2283,8 +2284,8 @@ check('局内收成目标横幅 + 盘面，操作与术语不在局内', functio
     && /class="readout"/.test(head[0]), 'HUD / 判定 / 读数没有都收进目标横幅');
   // 只套壳还不够：内部各块必须去掉自己的边框与底色，用一条底线统一收口，
   // 否则视觉上仍是四个带框的焦点，等于没收敛。
-  assert.ok(/\.play-head \{[\s\S]{0,220}border-bottom/.test(wxss),
-    '目标横幅没有统一收口线');
+  assert.ok(/\.play-head \{[\s\S]{0,220}grid-template-columns[\s\S]{0,220}border-bottom/.test(wxss),
+    '目标横幅没有压成一行并统一收口');
   assert.ok(/\.play-head \.readout \{[\s\S]{0,220}background: transparent/.test(wxss),
     '读数条还留着独立卡片的底色，仍是第二个焦点');
   assert.ok(/\.play-head \.banner \{[\s\S]{0,220}border-top: 0/.test(wxss),
@@ -2296,6 +2297,15 @@ check('局内收成目标横幅 + 盘面，操作与术语不在局内', functio
   assert.ok(/class="tiny hud__goal mt8">\{\{vm\.goal \|\| vm\.status\}\}/.test(wxml)
     && !/hud__goal[\s\S]{0,120}vm\.scoreText/.test(wxml),
     '得分又在 HUD 里报了一遍，横幅内信息重复');
+
+  // 盘面占屏不是一句口号：格高按视口和行数现算，至少七成竖屏给盘。
+  // 写死 rpx 时 8×8 / 10×7 永远只占半屏，正是真机截图里那个毛病。
+  assert.ok(/boardCellHeight: function \(vm\)/.test(js), '页面没有按视口算格高');
+  assert.ok(/Math\.max\(vh \* 0\.7, vh - 300\)/.test(js), '盘面七成底线被改掉或写死了');
+  assert.ok(/fr\.cellH = self\.boardCellHeight\(vm\)/.test(js), '算出的格高没送进渲染补丁');
+  assert.ok(/height:\{\{cellH\}\}rpx/.test(wxml), '格子没吃上按视口算出的高度');
+  assert.ok(/\.pg--scene \.grid \{ margin-top: 8rpx; \}/.test(wxss),
+    '盘面上方仍留着旧提示的空白，盘面被顶小');
 });
 
 check('每门盘面图案化：果器纹 / 卦象器物纹 / 数字纸纹三层覆盖，盘上不留汉字', function () {
@@ -3026,7 +3036,9 @@ check('玉牌有玉絮釉光与四面倒角，墨玉台有石纹', function () {
   assert.ok(/inset 2rpx 0 0 var\(--jade-rim\)/.test(shadow[1]), '左缘细亮线丢了');
   assert.ok(/inset -2rpx 0 0 var\(--jade-shade\)/.test(shadow[1]), '右缘暗边丢了');
   assert.ok(/inset 0 -7rpx 10rpx var\(--jade-lo\)/.test(shadow[1]), '下缘厚度丢了');
-  const grid = /\.grid\s*\{([\s\S]*?)\n\}/.exec(css);
+  // 必须锚到行首：后面还有 `.pg--scene .grid { margin-top: 8rpx; }` 这种局内覆盖，
+  // 不锚行首会抓错规则，把台面石纹误判成丢了。
+  const grid = /^\.grid\s*\{([\s\S]*?)\n\}/m.exec(css);
   assert.ok(grid, '.grid 规则不在了');
   assert.strictEqual((grid[1].match(/repeating-linear-gradient/g) || []).length, 2,
     '墨玉台没有横竖两道石纹');
