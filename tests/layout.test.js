@@ -2298,15 +2298,14 @@ check('局内收成目标横幅 + 满宽盘面，格子不拉变形，操作与�
     && !/hud__goal[\s\S]{0,120}vm\.scoreText/.test(wxml),
     '得分又在 HUD 里报了一遍，横幅内信息重复');
 
-  // 盘面满宽，但格子不许被拉成竖条：格高从格宽来，最多比格宽高一成。
-  // 上一版拿「视口高度 ÷ 行数」当格高，6×6 在长屏上算出 200rpx 高、116rpx 宽，
-  // 玉牌变形（2026-12-13 真机截图）。宽度是上限，高度只能往下让。
-  assert.ok(/boardCellHeight: function \(vm\)/.test(js), '页面没有按视口算格高');
+  // 每格严格正方形：高与宽取同一个数，只留一条算法。宽高只要各算各的，
+  // 长屏上玉牌就被拉成竖条（2026-12-13 的「视口高÷行数」/ 12-14 的「宽×1.1 再回压」，
+  // 两次真机都判成变形）。竖盘行数多、矮屏装不下时页面 min-height 自然往下长，不裁格。
+  assert.ok(/boardCellHeight: function \(vm\)/.test(js), '页面没有算格高');
   assert.ok(/const cellW = \(750 - 56 - 8\) \/ cols/.test(js), '格宽没按盘宽 ÷ 列数算');
-  assert.ok(/Math\.min\(cellW \* 1\.1, fit\)/.test(js), '格高又反超格宽，格子会被拉成竖条');
-  assert.ok(/const room = Math\.max\(vh \* 0\.7, vh - 300\)/.test(js),
-    '可用高度兜底被改掉：小屏多行的盘会顶出屏外');
-  assert.ok(!/Math\.min\(320, target \/ rows\)/.test(js), '格高又按视口高度反推，盘面会变形');
+  assert.ok(/return Math\.round\(cellW\);/.test(js), '格高没有严格等于格宽，格子不是正方形');
+  assert.ok(!/cellW \* 1\.1|room \/ rows|vh \* 0\.7|target \/ rows/.test(js),
+    '格高又引入第二条算法（1.1 倍 / 视口回压），宽高分叉就会变形');
   assert.ok(/fr\.cellH = self\.boardCellHeight\(vm\)/.test(js), '算出的格高没送进渲染补丁');
   assert.ok(/height:\{\{cellH\}\}rpx/.test(wxml), '格子没吃上算出的高度');
   assert.ok(/\.pg--scene \.grid \{ margin-top: 8rpx; \}/.test(wxss),
