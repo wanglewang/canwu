@@ -363,8 +363,9 @@ function fill(cv, pts, spec, opts) {
       if (q[1] < minY) minY = q[1];
       if (q[1] > maxY) maxY = q[1];
     }
-    // 太小的细节（眼睛、糖粒）描一圈会糊成一团，直接不描。
-    if (maxX - minX >= 8 && maxY - minY >= 8) {
+    // 太小的细节（眼睛、糖粒）描一圈会糊成一团，直接不描；细触手这类窄而长的
+    // 形体宽不过 8 却必须有描边，走 o.forceEdge 显式放行，不抬高统一门槛。
+    if ((maxX - minX >= 8 && maxY - minY >= 8) || o.forceEdge) {
       paint(cv, scale(offsetPoly(pts, o.edge === undefined ? EDGE : o.edge), SS), o.edgeColor || OUTLINE,
         o.clip ? scale(o.clip, SS) : null, SS);
     }
@@ -1317,246 +1318,607 @@ function sweetSlice(cv) {
   });
 }
 
-// 海洋 · 0 圆润：河豚。球感 + 一圈短刺 + 大眼 + 浅肚。
+// ---------- 海洋六格：按参考盘面 1:1 复刻的软萌贴纸画法 ----------
+// 描边不再是全盘一张焦墨：海洋各格走自己主色压暗的同相深色（河豚深蓝、螃蟹红棕、
+// 水母灰紫、鱿鱼深绿、珊瑚红棕、海星暖棕）；亮面是整块贴纸的硬高光，不是一味柔光。
+// 形体一律圆头软管、圆眼小豆眼，族序（圆 / 方 / 伞锥 / 竖长 / 簇 / 尖）原样不动。
+//
+// 圆头软管：沿中心线定宽成带，两端各补半圆帽。触手、蟹腿、钳臂、珊瑚枝都用它——
+// 旧 stroke 的平切口缩到牌面上读成剪断的线头，圆帽才像肉长的。
+// wm 是腰上的半宽：不传就线性收放；珊瑚枝传一个更细的腰，根粗、腰收、头再鼓成圆瓣。
+function seaCapsule(pts, w0, w1, wm) {
+  const n = pts.length;
+  const mid = wm === undefined ? (w0 + w1) / 2 : wm;
+  const A = [];
+  const B = [];
+  for (let i = 0; i < n; i += 1) {
+    const a = pts[Math.max(0, i - 1)];
+    const b = pts[Math.min(n - 1, i + 1)];
+    let dx = b[0] - a[0];
+    let dy = b[1] - a[1];
+    const d = Math.sqrt(dx * dx + dy * dy) || 1;
+    dx /= d; dy /= d;
+    const t = i / (n - 1);
+    const u = 1 - t;
+    const w = u * u * w0 + 2 * u * t * mid + t * t * w1;
+    A.push([pts[i][0] + dy * w, pts[i][1] - dx * w]);
+    B.push([pts[i][0] - dy * w, pts[i][1] + dx * w]);
+  }
+  const cap = function (p, q, w) {
+    // 从 p 朝远离 q 的方向（a0）扫半圆：端点一侧在 -90°，另一侧在 +90°。
+    const a0 = Math.atan2(p[1] - q[1], p[0] - q[0]);
+    const out = [];
+    for (let j = 1; j < 8; j += 1) {
+      const a = a0 - Math.PI / 2 + (j / 8) * Math.PI;
+      out.push([p[0] + Math.cos(a) * w, p[1] + Math.sin(a) * w]);
+    }
+    return out;
+  };
+  return A.concat(cap(pts[n - 1], pts[n - 2], w1), B.reverse(), cap(pts[0], pts[1], w0));
+}
+
+// 一条从 (x,y) 垂下的波浪中心线：len 为长度，drift 为整体偏移，amp 为摆幅，
+// 越往下摆得越开；相位错开，并排的触手才不会齐步走。
+function seaWiggle(x, y, len, drift, amp, phase, n, cyc) {
+  const out = [];
+  const m = n || 9;
+  const c = cyc || 6.2;
+  for (let k = 0; k <= m; k += 1) {
+    const t = k / m;
+    out.push([x + drift * t + Math.sin(t * c + phase) * amp * (0.35 + t * 0.85), y + t * len]);
+  }
+  return out;
+}
+
+// 海洋 · 0 圆润：河豚。蓝圆身 + 一把斜刺 + 大眼小嘴 + 浅脸粉腮。
 function seaPuffer(cv) {
-  const body = circ(48, 52, 25);
-  for (let i = 0; i < 18; i += 1) {
-    const a = i / 18 * Math.PI * 2 + 0.08;
-    const bx = 48 + Math.cos(a) * 21;
-    const by = 52 + Math.sin(a) * 21;
-    const tx = 48 + Math.cos(a) * 31;
-    const ty = 52 + Math.sin(a) * 31;
-    const nx = -Math.sin(a) * 3.2;
-    const ny = Math.cos(a) * 3.2;
-    fill(cv, [[bx + nx, by + ny], [tx, ty], [bx - nx, by - ny]], lin(bx, by, tx, ty, [[0, darker(C.sky2, 0.02)], [1, darker(C.sky2, 0.24)]]));
-  }
-  fill(cv, body, rad(38, 40, 32, 32, [[0, lighter(C.sky, 0.28)], [0.48, C.sky], [1, darker(C.sky2, 0.14)]]));
-  // 肚皮
-  fill(cv, arc(48, 52, 25, 25, 0.25, Math.PI - 0.25, 26).concat([[23, 52], [73, 52]]), fade(lighter(C.foam, 0.22), 0.6), { noEdge: true, clip: body });
-  // 斑
-  [[62, 64, 2.2], [56, 69, 1.7], [36, 66, 1.9], [66, 50, 1.5], [31, 47, 1.6]].forEach(function (p) {
-    fill(cv, circ(p[0], p[1], p[2]), fade(darker(C.sky2, 0.22), 0.4), { noEdge: true, clip: body });
+  const line = rgb('#486f82');
+  const base = rgb('#94d8ed');
+  const light = rgb('#c4ecf8');
+  const pale = rgb('#dcf3fd');
+  const deep = rgb('#79c7df');
+  const spike = rgb('#3a5667');
+  const pink = rgb('#f8bcd0');
+  const eyeW = rgb('#fffefb');
+  const eyeG = rgb('#e8eff2');
+  const ink = rgb('#213b47');
+
+  // 一圈细刺：先画，根部让圆身盖住。上下各一弧，左右让开胸鳍。
+  const spikes = [
+    [-170, 6.2], [-150, 6.8], [-128, 7.2], [-106, 7.4], [-84, 7.3], [-62, 7.0], [-40, 6.6], [-18, 6.0],
+    [18, 5.6], [40, 5.8], [62, 6.0], [84, 6.1], [106, 6.1], [128, 6.1], [150, 6.0], [170, 6.0],
+  ];
+  spikes.forEach(function (s) {
+    const a = s[0] * Math.PI / 180;
+    const ux = Math.cos(a);
+    const uy = Math.sin(a);
+    const x0 = 46.8 + ux * 22.2;
+    const y0 = 47.0 + uy * 18.6;
+    const x1 = 46.8 + ux * (22.2 + s[1]);
+    const y1 = 47.0 + uy * (18.6 + s[1] * 0.92);
+    fill(cv, stroke([[x0, y0], [(x0 + x1) / 2 + uy * 0.16, (y0 + y1) / 2], [x1, y1]], 0.95, 0.16),
+      fade(spike, 0.94), { noEdge: true });
   });
-  // 胸鳍
-  fill(cv, tri(24, 56, 14, 50, 16, 63), lin(24, 0, 14, 0, [[0, C.sky], [1, darker(C.sky2, 0.08)]]));
-  fill(cv, tri(72, 56, 82, 50, 80, 63), lin(72, 0, 82, 0, [[0, C.sky], [1, darker(C.sky2, 0.08)]]));
-  // 眼
-  eye(cv, 39, 44, 6.6);
-  eye(cv, 57, 44, 6.6);
-  // 嘴
-  fill(cv, ell(48, 57, 3, 2.2), fade(darker(C.sky2, 0.38), 0.75), { noEdge: true });
-  glow(cv, 37, 35, 11, 6, [255, 255, 255, 255], 0.45, { clip: body });
+
+  // 两边胸鳍：小叶片，左鳍略小、右鳍略大略低，鳍面压两道鳍纹。
+  const finL = smoothPoly([[27.6, 43.8], [22.4, 44.8], [17.6, 46.6], [14.2, 49.4], [13.2, 52.0], [15.4, 54.4], [19.6, 55.8], [24.0, 56.0], [27.6, 54.4]], 0.2);
+  fill(cv, finL, lin(28, 45, 13.4, 55.8, [[0, deep], [0.55, base], [0.9, rgb('#8cd7ec')], [1, base]]),
+    { edge: 1.3, edgeColor: line });
+  const finR = smoothPoly([[66.2, 43.4], [71.2, 44.2], [75.8, 45.8], [79.0, 48.4], [80.8, 51.2], [80.4, 54.0], [77.8, 55.8], [73.6, 56.4], [68.2, 55.2], [66.0, 52.6]], 0.2);
+  fill(cv, finR, lin(66, 45, 80.8, 56, [[0, deep], [0.55, base], [0.9, rgb('#8cd7ec')], [1, base]]),
+    { edge: 1.3, edgeColor: line });
+  fill(cv, stroke([[21.8, 47.2], [23.2, 50.2], [22.2, 53.2]], 0.5, 0.2), fade(line, 0.3), { noEdge: true });
+  fill(cv, stroke([[74.2, 46.8], [73.0, 50.0], [74.0, 53.4]], 0.5, 0.2), fade(line, 0.3), { noEdge: true });
+
+  // 圆身：顶背一抹亮青、四周向边压蓝（参考取样：背顶 #b5effe、侧缘 #6ab7d0）。
+  const body = ell(46.8, 47.0, 23.0, 19.2);
+  fill(cv, body, rad(43.0, 40.4, 31, 27, [[0, rgb('#a4e3f5')], [0.4, rgb('#8ed5eb')], [0.72, rgb('#7ccae2')], [1, rgb('#6bb8d2')]]),
+    { edge: 1.35, edgeColor: line });
+  fill(cv, ell(44.2, 31.8, 16.0, 5.4), fade(rgb('#d6f3fd'), 0.42), { noEdge: true, clip: body });
+  // 浅脸带：眼下一大片奶蓝，往下更浅。
+  fill(cv, ell(46.8, 53.4, 20.6, 10.6),
+    rad(43.8, 51.0, 25, 16, [[0, fade(pale, 0.82)], [0.62, fade(pale, 0.6)], [1, fade(pale, 0)]]),
+    { noEdge: true, clip: body });
+  fill(cv, ell(46.8, 64.4, 15.2, 4.4), fade(deep, 0.18), { noEdge: true, clip: body });
+  // 腮红：眼下外侧两抹长粉，和浅脸带融在一起。
+  fill(cv, rotEll(29.6, 52.8, 9.2, 3.2, 0.05), rad(29.6, 52.8, 9.4, 4.2, [[0, fade(pink, 0.4)], [0.6, fade(pink, 0.26)], [1, fade(pink, 0)]]), { noEdge: true, clip: body });
+  fill(cv, rotEll(63.8, 52.8, 9.2, 3.2, -0.05), rad(63.8, 52.8, 9.4, 4.2, [[0, fade(pink, 0.38)], [0.6, fade(pink, 0.24)], [1, fade(pink, 0)]]), { noEdge: true, clip: body });
+  fill(cv, rotEll(31.0, 28.6, 6.4, 2.0, 0.12), fade(deep, 0.34), { noEdge: true, clip: body });
+  // 细斑：背上一排淡点、肚上几粒亮点。
+  [[33.0, 31.4, 0.7], [38.6, 29.4, 0.55], [43.6, 28.8, 0.6], [52.0, 29.0, 0.55], [57.4, 30.4, 0.65],
+   [62.0, 33.2, 0.6], [40.4, 34.0, 0.5], [53.0, 34.2, 0.5], [35.2, 37.6, 0.55]].forEach(function (d) {
+    fill(cv, circ(d[0], d[1], d[2]), fade(light, 0.5), { noEdge: true, clip: body });
+  });
+  [[39.4, 59.4, 1.0], [45.2, 62.2, 0.7], [52.4, 61.0, 0.9], [58.2, 58.4, 0.6], [48.0, 57.4, 0.55]].forEach(function (d) {
+    fill(cv, circ(d[0], d[1], d[2]), fade([255, 255, 255, 255], 0.4), { noEdge: true, clip: body });
+  });
+
+  // 两眼：亮白眼稍横椭；左眼上睑斜压、瞳压成粗月牙；右眼倒三角瞳上开白点。
+  const eyes = [[38.6, 39.6, 7.2, 6.1, 0], [56.6, 39.2, 6.9, 5.95, 1]];
+  eyes.forEach(function (e) {
+    const ex = e[0];
+    const ey = e[1];
+    const rx = e[2];
+    const ry = e[3];
+    const sclera = ell(ex, ey, rx, ry);
+    fill(cv, sclera, rad(ex - rx * 0.3, ey - ry * 0.4, rx * 1.5, ry * 1.5, [
+      [0, eyeW], [0.66, eyeW], [0.88, eyeG], [1, rgb('#cdd9de')],
+    ]), { edge: 1.0, edgeColor: line });
+    // 上睑压下的阴影：只压上沿一条。
+    fill(cv, ell(ex, ey - ry * 0.74, rx * 0.94, ry * 0.5), fade(line, 0.16), { noEdge: true, clip: sclera });
+    // 上睑线：贴着眼白上缘的一道深弧。
+    fill(cv, stroke(arc(ex, ey, rx * 0.97, ry * 0.95, Math.PI * 1.08, Math.PI * 1.92, 14), 1.35, 0.55),
+      fade(line, 0.96), { noEdge: true });
+    if (e[4] === 0) {
+      // 左眼：粗月牙瞳，右端厚、左端细，向右下留白。
+      fill(cv, stroke(quad([ex - 3.4, ey + 0.24], [ex - 0.5, ey + 2.3], [ex + 3.4, ey + 0.12], 12), 0.66, 2.1),
+        ink, { noEdge: true });
+      fill(cv, circ(ex + 2.46, ey + 0.0, 1.68), ink, { noEdge: true });
+      fill(cv, circ(ex - 0.78, ey - 0.56, 0.7), fade([255, 255, 255, 255], 0.94), { noEdge: true });
+      fill(cv, stroke(arc(ex + 0.4, ey + 0.1, rx * 0.8, ry * 0.74, 0.12, 0.82, 8), 0.55, 0.35),
+        fade(line, 0.45), { noEdge: true, clip: sclera });
+    } else {
+      // 右眼：倒三角瞳，上缘两瓣、下尖，开一枚白点。
+      fill(cv, smoothPoly([[ex - 2.42, ey - 2.09], [ex, ey - 3.07], [ex + 2.42, ey - 2.09],
+        [ex + 1.6, ey + 1.32], [ex, ey + 2.4], [ex - 1.6, ey + 1.32]], 0.32), ink, { noEdge: true });
+      fill(cv, circ(ex - 0.72, ey - 1.25, 0.72), fade([255, 255, 255, 255], 0.94), { noEdge: true });
+      fill(cv, stroke(arc(ex, ey, rx * 0.84, ry * 0.8, 0.2, Math.PI - 0.2, 10), 0.55, 0.35),
+        fade(line, 0.4), { noEdge: true, clip: sclera });
+    }
+    // 上眼睑外的一小撇皮褶（左眼外侧）
+    if (e[4] === 0) {
+      fill(cv, stroke(quad([ex - rx - 1.0, ey - ry * 0.55], [ex - rx * 0.6, ey - ry * 1.06], [ex + rx * 0.2, ey - ry * 1.14], 8), 0.65, 0.38),
+        fade(line, 0.75), { noEdge: true });
+    }
+  });
+
+  // 小嘴：眼下正中一道小弧，嘴角略上。
+  fill(cv, stroke(quad([45.4, 46.8], [48.4, 49.6], [51.3, 46.6], 14), 0.52, 0.38), fade(rgb('#3f6674'), 0.88), { noEdge: true });
+
+  // 脸上柔光：左眼上方一抹。
+  glow(cv, 38.2, 33.0, 9.5, 6.0, [255, 255, 255, 255], 0.26, { clip: body });
 }
 
-// 海洋 · 1 方框：螃蟹。方壳 + 双钳 + 八腿 + 眼柱。
+// 海洋 · 1 方框：螃蟹。宽壳 + 细腿外撇 + 两只 V 口大钳 + 眼柱。
 function seaCrab(cv) {
-  const shell = rrect(24, 32, 48, 33, 14);
-  // 腿：左右各四条，向外下方折
-  for (let i = 0; i < 4; i += 1) {
-    const y = 42 + i * 6.2;
-    const d = 1 - i * 0.12;
-    fill(cv, stroke([[25, y], [25 - 8 * d, y + 4], [25 - 14 * d, y + 12]], 2.6, 1.2),
-      lin(0, y, 0, y + 12, [[0, C.coral], [1, darker(C.coral2, 0.1)]]), { edge: 1.5 });
-    fill(cv, stroke([[71, y], [71 + 8 * d, y + 4], [71 + 14 * d, y + 12]], 2.6, 1.2),
-      lin(0, y, 0, y + 12, [[0, C.coral], [1, darker(C.coral2, 0.1)]]), { edge: 1.5 });
-  }
-  fill(cv, shell, rad(33, 39, 42, 34, [[0, lighter(C.coral, 0.28)], [0.48, C.coral], [1, darker(C.coral2, 0.14)]]));
-  // 壳面：两道弧纹 + 三点斑 + 一层细甲纹。甲纹取压暗的短弧，
-  // 沿壳的横向一排排错开，缩到牌面读得出「这是有质地的壳」而不是一块色。
-  fill(cv, arc(48, 38, 17, 8.4, Math.PI * 1.14, Math.PI * 1.86, 14), fade(darker(C.coral2, 0.16), 0.4), { noEdge: true });
-  fill(cv, arc(48, 45, 21, 10, Math.PI * 1.2, Math.PI * 1.8, 14), fade(darker(C.coral2, 0.16), 0.3), { noEdge: true });
-  for (let row = 0; row < 3; row += 1) {
-    const y = 41 + row * 7.4;
-    for (let i = 0; i < 6; i += 1) {
-      const x = 29 + i * 7.6 + (row % 2 ? 3.8 : 0);
-      fill(cv, stroke(arc(x, y, 2.6, 1.7, Math.PI * 1.12, Math.PI * 1.88, 8), 0.7, 0.5),
-        fade(darker(C.coral2, 0.2), 0.3), { noEdge: true, clip: shell });
-    }
-  }
-  [[36, 57, 2], [60, 57, 2], [48, 61, 1.7]].forEach(function (p) {
-    fill(cv, circ(p[0], p[1], p[2]), fade(lighter(C.coral, 0.26), 0.4), { noEdge: true, clip: shell });
-  });
-  // 钳：臂 + 掌 + 上下两指。旧版两指是两块三角，缩到牌面成了两只角；
-  // 现在指头用「变宽的折线」画，指根粗指尖细，中间留一道缝，才读得出是钳子。
-  [[-1, 1], [1, 1]].forEach(function (s) {
-    const d = s[0];
-    const hx = 48 + d * 29;
-    const hy = 27;
-    fill(cv, stroke([[48 + d * 18, 40], [48 + d * 23, 33], [hx - d * 2, hy + 5]], 4.4, 3.6),
-      lin(0, 40, 0, 22, [[0, C.coral], [1, darker(C.coral2, 0.06)]]), { edge: 1.7 });
-    fill(cv, ell(hx, hy + 2, 8.4, 7.2), rad(hx - 2.4, hy - 1.4, 10.4, 9.4, [[0, lighter(C.coral, 0.24)], [1, darker(C.coral2, 0.1)]]));
-    fill(cv, stroke([[hx + d * 3, hy - 3], [hx + d * 9, hy - 10], [hx + d * 13, hy - 7]], 4.4, 2),
-      lin(hx, 0, hx + d * 14, 0, [[0, C.coral], [1, darker(C.coral2, 0.04)]]), { edge: 1.6 });
-    fill(cv, stroke([[hx + d * 3, hy + 7], [hx + d * 11, hy + 3], [hx + d * 14, hy + 7]], 3.8, 1.7),
-      lin(hx, 0, hx + d * 14, 0, [[0, darker(C.coral, 0.06)], [1, darker(C.coral2, 0.14)]]), { edge: 1.6 });
-  });
-  // 眼柱
-  fill(cv, rrect(37, 23, 5, 10, 2), C.coral2, { noEdge: true });
-  fill(cv, rrect(54, 23, 5, 10, 2), C.coral2, { noEdge: true });
-  eye(cv, 39.5, 22, 5.2);
-  eye(cv, 56.5, 22, 5.2);
-  glow(cv, 37, 39, 12, 6, [255, 255, 255, 255], 0.36, { clip: shell });
-}
+  const line = rgb('#9a5a52');
+  const base = rgb('#f99c85');
+  const light = rgb('#ffc1af');
+  const pale = rgb('#ffd4c7');
+  const deep = rgb('#ef8370');
+  const claw = rgb('#ef9591');
+  const clawHi = rgb('#fcc2ba');
+  const clawDe = rgb('#dd7a76');
+  const legC = rgb('#f6a29b');
+  const legHi = rgb('#fdd0ca');
+  const legDe = rgb('#e58b83');
+  const cream = rgb('#fceadf');
+  const M = function (x) { return 96 - x; };
+  const flipPts = function (pts) {
+    return pts.map(function (q) { return [M(q[0]), q[1]]; });
+  };
 
-// 海洋 · 2 伞锥：水母。伞盖渐变 + 裙边波浪 + 细长触手。
-function seaJelly(cv) {
-  const cap = arc(48, 42, 30, 26, Math.PI, Math.PI * 2, 44).concat([[78, 44], [18, 44]]);
-  const jL = [246, 190, 206, 255];
-  const jM = [232, 164, 186, 255];
-  const jD = [203, 126, 152, 255];
-  // 触手：六条，长短交错，越往下越细
-  for (let i = 0; i < 6; i += 1) {
-    const x = 24 + i * 9.6;
-    const len = 34 + (i % 3) * 9;
-    const p = [];
-    for (let k = 0; k <= 6; k += 1) p.push([x + Math.sin(k * 0.85 + i) * 3.2, 44 + k * len / 6]);
-    fill(cv, stroke(p, 2.2, 0.8), lin(0, 44, 0, 44 + len, [[0, fade(jD, 0.95)], [1, fade(lighter(jM, 0.25), 0.55)]]), { edge: 1.3 });
-  }
-  // 伞盖
-  fill(cv, cap, rad(42, 20, 36, 32, [[0, lighter(jL, 0.3)], [0.42, jM], [1, darker(jD, 0.1)]]));
-  // 裙边：底沿一串小半圆
-  for (let i = 0; i < 7; i += 1) {
-    fill(cv, ell(21 + i * 9, 44, 4.4, 3.4), lin(0, 41, 0, 48, [[0, lighter(jM, 0.12)], [1, darker(jD, 0.12)]]), { edge: 1.5 });
-  }
-  // 放射褶
-  for (let i = 0; i < 5; i += 1) {
-    const a = Math.PI * 1.1 + i / 4 * Math.PI * 0.8;
-    fill(cv, stroke(arc(48, 42, 27, 23, a - 0.05, a + 0.05, 6), 1, 0.8), fade([255, 255, 255, 255], 0.26), { noEdge: true, clip: cap });
-  }
-  glow(cv, 38, 26, 13, 8, [255, 255, 255, 255], 0.6, { clip: cap });
-  glow(cv, 62, 31, 6, 4, [255, 255, 255, 255], 0.18, { clip: cap });
-}
-
-// 海洋 · 3 竖长：鱿鱼。尖筒身 + 顶部软鳍 + 侧向杏眼 + 八腕带吸盘。
-// 旧版两只三角鳍加正面大眼，放大读成火箭或猫头鹰；鳍收成贴身的菱形软片，
-// 眼挪到头部两侧并缩小，腕从短颈垂下、末梢两腕更长——这才是鱿鱼的读法。
-function seaSquid(cv) {
-  const sqL = lighter(C.kelp, 0.32);
-  const sqM = C.kelp;
-  const sqD = darker(C.kelp2, 0.16);
-
-  // 腕：六短两长。先画后压，根都藏在头下，末梢两腕带桨状鳍。
-  const arms = [];
-  for (let i = 0; i < 8; i += 1) {
-    const x0 = 35 + i * 3.8;
-    const long = i === 2 || i === 5;
-    const len = long ? 40 : 28 + (i % 3) * 4;
-    const p = [];
-    for (let k = 0; k <= 8; k += 1) {
-      const t = k / 8;
-      const sway = Math.sin(t * 3.1 + i * 0.9) * (1.6 + t * 3.4);
-      p.push([x0 + sway, 50 + t * len]);
-    }
-    arms.push({ p: p, long: long });
-  }
-  arms.forEach(function (a) {
-    fill(cv, stroke(a.p, a.long ? 2.7 : 2.5, 0.8),
-      lin(0, 50, 0, 90, [[0, sqM], [1, sqD]]), { edge: 1.1 });
-    // 吸盘：沿腕成对小点，越往末梢越小。
-    for (let k = 2; k <= 6; k += 1) {
-      const q = a.p[k];
-      [-1, 1].forEach(function (s) {
-        fill(cv, circ(q[0] + s * 0.9, q[1], k > 4 ? 0.55 : 0.75), fade(sqD, 0.75), { noEdge: true });
-      });
-    }
-    if (a.long) {
-      const tip = a.p[a.p.length - 1];
-      fill(cv, ell(tip[0], tip[1] + 2, 2.6, 4), sqL, { edge: 0.8 });
-    }
-  });
-
-  // 顶部软鳍：贴着筒身两侧的一片菱形，不做大三角，免得读成火箭尾翼。
-  const finL = smoothPoly([[42, 18], [24, 20], [33, 31], [40, 28]], 0.22);
-  const finR = smoothPoly([[54, 18], [72, 20], [63, 31], [56, 28]], 0.22);
-  fill(cv, finL, lin(42, 16, 26, 30, [[0, sqL], [1, darker(C.kelp2, 0.02)]]));
-  fill(cv, finR, lin(54, 16, 70, 30, [[0, sqL], [1, darker(C.kelp2, 0.02)]]));
-
-  // 筒身：上尖下宽，底缘收成短颈，整体仍是竖长剪影。
-  const body = curve([
-    [48, 7], [54, 12], [59, 21], [62, 32],
-    [62, 41], [58, 47], [48, 49],
-    [38, 47], [34, 41], [34, 32],
-    [37, 21], [42, 12],
-  ]);
-  fill(cv, body, rad(40, 24, 30, 34, [[0, sqL], [0.46, sqM], [1, sqD]]));
-  // 背脊中缝与两侧受光边
-  fill(cv, stroke([[48, 13], [48, 45]], 0.7, 1.5), fade(sqD, 0.36), { noEdge: true });
-  fill(cv, stroke([[39, 20], [38, 42]], 1, 0.7), fade(sqL, 0.3), { noEdge: true });
-  // 筒身细斑：顺中缝两侧各几枚，不像鱼鳞，只做表皮质感。
-  [[44, 22], [53, 26], [43, 32], [52, 37]].forEach(function (q) {
-    fill(cv, circ(q[0], q[1], 1.1), fade(sqD, 0.36), { noEdge: true, clip: body });
-  });
-  // 头两侧的杏眼：比旧版低、比旧版小，眼距拉开，正面看不再是猫头鹰。
-  eye(cv, 39, 40, 4.2, darker(C.deep, 0.14));
-  eye(cv, 57, 40, 4.2, darker(C.deep, 0.14));
-  glow(cv, 41, 19, 8, 6, [255, 255, 255, 255], 0.42, { clip: body });
-}
-
-// 海洋 · 4 成簇：珊瑚。主干 + 三分叉 + 顶端花球 + 枝上小孔。
-function seaCoral(cv) {
-  const root = [48, 88];
-  const arms = [[18, 34, -0.8], [48, 22, 0], [78, 34, 0.8]];
-  arms.forEach(function (a) {
-    const p = quad(root, [(root[0] + a[0]) / 2 + a[2] * 12, 58], [a[0], a[1]], 16);
-    fill(cv, stroke(p, 5.6, 3.4), lin(0, 88, 0, 20, [[0, darker(C.coral2, 0.12)], [0.55, C.coral], [1, lighter(C.coral, 0.2)]]));
-    fill(cv, stroke(p.map(function (q) { return [q[0] - 1.4, q[1]]; }), 1.4, 0.9), fade([255, 255, 255, 255], 0.26), { noEdge: true });
-  });
-  // 二级小枝
-  [[30, 48], [66, 48], [40, 40], [58, 38]].forEach(function (p, i) {
-    const tip = [p[0] + (i % 2 ? 12 : -12), p[1] - 16];
-    fill(cv, stroke(quad([p[0], p[1] + 8], [p[0], p[1] - 4], tip, 12), 2.8, 1.9), lin(0, p[1], 0, tip[1], [[0, C.coral], [1, lighter(C.coral, 0.18)]]), { edge: 1.4 });
-    fill(cv, circ(tip[0], tip[1], 3), rad(tip[0] - 0.8, tip[1] - 1.2, 4.4, 4.4, [[0, [255, 238, 232, 255]], [1, darker(C.coral, 0.02)]]));
-  });
-  // 顶端花球
-  [[18, 34], [48, 22], [78, 34]].forEach(function (p) {
-    fill(cv, circ(p[0], p[1], 4.4), rad(p[0] - 1.3, p[1] - 1.7, 6.6, 6.6, [[0, [255, 246, 242, 255]], [0.6, [250, 212, 206, 255]], [1, darker(C.coral, 0.06)]]));
-  });
-  // 枝上小孔
-  [[42, 70], [54, 62], [36, 54], [62, 52]].forEach(function (p) {
-    fill(cv, circ(p[0], p[1], 1.2), fade(darker(C.coral2, 0.35), 0.65), { noEdge: true });
-  });
-}
-
-// 海洋 · 5 带尖：海星。五角带肉（顶点圆滑）+ 表面小丘 + 中心盘。
-function seaStar(cv) {
-  const pts = [];
-  for (let i = 0; i < 10; i += 1) {
-    const a = -Math.PI / 2 + i / 10 * Math.PI * 2;
-    const r = i % 2 === 0 ? 31 : 13;
-    pts.push([48 + Math.cos(a) * r, 50 + Math.sin(a) * r]);
-  }
-  const body = smoothPoly(pts, 0.34);
-  fill(cv, body, rad(39, 38, 38, 38, [[0, lighter(C.orange, 0.3)], [0.42, C.orange], [0.8, darker(C.orange, 0.12)], [1, darker(C.orange, 0.22)]]));
-  // 每条腕：一道亮中脊 + 两侧各一道暗沟 + 沿沟的管足小点。
-  // 旧版每腕只压一道浅槽，缩到牌面还是一块五角饼；中脊把腕「立」起来。
-  for (let i = 0; i < 5; i += 1) {
-    const a = -Math.PI / 2 + i / 5 * Math.PI * 2;
-    const ux = Math.cos(a); const uy = Math.sin(a);
-    const px = -uy; const py = ux;
-    fill(cv, stroke([[48 + ux * 9, 50 + uy * 9], [48 + ux * 28, 50 + uy * 28]], 1.9, 0.7),
-      fade(lighter(C.orange, 0.42), 0.5), { noEdge: true, clip: body });
-    [-1, 1].forEach(function (s) {
-      fill(cv, stroke([[48 + ux * 10 + px * s * 3.4, 50 + uy * 10 + py * s * 3.4],
-        [48 + ux * 26 + px * s * 2, 50 + uy * 26 + py * s * 2]], 1.2, 0.6),
-        fade(darker(C.orange, 0.24), 0.34), { noEdge: true, clip: body });
-      for (let k = 0; k < 4; k += 1) {
-        const t = 13 + k * 4;
-        fill(cv, circ(48 + ux * t + px * s * 4.2, 50 + uy * t + py * s * 4.2, 0.9),
-          fade(darker(C.orange, 0.3), 0.42), { noEdge: true, clip: body });
-      }
+  // 六条圆腿：壳下往外撇再弯垂下，带膝弯、圆蹄尖。先画腿，根让壳压住。
+  const legs = [
+    [[28.8, 42.8], [23.8, 42.2], [19.6, 43.8], [16.0, 46.8], [13.6, 50.4], [12.8, 54.2], [14.0, 57.2]],
+    [[29.2, 50.8], [24.2, 51.8], [19.8, 54.6], [16.6, 58.4], [15.2, 62.2], [15.8, 65.2]],
+    [[31.2, 58.6], [26.8, 60.6], [23.0, 64.0], [20.6, 67.6], [19.8, 70.6], [21.0, 72.8]],
+  ];
+  [0, 1].forEach(function (side) {
+    legs.forEach(function (pts) {
+      const q = side ? flipPts(pts) : pts;
+      const a = q[0];
+      const b = q[q.length - 1];
+      fill(cv, seaCapsule(q, 3.2, 2.7, 2.6),
+        lin(a[0], a[1], b[0], b[1], [[0, legDe], [0.34, legC], [0.74, legHi], [1, legC]]),
+        { edge: 1.25, edgeColor: line });
+      // 腿节上一点高光
+      const m = q[Math.floor(q.length * 0.55)];
+      fill(cv, rotEll(m[0] - (side ? -0.2 : 0.2), m[1] - 0.5, 0.85, 0.5, 0.9),
+        fade(legHi, 0.5), { noEdge: true });
     });
+  });
+
+  // 壳：高拱宽鹅卵形，顶缘浅、底缘深，底沿一条浅斑带。
+  const shell = curve([
+    [48.0, 31.8], [55.2, 32.5], [61.6, 34.9], [66.8, 39.2], [70.2, 44.6], [71.6, 50.6],
+    [71.6, 56.0], [69.6, 60.4], [65.2, 63.8], [58.2, 66.0], [48.0, 66.7], [37.8, 66.0],
+    [30.8, 63.8], [26.4, 60.4], [24.4, 56.0], [24.4, 50.6], [25.8, 44.6], [29.2, 39.2],
+    [34.4, 34.9], [40.8, 32.5],
+  ]);
+  fill(cv, shell, lin(34.0, 33.0, 62.0, 68.0, [[0, light], [0.26, base], [0.66, base], [0.9, deep], [1, deep]]),
+    { edge: 1.45, edgeColor: line });
+  fill(cv, ell(42.4, 40.2, 8.6, 4.2), fade(pale, 0.3), { noEdge: true, clip: shell });
+  fill(cv, stroke(arc(48.2, 36.6, 15.6, 4.8, 0.3, Math.PI - 0.3, 14), 1.7, 0.55), fade(deep, 0.26), { noEdge: true, clip: shell });
+  fill(cv, stroke(arc(48.2, 47.6, 18.2, 11.6, 0.6, Math.PI - 0.6, 18), 2.2, 0.85), fade(pale, 0.26), { noEdge: true, clip: shell });
+  [[36.6, 61.8, 0.85], [41.0, 63.3, 0.7], [46.0, 64.1, 0.85], [51.4, 64.1, 0.75], [56.2, 63.2, 0.85],
+   [60.4, 61.4, 0.65], [63.4, 58.8, 0.55]].forEach(function (d) {
+    fill(cv, circ(d[0], d[1], d[2]), fade(pale, 0.44), { noEdge: true, clip: shell });
+  });
+  [[39.8, 46.6, 0.6], [45.2, 44.4, 0.5], [52.4, 45.4, 0.6], [57.6, 48.8, 0.55], [43.4, 51.2, 0.5], [61.2, 54.2, 0.5]].forEach(function (d) {
+    fill(cv, circ(d[0], d[1], d[2]), fade(deep, 0.24), { noEdge: true, clip: shell });
+  });
+
+  // 两只大钳：短臂 → 圆掌 → 下指 → 上指（外上），左钳略高、右钳略低略外。
+  [0, 1].forEach(function (side) {
+    const ox = side ? 0.2 : 0;
+    const oy = side ? 1.4 : 0;
+    const P = function (x, y) { return [side ? M(x) + ox : x - ox, y + oy]; };
+    const armPts = [[33.6, 42.0], [30.6, 38.8], [28.2, 36.0], [26.2, 33.6]].map(function (q) { return P(q[0], q[1]); });
+    fill(cv, seaCapsule(armPts, 2.9, 2.7, 2.6),
+      lin(armPts[0][0], armPts[0][1], armPts[3][0], armPts[3][1], [[0, claw], [0.5, clawHi], [1, clawHi]]),
+      { edge: 1.3, edgeColor: line });
+    // 掌
+    const pc = P(24.8, 32.4);
+    fill(cv, ell(pc[0], pc[1], 8.4, 8.6), rad(pc[0] - (side ? -2.4 : 2.4), pc[1] - 2.6, 13, 13, [[0, clawHi], [0.36, claw], [0.82, clawDe], [1, clawDe]]),
+      { edge: 1.4, edgeColor: line });
+    fill(cv, rotEll(pc[0] - (side ? -2.0 : 2.0), pc[1] - 2.4, 2.3, 1.3, side ? 0.5 : -0.5), fade(cream, 0.38), { noEdge: true });
+    // 下指（外下，粗圆头）
+    const lowPts = [[22.0, 34.6], [17.4, 33.8], [12.8, 33.2]].map(function (q) { return P(q[0], q[1]); });
+    fill(cv, seaCapsule(lowPts, 3.9, 5.3, 4.9),
+      lin(lowPts[0][0], lowPts[0][1], lowPts[2][0], lowPts[2][1], [[0, claw], [0.55, clawHi], [1, claw]]),
+      { edge: 1.35, edgeColor: line });
+    const lt = lowPts[2];
+    fill(cv, rotEll(lt[0] + (side ? 1.6 : -1.6), lt[1] - 1.6, 1.8, 0.95, side ? 0.3 : -0.3), fade(cream, 0.46), { noEdge: true });
+    // 上指（外上，圆头）
+    const upPts = [[22.4, 29.4], [18.8, 25.0], [15.4, 21.0]].map(function (q) { return P(q[0], q[1]); });
+    fill(cv, seaCapsule(upPts, 3.9, 5.0, 5.2),
+      lin(upPts[0][0], upPts[0][1], upPts[2][0], upPts[2][1], [[0, claw], [0.55, clawHi], [1, claw]]),
+      { edge: 1.35, edgeColor: line });
+    const ut = upPts[2];
+    fill(cv, rotEll(ut[0] + (side ? 1.5 : -1.5), ut[1] - 1.6, 1.8, 0.95, side ? 0.6 : -0.6), fade(cream, 0.5), { noEdge: true });
+    // 钳口一道浅缝（只压在上指根内侧，不横穿两指）
+    const cr = P(20.4, 29.4);
+    fill(cv, stroke([[cr[0] + (side ? 1.8 : -1.8), cr[1] - 1.4], [cr[0], cr[1] - 0.2], [cr[0] + (side ? 1.4 : -1.4), cr[1] + 1.2]], 0.5, 0.28),
+      fade(clawDe, 0.6), { noEdge: true });
+  });
+
+  // 眼柱：两根细深色柱，顶着奶白圆环眼。
+  [[37.6, 25.8, 38.2, 32.4], [53.1, 25.6, 53.8, 32.4]].forEach(function (e) {
+    const sx = e[0];
+    const sy = e[1];
+    const bx = e[2];
+    const stalk = [[bx, e[3]], [bx + (sx - bx) * 0.5, (e[3] + sy + 2.6) / 2], [sx, sy + 2.4]];
+    fill(cv, seaCapsule(stalk, 0.7, 0.64, 0.66),
+      lin(0, 33, 0, 28, [[0, clawDe], [0.5, cream], [1, rgb('#fff6ee')]]),
+      { edge: 0.95, edgeColor: line, forceEdge: true });
+    fill(cv, ell(sx, sy, 3.75, 3.5), rad(sx - 1.0, sy - 1.1, 5.8, 5.6, [[0, rgb('#f7fafb')], [0.55, rgb('#e8eef1')], [1, rgb('#d0dce2')]]),
+      { edge: 1.28, edgeColor: line, forceEdge: true });
+    fill(cv, stroke(arc(sx, sy, 2.6, 2.45, 0.55, Math.PI - 0.55, 10), 0.42, 0.26), fade(rgb('#c3ced4'), 0.32), { noEdge: true });
+    fill(cv, circ(sx - 1.0, sy - 1.0, 0.7), fade([255, 255, 255, 255], 0.95), { noEdge: true });
+  });
+}
+
+// 海洋 · 2 伞锥：水母。平底宽伞盖 + 七条细长粉触手 + 豆眼 ω 嘴。
+function seaJelly(cv) {
+  const line = rgb('#7d5766');
+  const base = rgb('#f9b3c7');
+  const light = rgb('#fdd2de');
+  const deep = rgb('#f3a4bb');
+  const dker = rgb('#e796ae');
+  const tent = rgb('#fbc9d7');
+  const tentDe = rgb('#eea8bd');
+  const ink = rgb('#6b3848');
+  const tline = rgb('#82596a');
+
+  // 七条触手：用波浪中心线生成（根让伞盖下缘压住），顺着伞沿摊开、各自摇晃。
+  const arms = [
+    [24.4, 25.2, -2.4, 2.3, 1.5, 4.8],
+    [32.0, 33.4, 2.2, 1.9, 1.2, 5.2],
+    [39.4, 35.0, 2.4, 1.8, 1.2, 5.0],
+    [46.8, 28.6, 1.0, 1.5, 1.9, 5.2],
+    [54.0, 26.6, 0.4, 1.4, 3.4, 5.4],
+    [61.0, 31.0, 2.0, 1.7, 2.4, 5.0],
+    [68.4, 34.2, 1.6, 2.6, -0.85, 4.8],
+  ];
+  arms.forEach(function (a) {
+    const pts = seaWiggle(a[0], 45.0, a[1], a[2], a[3], a[4], 13, a[5]);
+    const tipX = a[0] + a[2];
+    const tipY = 45.0 + a[1];
+    fill(cv, seaCapsule(pts, 1.26, 1.06, 1.18),
+      lin(a[0], 45.0, tipX, tipY, [[0, tentDe], [0.26, tent], [0.6, rgb('#fcdce6')], [0.86, rgb('#fde8ef')], [1, tent]]),
+      { edge: 1.0, edgeColor: tline, forceEdge: true });
+    fill(cv, stroke(pts, 0.36, 0.26), fade([255, 255, 255, 255], 0.26), { noEdge: true });
+  });
+
+  // 伞盖：宽圆顶、下缘平底带小波边，两角圆收。
+  const cap = curve([
+    [46.8, 14.4], [53.0, 15.0], [59.6, 17.8], [65.2, 22.0], [69.8, 27.2], [72.8, 33.0],
+    [74.0, 38.2], [74.0, 41.8], [72.8, 44.8], [70.4, 46.9],
+    [67.0, 46.2], [64.0, 48.9], [60.0, 47.2], [56.0, 49.2], [52.0, 48.0],
+    [48.0, 49.3], [43.8, 48.0], [39.6, 49.2], [35.4, 47.8], [31.6, 49.1],
+    [27.6, 48.0], [23.8, 47.0], [20.6, 44.4], [19.4, 40.4], [19.4, 35.0],
+    [21.6, 29.4], [25.0, 24.2], [29.8, 19.6], [35.8, 15.8], [41.8, 14.4],
+  ]);
+  fill(cv, cap, lin(20, 26, 76, 44, [[0, light], [0.42, base], [0.8, deep], [1, rgb('#ec9cb5')]]),
+    { edge: 1.3, edgeColor: line });
+  // 下缘一道压深、左下角回亮。
+  fill(cv, ell(47.4, 46.8, 25.4, 3.2), fade(dker, 0.32), { noEdge: true, clip: cap });
+  fill(cv, ell(30.4, 42.6, 8.6, 5.4), rad(30.4, 42.6, 9.4, 6.2, [[0, fade(light, 0.56)], [0.6, fade(light, 0.26)], [1, fade(light, 0)]]),
+    { noEdge: true, clip: cap });
+  // 细斑：粉色深浅小点
+  [[31.4, 20.8, 0.65], [43.6, 16.6, 0.55], [54.0, 19.4, 0.6], [62.4, 24.0, 0.55], [65.4, 31.0, 0.5],
+   [28.4, 31.0, 0.6], [34.0, 37.4, 0.5], [66.6, 40.0, 0.5], [54.2, 43.0, 0.45], [41.4, 45.2, 0.5],
+   [30.8, 41.0, 0.5], [58.0, 22.8, 0.45], [48.6, 33.4, 0.45]].forEach(function (d) {
+    fill(cv, circ(d[0], d[1], d[2]), fade(light, 0.44), { noEdge: true, clip: cap });
+  });
+  [[57.2, 35.0, 0.5], [44.0, 41.4, 0.5], [63.8, 45.2, 0.5], [36.0, 41.6, 0.45]].forEach(function (d) {
+    fill(cv, circ(d[0], d[1], d[2]), fade(dker, 0.34), { noEdge: true, clip: cap });
+  });
+
+  // 脸：两粒深豆眼（内里一点米色反光）、淡腮、小 ω 嘴。
+  [[36.4, 35.4, 2.5, 2.25], [58.2, 34.6, 2.15, 2.0]].forEach(function (e) {
+    fill(cv, ell(e[0], e[1], e[2], e[3]), ink, { noEdge: true });
+    fill(cv, circ(e[0] - e[2] * 0.35, e[1] - e[3] * 0.35, e[2] * 0.27), fade([255, 255, 255, 255], 0.9), { noEdge: true });
+  });
+  fill(cv, ell(32.8, 39.4, 3.0, 1.5), fade(rgb('#ee9bb2'), 0.16), { noEdge: true, clip: cap });
+  fill(cv, ell(62.8, 39.0, 2.8, 1.4), fade(rgb('#ee9bb2'), 0.14), { noEdge: true, clip: cap });
+  const m1 = quad([45.7, 36.4], [46.5, 39.4], [48.35, 37.5], 10);
+  const m2 = quad([48.35, 37.5], [50.2, 39.4], [51.1, 36.4], 10);
+  fill(cv, stroke(m1.concat(m2.slice(1)), 0.62, 0.48), fade(rgb('#723d4f'), 0.95), { noEdge: true });
+
+  // 高光：左上大椭圆软光 + 核；下缘左右两粒圆珠光。
+  fill(cv, rotEll(37.4, 21.6, 5.4, 2.7, -0.5), fade([255, 255, 255, 255], 0.44), { noEdge: true, clip: cap });
+  fill(cv, rotEll(37.0, 20.8, 3.0, 1.3, -0.5), fade([255, 255, 255, 255], 0.74), { noEdge: true, clip: cap });
+  fill(cv, circ(39.4, 28.2, 0.62), fade([255, 255, 255, 255], 0.5), { noEdge: true, clip: cap });
+  fill(cv, circ(29.6, 43.2, 1.35), fade([255, 255, 255, 255], 0.6), { noEdge: true, clip: cap });
+  fill(cv, circ(62.2, 42.6, 1.0), fade([255, 255, 255, 255], 0.48), { noEdge: true, clip: cap });
+  glow(cv, 34.8, 25.6, 12, 9, [255, 255, 255, 255], 0.2, { clip: cap });
+}
+
+// 海洋 · 3 竖长：鱿鱼。垂肩洋葱头 + 小侧鳍 + 飘卷触手 + 珠眼。
+function seaSquid(cv) {
+  const line = rgb('#2c6a5b');
+  const light = rgb('#b4ebde');
+  const dker = rgb('#4fa992');
+  const fin = rgb('#8cd9c5');
+  const finDe = rgb('#74c7b2');
+  const tline = rgb('#2f7060');
+
+  // 触手裙：先画，根让头底压住。外左一条斜撇到底、中五条长垂、右一条大卷须绕出去再勾回来。
+  const lout = [[31.4, 44.2], [29.2, 47.8], [28.6, 52.2], [30.2, 56.8], [32.8, 61.0], [33.6, 65.4],
+    [32.2, 69.6], [31.8, 73.4], [33.4, 77.8], [35.0, 81.8], [35.8, 86.0]];
+  const curl = [[62.0, 44.2], [64.6, 47.2], [67.2, 50.4], [69.2, 54.2], [70.2, 58.2], [70.0, 62.0],
+    [68.4, 65.6], [65.6, 68.8], [62.4, 71.2], [59.6, 72.4]];
+  const hang = [
+    [38.0, 36.0, 1.2, 2.15, 3.4, 9.8, 1.82, 1.68],
+    [46.6, 34.6, 2.0, 2.25, 5.4, 10.2, 1.82, 1.68],
+    [53.6, 38.0, 1.4, 2.05, 2.4, 10.4, 1.74, 1.62],
+    [59.2, 37.4, 0.6, 2.15, 0.9, 10.2, 1.8, 1.68],
+  ];
+  function tent(pts, w0, wm, w1, tipX, tipY) {
+    const a = pts[0];
+    fill(cv, seaCapsule(pts, w0, w1, wm),
+      lin(a[0], a[1], tipX, tipY, [[0, rgb('#57ab98')], [0.34, rgb('#74c8b4')], [0.66, rgb('#93ddcd')], [0.86, rgb('#a6e7d9')], [1, rgb('#7bcfbb')]]),
+      { edge: 1.05, edgeColor: tline, forceEdge: true });
+    fill(cv, stroke(pts, 0.4, 0.28), fade([238, 253, 248, 255], 0.3), { noEdge: true });
   }
-  // 中心盘：外圈压暗成环，内里一圈放射短点，读成海星的口盘而不是贴上去的圆。
-  fill(cv, circ(48, 50, 10), rad(45, 47, 13, 13, [[0, darker(C.orange, 0.08)], [0.7, lighter(C.orange, 0.1)], [1, darker(C.orange, 0.14)]]));
-  fill(cv, circ(48, 50, 7.4), rad(46, 48, 10, 10, [[0, [255, 238, 214, 255]], [1, lighter(C.orange, 0.06)]]));
-  for (let i = 0; i < 10; i += 1) {
-    const a = i / 10 * Math.PI * 2;
-    fill(cv, circ(48 + Math.cos(a) * 5, 50 + Math.sin(a) * 5, 0.85),
-      fade(darker(C.orange, 0.34), 0.5), { noEdge: true });
+  tent(lout, 2.05, 1.78, 1.76, 35.8, 86.0);
+  hang.forEach(function (a) {
+    const pts = seaWiggle(a[0], 44.2, a[1], a[2], a[3], a[4], 15, a[5]);
+    tent(pts, a[6], (a[6] + a[7]) * 0.5, a[7], a[0] + a[2], 44.2 + a[1]);
+  });
+  tent(curl, 2.08, 1.9, 1.92, 59.6, 72.4);
+
+  // 小侧鳍：贴在肩外的小圆叶，先画，根让头压住。位置偏上（约肩部三分之一处）。
+  const finL = smoothPoly([[35.8, 19.6], [32.4, 19.4], [29.2, 20.2], [26.6, 22.0], [25.0, 24.4],
+    [24.8, 26.6], [26.2, 28.2], [28.8, 28.9], [31.6, 28.8], [34.2, 28.2], [35.8, 26.6], [36.0, 22.6]], 0.34);
+  fill(cv, finL, lin(36.4, 23, 24.8, 23, [[0, finDe], [0.5, fin], [0.86, light], [1, fin]]),
+    { edge: 1.35, edgeColor: line });
+  const finR = smoothPoly([[60.8, 19.6], [64.0, 19.4], [67.2, 20.2], [69.8, 22.0], [71.4, 24.4],
+    [71.6, 26.6], [70.2, 28.2], [67.6, 28.9], [64.8, 28.8], [62.2, 28.2], [60.6, 26.6], [60.4, 22.6]], 0.34);
+  fill(cv, finR, lin(60.4, 23, 71.6, 23, [[0, finDe], [0.5, fin], [0.86, light], [1, fin]]),
+    { edge: 1.35, edgeColor: line });
+  fill(cv, rotEll(28.4, 20.6, 2.2, 0.85, 0.34), fade(light, 0.42), { noEdge: true });
+  fill(cv, rotEll(67.4, 20.8, 2.3, 0.9, -0.34), fade(light, 0.42), { noEdge: true });
+
+  // 头：圆钝尖顶的软筒，肩下最宽、底缘平圆收。
+  const hood = curve([
+    [47.6, 6.8], [50.0, 7.8], [52.4, 9.8], [54.8, 12.4], [57.0, 15.4], [59.2, 18.4], [61.2, 21.4],
+    [62.8, 24.4], [64.2, 27.6], [65.4, 30.8], [66.2, 34.2], [66.4, 37.4], [65.6, 40.2], [64.0, 42.6],
+    [62.0, 44.6], [59.6, 45.9], [57.0, 46.5], [54.0, 46.8], [50.8, 46.9], [47.6, 46.9], [44.4, 46.8],
+    [41.4, 46.6], [38.8, 46.1], [36.8, 45.2], [35.4, 43.8], [34.4, 41.8], [33.8, 39.0], [33.6, 35.8],
+    [33.8, 32.2], [34.4, 28.8], [35.4, 25.4], [36.4, 22.0], [37.6, 18.6], [39.4, 15.2], [41.4, 12.2],
+    [43.2, 9.6], [45.2, 7.6],
+  ]);
+  fill(cv, hood, rad(40.0, 18.0, 36, 33, [[0, rgb('#a9eadc')], [0.3, rgb('#8adcc9')], [0.58, rgb('#74cdb6')], [0.84, rgb('#60bea7')], [1, rgb('#54b199')]]),
+    { edge: 1.45, edgeColor: line });
+  // 左侧一大片淡面、底缘压深。
+  fill(cv, ell(37.4, 31.0, 4.2, 10.2), fade(light, 0.24), { noEdge: true, clip: hood });
+  fill(cv, stroke(arc(48.4, 46.6, 15.0, 4.0, 0.1, Math.PI - 0.1, 14), 1.9, 0.6), fade(dker, 0.24), { noEdge: true, clip: hood });
+  fill(cv, ell(49.0, 43.2, 13.0, 3.4), fade(dker, 0.14), { noEdge: true, clip: hood });
+  // 细斑
+  [[42.0, 12.6, 0.5], [36.8, 22.4, 0.55], [34.6, 30.4, 0.5], [40.0, 26.2, 0.45], [45.4, 33.6, 0.5],
+   [52.6, 25.4, 0.5], [60.4, 30.4, 0.5], [63.2, 38.0, 0.55], [56.8, 41.2, 0.45], [47.6, 22.6, 0.45],
+   [55.2, 34.6, 0.4], [44.6, 41.6, 0.5]].forEach(function (d) {
+    fill(cv, circ(d[0], d[1], d[2]), fade(light, 0.42), { noEdge: true, clip: hood });
+  });
+  [[58.8, 22.0, 0.5], [63.0, 34.0, 0.5], [50.8, 29.6, 0.45], [38.2, 38.0, 0.5]].forEach(function (d) {
+    fill(cv, circ(d[0], d[1], d[2]), fade(dker, 0.3), { noEdge: true, clip: hood });
+  });
+
+  // 珠眼：小亮珠、深瞳、白点。
+  [[40.4, 37.2, 2.15], [57.2, 36.8, 2.05]].forEach(function (e) {
+    const ex = e[0];
+    const ey = e[1];
+    const r = e[2];
+    const bead = circ(ex, ey, r);
+    fill(cv, bead, rad(ex - 0.5, ey - 0.5, r * 1.5, r * 1.5, [[0, rgb('#c3f0e4')], [0.45, rgb('#86d6c2')], [0.8, rgb('#69c5ae')], [1, rgb('#5fbfa8')]]),
+      { edge: 0.95, edgeColor: rgb('#357a69'), forceEdge: true });
+    fill(cv, circ(ex + r * 0.2, ey + r * 0.14, r * 0.38), rgb('#2a6355'), { noEdge: true });
+    fill(cv, circ(ex - r * 0.36, ey - r * 0.36, r * 0.28), fade([255, 255, 255, 255], 0.9), { noEdge: true });
+    fill(cv, stroke(arc(ex, ey, r * 0.84, r * 0.84, 0.25, Math.PI - 0.25, 8), 0.5, 0.32), fade(rgb('#2f7060'), 0.42), { noEdge: true, clip: bead });
+  });
+
+  // 头顶高光：顺着头顶左坡一道长奶油光 + 核，尖顶右侧一小撇。
+  fill(cv, rotEll(41.6, 17.6, 4.0, 1.55, -0.98), fade([240, 255, 250, 255], 0.42), { noEdge: true, clip: hood });
+  fill(cv, rotEll(41.8, 16.8, 2.4, 0.85, -0.98), fade([255, 255, 255, 255], 0.66), { noEdge: true, clip: hood });
+  fill(cv, rotEll(46.4, 10.6, 1.8, 0.75, -0.8), fade([250, 255, 252, 255], 0.5), { noEdge: true, clip: hood });
+  glow(cv, 39.8, 21.0, 11, 8, [240, 255, 250, 255], 0.22, { clip: hood });
+}
+
+// 海洋 · 4 成簇：珊瑚。七枝连体珊瑚：球头细颈的圆头枝 + 收腰的肉座 + 小圆墩。
+function seaCoral(cv) {
+  const line = rgb('#9c5b51');
+  const base = rgb('#f7a189');
+  const light = rgb('#fec5b0');
+  const deep = rgb('#ef917e');
+  const dker = rgb('#e18070');
+  const hi = rgb('#fff3ea');
+
+  // 高光：圆头上一大一小两枚奶油柔光。
+  function shine(poly, tx, ty, w, ang) {
+    fill(cv, rotEll(tx - w * 0.2, ty - w * 0.26, w * 0.62, w * 0.38, ang), fade(hi, 0.4), { noEdge: true, clip: poly });
+    fill(cv, rotEll(tx - w * 0.32, ty - w * 0.4, w * 0.26, w * 0.14, ang), fade([255, 252, 247, 255], 0.44), { noEdge: true, clip: poly });
   }
-  // 高光必须 clip 在星形内：海星是凹形，不裁的话光斑会漏到左上臂外的空处，
-  // 牌面上看到的就是一块凭空的白。
-  glow(cv, 38, 34, 13, 9, [255, 255, 255, 255], 0.34, { clip: body });
+
+  // 后层小枝：中顶最高，左上、右上两枝细颈圆头。
+  const branches = [
+    { tip: [48.2, 20.6], pts: [[48.4, 52.0], [48.2, 44.0], [48.4, 36.0], [48.2, 28.0], [48.2, 20.6]], w0: 7.2, wm: 7.0, w1: 9.2 },
+    { tip: [27.6, 25.4], pts: [[39.4, 46.0], [36.2, 40.6], [32.8, 35.2], [29.8, 30.0], [27.6, 25.4]], w0: 4.8, wm: 4.9, w1: 7.4 },
+    { tip: [71.6, 29.2], pts: [[57.8, 45.6], [61.4, 40.2], [65.0, 35.4], [68.4, 31.8], [71.6, 29.2]], w0: 4.8, wm: 4.9, w1: 7.4 },
+  ];
+  branches.forEach(function (b) {
+    const poly = seaCapsule(b.pts, b.w0, b.w1, b.wm);
+    const r = b.pts[0];
+    fill(cv, poly, lin(b.tip[0], b.tip[1], r[0], r[1], [[0, light], [0.4, base], [0.82, deep], [1, deep]]),
+      { edge: 1.3, edgeColor: line });
+    const prev = b.pts[b.pts.length - 2];
+    shine(poly, b.tip[0], b.tip[1], b.w1, Math.atan2(b.tip[1] - prev[1], b.tip[0] - prev[0]));
+  });
+
+  // 左右大横枝：粗头细颈，往内收成手臂的根（根让肉座盖住）。
+  const arms = [
+    { tip: [17.2, 46.8], pts: [[34.2, 55.4], [29.2, 52.2], [24.2, 49.0], [20.2, 47.4], [17.2, 46.8]], w0: 6.0, wm: 6.6, w1: 8.8 },
+    { tip: [77.6, 47.0], pts: [[60.8, 55.4], [66.0, 52.2], [71.2, 49.2], [75.0, 47.6], [77.6, 47.0]], w0: 6.0, wm: 6.6, w1: 8.4 },
+  ];
+  arms.forEach(function (b) {
+    const poly = seaCapsule(b.pts, b.w0, b.w1, b.wm);
+    const r = b.pts[0];
+    fill(cv, poly, lin(b.tip[0], b.tip[1], r[0], r[1], [[0, light], [0.42, base], [0.84, deep], [1, deep]]),
+      { edge: 1.3, edgeColor: line });
+    shine(poly, b.tip[0], b.tip[1], b.w1, 0.28);
+  });
+
+  // 枝根交界处的压暗：中枝、左枝、右枝根部各一抹。
+  fill(cv, ell(48.2, 45.4, 6.2, 2.6), fade(dker, 0.2), { noEdge: true });
+  fill(cv, rotEll(35.2, 42.6, 5.4, 2.4, -0.7), fade(dker, 0.18), { noEdge: true });
+  fill(cv, rotEll(61.6, 43.2, 5.2, 2.4, 0.7), fade(dker, 0.18), { noEdge: true });
+
+  // 肉座：一整块连体肉，左肩顺大枝头下沿斜溜到墩上、右肩对称，中间收成短干。
+  // 先铺面（无描边，盖住各枝根的描边），再只补左右两条外缘分水线。
+  const belly = curve([
+    [11.0, 52.2], [13.2, 55.2], [16.6, 58.0], [21.6, 61.6], [28.4, 65.6], [36.4, 68.8],
+    [42.2, 71.6], [48.4, 72.8], [54.8, 71.9], [60.6, 69.4], [65.2, 66.2], [70.4, 62.0],
+    [75.4, 58.2], [79.6, 55.0], [82.0, 51.8], [78.6, 47.2], [66.0, 46.0], [56.0, 47.6],
+    [48.4, 48.6], [40.0, 47.6], [30.0, 46.0], [16.0, 47.2],
+  ]);
+  fill(cv, belly, lin(48.4, 47, 48.4, 74, [[0, base], [0.32, base], [0.62, deep], [0.9, dker], [1, dker]]),
+    { noEdge: true });
+  // 外缘分水线：左从大枝头下沿顺下去，右从大枝头下沿顺下去。
+  fill(cv, stroke([[11.8, 52.4], [13.6, 54.8], [16.6, 57.2], [19.0, 59.4], [21.6, 61.6], [25.0, 63.8],
+    [28.2, 66.0], [34.0, 68.2], [38.0, 70.4]], 1.5, 1.35), line, { noEdge: true });
+  fill(cv, stroke([[80.2, 52.2], [78.4, 54.6], [75.6, 57.2], [73.2, 59.4], [70.6, 61.6], [67.2, 63.8],
+    [64.0, 66.0], [60.2, 68.2], [56.6, 70.4]], 1.5, 1.35), line, { noEdge: true });
+  // 肉座明暗：左肩头下沿压深、中段一片软光、腰底压深。
+  fill(cv, rotEll(34.6, 58.6, 8.4, 3.0, 0.62), fade(light, 0.4), { noEdge: true, clip: belly });
+  fill(cv, rotEll(62.6, 58.4, 8.0, 2.9, -0.62), fade(light, 0.36), { noEdge: true, clip: belly });
+  fill(cv, rotEll(35.4, 55.4, 6.0, 2.2, 0.55), fade(dker, 0.26), { noEdge: true, clip: belly });
+  fill(cv, rotEll(62.2, 55.2, 5.8, 2.1, -0.55), fade(dker, 0.26), { noEdge: true, clip: belly });
+  fill(cv, ell(48.4, 56.4, 16.0, 3.4), fade(light, 0.3), { noEdge: true, clip: belly });
+  fill(cv, ell(48.4, 70.6, 18.0, 4.2), fade(dker, 0.34), { noEdge: true, clip: belly });
+  [[38.6, 52.4, 1.2], [42.2, 58.2, 0.9], [54.8, 58.6, 0.9], [58.0, 52.6, 1.1]].forEach(function (p) {
+    fill(cv, ell(p[0], p[1], p[2], p[2] * 0.7), fade(dker, 0.2), { noEdge: true, clip: belly });
+  });
+
+  // 前右小枝：斜向右上的小圆头（根也被肉座压住）。
+  const r4 = { tip: [67.2, 44.2], pts: [[61.6, 60.4], [62.6, 54.8], [64.4, 49.2], [67.2, 44.2]], w0: 5.8, wm: 5.5, w1: 6.4 };
+  const r4p = seaCapsule(r4.pts, r4.w0, r4.w1, r4.wm);
+  fill(cv, r4p, lin(67.2, 44.2, 61.6, 60.4, [[0, light], [0.42, base], [0.84, deep], [1, deep]]), { edge: 1.3, edgeColor: line });
+  shine(r4p, r4.tip[0], r4.tip[1], r4.w1, 1.15);
+
+  // 前中圆团：斜蛋形，盖在肉座与中枝根前面；大高光。
+  const egg = rotEll(52.4, 54.2, 7.3, 8.9, -0.08);
+  fill(cv, egg, rad(49.8, 50.4, 12, 13, [[0, light], [0.34, base], [0.78, deep], [1, dker]]),
+    { edge: 1.3, edgeColor: line });
+  fill(cv, rotEll(50.4, 51.0, 3.8, 2.3, -0.28), fade(hi, 0.36), { noEdge: true, clip: egg });
+  fill(cv, rotEll(50.0, 50.4, 2.1, 1.05, -0.28), fade([255, 252, 247, 255], 0.56), { noEdge: true, clip: egg });
+  fill(cv, ell(55.4, 59.6, 3.2, 1.8), fade(dker, 0.28), { noEdge: true, clip: egg });
+
+  // 底墩：矮圆盘，上亮下深，顶心一点硬光，底一道弧影。
+  const ped = ell(49.2, 77.0, 17.8, 5.0);
+  fill(cv, ped, lin(49.2, 71.7, 49.2, 82.3, [[0, light], [0.3, base], [0.68, deep], [1, dker]]),
+    { edge: 1.35, edgeColor: line });
+  fill(cv, rotEll(43.4, 74.6, 5.0, 1.55, -0.05), fade(hi, 0.4), { noEdge: true, clip: ped });
+  fill(cv, rotEll(42.8, 74.2, 2.7, 0.75, -0.05), fade([255, 252, 247, 255], 0.6), { noEdge: true, clip: ped });
+  fill(cv, stroke(arc(49.2, 75.4, 15.6, 4.5, 0.5, Math.PI - 0.5, 14), 1.3, 0.6), fade(dker, 0.5), { noEdge: true, clip: ped });
+}
+
+// 海洋 · 5 带尖：海星。胖软五角小饼干：浅奶油心 + 金橙边 + 一排奶点 + 一粒褐点。
+function seaStar(cv) {
+  const line = rgb('#8d6039');
+  const base = rgb('#f9e2aa');
+  const cream = rgb('#fff8e4');
+  const deep = rgb('#f4d998');
+  const rim = rgb('#edc987');
+  const dker = rgb('#e2b972');
+  const dot = rgb('#96764a');
+
+  const outline = curve([
+    [45.2, 20.2], [48.6, 20.8], [51.6, 23.6], [53.8, 28.0], [55.4, 31.8], [57.2, 34.6], [59.8, 36.2],
+    [63.2, 37.0], [67.4, 38.0], [71.2, 39.6], [74.2, 41.6], [76.2, 45.0],
+    [75.6, 47.4], [73.4, 49.8], [70.8, 52.2], [69.0, 54.8], [67.9, 57.8], [67.4, 60.6],
+    [68.3, 63.4], [69.4, 66.4], [69.4, 69.6], [68.4, 72.6], [66.2, 75.0], [62.8, 76.4],
+    [59.2, 76.0], [56.6, 73.6], [54.2, 71.0], [51.8, 69.2], [49.2, 68.6],
+    [46.6, 69.4], [43.8, 71.2], [41.4, 73.4], [38.8, 75.8], [35.6, 77.0], [32.4, 76.6],
+    [29.6, 74.8], [27.6, 72.0], [25.6, 69.0], [25.0, 65.6],
+    [25.0, 62.2], [25.2, 59.4], [24.2, 57.0], [22.6, 54.6], [20.4, 52.0], [17.8, 49.6],
+    [15.8, 47.0], [14.8, 44.4],
+    [16.4, 42.2], [19.6, 40.2], [23.6, 38.4], [28.0, 37.0], [31.8, 35.4], [34.4, 33.6],
+    [35.8, 31.0], [37.0, 28.2], [38.8, 25.0], [41.0, 22.2], [43.0, 20.6],
+  ]);
+  fill(cv, outline, rad(43.4, 41.6, 36, 31, [[0, base], [0.42, base], [0.74, deep], [0.92, rim], [1, rgb('#e6bf76')]]),
+    { edge: 1.0, edgeColor: line });
+  // 心浅边暖：左上一片淡奶油、底缘与右侧压金橙、左尖边也压一点。
+  [[30.0, 44.6, 7.6, 4.4, -0.12, 0.4], [40.8, 46.0, 5.6, 3.6, 0.05, 0.34], [62.6, 44.8, 8.0, 4.6, -0.1, 0.4],
+   [40.4, 59.6, 5.6, 3.6, 0.3, 0.34], [55.0, 60.6, 5.4, 3.4, -0.28, 0.32], [45.4, 31.6, 3.0, 5.6, 0.12, 0.32],
+   [33.8, 67.0, 4.8, 2.8, 0.24, 0.34], [53.0, 68.4, 4.2, 2.6, -0.2, 0.24]].forEach(function (h) {
+    fill(cv, rotEll(h[0], h[1], h[2], h[3], h[4]), fade(rgb('#fff8e4'), h[5]), { noEdge: true, clip: outline });
+  });
+  [[44.0, 55.2, 4.4, 2.3, 0.1], [56.2, 41.8, 3.4, 2.0, -0.2], [34.6, 54.2, 3.2, 2.1, 0.3], [53.0, 67.8, 4.0, 2.1, 0.1],
+   [65.4, 52.4, 2.6, 2.0, -0.3], [31.0, 40.0, 2.6, 1.8, 0.3]].forEach(function (h) {
+    fill(cv, rotEll(h[0], h[1], h[2], h[3], h[4]), fade(dker, 0.14), { noEdge: true, clip: outline });
+  });
+  fill(cv, ell(48.6, 73.6, 21.4, 8.4), fade(rim, 0.28), { noEdge: true, clip: outline });
+  fill(cv, ell(70.4, 45.0, 7.6, 4.8), fade(rim, 0.24), { noEdge: true, clip: outline });
+  fill(cv, ell(18.4, 44.8, 4.8, 3.4), fade(rim, 0.22), { noEdge: true, clip: outline });
+  fill(cv, ell(47.8, 24.0, 3.6, 2.6), fade(deep, 0.28), { noEdge: true, clip: outline });
+  // 细斑：饼干面一点烘烤斑
+  [[37.4, 33.4, 0.7], [51.6, 35.4, 0.6], [60.2, 50.4, 0.65], [34.6, 53.8, 0.6], [45.0, 65.6, 0.6],
+   [59.6, 70.8, 0.55], [33.2, 72.0, 0.55], [67.4, 63.6, 0.5], [28.4, 61.2, 0.5]].forEach(function (d) {
+    fill(cv, circ(d[0], d[1], d[2]), fade(dker, 0.24), { noEdge: true, clip: outline });
+  });
+
+  // 奶点：横排三枚（左中右）+ 下排两枚 + 顶上一竖 + 左腿一小点，外软里亮。
+  const spots = [
+    [29.4, 45.6, 5.4, 2.2, -0.08, 0.38],
+    [40.6, 46.2, 4.6, 2.0, 0.04, 0.32],
+    [62.0, 45.2, 5.4, 2.2, -0.08, 0.38],
+    [40.2, 59.4, 4.2, 1.9, 0.24, 0.3],
+    [54.8, 60.4, 4.2, 1.9, -0.2, 0.28],
+    [45.0, 30.6, 2.2, 3.8, 0.14, 0.28],
+    [33.4, 67.2, 3.4, 1.8, 0.22, 0.28],
+  ];
+  spots.forEach(function (s) {
+    fill(cv, rotEll(s[0], s[1], s[2], s[3], s[4]), fade(cream, s[5]), { noEdge: true, clip: outline });
+    fill(cv, rotEll(s[0], s[1], s[2] * 0.5, s[3] * 0.5, s[4]), fade([255, 255, 248, 255], s[5] + 0.06),
+      { noEdge: true, clip: outline });
+  });
+
+  // 中心偏右上一粒褐点（饼干眼）。
+  fill(cv, ell(49.2, 43.6, 1.65, 1.55), fade(dot, 0.8), { noEdge: true });
+  fill(cv, ell(49.2, 43.6, 1.1, 1.0), fade(rgb('#84623a'), 0.86), { noEdge: true });
+  glow(cv, 41.6, 42.6, 13, 11, [255, 250, 232, 255], 0.22, { clip: outline });
 }
 
 // 灵兽 · 0 圆润：金蟾。球身 + 突眼 + 疣点 + 蹼。
