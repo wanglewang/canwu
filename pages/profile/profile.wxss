@@ -92,22 +92,50 @@
     flex-shrink: 0;
 }
 
-/* ---------- 人物页改版：身份卡 + 属性格 + 突破清单，低频区块折叠 ---------- */
+/* ---------- 人物页：身份卡做成主视觉 ----------
+   道相放大到 large 作左侧焦点，右侧战力用 display 字号压住全页，
+   境界 chip 与道号退成角标。进度条走通用 .imm-bar（凹槽 + 玉条），
+   不另起一套——主页已经用同一条语言，人物页只是把它接过来。 */
 .imm-idcard {
     display: flex;
     align-items: center;
     gap: var(--sp-5);
     padding: var(--sp-6);
-    border: 1rpx solid var(--c-imm-line);
+    border: 1rpx solid var(--c-imm-gold-dim);
     border-radius: var(--r-lg);
     background-color: var(--c-imm-panel);
-    background-image: linear-gradient(to bottom, var(--c-imm-panel-2), transparent 240rpx);
+    background-image: linear-gradient(to bottom, var(--c-imm-panel-2), transparent 280rpx);
+    box-shadow: var(--sh-card-hi);
+}
+
+/* 道相底盘：一层浅金晕把 CSS 道相托起来，不接图片、不改组件画法。 */
+.imm-idcard__crest {
+    flex: none;
+    /* 道相 large = 24rpx × 12em = 288rpx，容器必须容得下，否则圆形底纹会切掉光环。 */
+    width: 296rpx;
+    display: flex;
+    justify-content: center;
+    padding: var(--sp-2) 0;
+    border-radius: 50%;
+    background-image: radial-gradient(circle at 50% 45%, var(--c-imm-gold-soft), transparent 68%);
 }
 
 .imm-idcard__text {
     display: flex;
+    flex: 1;
     flex-direction: column;
     min-width: 0;
+}
+
+.imm-idcard__top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--sp-2);
+}
+
+.imm-idcard__top .imm-chip {
+    flex: none;
 }
 
 .imm-idcard__name {
@@ -117,10 +145,47 @@
     letter-spacing: 2rpx;
 }
 
+/* 战力主视觉：display 字号 + 细金下划线，整页只有这一处用最大字号。 */
+.imm-idcard__power {
+    display: flex;
+    align-items: baseline;
+    gap: var(--sp-2);
+    margin-top: var(--sp-3);
+}
+
+.imm-idcard__power-num {
+    color: var(--c-imm-primary);
+    font-size: var(--fs-display);
+    font-weight: 700;
+    line-height: 1;
+}
+
+.imm-idcard__power-label {
+    color: var(--c-imm-text-3);
+    font-size: var(--fs-note);
+    letter-spacing: 2rpx;
+}
+
+.imm-idcard__power-bar {
+    margin-top: var(--sp-4);
+}
+
+.imm-idcard__foot {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: var(--sp-2);
+}
+
+.imm-idcard__foot .imm-idcard__line {
+    margin-top: var(--sp-3);
+}
+
 .imm-idcard__line {
     color: var(--c-imm-text-2);
     font-size: var(--fs-body-sm);
     line-height: var(--lh-body);
+    margin-top: var(--sp-3);
 }
 
 .imm-idcard__edit {
@@ -205,4 +270,95 @@
 .pg--imm .role-editor__input {
     background: var(--c-imm-panel-2);
     color: var(--c-imm-text);
+}
+
+/* ---------- 属性印章：把 glyph（山/气/心/风）做成 CSS 方章 ----------
+   纹样走 CSS 图形，不用图片也不用彩色 emoji；浅金描边 + 淡金晕与 imm-row__mark
+   同一套语言，四项是并排罗列的同类信息，所以不给每项上色。 */
+/* 人物页自己的属性格改成上下两行：印章 + 名/作用在上一行，数值放大到右下。
+   通用层的 .imm-attr 是基线对齐的横向两栏，这里在页面内覆盖，不改公共样式。 */
+.imm-attr {
+    align-items: flex-end;
+    flex-direction: column;
+    gap: var(--sp-3);
+}
+
+.imm-attr__head {
+    display: flex;
+    align-items: center;
+    width: 100%;
+    gap: var(--sp-3);
+}
+
+.imm-attr__seal {
+    flex: none;
+    width: 64rpx;
+    height: 64rpx;
+    line-height: 60rpx;
+    text-align: center;
+    box-sizing: border-box;
+    border: 1rpx solid var(--c-imm-gold-dim);
+    border-radius: var(--r-xs);
+    background-image: radial-gradient(circle at 50% 42%, var(--c-imm-gold-soft), transparent 62%);
+    color: var(--c-imm-text-2);
+    font-size: var(--fs-h3);
+    font-family: serif;
+}
+
+.imm-attr__caption {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+}
+
+.imm-attr__caption .imm-attr__role {
+    display: block;
+    color: var(--c-imm-text-3);
+    font-size: var(--fs-caption);
+    line-height: var(--lh-body);
+}
+
+/* 勾叉右边那一段进度：行由「符号 + 文字」改成「符号 + 文字 + 槽」，
+   未达标的整行照旧压暗，槽也跟着暗，不再给数字之外多一层彩色。 */
+.imm-check__body {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+}
+
+.imm-check__body .imm-bar {
+    margin-top: var(--sp-2);
+}
+
+/* 成就徽章墙：解锁的填石绿、未解锁的只留淡描边，一眼看出收集分布；
+   每个字仍是数据里的 glyph，不新增图，也不上彩色。 */
+.ach-wall {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--sp-2);
+    padding-bottom: var(--sp-3);
+}
+
+.ach-wall__seal {
+    width: 60rpx;
+    height: 60rpx;
+    line-height: 58rpx;
+    text-align: center;
+    box-sizing: border-box;
+    border: 1rpx dashed var(--c-imm-line);
+    border-radius: 50%;
+    color: var(--c-imm-text-3);
+    font-size: var(--fs-body-sm);
+    font-family: serif;
+}
+
+.ach-wall__seal--on {
+    border-style: solid;
+    border-color: var(--c-imm-jade);
+    background: var(--c-imm-gold-soft);
+    color: var(--c-imm-text);
+}
+
+.ach-wall__bar {
+    margin-bottom: var(--sp-3);
 }

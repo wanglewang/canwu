@@ -82,6 +82,10 @@ Page({
     sfxLabel: '轻',
     themeLabel: '跟随系统',
     breakList: [],
+    // 进度条百分比：人物页的战力 / 称号 / 成就都画成条，数字仍常驻，条只补「差多少」的直觉。
+    powerPct: 0,
+    titlePct: 0,
+    achPct: 0,
     achOpen: false,
     moreOpen: false,
     settingsOpen: false,
@@ -149,8 +153,14 @@ Page({
     // 突破有两道门槛，都打勾叉：战力到没到（硬门槛）、布阵灵石备齐没有（花钱）。
     // 主修三门只报当前段位、用中性点标，勾不满也能突破——写成条件会让人白练。
     const bt = ov.breakthrough;
+    // 三条进度都从同一批现成读数算，页面不再自己减。境界封顶时按满格画。
+    const achUnlocked = achievements.filter(function (a) { return a.unlocked; }).length;
+    const powerPct = bt.maxed || bt.need <= 0 ? 100 : Math.min(100, Math.round(bt.power / bt.need * 100));
+    const titlePct = ov.titlesTotal ? Math.min(100, Math.round(ov.titlesCount / ov.titlesTotal * 100)) : 0;
+    const achPct = achievements.length ? Math.min(100, Math.round(achUnlocked / achievements.length * 100)) : 0;
     const breakList = [{
       text: '战力 ' + ov.power + ' / ' + (bt.need || ov.power),
+      pct: powerPct,
       mark: bt.available ? '✓' : '✕',
       markCls: bt.available ? 'imm-check__mark--on' : 'imm-check__mark--off',
       off: !bt.available,
@@ -166,6 +176,7 @@ Page({
       off: false,
     }]).concat(bt.maxed ? [] : [{
       text: '布阵灵石 ' + ov.stone + ' / ' + bt.stoneCost + (bt.stoneReady ? '' : ' · 去切磋或秘境挣'),
+      pct: bt.stoneCost ? Math.min(100, Math.round(ov.stone / bt.stoneCost * 100)) : 100,
       mark: bt.stoneReady ? '✓' : '✕',
       markCls: bt.stoneReady ? 'imm-check__mark--on' : 'imm-check__mark--off',
       off: !bt.stoneReady,
@@ -198,8 +209,11 @@ Page({
       syncTone: sync.tone,
       achievements: achievements,
       achievementShown: this.data.showAllAchievements ? sorted : sorted.slice(0, 6),
-      achievementUnlocked: achievements.filter(function (a) { return a.unlocked; }).length,
+      achievementUnlocked: achUnlocked,
       achievementTotal: achievements.length,
+      powerPct: powerPct,
+      titlePct: titlePct,
+      achPct: achPct,
     });
   },
 

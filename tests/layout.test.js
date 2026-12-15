@@ -3199,6 +3199,31 @@ check('界面引导按锚点分步高亮，步骤与页面锚点一一对上', f
   }
 });
 
+// 人物页的游戏感靠图形承载，不靠堆更多文字：战力做主视觉、属性用 glyph 方章、
+// 进度一律走通用 imm-bar、成就展开有徽章墙。文字仍只留「做决定要用的」那些，
+// 不许借「游戏化」之名把说明/代价句铺回页面。
+check('人物页图形化：战力主视觉、属性方章、进度条与成就徽章墙就位', function () {
+  const wxml = read('pages/profile/profile.wxml');
+  const js = read('pages/profile/profile.js');
+  const wxss = read('pages/profile/profile.wxss');
+  // 战力主视觉：display 字号只给战力一处，且道相放大成 large。
+  assert.ok(/imm-idcard__power-num/.test(wxml), '战力没有独立的主视觉数字');
+  assert.ok(/size="large"/.test(wxml), '道相没放大，身份卡仍是小头像配文字');
+  assert.ok(/imm-idcard__power-num\s*\{[^}]*font-size:\s*var\(--fs-display\)/.test(wxss),
+    '战力没走 display 字号，整页没有主次');
+  // 属性方章：用数据里现成的 glyph，不另造图，也不上彩色。
+  assert.ok(/imm-attr__seal">{{item\.glyph}}/.test(wxml), '属性方章没用 glyph，退回纯文字行');
+  assert.ok(/imm-attr__role">{{item\.role}}/.test(wxml), '「这一项管什么」被图形化挤掉了');
+  // 进度条一律复用通用组件，页面不另起一套。
+  assert.ok(/imm-bar/.test(wxml) && /imm-bar__fill/.test(wxml), '人物页没有进度条');
+  assert.ok(/powerPct/.test(js) && /titlePct/.test(js) && /achPct/.test(js),
+    '战力 / 称号 / 成就的百分比没在 js 里算，页面只能画死条');
+  // 成就徽章墙：解锁与未解锁用同一批 glyph 的实心/描边两态。
+  assert.ok(/ach-wall__seal--on/.test(wxml), '成就没有解锁/未解锁两态的徽章墙');
+  // 图形化不能变成规则文字回潮：新加的文案一个都不许是解释句。
+  assert.ok(!/\{\{intro|\{\{guide|\{\{ruleText|\{\{decayTip/.test(wxml), '规则文字借图形化之名铺回人物页');
+});
+
 // README 里抄了本文件的项数，抄错不红就等于文档可以随便漂移。
 // 这条算上自己：跑完它之后 passed 才递增到文档里写的那个数。
 // 正则必须锁在同一行：README 的目录树里前后还有别的测试文件也写着「（N 项）」，

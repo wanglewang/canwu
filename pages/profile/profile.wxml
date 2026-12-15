@@ -10,31 +10,51 @@
       <text class="sync-bar__text">{{syncLabel}}</text>
     </view>
 
+    <!-- 身份卡：道相与战力做成主视觉——数字用 display 字号，进度用凹槽条，
+         称号与道号退成角标。战力仍是一个数，但一眼就能看出处在什么位置。 -->
     <view class="imm-idcard">
-      <portrait variant="{{ov.portrait}}" realm="{{ov.realmIndex}}" size="normal" />
+      <view class="imm-idcard__crest">
+        <portrait variant="{{ov.portrait}}" realm="{{ov.realmIndex}}" size="large" />
+      </view>
       <view class="imm-idcard__text">
-        <text class="imm-idcard__name">{{ov.roleName}}</text>
-        <text class="imm-idcard__line">{{ov.realmName}} · 战力 {{ov.power}}</text>
+        <view class="imm-idcard__top">
+          <text class="imm-idcard__name">{{ov.roleName}}</text>
+          <text class="imm-chip imm-chip--gold">{{ov.realmName}}</text>
+        </view>
+        <view class="imm-idcard__power">
+          <text class="imm-idcard__power-num">{{ov.power}}</text>
+          <text class="imm-idcard__power-label">战力</text>
+        </view>
+        <view class="imm-bar imm-idcard__power-bar"><view class="imm-bar__fill" style="width:{{powerPct}}%"></view></view>
         <text class="imm-idcard__line">{{copy.labels.progress}} · {{progressLine}}</text>
-        <text class="imm-idcard__line">称号 · {{ov.equippedTitleName}}</text>
-        <text class="imm-idcard__edit pressable" hover-class="pressable--on" bindtap="openRoleEditor">立道号 ›</text>
+        <view class="imm-idcard__foot">
+          <text class="imm-idcard__line">称号 · {{ov.equippedTitleName}}</text>
+          <text class="imm-idcard__edit pressable" hover-class="pressable--on" bindtap="openRoleEditor">立道号 ›</text>
+        </view>
       </view>
     </view>
 
     <view class="imm-attrs">
       <view class="imm-attr" wx:for="{{ov.attrs}}" wx:key="key">
-        <text class="imm-attr__name">{{item.name}}</text>
+        <view class="imm-attr__head">
+          <text class="imm-attr__seal">{{item.glyph}}</text>
+          <view class="imm-attr__caption">
+            <text class="imm-attr__name">{{item.name}}</text>
+            <text class="imm-attr__role">{{item.role}}</text>
+          </view>
+        </view>
         <text class="imm-attr__value">{{item.value}}</text>
-        <text class="imm-attr__role">{{item.role}}</text>
       </view>
     </view>
 
     <!-- 称号本来自成一页，这里只留一行入口，不重复列全表。 -->
     <view class="imm-list">
       <view class="imm-row pressable" hover-class="pressable--on" bindtap="onGoTitles">
+        <text class="imm-row__mark">号</text>
         <view class="imm-row__body">
           <text class="imm-row__name">称号簿</text>
           <text class="imm-row__sub">已解锁 {{ov.titlesCount}} / {{ov.titlesTotal}}</text>
+          <view class="imm-bar imm-bar--thin"><view class="imm-bar__fill" style="width:{{titlePct}}%"></view></view>
         </view>
         <text class="imm-row__value">›</text>
       </view>
@@ -47,7 +67,10 @@
       </view>
       <view class="imm-check {{item.off ? 'imm-check--off' : ''}}" wx:for="{{breakList}}" wx:key="text">
         <text class="imm-check__mark {{item.markCls}}">{{item.mark}}</text>
-        <text class="imm-check__text grow">{{item.text}}</text>
+        <view class="imm-check__body grow">
+          <text class="imm-check__text">{{item.text}}</text>
+          <view wx:if="{{item.pct !== undefined}}" class="imm-bar imm-bar--thin"><view class="imm-bar__fill" style="width:{{item.pct}}%"></view></view>
+        </view>
       </view>
       <!-- 这一排只放「突破境界」。原来右边还并着一个「背包」按钮，它与下面折叠头
            「背包 · 战力码」是同一个 onToggleMore、同一句词——同一屏两处入口，
@@ -64,6 +87,10 @@
         <text class="help-sec__arrow">{{achOpen ? '−' : '+'}}</text>
       </view>
       <view wx:if="{{achOpen}}" class="help-sec__body">
+        <view class="ach-wall">
+          <view class="ach-wall__seal {{item.unlocked ? 'ach-wall__seal--on' : ''}}" wx:for="{{achievements}}" wx:key="id">{{item.glyph}}</view>
+        </view>
+        <view class="imm-bar imm-bar--thin ach-wall__bar"><view class="imm-bar__fill" style="width:{{achPct}}%"></view></view>
         <view class="fold-row" wx:for="{{achievementShown}}" wx:key="id">
           <text class="ach__glyph {{item.unlocked ? 'ach__glyph--on' : ''}}">{{item.glyph}}</text>
           <view class="grow">
