@@ -164,7 +164,7 @@ SPEED_KEY   = 'speed'   // 方向相反：除以 pace
 
 | 表 | 谁 | 内容 |
 | --- | --- | --- |
-| `MATCH_LEVELS` | 三连互换 | cols / rows（6×6→10×10，换段各换一副盘）/ kinds / duration（**手数预算**，段基准 57/53/48/43/38，不是秒）/ missCost / shuffleCost / hintCost（三者是**降档权重**，单位「手当量」，不扣预算）/ perMove / seals / shuffleCap / special / goalType / goalColor / goalCount / swapAny / swapCost / twist |
+| `MATCH_LEVELS` | 三连互换 | cols / rows（5×7→9×11 竖盘，换段各换一副盘）/ kinds / duration（**手数预算**，段基准 57/53/48/43/38，不是秒）/ missCost / shuffleCost / hintCost（三者是**降档权重**，单位「手当量」，不扣预算）/ perMove / seals / shuffleCap / special / goalType / goalColor / goalCount / swapAny / swapCost / twist |
 | `MATCH_STEP_SEC` / `MATCH_MOVE_SEC` / `MATCH_CLEAR_K` | 三连互换 | 30 秒 / 1（duration 已是手数）/ 2.5 —— 标定常数：每步思考限时（落子后重新计满，超时才扣 1 手，不随段收紧、不进判定）、一手折几个预算单位、每手当量折几分。旧版还有 `MATCH_GRADE_X = 0.40·0.65·0.90`（三条线各用几成手数）与 `gradeLinesOf()`，2026-12 随评级一起删掉 |
 | `LIGHTS_LEVELS` | 阵灯推演 | size / min / hi / slack（最优步数区间 / 步数余量） |
 | `SUDOKU_LEVELS` | 九宫填数 | size / holes / timeLimit |
@@ -181,7 +181,7 @@ SPEED_KEY   = 'speed'   // 方向相反：除以 pace
 | `MINES_LEVELS[].deduce` | 数格辨禁 | 0 / 0 / 1 / 2 / 3（这一盘至少逼你用几次两数相减） |
 | `MINES_LEVELS[].allowGuess` | 数格辨禁 | 关 / 关 / 关 / 开 / 开（前段保证无猜，后段保证留两难） |
 
-**前四张是整表注入**（覆盖 `buildParams` 的缩放）；中间几张是「段位表住在模块里，只注入本段最关键的那个数」；`PUSHBOX_CAP_FACTORS` / `MINES_HEARTS` / `SCHULTE_FADE` 是「区分度审计补上的第二、第三个参数」——它们都不是给界面看的装饰，玩法层真的读走。`deduce` 是后来补的**第四个**：它取代「盘变大、秒表收紧」成为这一门的段差主轴；`allowGuess` 是第五个，大成起把无猜保证反过来。心神收到 1 盏是第六个。三者共同承担段差，盘面 6×6→12×12 只补规模，都由 `mines.js` 的 `generate()` 真读走筛盘。
+**前四张是整表注入**（覆盖 `buildParams` 的缩放）；中间几张是「段位表住在模块里，只注入本段最关键的那个数」；`PUSHBOX_CAP_FACTORS` / `MINES_HEARTS` / `SCHULTE_FADE` 是「区分度审计补上的第二、第三个参数」——它们都不是给界面看的装饰，玩法层真的读走。`deduce` 是后来补的**第四个**：它取代「盘变大、秒表收紧」成为这一门的段差主轴；`allowGuess` 是第五个，大成起把无猜保证反过来。心神收到 1 盏是第六个。三者共同承担段差，盘面 5×7→11×13（竖盘 11 列封顶、行 13）只补规模，都由 `mines.js` 的 `generate()` 真读走筛盘。
 
 ## 6. 13 门功法总表（`data/skills.js`）
 
