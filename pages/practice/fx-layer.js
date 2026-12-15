@@ -249,7 +249,7 @@ function createFxLayer(opts) {
   // 颜色写成字面量是因为粒子靠内联 style 上色（跟 visual.CREST_HUE 同一条路），
   // 不落进 wxss；只有这一门用，不进通用动效表。
   // 画布在位时交事件：环的半径按「格的几倍」给（r1 / r2，第二道环迟一步），
-  // 不再受「环不越格」的节点尺寸约束，但半径仍按格算——12×12 上一格只有五十几 rpx。
+  // 不再受「环不越格」的节点尺寸约束，但半径仍按格算——11×13 上一格只有六十几 rpx。
   function mineFxFrom(vm, out) {
     const f = vm && vm.mineFx;
     if (!f || !f.key || f.key === lastMineFxKey) return null;
@@ -285,7 +285,7 @@ function createFxLayer(opts) {
       return null;
     }
     // 环不越格：盘宽约 690rpx（750 设计稿扣掉页边距），每格 690/cols，再留 6rpx 给格缘。
-    // 写死一个直径在 6×6 上正好、到 12×12 就会压住邻格刚翻开的数字。
+    // 写死一个直径在 4×6 上正好、到 11×13 就会压住邻格刚翻开的数字。
     const ringSize = Math.min(92, cellRpx - 6);
     const ringHalf = -Math.round(ringSize / 2);
     const dots = [];

@@ -104,7 +104,9 @@ const PRACTICE_METHODS = [
     desc: '整行整列往一个方向挤，同数相撞就合成双倍；空出来的格子里再补一块新的。',
     tip: '盘满又相邻无同数即失败，合出本段目标块就完成',
     base: 34,
-    params: { cols: 4, rows: 4 },
+    // 2026-12-15 改竖盘：4×4 正方 → 4×6（行 > 列）。2048 的合成对盘形不敏感，
+    // 竖盘空间更大，合出圆满段 1024 反而更从容；目标块与起手块数按档注入，不随盘形变。
+    params: { cols: 4, rows: 6 },
   },
   {
     id: 'shumu', name: '循数疾点', game: 'schulte', theme: 'shumu', twist: 'shumu',
@@ -382,7 +384,7 @@ const PUSHBOX_CAP_FACTORS = [2.2, 2.0, 1.9, 1.75, 1.6];
 // 数格辨禁：旧版盘面恒 6×6，五段只动禁制数与心神，评级又只看用时——复杂度没有变化空间。
 // 第二轮推到 9×9/12 禁制，但对照竞技扫雷（初级 9×9/10、中级 16×16/40、高级 30×16/99）
 // 才发现圆满段仍是「初级盘」，还比人家多两处容错、保证无猜——所谓顶峰是假的。
-// 这一版按手机可读上限重排：375px 竖屏每格不能低于 25px，12×12 已到边（约 28px），
+// 当时按手机可读上限重排：375px 竖屏每格不能低于 25px，旧 12×12 已到边（约 28px），
 // 16×30 那类竞技盘在触屏上做不到，也不该冒充。
 //
 // 三段真变的东西，按收益排序：
@@ -391,13 +393,19 @@ const PUSHBOX_CAP_FACTORS = [2.2, 2.0, 1.9, 1.75, 1.6];
 //   ② 无猜保证 allowGuess：大成、圆满放开。推到卡住时留 50/50，玩家得读概率——
 //      这是竞技扫雷最难的一块，旧版整门保证无猜等于把它整块拿掉。
 //   ③ 心神 3 / 3 / 2 / 1 / 1 —— 后两段踩一次即 F，零容错。
-// 盘面 6×6 → 12×12 只是跟上手机上限，不再是难度的主承重轴。
+// 盘面 6×6 → 12×12 只是跟上手机上限，不再是难度的主承重轴；2026-12 起改 5×7 → 11×13 竖盘，口径未变。
+// 2026-12-15 全改竖盘（行 > 列）。原来是正方 6/6/8/10/12 列，取这组竖盘：
+// 5×7=35 / 5×7=35 / 7×9=63 / 9×12=108 / 11×13=143，对照原格数 36/36/64/100/144。
+// 段四取 9×12=108 而非更贴近的 9×11=99：段内雷数上限是 floor(格数×0.2)，
+// 99 格只能到 19 颗、丢掉原版第 300 关的 20 颗那一级台阶，108 格保住 11 级不变。
+// 雷数占比、心神、推理深度、可猜与否全不动；圆满段 11 列格宽 686/11≈62rpx（31px），
+// 比原来 12 列（≈57rpx）还宽，更好点。
 const MINES_LEVELS = [
-  { cols: 6, rows: 6, mines: 5, hearts: 3, deduce: 0, allowGuess: false },
-  { cols: 6, rows: 6, mines: 6, hearts: 3, deduce: 0, allowGuess: false },
-  { cols: 8, rows: 8, mines: 10, hearts: 2, deduce: 1, allowGuess: false },
-  { cols: 10, rows: 10, mines: 18, hearts: 1, deduce: 2, allowGuess: true },
-  { cols: 12, rows: 12, mines: 24, hearts: 1, deduce: 3, allowGuess: true },
+  { cols: 5, rows: 7, mines: 5, hearts: 3, deduce: 0, allowGuess: false },
+  { cols: 5, rows: 7, mines: 6, hearts: 3, deduce: 0, allowGuess: false },
+  { cols: 7, rows: 9, mines: 10, hearts: 2, deduce: 1, allowGuess: false },
+  { cols: 9, rows: 12, mines: 18, hearts: 1, deduce: 2, allowGuess: true },
+  { cols: 11, rows: 13, mines: 24, hearts: 1, deduce: 3, allowGuess: true },
 ];
 // 旧的 MINES_HEARTS 仍然导出（测试与文档引用它），但改成从表里派生，只留一份真源。
 const MINES_HEARTS = MINES_LEVELS.map(function (lv) { return lv.hearts; });
@@ -456,21 +464,21 @@ const MATCH_LEVELS = [
   // 没有终点条件的——那样玩家在段一学的就不是这一门的节奏，而是「等表走完」。
   // duration 现在是**手数预算**（不是秒）：旧表 68/63/57/51/45 息 ÷1.2 取整 = 57/53/48/43/38 手。
   // 用旧的理论手数做新预算，是为了让「四成手数内做成拿 S」和旧的「四成时辰内做成」是同一个难度。
-  { cols: 6, rows: 6, kinds: 5, duration: 57, missCost: 1, shuffleCost: 2, hintCost: 1,
+  { cols: 5, rows: 7, kinds: 5, duration: 57, missCost: 1, shuffleCost: 2, hintCost: 1,
     perMove: 66, seals: 0, shuffleCap: 99,
     special: 0, goalType: 6, goalColor: 1, goalCount: 100, swapAny: 0, swapCost: 3, twist: 0 },
-  { cols: 7, rows: 7, kinds: 6, duration: 53, missCost: 2, shuffleCost: 3, hintCost: 2,
+  { cols: 6, rows: 8, kinds: 6, duration: 53, missCost: 2, shuffleCost: 3, hintCost: 2,
     perMove: 62, seals: 2, shuffleCap: 99,
     special: 0, goalType: 1, goalColor: 1, goalCount: 18, swapAny: 1, swapCost: 3, twist: 0 },
-  { cols: 8, rows: 8, kinds: 7, duration: 48, missCost: 2, shuffleCost: 3, hintCost: 2,
+  { cols: 7, rows: 9, kinds: 7, duration: 48, missCost: 2, shuffleCost: 3, hintCost: 2,
     perMove: 48, seals: 5, shuffleCap: 99,
     special: 1, goalType: 2, goalColor: 1, goalCount: 5, swapAny: 1, swapCost: 3, twist: 0 },
-  { cols: 9, rows: 9, kinds: 7, duration: 43, missCost: 3, shuffleCost: 4, hintCost: 3,
+  { cols: 8, rows: 10, kinds: 7, duration: 43, missCost: 3, shuffleCost: 4, hintCost: 3,
     perMove: 50, seals: 9, shuffleCap: 3,
     special: 2, goalType: 3, goalColor: 1, goalCount: 5, swapAny: 2, swapCost: 4, twist: 0 },
   // 圆满段的目标换成「引苗落底」：盘上一共几枚灵种，全落到底行才算达成。
   // 它比计数类目标多一层空间判断（清哪一列、什么时候清），这是目标类型轴最后一块空缺。
-  { cols: 10, rows: 10, kinds: 7, duration: 38, missCost: 3, shuffleCost: 4, hintCost: 3,
+  { cols: 9, rows: 11, kinds: 7, duration: 38, missCost: 3, shuffleCost: 4, hintCost: 3,
     perMove: 53, seals: 14, shuffleCap: 3,
     special: 3, goalType: 5, goalColor: 2, goalCount: 2, swapAny: 2, swapCost: 4, twist: 2 },
 ];
@@ -508,7 +516,7 @@ function matchLevelOf(stageIndex) {
 // 会让第 40 关（约 39 秒）比第 41 关（约 51 秒）还紧——界面上白纸黑字写着
 // 「时辰 39 秒 → 51 秒」，等于承认上一章更难。所以时辰改按「每对预算」沿关号
 // 连续收，见下面的 linkPerPairAt / linkDurationAt。
-// 五段规格：前三段 4×6（24 格 · 12 对），大成 7×6（42 格 · 21 对），圆满 10×7（70 格 · 35 对）。
+// 现规格按竖盘逐关给出（4×6 / 5×6 / 4×9 / 6×7 / 6×10，段内还走到 6×8 / 6×9 / 7×10），见 LINK_PHASES；下面两段是 2026-11-19 那次加对数的旧口径。
 // 行数不是摆设：业界连连看的简单 / 中等 / 困难是 10×6 / 12×8 / 16×9，行列一起长；
 // 麻将接龙的 12 副布局从 60 张到 144 张。
 //
@@ -524,7 +532,7 @@ function matchLevelOf(stageIndex) {
 // 别把上一次「盘变大不改难度」的结论照抄到这一次。
 // 换盘时对数变了，时辰由 linkDurationAt 按本段对数现算，不许在表里写死总秒数。
 // 折数上限是并蒂引的复杂度轴：前三段 2 折（能绕盘外），大成起 1 折。
-// 实测（每段 60–150 局）一折把「每对可连量」压掉四成：7×6 0.52（2 折 0.95）、
+// 旧盘实测（每段 60–150 局）一折把「每对可连量」压掉四成：7×6 0.52（2 折 0.95）、
 // 10×7 0.54（2 折 0.99）；死局由玩法层的重排兜住（有次数与代价，见 LINK_FAIR）。
 // 盘面尺寸决定「一对有几息」，折数决定「这一息里找得到几对」——两条轴互不顶替。
 // 盘面台阶不再只在四个段界出现：段内也按「换副盘 / 换纹种 / 换折数」分几步走。
@@ -532,27 +540,32 @@ function matchLevelOf(stageIndex) {
 // 拆成 10 / 20 / 50 关一次，前三十局就能看见两次真变化，而不是只看到换皮。
 // 段界仍然各带一条规则：11 换纹种、201 收折数、501 换盘，规矩不塌。
 //
-// 按关号实测（`buildParamsAt(METHOD_MAP.linkpair, lv)`，cols × rows / 对 / 折 / 纹种）：
-//   1  4×6  12 对  2 折  4 种        201  7×6  21 对  1 折  6 种（只收折数，盘不动）
-//   6  4×6  12 对  2 折  5 种        301  8×6  24 对  1 折  6 种
-//  11  5×6  15 对  2 折  5 种        401  9×6  27 对  1 折  6 种
-//  36  6×6  18 对  2 折  5 种        501 10×6  30 对  1 折  6 种（只换盘，折数不动）
-//  51  6×6  18 对  2 折  6 种        601 10×7  35 对  1 折  6 种
-// 151  7×6  21 对  2 折  6 种       1000 10×7  35 对  1 折  6 种
+// 2026-12-15 全部盘面改竖盘（行数 > 列数）：竖屏上盘宽被屏宽钉死，横盘 / 正方盘
+// 满宽也撑不满屏高，只有行多于列才既保持格子正方、又让盘面竖着占满。改朝向不动
+// 格数——每档格数、对数、时辰、折数、纹种与台阶间隔全部照旧，只把 cols/rows 换成竖的。
+// 按关号实测（`buildParamsAt(METHOD_MAP.linkpair, lv)`，列×行 / 对 / 折 / 纹种）：
+//   1  4×6  12 对  2 折  4 种        201  6×7  21 对  1 折  6 种（只收折数，盘不动）
+//   6  4×6  12 对  2 折  5 种        301  6×8  24 对  1 折  6 种
+//  11  5×6  15 对  2 折  5 种        401  6×9  27 对  1 折  6 种
+//  36  4×9  18 对  2 折  5 种        501  6×10 30 对  1 折  6 种（只换盘，折数不动）
+//  51  4×9  18 对  2 折  6 种        601  7×10 35 对  1 折  6 种
+// 151  6×7  21 对  2 折  6 种       1000 7×10  35 对  1 折  6 种
+// 36 格那两档由正方 6×6 改 4×9：36 的偶数分解里只有 4×9 是竖盘（6×6 正方、
+// 35 是奇数配不了对），行 9 在长屏装得下、矮屏页面自然往下长不裁格。
 // 台阶间隔：5 / 5 / 25 / 15 / 100 / 50 / 100 / 100 / 100 / 100 关。
 // 前 30 关两次真变化（第 6 关换纹种、第 11 关换盘），这就是「别只换毫秒」那句的落地。
 const LINK_PHASES = [
-  { from: 1,   cols: 4,  rows: 6, kinds: 4, turns: 2 },  // 起手：24 格 · 12 对 · 4 种纹
-  { from: 6,   cols: 4,  rows: 6, kinds: 5, turns: 2 },  // 第 6 关换纹种：第一次真规则变化
-  { from: 11,  cols: 5,  rows: 6, kinds: 5, turns: 2 },  // 段界换盘：30 格 · 15 对
-  { from: 36,  cols: 6,  rows: 6, kinds: 5, turns: 2 },  // 第 36 关换盘：36 格 · 18 对
-  { from: 51,  cols: 6,  rows: 6, kinds: 6, turns: 2 },  // 段界换纹种：同纹候选压到 4 枚
-  { from: 151, cols: 7,  rows: 6, kinds: 6, turns: 2 },  // 第 151 关换盘：42 格 · 21 对
-  { from: 201, cols: 7,  rows: 6, kinds: 6, turns: 1 },  // 段界：折数 2→1，盘不动
-  { from: 301, cols: 8,  rows: 6, kinds: 6, turns: 1 },  // 第 301 关换盘：48 格 · 24 对
-  { from: 401, cols: 9,  rows: 6, kinds: 6, turns: 1 },  // 第 401 关加列：54 格 · 27 对
-  { from: 501, cols: 10, rows: 6, kinds: 6, turns: 1 },  // 段界换盘：60 格 · 30 对（列数到顶）
-  { from: 601, cols: 10, rows: 7, kinds: 6, turns: 1 },  // 第 601 关加行：70 格 · 35 对
+  { from: 1,   cols: 4, rows: 6,  kinds: 4, turns: 2 },  // 起手：24 格 · 12 对 · 4 种纹
+  { from: 6,   cols: 4, rows: 6,  kinds: 5, turns: 2 },  // 第 6 关换纹种：第一次真规则变化
+  { from: 11,  cols: 5, rows: 6,  kinds: 5, turns: 2 },  // 段界换盘：30 格 · 15 对
+  { from: 36,  cols: 4, rows: 9,  kinds: 5, turns: 2 },  // 第 36 关换盘：36 格 · 18 对
+  { from: 51,  cols: 4, rows: 9,  kinds: 6, turns: 2 },  // 段界换纹种：同纹候选压到 4 枚
+  { from: 151, cols: 6, rows: 7,  kinds: 6, turns: 2 },  // 第 151 关换盘：42 格 · 21 对
+  { from: 201, cols: 6, rows: 7,  kinds: 6, turns: 1 },  // 段界：折数 2→1，盘不动
+  { from: 301, cols: 6, rows: 8,  kinds: 6, turns: 1 },  // 第 301 关换盘：48 格 · 24 对
+  { from: 401, cols: 6, rows: 9,  kinds: 6, turns: 1 },  // 第 401 关加行：54 格 · 27 对
+  { from: 501, cols: 6, rows: 10, kinds: 6, turns: 1 },  // 段界换盘：60 格 · 30 对
+  { from: 601, cols: 7, rows: 10, kinds: 6, turns: 1 },  // 第 601 关加行：70 格 · 35 对
 ];
 
 function linkPhaseAt(level) {
@@ -666,7 +679,7 @@ function linkDurationAt(level) {
 }
 
 // 本关能接几对 = 格数 / 2。盘面满盘无缺口，所以分母就是整盘格数的一半
-// （4×6=12 / 7×6=21 / 10×7=35）。**这一门所有「每对」的分母都只从这一个函数出**
+// （4×6=12 / 6×7=21 / 7×10=35）。**这一门所有「每对」的分母都只从这一个函数出**
 // （时辰 / 规格串 / 末关跨度 / 本关变化），别在各处写 cols*rows/2。
 function linkPairsAt(level, cols, rows) {
   return Math.max(1, (cols * rows) / 2);
@@ -1031,6 +1044,11 @@ function rawParams(method, depthIndex) {
   // gear 只有 normal / hard 两值，玩法拿它分不出困难与绝境，容易一档一个样。
   out.depth = d.depth;
   // 三连互换的五段整表注入：玩法层只读 params，不再自己拼 620 + depth×150。
+// 2026-12-15 盘面全改竖盘（行 > 列）。原表是正方 6×6 / 7×7 / 8×8 / 9×9 / 10×10，
+// 平方数拆竖盘会让行数暴涨（64=4×16、81=3×27），所以取「相邻因数」这组竖盘：
+// 5×7=35 / 6×8=48 / 7×9=63 / 8×10=80 / 9×11=99，对照原格数 36/49/64/81/100
+// 每段只差一格，手数 / 目标 / 石皮 / 花色 / 难度口径全不动；列数 9 封顶，
+// 格宽 686/9≈76rpx（38px），比原来 10 列（≈69rpx）还宽，图案更好认。
   // 这几个键不在 PACE / GOAL 缩放名单里，免得被 pace 又乘一遍（花色与罚息是整数）。
   if (method && method.game === 'match') {
     const lv = MATCH_LEVELS[d.depth];
@@ -1548,7 +1566,7 @@ function levelDelta(method, level) {
     // 把回弹写成「每对时辰 5.42 → 5.43」等于告诉玩家这一关更好过，比不报更糟。
     // 换段那一关一律不报：每对预算本来就是「段末接下一段段首」，跨段是连续的，
     // 于是这段交界处的差只剩取整抖动（实测第 501 关 2.81 → 2.80，一条 0.4% 的假台阶，
-    // 排在「盘面 7×6 → 10×7」旁边的三名之内，玩家只会读成写错了）。
+    // 排在「盘面 7×10 换盘」旁边的三名之内，玩家只会读成写错了）。
     // 段内逐关的 0.04–0.05 息是真台阶（21 对的取整粒度就是 1/21），照报。
     if (!chStart && Number(b) < Number(a)) {
       out.push({ key: 'perPair', label: '每对时辰', text: '每对时辰 ' + a + ' → ' + b + ' 息' });

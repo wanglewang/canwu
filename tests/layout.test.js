@@ -584,7 +584,7 @@ check('洞微勘禁诀：推理深度真被生成端读走，盘面反馈有专�
   assert.ok(/if \(res\.deep < needDeep\) continue/.test(m), '没按段筛盘，高阶段可能发到基础盘');
   assert.ok(/allowGuess \? res\.ok : !res\.ok/.test(m), '前段保证无猜、后段保证有猜的闸门没了');
   assert.ok(/out\.allowGuess = lv\.allowGuess/.test(p), '猜局开关没注入 params');
-  assert.ok(/cols: 12, rows: 12/.test(p), '圆满段没推到手机可读上限');
+  assert.ok(/cols: 11, rows: 13/.test(p), '圆满段没推到竖盘手机可读上限（11 列封顶、行多于列）');
   assert.ok(/mineFxList/.test(w) && /mine-fx/.test(wxss), '探禁的盘面特效层没接上');
   assert.ok(/--night-mine-hidden-a/.test(tokens), '夜色石盘没有令牌');
 });
@@ -601,7 +601,7 @@ check('探禁特效不挡数字：翻片半秒内收、环随列数缩不越格'
   assert.ok(chord > 0 && chord < base, '连开没有比石屑更快，读起来像烟花而不是扫光');
   assert.ok(/--fx-size/.test(wxss) && /--fx-half/.test(wxss), '环尺寸没走 CSS 变量');
   assert.ok(/item\.ringSize/.test(wxml) && /item\.ringHalf/.test(wxml), '玩法层没把逐段环尺寸下发');
-  assert.ok(/690 \/ cols/.test(js), '环尺寸不随列数收，12×12 末段必然跨格');
+  assert.ok(/690 \/ cols/.test(js), '环尺寸不随列数收，11×13 末段必然跨格');
   const reveal = (js.match(/reveal:\s*\{[^}]*\}/) || [''])[0];
   assert.ok(/life:\s*440/.test(reveal), '翻片 life 没跟 CSS 时长对齐');
 });
@@ -2310,6 +2310,13 @@ check('局内收成目标横幅 + 满宽盘面，格子不拉变形，操作与�
   assert.ok(/height:\{\{cellH\}\}rpx/.test(wxml), '格子没吃上算出的高度');
   assert.ok(/\.pg--scene \.grid \{ margin-top: 8rpx; \}/.test(wxss),
     '盘面上方仍留着旧提示的空白，盘面被顶小');
+  // 竖盘列数必须都有百分比宽度，否则格子按内容挤、内联格高再正也只是竖条。
+  // 探禁圆满 11 列是新竖盘才出现的档位，曾漏掉宽度规则，这里钉住。
+  assert.ok(/\.grid--c11\.board--mines \.cell/.test(wxss)
+    && /width:\s*9\.0909%/.test(wxss), '探禁 11 列没有满宽格子规则');
+  assert.ok(/\.grid--c11 \.cell::before/.test(wxss), '11 列细格没撤角花，噪点会盖住数字');
+  assert.ok(!/height:\s*min\([^;]*100vh/.test(wxss),
+    'wxss 又留了视口回压格高，与内联边长形成第二条算法');
 });
 
 check('每门盘面图案化：果器纹 / 卦象器物纹 / 数字纸纹三层覆盖，盘上不留汉字', function () {

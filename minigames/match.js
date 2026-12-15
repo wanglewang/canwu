@@ -1270,18 +1270,21 @@ function create(ctx) {
 // 首局手把手：一板没有连线的苗，只差一次相邻互换。
 // 要教的是「换相邻两株、换完必须当场成三连」——所以只留一条成三连的路，
 // 换别的两株都会被拒绝（拒绝不是失败，只是还没换来一条线）。
-const TEACH_BOARD = [1, 2, 1, 3, 1, 3, 2, 3, 2];
+// 2026-12-15 教学盘也改竖盘：3 列 × 4 行（三消要演示横向三连，列数不能少于 3，
+// 所以行数取 4）。底行 9↔10 横换后第 3 列竖成三连（4/7/10），全局唯一解，
+// 换别的两株都不成线——已用 matchesOf 穷举全部相邻换法核过。
+const TEACH_BOARD = [1, 2, 1, 2, 3, 3, 1, 3, 1, 3, 2, 2];
 const TEACH_COLS = 3;
-const TEACH_SWAP = [4, 5];
+const TEACH_SWAP = [9, 10];
 // 五段的盘面与色数：与 data/practice 的 MATCH_LEVELS 同值。
-// 段界教学盘按本段真实规格摆：盘面、花色、降档权重、石皮、符箓、目标、挪苗、劫变全取本段的值。
+// 段界教学盘按本段真实竖盘规格摆：盘面、花色、石皮、符箓、目标、挪苗、劫变全取本段的值。
 // 只摆一格石皮 / 一枚符做示范，真盘上的数量写在说明里——教学的目的是认得出，不是数得清。
 const TEACH_LEVELS = [
-  { cols: 6, rows: 6, kinds: 5, missCost: 1, seals: 0, special: 0, goalType: 6, swapAny: 0, twist: 0 },
-  { cols: 7, rows: 7, kinds: 6, missCost: 2, seals: 2, special: 0, goalType: 1, swapAny: 1, twist: 0 },
-  { cols: 8, rows: 8, kinds: 7, missCost: 2, seals: 5, special: 1, goalType: 2, swapAny: 1, twist: 0 },
-  { cols: 9, rows: 9, kinds: 7, missCost: 3, seals: 9, special: 2, goalType: 3, swapAny: 2, twist: 0 },
-  { cols: 10, rows: 10, kinds: 7, missCost: 3, seals: 14, special: 3, goalType: 5, swapAny: 2, twist: 2 },
+  { cols: 5, rows: 7, kinds: 5, missCost: 1, seals: 0, special: 0, goalType: 6, swapAny: 0, twist: 0 },
+  { cols: 6, rows: 8, kinds: 6, missCost: 2, seals: 2, special: 0, goalType: 1, swapAny: 1, twist: 0 },
+  { cols: 7, rows: 9, kinds: 7, missCost: 2, seals: 5, special: 1, goalType: 2, swapAny: 1, twist: 0 },
+  { cols: 8, rows: 10, kinds: 7, missCost: 3, seals: 9, special: 2, goalType: 3, swapAny: 2, twist: 0 },
+  { cols: 9, rows: 11, kinds: 7, missCost: 3, seals: 14, special: 3, goalType: 5, swapAny: 2, twist: 2 },
 ];
 const TEACH_GOAL = { 1: '收够指定色', 2: '做出连锁', 3: '破开石皮', 4: '收色并连锁', 5: '引苗落底', 6: '收够灵草' };
 
@@ -1290,7 +1293,7 @@ const TEACH_GOAL = { 1: '收够指定色', 2: '做出连锁', 3: '破开石皮',
 // 是为了同一段每次进来都是同一条路；现抽一局，教学就成了碰运气。
 function teachLayout(stage) {
   if (stage === 0) {
-    return { board: TEACH_BOARD.slice(), cols: TEACH_COLS, rows: 3, swap: TEACH_SWAP.slice(), kinds: 3 };
+    return { board: TEACH_BOARD.slice(), cols: TEACH_COLS, rows: 4, swap: TEACH_SWAP.slice(), kinds: 3 };
   }
   const spec = TEACH_LEVELS[stage];
   const n = spec.cols * spec.rows;

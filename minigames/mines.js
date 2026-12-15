@@ -327,8 +327,9 @@ function create(ctx) {
       if (floodCount(startIdx) >= n - mineCount) continue;
       const res = solvable(startIdx, needDeep > 0, allowGuess);
       // 前段保证「纯推理能推完」；大成、圆满反过来保证推到卡住——求解器只剩
-      // 基础/全局/差分三招时推不动，玩家得用更活的约束或读概率。大成 10×10
-      // 实测 11/12 有猜，圆满 12×12 反而只有 4/12（盘大约束多），不强制就段差倒挂。
+      // 基础/全局/差分三招时推不动，玩家得用更活的约束或读概率。旧盘大成 10×10
+      // 实测 11/12 有猜，圆满 12×12 反而只有 4/12（盘大约束多），不强制就段差倒挂；
+      // 改竖盘 9×12 / 11×13 后按同一条筛盘规则重验，仍不强制留两难。
       if (allowGuess ? res.ok : !res.ok) continue;
       // 允许猜不等于放水：即使卡住，卡住前也必须逼出 needDeep 次两数相减，
       // 否则「因为有猜所以随便通过」会把段差抹平。
@@ -579,14 +580,15 @@ function create(ctx) {
 // 盘上露出一个「1」——那一个数就是这一门全部规则的种子：数字＝周围八格里的禁制数。
 // 第二步再点开一格，让两片数字连起来：一个 1 只能说明一颗，两片连起来才能推。
 //
-// 段界那四盘按本段真实规格摆（6×6 到 9×9、禁制 5 到 12 颗）：盘变大这件事讲不出来，
-// 只能让他真的在一片 9×9 上找那颗 1。禁制位置固定不随机——教学盘要求同一段每次一样。
+// 段界那四盘按本段真实竖盘规格摆（5×7 到 11×13、禁制 5 到 24 颗）：盘变大这件事
+// 讲不出来，只能让他真的在一片大竖盘上找那颗 1。禁制位置固定不随机——教学盘要求
+// 同一段每次一样。2026-12-15 由正方盘改竖盘，与 data/practice 的 MINES_LEVELS 同值。
 const TEACH_LEVELS = [
-  { cols: 6, rows: 6, mines: 5, hearts: 3 },
-  { cols: 6, rows: 6, mines: 6, hearts: 3 },
-  { cols: 7, rows: 7, mines: 8, hearts: 3 },
-  { cols: 8, rows: 8, mines: 10, hearts: 2 },
-  { cols: 9, rows: 9, mines: 12, hearts: 2 },
+  { cols: 5, rows: 7, mines: 5, hearts: 3 },
+  { cols: 5, rows: 7, mines: 6, hearts: 3 },
+  { cols: 7, rows: 9, mines: 10, hearts: 2 },
+  { cols: 9, rows: 12, mines: 18, hearts: 1 },
+  { cols: 11, rows: 13, mines: 24, hearts: 1 },
 ];
 
 // 固定撒点：步长与格数互质，取前 K 个不重复的格。与 Math.random 无关，
@@ -644,8 +646,8 @@ function pickOpens(spec, field) {
 
 function createTeach(ctx) {
   const stage = Math.max(0, Math.min(4, (ctx && ctx.stage) | 0));
-  // 首段用 3×3 的小盘：一颗禁制、一个 1，规则干净得能一眼看完。
-  const spec = stage === 0 ? { cols: 3, rows: 3, mines: 1, hearts: 3 } : TEACH_LEVELS[stage];
+  // 首段用 2×3 的小竖盘：一颗禁制、一个 1，规则干净得能一眼看完。
+  const spec = stage === 0 ? { cols: 2, rows: 3, mines: 1, hearts: 3 } : TEACH_LEVELS[stage];
   const field = teachField(spec);
   const opens = stage === 0 ? [4, 0] : pickOpens(spec, field);
   const n = spec.cols * spec.rows;

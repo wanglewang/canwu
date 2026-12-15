@@ -2046,8 +2046,8 @@ check('牵灵引线：派牌只按纹种均分，段内台阶由每对预算承�
     return vm.link.board.length;
   };
   assert.strictEqual(freshAt(1), 24, '未入门不是 4×6');
-  assert.strictEqual(freshAt(201), 42, '大成不是 7×6');
-  assert.strictEqual(freshAt(1000), 70, '圆满不是 10×7');
+  assert.strictEqual(freshAt(201), 42, '大成不是 6×7');
+  assert.strictEqual(freshAt(1000), 70, '圆满不是 7×10');
 });
 
 // 走通只认「收干净」：剩几息只决定得分，剩得再少也不改变这一局算不算过。
@@ -3987,6 +3987,39 @@ check('摘星辨魁：两仪先点最大再点最小、叠数带乘号且最大�
     assert.ok(lowSt.st.vm.cells.every(function (c) { return c.label.indexOf('×') < 0; }), '大圆满之前就开了叠数');
     lowSt.c.destroy();
   } finally { restoreClock(); }
+});
+
+check('盘面朝向：可自由定形的玩法逐关都是竖盘，规则绑定形状的玩法豁免', function () {
+  // 竖屏上盘宽被屏宽钉死（≈686rpx），正方 / 横盘满宽也撑不满屏高，格子正方时
+  // 只有行多于列才既保格形、又让盘面竖着占满。2026-12-15 用户拍板：所有关卡行>列。
+  // 但有几门盘形绑在规则 / 关卡上，强行改竖会毁掉玩法本身，明确豁免：
+  //   九宫补缺（数独）：size×size，宫是 √size×√size，非正方就不成宫；
+  //   阵灯推演：effectOf 按单一 size 翻上下左右，求解器也按正方建方程；
+  //   华容道：主块 2×2、出口在盘底，关卡形状是玩法本身；
+  //   推箱子 / 背口诀 / 翻牌 / 择大：固定关卡地图或一维序列，无「行列」可调。
+  // 可自由定形的四门逐关采样：遍观毫厘、灵纹连线、三秀撷英、洞微勘禁、同源归一。
+  const KEY_METHODS = ['shumu', 'linkpair', 'harvest', 'tanlei', 'heyuan'];
+  const samples = [1, 6, 11, 36, 51, 151, 201, 301, 332, 401, 501, 601, 750, 1000];
+  KEY_METHODS.forEach(function (key) {
+    const method = data.METHOD_MAP[key];
+    assert.ok(method, '竖盘玩法少了 ' + key);
+    samples.forEach(function (lv) {
+      const p = data.buildParamsAt(method, lv);
+      assert.ok(typeof p.cols === 'number' && typeof p.rows === 'number' && p.cols > 0 && p.rows > 0,
+        key + ' 第 ' + lv + ' 关没交出行列：' + JSON.stringify({ cols: p.cols, rows: p.rows }));
+      assert.ok(p.rows > p.cols,
+        key + ' 第 ' + lv + ' 关是横盘 / 正方 ' + p.cols + '×' + p.rows + '：行数必须多于列数');
+    });
+  });
+  // 豁免玩法钉住真源仍是原形状，防止「顺手也被改成竖盘」误伤内核。
+  const squareKeys = ['shudu', 'arrayEye'];
+  squareKeys.forEach(function (key) {
+    const method = data.METHOD_MAP[key];
+    samples.forEach(function (lv) {
+      const p = data.buildParamsAt(method, lv);
+      assert.ok(p.size >= 3, key + ' 第 ' + lv + ' 关的 size 丢了');
+    });
+  });
 });
 
 console.log('\n小游戏层断言全部通过（' + passed + ' 项）');

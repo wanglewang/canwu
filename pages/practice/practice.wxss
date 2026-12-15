@@ -1320,50 +1320,13 @@
         inset 0 -5rpx 9rpx rgba(50, 8, 5, 0.45);
 }
 
-/* ---------- 并蒂连枝引：盘形按「一屏放得下」重排 ----------
-   这一门来回栽在同一个算式上：**盘面总高 = 行数 × 格高**，改列数时没人算它。
-   ① 6×4 / 7×5 / 8×6 横盘：高度只用掉一截，底下全是空；
-   ② 4×6 / 5×7 / 6×8 竖盘：格子是大了一档，可 7 行 × 118rpx = 826rpx、
-      8 行 × 110rpx = 880rpx，加上面那几行说明，盘底直接顶出屏幕外。
-   列数只是「格子多大」的旋钮，**行数才是「占多高」的那个**，两者必须一起看。
-
-   2026-11-19 起后两段真放大：4×6（12 对）→ 7×6（21 对）→ 10×7（35 对），
-   行数也从 6 走到 7。盘高 = 行数 × 格高，所以七行那一段必须换算式：
-     4×6 / 7×6 六行，格高 min(118rpx, (100vh − 720rpx) / 6)
-     10×7 七行，格高 min(104rpx, (100vh − 720rpx) / 7)
-   10 列在 375px 屏上每格 37.5px，正好压住可点下限（业界 25–30px）；再宽一格就点不准。
-   小屏（667px 一档）装不下，所以都再压一道 min()：上下固定区约 720rpx，
-   剩下的高度按行数平分。不支持 min() 的机型回落到前一行写的固定值。
-   只挂 board--link——同样列数的九宫那几门还是原来的尺寸，不许被带跑。
-   c10 还必须连 board--mines / grid--compact 的规则一起压过：那两套 .grid--c10
-   一个给三秀的 76rpx 矮格、一个给探禁的近正方格，权重都是两类。这里写三类。 */
-.board--link.grid--c4 .cell { height: 118rpx; height: min(118rpx, calc((100vh - 720rpx) / 6)); }
-.board--link.grid--c5 .cell { height: 118rpx; height: min(118rpx, calc((100vh - 720rpx) / 6)); }
-.board--link.grid--c6 .cell { height: 118rpx; height: min(118rpx, calc((100vh - 720rpx) / 6)); }
-.board--link.grid--c7 .cell { height: 112rpx; height: min(112rpx, calc((100vh - 720rpx) / 6)); }
-/* 八列先六行（301 关）后七行（401 关），高度按更紧的七行留，免得换盘后溢出屏幕。 */
-.board--link.grid--c8 .cell { height: 104rpx; height: min(104rpx, calc((100vh - 720rpx) / 7)); }
-/* 九列六行只在大成之后出现：宽度走通用 c9，高度按六行平分，纹样仍是 22rpx。 */
-.board--link.grid--c9 .cell {
-  height: 104rpx;
-  height: min(104rpx, calc((100vh - 720rpx) / 6));
-  font-size: 22rpx;
-}
-/* 10 列七行：三秀的 `.grid--c10.grid--compact` 是三类、写在文件后段，
-   两类写法的 board--link 压不过它，必须补第三类 grid--compact 一起写。 */
-.board--link.grid--c10.grid--compact,
-.board--link.grid--c10 {
-  width: 100%;
-  max-width: none;
-}
-.board--link.grid--c10.grid--compact .cell,
-.board--link.grid--c10 .cell {
-  width: 10%;
-  height: 104rpx;
-  height: min(104rpx, calc((100vh - 720rpx) / 7));
-  font-size: 22rpx;
-  border-radius: 8rpx;
-}
+/* ---------- 并蒂连枝引：满宽竖盘，格子只认一条边长 ----------
+   列数决定每格宽度（686rpx ÷ 列数），行数决定盘面占多高，两者不再各算各的。
+   旧版按视口高回压格高（min(118rpx, (100vh − 720rpx) / 行数)），与内联边长
+   两条算法同时存在，长屏上玉牌被拉成竖条，已整段撤掉。现在每格高度由
+   practice.js 的 boardCellHeight() 取格宽同一个数内联，这里只管宽度与字号。
+   2026-12-15 起逐关都是竖盘：4×6 / 5×6 / 4×9 / 6×7 / 6×8 / 6×9 / 6×10 / 7×10，
+   列数最多到 7，通用 .grid--cN .cell 的百分比宽度已覆盖，不再为旧横盘留专用类。 */
 .cell--flag { background-color: #f6e7bf; background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.7), rgba(196, 155, 74, 0.3)); color: #8a6524; box-shadow: inset 0 0 0 3rpx rgba(162, 118, 45, 0.5), 0 3rpx 8rpx rgba(0, 0, 0, 0.3); }
 .cell--mine { background: #b4453c; color: #fffdf7; animation: badShake 0.3s ease-out; box-shadow: 0 0 26rpx rgba(180, 69, 60, 0.55), inset 0 0 0 3rpx rgba(255, 214, 206, 0.5); }
 .cell--hint { background: #b8893b; color: #fffdf7; animation: litPop 0.5s ease-out infinite alternate; box-shadow: 0 0 24rpx rgba(184, 137, 59, 0.5), inset 0 2rpx 0 rgba(255, 255, 255, 0.3); }
@@ -2383,7 +2346,7 @@
    跟 .spark 一样是 .grid 里的独立浮层，坐标按格子序号算成百分比，不管格子尺寸档。
    只有 board--mines 会拿到 mineFxList，其余门这一层恒空，不为它们多画节点。
    特效是一次性的：类挂上播一遍，页面按每种 life 撤节点。
-   环直径由玩法层按列数下发（--fx-size / --fx-half）：盘从 6×6 推到 12×12，
+   环直径由玩法层按列数下发（--fx-size / --fx-half）：竖盘列数从 4 推到 11，
    每格从百来 rpx 收到五十几，写死一个直径必然在末段跨格。跨格就会把刚翻开的
    数字压住——数字是这一盘唯一的信息载体，特效不许挡它。通关那圈 240rpx
    是唯一例外：那时盘已走完，没有数字要读。 */
@@ -2537,7 +2500,8 @@
    十列只出现在后段盘面：三秀带 grid--compact、探禁带 board--mines、
    灵纹连线带 board--link，三套都在文件后段整段覆盖宽高，这里只管一件事：
    一百格以上的盘面上，金线角花会变成一片噪点，这一档撤掉。 */
-.grid--c10 .cell::before { display: none; }
+.grid--c10 .cell::before,
+.grid--c11 .cell::before { display: none; }
 
 /* ---------- 三连互换的 9 / 10 列：换段换盘 ----------
    消消乐只用 9 / 10 行，盘面必须满宽：每格约 74rpx（37px），
@@ -2561,24 +2525,20 @@
   height: 52rpx;
 }
 
-/* ---------- 探禁的 10 / 12 列：满宽近正方，跟另两套 c10 都不同 ----------
-   探禁 10×10 / 12×12 要的是数字读得清的近正方格，所以连 board--mines
-   一起写成三个类，既不串味，也不被后段的 c9 / c10 规则盖掉。 */
-.grid--c10.board--mines,
-.grid--c12.board--mines {
+/* ---------- 探禁的 5 / 7 / 9 / 11 列：满宽竖盘 ----------
+   探禁 5×7 到 11×13 要的是数字读得清的近正方格，所以连 board--mines
+   一起写成三个类，既不串味，也不被后段的 c9 规则盖掉。高度仍由
+   boardCellHeight() 内联给出，这里的 height 只是首帧兜底。 */
+.grid--c5.board--mines,
+.grid--c7.board--mines,
+.grid--c9.board--mines,
+.grid--c11.board--mines {
   width: 100%;
   max-width: none;
 }
-.grid--c10.board--mines .cell {
-  width: 10%;
-  height: 68rpx;
-  font-size: 22rpx;
-  border-width: 3rpx;
-  border-radius: 8rpx;
-}
-.grid--c12.board--mines .cell {
-  width: 8.3333%;
-  height: 56rpx;
+.grid--c11.board--mines .cell {
+  width: 9.0909%;
+  height: 62rpx;
   font-size: 20rpx;
   border-width: 2rpx;
   border-radius: 6rpx;
