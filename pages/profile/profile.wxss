@@ -362,3 +362,173 @@
 .ach-wall__bar {
     margin-bottom: var(--sp-3);
 }
+
+/* ---------- 象形图标系统：用形状认组，不靠方块里的汉字 ----------
+   属性四格与成就徽章原先是「方框里搁一个汉字」（山气心风 / 一十百…），
+   那不是图标，是把字缩小了。这里改用纯 CSS 画形状，基础库老机型也稳：
+   不用 clip-path、不用 filter，只用 border / border-radius / rotate。
+   颜色一律 currentColor——解锁态由外层的 --on 类给色，图标自己不写死颜色，
+   既是令牌真源，也让「彩色即信息」只落在解锁状态上。 */
+.sig {
+    position: relative;
+    display: block;
+    width: 100%;
+    height: 100%;
+    /* 图标只认 currentColor，状态色由外层 seal 的 --on 类继承下来。 */
+    color: inherit;
+}
+
+/* 体魄·山峰：一大一小两枚三角错开，像远山近山。
+   font-size 钉在图标自身，em 才有确定基准，不随父容器字号漂移。 */
+.sig--attr-ti { font-size: 15rpx; }
+.sig--attr-ti::before,
+.sig--attr-ti::after {
+    content: '';
+    position: absolute;
+    bottom: 16%;
+    border-left: 1.9em solid transparent;
+    border-right: 1.9em solid transparent;
+    border-bottom: 2.9em solid currentColor;
+}
+.sig--attr-ti::before { left: 2%; }
+.sig--attr-ti::after { right: 4%; font-size: 11rpx; opacity: 0.62; }
+
+/* 真元·气海：同心双环，中一点，像丹田聚气。 */
+.sig--attr-ling::before {
+    content: '';
+    position: absolute;
+    left: 12%; top: 12%;
+    width: 76%; height: 76%;
+    box-sizing: border-box;
+    border: 3rpx solid currentColor;
+    border-radius: 50%;
+}
+.sig--attr-ling::after {
+    content: '';
+    position: absolute;
+    left: 38%; top: 38%;
+    width: 24%; height: 24%;
+    border-radius: 50%;
+    background: currentColor;
+}
+
+/* 悟性·心形：两圆加一方块旋转叠成心，是 CSS 的经典画法，不用字。 */
+.sig--attr-wu::before,
+.sig--attr-wu::after {
+    content: '';
+    position: absolute;
+    top: 20%;
+    width: 34%; height: 34%;
+    border-radius: 50% 50% 0 0;
+    background: currentColor;
+}
+.sig--attr-wu::before { left: 12%; transform: rotate(-45deg); }
+.sig--attr-wu::after { left: 50%; transform: rotate(45deg); }
+
+/* 身法·气流：三条两端收尖的风线，右端错开，像风掠过。
+   每条线用透明→实→透明的渐变收笔锋，不像三根等长的菜单横杠。 */
+.sig--attr-shen {
+    background-image: linear-gradient(90deg, transparent, currentColor 30%, currentColor 70%, transparent),
+        linear-gradient(90deg, transparent, currentColor 30%, currentColor 70%, transparent),
+        linear-gradient(90deg, transparent, currentColor 30%, currentColor 70%, transparent);
+    background-repeat: no-repeat;
+    background-size: 68% 3rpx, 86% 3rpx, 58% 3rpx;
+    background-position: 26% 24%, 8% 50%, 34% 76%;
+}
+
+/* 修行·卷册：三片竹简加上下两道编绳，横向铺开像一卷摊开的书。
+   竹简用重复的细渐变画，两道绳用伪元素压在上下，不再像暂停键。 */
+.sig--scroll {
+    background-image: repeating-linear-gradient(90deg,
+        currentColor 0, currentColor 14%, transparent 14%, transparent 27%);
+    background-size: 84% 64%;
+    background-repeat: no-repeat;
+    background-position: 8% 18%;
+}
+.sig--scroll::before,
+.sig--scroll::after {
+    content: '';
+    position: absolute;
+    left: 8%;
+    width: 84%;
+    height: 0;
+    border-top: 3rpx solid currentColor;
+}
+.sig--scroll::before { top: 22%; }
+.sig--scroll::after { top: 80%; }
+
+/* 切磋·双剑：两枚细长菱形交叉成 X，剑尖朝下。 */
+.sig--sword::before,
+.sig--sword::after {
+    content: '';
+    position: absolute;
+    left: 46%; top: 6%;
+    width: 8%; height: 88%;
+    border-radius: 3rpx;
+    background: currentColor;
+}
+.sig--sword::before { transform: rotate(48deg); }
+.sig--sword::after { transform: rotate(-48deg); }
+
+/* 收藏·宝匣：一只方匣加一道横锁。 */
+.sig--casket::before {
+    content: '';
+    position: absolute;
+    left: 8%; top: 26%;
+    width: 84%; height: 60%;
+    box-sizing: border-box;
+    border: 3rpx solid currentColor;
+    border-radius: 4rpx;
+}
+.sig--casket::after {
+    content: '';
+    position: absolute;
+    left: 38%; top: 46%;
+    width: 24%; height: 20%;
+    box-sizing: border-box;
+    border: 3rpx solid currentColor;
+    border-radius: 2rpx;
+}
+
+/* 境界·丹炉：圆腹 + 收口 + 三足。 */
+.sig--cauldron::before {
+    content: '';
+    position: absolute;
+    left: 14%; top: 30%;
+    width: 72%; height: 44%;
+    box-sizing: border-box;
+    border: 3rpx solid currentColor;
+    border-radius: 12rpx 12rpx 22rpx 22rpx;
+}
+.sig--cauldron::after {
+    content: '';
+    position: absolute;
+    left: 8%; top: 18%;
+    width: 84%;
+    height: 0;
+    border-top: 3rpx solid currentColor;
+}
+
+/* ---------- 入场动效：只动 transform，不用 opacity 起跳 ----------
+   约定：禁止 opacity:0 起跳入场（安卓上会先闪一下空白），只动 transform。
+   战力数字轻微上浮、进度条横向长出、徽章从中心弹开、战力条呼吸点亮，
+   都是 transform，低端机不重排、不增节点。 */
+@keyframes sigRise { from { transform: translateY(10rpx); } to { transform: translateY(0); } }
+.pg--profile .imm-idcard__power-num { animation: sigRise var(--dur-slow) var(--ease) both; }
+
+/* 进度条从左往右长出来，只缩放、不改宽度，轨道不动。 */
+.pg--profile .imm-bar__fill {
+    transform-origin: left center;
+    animation: sigBarGrow var(--dur-slow) var(--ease) both;
+}
+@keyframes sigBarGrow {
+    from { transform: scaleX(0); }
+    to { transform: scaleX(1); }
+}
+
+/* 解锁徽章弹一下，未解锁的不动——动效本身就编码了「这枚拿到了」。 */
+.ach-wall__seal--on .sig { animation: sigPop var(--dur-slow) var(--ease) both; }
+@keyframes sigPop {
+    from { transform: scale(0.6); }
+    to { transform: scale(1); }
+}

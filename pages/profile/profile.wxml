@@ -1,4 +1,4 @@
-<view class="pg pg--imm pg--t-{{themeTone}}">
+<view class="pg pg--imm pg--profile pg--t-{{themeTone}}">
   <view wx:if="{{!ov}}" class="state">
     <text class="state__glyph">◇</text>
     <text class="state__desc">{{copy.loading}}</text>
@@ -37,7 +37,7 @@
     <view class="imm-attrs">
       <view class="imm-attr" wx:for="{{ov.attrs}}" wx:key="key">
         <view class="imm-attr__head">
-          <text class="imm-attr__seal">{{item.glyph}}</text>
+          <view class="imm-attr__seal"><view class="sig sig--attr-{{item.key}}"></view></view>
           <view class="imm-attr__caption">
             <text class="imm-attr__name">{{item.name}}</text>
             <text class="imm-attr__role">{{item.role}}</text>
@@ -88,11 +88,11 @@
       </view>
       <view wx:if="{{achOpen}}" class="help-sec__body">
         <view class="ach-wall">
-          <view class="ach-wall__seal {{item.unlocked ? 'ach-wall__seal--on' : ''}}" wx:for="{{achievements}}" wx:key="id">{{item.glyph}}</view>
+          <view class="ach-wall__seal {{item.unlocked ? 'ach-wall__seal--on' : ''}}" wx:for="{{achievements}}" wx:key="id"><view class="sig sig--{{item.sig}}"></view></view>
         </view>
         <view class="imm-bar imm-bar--thin ach-wall__bar"><view class="imm-bar__fill" style="width:{{achPct}}%"></view></view>
         <view class="fold-row" wx:for="{{achievementShown}}" wx:key="id">
-          <text class="ach__glyph {{item.unlocked ? 'ach__glyph--on' : ''}}">{{item.glyph}}</text>
+          <view class="ach__glyph {{item.unlocked ? 'ach__glyph--on' : ''}}"><view class="sig sig--{{item.sig}}"></view></view>
           <view class="grow">
             <text class="fold-row__name">{{item.name}}</text>
             <text class="fold-row__desc">{{item.desc}}</text>

@@ -16,6 +16,10 @@ const card = require('../../utils/card.js');
 
 const SFX_LABEL = { low: '轻', mid: '中', off: '关' };
 
+// 成就徽章按分组共用一枚象形图标，形状认组、文字认具体条目。
+// 值对应 wxss 里的 sig--* 类，都是 CSS 画的形状，不接图片、不用彩色 emoji。
+const ACH_SIG = { '修行': 'scroll', '切磋': 'sword', '收藏': 'casket', '境界': 'cauldron' };
+
 function toast(title) {
   wx.showToast({ title: title, icon: 'none', duration: 1800 });
 }
@@ -146,7 +150,12 @@ Page({
     const attrsLine = ov.attrs.map(function (a) { return a.name + ' ' + a.value; }).join(' · ')
       + ' · 灵力 ' + ov.qi + ' / ' + ov.qiMax;
     const sync = syncView(store.getSyncStatus());
-    const achievements = engine.getAchievements(state);
+    const achievements = engine.getAchievements(state).map(function (a) {
+      // 徽章图标按分组取形：修行=卷册、切磋=双剑、收藏=宝匣、境界=丹炉。
+      // 图标是分组共用的形状，不是每个成就一张图——形状认组，文字认具体哪一条。
+      a.sig = ACH_SIG[a.group] || 'scroll';
+      return a;
+    });
     const sorted = achievements.slice().sort(function (a, b) {
       return Number(a.unlocked) - Number(b.unlocked);
     });

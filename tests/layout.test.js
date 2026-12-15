@@ -3211,15 +3211,36 @@ check('人物页图形化：战力主视觉、属性方章、进度条与成就�
   assert.ok(/size="large"/.test(wxml), '道相没放大，身份卡仍是小头像配文字');
   assert.ok(/imm-idcard__power-num\s*\{[^}]*font-size:\s*var\(--fs-display\)/.test(wxss),
     '战力没走 display 字号，整页没有主次');
-  // 属性方章：用数据里现成的 glyph，不另造图，也不上彩色。
-  assert.ok(/imm-attr__seal">{{item\.glyph}}/.test(wxml), '属性方章没用 glyph，退回纯文字行');
+  // 属性方章：用 CSS 象形图标（按 item.key 取形），不再是方框里搁汉字，也不上彩色。
+  assert.ok(/imm-attr__seal"><view class="sig sig--attr-\{\{item\.key\}\}"/.test(wxml),
+    '属性方章退回汉字方块，没用 CSS 象形图标');
+  ['ti', 'ling', 'wu', 'shen'].forEach(function (k) {
+    assert.ok(new RegExp('\\.sig--attr-' + k + '(?:\\s*\\{|::)').test(wxss),
+      '属性图标 sig--attr-' + k + ' 没画（山峰/气海/心形/气流）');
+  });
   assert.ok(/imm-attr__role">{{item\.role}}/.test(wxml), '「这一项管什么」被图形化挤掉了');
   // 进度条一律复用通用组件，页面不另起一套。
   assert.ok(/imm-bar/.test(wxml) && /imm-bar__fill/.test(wxml), '人物页没有进度条');
   assert.ok(/powerPct/.test(js) && /titlePct/.test(js) && /achPct/.test(js),
     '战力 / 称号 / 成就的百分比没在 js 里算，页面只能画死条');
-  // 成就徽章墙：解锁与未解锁用同一批 glyph 的实心/描边两态。
+  // 成就徽章墙：解锁与未解锁两态，里面是 CSS 图标不是汉字，按 group 映射形状。
   assert.ok(/ach-wall__seal--on/.test(wxml), '成就没有解锁/未解锁两态的徽章墙');
+  assert.ok(/class="sig sig--\{\{item\.sig\}\}"/.test(wxml), '徽章里还是汉字，没换 CSS 象形图标');
+  assert.ok(/ACH_SIG = \{[^}]*'修行'[^}]*'切磋'[^}]*'收藏'[^}]*'境界'/.test(js),
+    '成就图标没按四个分组映射');
+  ['scroll', 'sword', 'casket', 'cauldron'].forEach(function (k) {
+    assert.ok(new RegExp('\\.sig--' + k + '(?:\\s*\\{|::)').test(wxss),
+      '成就图标 sig--' + k + ' 没画（卷册/双剑/宝匣/丹炉）');
+  });
+  // 图标只用 currentColor 继承状态色，页面 wxss 不许为图标写裸色值。
+  assert.ok(/color:\s*inherit/.test(wxss), '图标没继承外层状态色，颜色会写死');
+  assert.ok((wxss.match(/currentColor/g) || []).length >= 8,
+    '图标形状没走 currentColor，状态色会写死');
+  // 入场动效只动 transform，不许 opacity 起跳（安卓先闪空白）。
+  assert.ok(/@keyframes sigRise/.test(wxss) && /@keyframes sigBarGrow/.test(wxss)
+    && /@keyframes sigPop/.test(wxss), '入场动效没就位');
+  assert.ok(!/@keyframes\s+\w+\s*\{\s*from\s*\{[^}]*opacity:\s*0/.test(wxss),
+    '动效用了 opacity:0 起跳，安卓会先闪一下空白');
   // 图形化不能变成规则文字回潮：新加的文案一个都不许是解释句。
   assert.ok(!/\{\{intro|\{\{guide|\{\{ruleText|\{\{decayTip/.test(wxml), '规则文字借图形化之名铺回人物页');
 });
