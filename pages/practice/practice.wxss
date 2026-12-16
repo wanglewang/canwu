@@ -216,17 +216,15 @@
     box-shadow: none;
 }
 
-/* 目标横幅：身份、目标、判定、读数并成一条带，盘面才是这一屏唯一的焦点。
-   原来这四层各带一道框、依次堆在盘面上方，那是「文字平铺」在局内的样子；
-   这里不只合并视觉层次，还把四块压进同一行：横幅越薄，盘面越有机会吃满一屏。
-   承重字段（剩余、得分、目标、进度）一个不删，只是不再各占一整行。 */
+/* 目标横幅：身份、计时、结束与三枚读数胶囊横成两行，压在盘面上方。
+   页头不再把 HUD、判定与读数压进同一行：左上是两行身份（哪一门·哪一档 / 第几关），
+   右侧是衬线计时与细描边「结束」，下一行三枚半透明胶囊报剩余 / 得分 / 已收录。
+   两行都直接压在海幕上，不设卡片底与底线——下面那块奶油盘才是这一屏唯一的实体。 */
 .play-head {
-    display: grid;
-    grid-template-columns: auto minmax(0, 1fr) auto;
-    align-items: center;
-    column-gap: 12rpx;
-    padding-bottom: 8rpx;
-    border-bottom: 1rpx solid var(--c-imm-gold-dim);
+    display: flex;
+    flex-direction: column;
+    gap: 14rpx;
+    padding: 4rpx 0 16rpx;
 }
 
 /* 判定口播降为横幅内一格：去掉上下金线，靠字色区分，不再自成一个带框的焦点 */
@@ -235,30 +233,32 @@
     padding: 0;
     border-top: 0;
     border-bottom: 0;
-    font-size: 20rpx;
+    background: transparent;
+    color: var(--c-imm-gold, #dcc06a);
+    text-align: left;
+    font-size: 22rpx;
+    letter-spacing: 1rpx;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
+    animation: none;
 }
 
-/* 读数并进横幅：去掉独立卡片的边框与底色，也去掉上面那 10rpx 空档 */
+/* 读数并进横幅：三枚胶囊贴左排开，不再是带框的卡片 */
 .play-head .readout {
     margin: 0;
     padding: 0;
     border: 0;
     border-radius: 0;
     background: transparent;
-    gap: 8rpx;
+    gap: 12rpx;
 }
 
-/* 横幅里的 HUD 只留「在哪一关 / 还剩多少 / 结束」这一行，规格与目标全文都在说明页。
-   盘面是主角，盘面上方不许再堆四五行小字。 */
+/* 横幅里的 HUD 占满整行：上面一行身份 + 计时 + 结束，不再与读数抢同一条横格 */
 .play-head .hud,
 .play-head .scene-hud {
-    display: flex;
-    flex-direction: row;
-    align-items: center;
-    gap: 10rpx;
+    display: block;
+    width: 100%;
     min-width: 0;
     padding-bottom: 0;
 }
@@ -268,33 +268,33 @@
     display: flex;
     flex-direction: row;
     align-items: center;
-    gap: 10rpx;
+    justify-content: space-between;
+    gap: 16rpx;
     min-width: 0;
 }
 
 .play-head .hud__id,
 .play-head .scene-hud__id {
-    flex-direction: row;
-    align-items: baseline;
-    gap: 10rpx;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 2rpx;
 }
 
-.play-head .hud__skill,
-.play-head .scene-hud__name { font-size: 18rpx; letter-spacing: 0; }
+.play-head .scene-hud__name {
+    color: var(--c-imm-text-2);
+    font-size: 22rpx;
+    letter-spacing: 1rpx;
+    line-height: 1.3;
+    white-space: nowrap;
+}
 
-.play-head .hud__time,
 .play-head .scene-hud__incense {
     margin-top: 0;
-    font-size: 28rpx;
-}
-
-.play-head .hud__speed { margin-top: 0; font-size: 18rpx; }
-
-.play-head .hud__quit,
-.play-head .scene-hud__quit {
-    min-height: 40rpx;
-    padding: 0 10rpx;
-    font-size: 18rpx;
+    font-family: "Songti SC", "STSong", serif;
+    font-size: 44rpx;
+    font-weight: 700;
+    line-height: 1;
+    white-space: nowrap;
 }
 
 /* 这些行在横幅里重复了读数条 / 盘面本身已经给出的信息，压掉它们换取盘面高度。 */
@@ -308,11 +308,7 @@
 .play-head .scene-hud__score { display: none; }
 
 .play-head .hearts { margin-top: 0; gap: 4rpx; font-size: 18rpx; }
-.play-head .combo-chip { font-size: 20rpx; }
-.play-head .readout__field-name { font-size: 18rpx; letter-spacing: 0; }
-.play-head .readout__field-mark { font-size: 28rpx; }
-.play-head .readout__score { font-size: 20rpx; }
-.play-head .readout__progress { font-size: 18rpx; }
+.play-head .combo-chip { font-size: 22rpx; }
 
 /* 舞台 HUD 也归进这条横幅：去掉悬浮墨玉牌的框与投影，两种模式读起来一致 */
 .play-head .scene-hud {
@@ -322,19 +318,27 @@
     box-shadow: none;
 }
 
+.play-head .scene-hud__quit {
+    min-height: 40rpx;
+    padding: 0 16rpx;
+    font-size: 20rpx;
+}
+
 /* 横幅内的 HUD 不再自带底线，底线由横幅统一给 */
 .hud {
     padding-bottom: 10rpx;
 }
 
-/* 局内不再显示功法头卡，靠这一行小字交代「在练哪门、什么难度」 */
+/* 局内不再显示功法头卡，靠这一行小字交代「在练哪门、什么品阶」 */
 .hud__top {
-    align-items: flex-start;
+    align-items: center;
 }
 
 .hud__id {
     display: flex;
     flex-direction: column;
+    align-items: flex-start;
+    gap: 2rpx;
     /* 占满右侧读数之外的全部宽度，再靠 nowrap 兜底：让它自己「折行」是最坏的结果，
        折出来的一定是孤零零一个字。 */
     flex: 1 1 auto;
@@ -344,27 +348,40 @@
 .hud__skill {
     color: var(--c-imm-text-2);
     font-size: 22rpx;
-    letter-spacing: 2rpx;
+    letter-spacing: 1rpx;
+    line-height: 1.3;
+    white-space: nowrap;
+}
+
+/* 关号单起一行大字：这一屏最要紧的两个数字，一个是还剩多少息，一个就是第几关 */
+.hud__level {
+    color: var(--c-imm-text);
+    font-size: 36rpx;
+    font-weight: 700;
+    line-height: 1.15;
+    letter-spacing: 1rpx;
+    white-space: nowrap;
 }
 
 .hud__time {
-    margin-top: 2rpx;
+    margin-top: 0;
+    margin-right: 6rpx;
     color: var(--c-imm-text);
-    /* 计时是这一屏最该有「器物感」的数字：衬线 + 等宽，读起来像香炷而不是标题。
-       40rpx 是「第 3 / 4 小节」在右侧评级与结束按钮占位之后仍能单行站住的字号。 */
+    /* 计时是这一屏最该有「器物感」的数字：衬线 + 等宽，读起来像香炷而不是标题。 */
     font-family: "Songti SC", "STSong", serif;
-    font-size: 40rpx;
-    line-height: 1.15;
+    font-size: 44rpx;
+    font-weight: 700;
+    line-height: 1;
     font-variant-numeric: tabular-nums;
     letter-spacing: 1rpx;
     white-space: nowrap;
 }
 
-/* 拍速：开打前记住一次就够，所以不跟小节号抢那一行大字。 */
+/* 拍速：开打前记住一次就够，所以不跟关号抢那一行大字。 */
 .hud__speed {
-    margin-top: 4rpx;
+    margin-top: 0;
     color: var(--c-imm-text-3);
-    font-size: 22rpx;
+    font-size: 20rpx;
     letter-spacing: 1rpx;
     white-space: nowrap;
 }
@@ -373,22 +390,24 @@
     display: flex;
     align-items: center;
     flex-shrink: 0;
-    gap: 12rpx;
-    padding-top: 4rpx;
+    gap: 14rpx;
+    padding-top: 0;
 }
 
-/* 结束按钮：留在屏幕上方，离拇指热区远一点，误触代价太大 */
+/* 结束按钮：细白描边的半透明胶囊，留在屏幕上方，离拇指热区远一点，误触代价太大 */
 .hud__quit {
     display: flex;
     align-items: center;
     justify-content: center;
+    box-sizing: border-box;
     min-height: 56rpx;
-    padding: 0 18rpx;
-    border: 1rpx solid var(--c-imm-line);
+    padding: 0 28rpx;
+    border: 2rpx solid rgba(222, 245, 242, 0.62);
     border-radius: 999rpx;
-    background: rgba(236, 229, 216, 0.04);
-    color: var(--c-imm-text-3);
-    font-size: 22rpx;
+    background: rgba(8, 34, 44, 0.38);
+    color: #eef9f7;
+    font-size: 24rpx;
+    letter-spacing: 2rpx;
     line-height: 1;
 }
 
@@ -461,63 +480,58 @@
     opacity: 0.72;
 }
 
-/* 盘面上方的读数条：评级 / 得分 / 进度成一组。
-   原来的评级是右上角一枚小 pill、得分是角标小字，玩家得在两处之间来回找；
-   现在把三者收在盘正上方一条，一眼读完「我现在几等、拿了多少、还剩多少」。
-   规格刻意压在玉牌之下：牌面字号 34rpx 且带高光，这里评级 40rpx 但无高光，
-   底色也比台面暗——读数负责让人看懂，不负责抢眼。 */
+/* 盘面上方的读数胶囊：剩余 / 得分 / 计量进度各占一枚。
+   三枚共用一副玻璃牌：深青半透明底、一圈浅青细边、上缘一道内高光；标签走白字、数值走金色。
+   它们压在深青海幕上，不进盘面，也不跟下面的奶油板抢亮度。 */
 .readout {
     display: flex;
     align-items: center;
-    gap: 18rpx;
+    flex-wrap: wrap;
+    gap: 12rpx;
     margin-top: 16rpx;
-    padding: 10rpx 16rpx;
-    border: 1rpx solid var(--c-imm-gold-dim);
-    border-radius: 14rpx;
-    background: rgba(207, 174, 109, 0.06);
 }
 
-/* 读数条左侧那一格：只报「剩余」——并蒂引报剩余息，其余门报剩余档位。
-   评级退役后，原本并排的「当前评级」格与「时间档」格合成这一格，
-   所以 --time 修饰符一起撤掉，不再有第二种语义要区分。 */
-.readout__field {
-    display: flex;
+.readout__field,
+.readout__score,
+.readout__progress {
+    display: inline-flex;
     align-items: baseline;
-    gap: 8rpx;
     flex-shrink: 0;
-    color: var(--c-imm-gold-text);
+    gap: 8rpx;
+    box-sizing: border-box;
+    min-height: 56rpx;
+    padding: 10rpx 22rpx;
+    border: 1rpx solid rgba(178, 228, 226, 0.4);
+    border-radius: 999rpx;
+    background: rgba(8, 36, 46, 0.55);
+    box-shadow: inset 0 1rpx 0 rgba(214, 246, 242, 0.24), 0 6rpx 14rpx rgba(3, 16, 22, 0.3);
+    line-height: 1;
+    white-space: nowrap;
 }
 
-.readout__field-mark {
-    font-size: 40rpx;
+.readout__field-mark,
+.readout__score-value,
+.readout__progress-value {
+    color: var(--c-imm-gold, #dcc06a);
+    font-size: 30rpx;
     font-weight: 700;
     line-height: 1;
 }
 
-.readout__field-name {
-    color: var(--c-imm-text-2);
+.readout__field-name,
+.readout__score-label,
+.readout__progress-label {
+    color: var(--c-imm-text, #e3f1f8);
     font-size: 22rpx;
-    letter-spacing: 2rpx;
+    letter-spacing: 1rpx;
 }
 
 .readout__figures {
     display: flex;
-    align-items: baseline;
-    justify-content: flex-end;
-    flex: 1;
-    gap: 16rpx;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 12rpx;
     font-variant-numeric: tabular-nums;
-}
-
-.readout__score {
-    color: var(--c-imm-text);
-    font-size: 26rpx;
-    font-weight: 600;
-}
-
-.readout__progress {
-    color: var(--c-imm-text-3);
-    font-size: 22rpx;
 }
 
 /* 进度条：轨道吃进内影，填充带一层白光——深底上才不会看成两块纯色积木。 */
@@ -912,12 +926,10 @@
 }
 
 /* ---------- 通用格子 ----------
-   盘面是一方「玉局」：深墨玉台（--well，按功法所属那一族取色）托一片暖白玉牌。
-   台与牌的明度差六七倍，牌才立得起来——之前是纸白底上摆纸白牌，只靠一圈白描边分格，
-   远看就是一整块发光的白板。
-   质感只用四件事凑：牌面顶高光、牌底一道赭色厚度、牌下一条落影、牌与牌之间的沟槽。
-   沟槽的做法是把格子的边框取成台色：格子仍按百分比铺满，牌面内缩 4rpx，
-   于是相邻两牌之间自然空出 8rpx 的台色，不必去算 calc() 宽度。 */
+   盘面是一块摊在海幕上的奶油棋盘：暖奶油圆角底板托着比它亮一档的凸起格面，
+   格与格之间的缝就是底板本身（格子的 4rpx 边框取沟槽色，相邻两格自然空出 8rpx）。
+   这一版撤掉了墨玉台、暖白玉牌与雕花木框——它们说的是「棋嵌在框里」，
+   而海幕上的构图是「一块暖色板浮在深青水上」。格面仍是浅暖色，纹样直接落在上面。 */
 .grid {
     position: relative;
     display: flex;
@@ -926,61 +938,35 @@
     padding: 4rpx;
     border-radius: 22rpx;
     /* 不裁切：连连看的连线要从盘外绕过去，边上的灵纹「从上边绕过」的那一段
-       正好落在盘面外半格。裁掉的话，玩家只看到两条断在盘边的竖线。
-       圆角靠 .grid::after 自己的 border-radius 撑住，不依赖这一层裁切。 */
+       正好落在盘面外半格。裁掉的话，玩家只看到两条断在盘边的竖线。 */
     overflow: visible;
-    /* 台面：墨玉底 + 石纹 + 斜向受光 + 上缘暖光 + 下缘暗角。全部写在 .grid 自己的背景上，
-       不另起一层伪元素——伪元素盖在格子上，整盘会被压成一片灰。
-       石纹是两道 1rpx 的极淡交叉线（横 9rpx、竖 11rpx 错开），近看是石、远看仍是整块墨玉；
-       颜色和玉牌的絮纹分开取令牌，免得台纹亮过牌纹、把信息层压下去。 */
-    background-color: var(--well, #0b2331);
-    background-image:
-        repeating-linear-gradient(90deg, var(--well-vein) 0, var(--well-vein) 1rpx, rgba(216, 236, 241, 0) 1rpx, rgba(216, 236, 241, 0) 9rpx),
-        repeating-linear-gradient(0deg, var(--well-vein) 0, var(--well-vein) 1rpx, rgba(216, 236, 241, 0) 1rpx, rgba(216, 236, 241, 0) 11rpx),
-        linear-gradient(112deg, rgba(255, 243, 214, 0) 30%, var(--well-sheen) 48%, rgba(255, 243, 214, 0) 66%),
-        radial-gradient(120% 76% at 50% -18%, rgba(255, 243, 214, 0.16), rgba(255, 243, 214, 0) 62%),
-        radial-gradient(135% 96% at 50% 120%, rgba(0, 0, 0, 0.5), rgba(0, 0, 0, 0) 64%);
-    /* 一道 1rpx 金线压在最外，外面再裹一圈木框：盘面像嵌进雕花木框里的玉盘，
-       不是浮着的白块。框体走 ::before，只在盘外扩，不盖格子——伪元素盖上去
-       会把整盘压成一片灰，这个坑在旧版踩过一次。 */
-    box-shadow:
-        0 0 0 1rpx var(--frame-carve),
-        0 0 0 5rpx var(--frame-groove),
-        0 0 0 15rpx var(--frame-wood),
-        0 0 0 17rpx var(--frame-carve),
-        0 30rpx 60rpx rgba(0, 0, 0, 0.55),
-        inset 0 10rpx 26rpx rgba(0, 0, 0, 0.5),
-        inset 0 -2rpx 0 rgba(255, 246, 220, 0.08);
+    /* 底板画在 ::before 上并向外扩一圈：格子的内容宽仍是 686rpx（750 扣页面留白 56
+       与盘面内衬 8），与 practice.js 的 boardCellHeight() 是同一条算法；外扩只加视觉边。 */
+    background-color: transparent;
     animation: boardIn 300ms ease-out both;
 }
 
-/* 盘框的云纹角饰：四角各一枚云头，压在木框上、盘面外。
-   用一条带圆角的粗线画 L 形，再让线条从粗细两端过渡，读出云头的卷曲；
-   不用新增节点——四枚纯装饰不承载信息，只动背景不进 DOM。 */
+/* 奶油底板：比格面深一档的暖奶油，向外扩 10rpx 作出板沿留白；
+   顶缘一道受光亮线，底下压一层深青落影，让板像浮在海面上而不是贴上去的。 */
 .grid::before {
     content: "";
     position: absolute;
-    top: -20rpx;
-    right: -20rpx;
-    bottom: -20rpx;
-    left: -20rpx;
-    z-index: 3;
-    border-radius: 28rpx;
+    top: -10rpx;
+    right: -10rpx;
+    bottom: -10rpx;
+    left: -10rpx;
+    z-index: 0;
+    border-radius: 32rpx;
     pointer-events: none;
-    background:
-        /* 四角云头：横竖各一道渐细的弧线，交汇处一枚圆点作云眼 */
-        linear-gradient(90deg, var(--frame-cloud) 0, var(--frame-cloud) 30rpx, transparent 30rpx) top left / 30rpx 3rpx no-repeat,
-        linear-gradient(180deg, var(--frame-cloud) 0, var(--frame-cloud) 30rpx, transparent 30rpx) top left / 3rpx 30rpx no-repeat,
-        radial-gradient(circle at 8rpx 8rpx, var(--frame-carve-hi) 0 3rpx, transparent 3.6rpx) top left / 16rpx 16rpx no-repeat,
-        linear-gradient(270deg, var(--frame-cloud) 0, var(--frame-cloud) 30rpx, transparent 30rpx) top right / 30rpx 3rpx no-repeat,
-        linear-gradient(180deg, var(--frame-cloud) 0, var(--frame-cloud) 30rpx, transparent 30rpx) top right / 3rpx 30rpx no-repeat,
-        radial-gradient(circle at 8rpx 8rpx, var(--frame-carve-hi) 0 3rpx, transparent 3.6rpx) top right / 16rpx 16rpx no-repeat,
-        linear-gradient(90deg, var(--frame-cloud) 0, var(--frame-cloud) 30rpx, transparent 30rpx) bottom left / 30rpx 3rpx no-repeat,
-        linear-gradient(0deg, var(--frame-cloud) 0, var(--frame-cloud) 30rpx, transparent 30rpx) bottom left / 3rpx 30rpx no-repeat,
-        radial-gradient(circle at 8rpx 8rpx, var(--frame-carve-hi) 0 3rpx, transparent 3.6rpx) bottom left / 16rpx 16rpx no-repeat,
-        linear-gradient(270deg, var(--frame-cloud) 0, var(--frame-cloud) 30rpx, transparent 30rpx) bottom right / 30rpx 3rpx no-repeat,
-        linear-gradient(0deg, var(--frame-cloud) 0, var(--frame-cloud) 30rpx, transparent 30rpx) bottom right / 3rpx 30rpx no-repeat,
-        radial-gradient(circle at 8rpx 8rpx, var(--frame-carve-hi) 0 3rpx, transparent 3.6rpx) bottom right / 16rpx 16rpx no-repeat;
+    background-color: var(--board-panel, #f8f0e2);
+    background-image:
+        linear-gradient(180deg, rgba(255, 255, 255, 0.55) 0%, rgba(255, 255, 255, 0) 9%),
+        linear-gradient(180deg, rgba(255, 255, 255, 0) 70%, var(--board-panel-2, #f2e8d8) 100%);
+    box-shadow:
+        inset 0 3rpx 0 var(--board-outline, rgba(255, 250, 238, 0.92)),
+        0 0 0 1rpx rgba(255, 250, 236, 0.32),
+        0 16rpx 36rpx var(--board-shadow, rgba(4, 20, 28, 0.52)),
+        0 4rpx 10rpx rgba(4, 20, 28, 0.28);
 }
 
 /* 开局那一沉：只动位移，不动透明度。
@@ -991,29 +977,19 @@
     to { transform: translateY(0); }
 }
 
-/* 盘沿内侧：一道极淡的金线 + 四角回纹。
-   双线是「装裱」的暗示，单线只是边框；四角各压一枚 L 形小回纹，
-   是整盘唯一一处「工艺感」的装饰，花四行渐变换掉纯矩形。 */
+/* 盘面内沿：只留一道极淡的内圈受光，不描金线、不装回纹——奶油板靠明度分档，
+   多一根线就变成「装裱」，和海幕上的轻量构图冲突。 */
 .grid::after {
     content: "";
     position: absolute;
-    top: 9rpx;
-    right: 9rpx;
-    bottom: 9rpx;
-    left: 9rpx;
-    z-index: 2;
-    border: 1rpx solid rgba(207, 174, 109, 0.2);
-    border-radius: 16rpx;
+    top: -6rpx;
+    right: -6rpx;
+    bottom: -6rpx;
+    left: -6rpx;
+    z-index: 0;
+    border-radius: 27rpx;
     pointer-events: none;
-    background:
-        linear-gradient(90deg, rgba(207, 174, 109, 0.5) 0, rgba(207, 174, 109, 0.5) 26rpx, rgba(207, 174, 109, 0) 26rpx) top left / 26rpx 2rpx no-repeat,
-        linear-gradient(180deg, rgba(207, 174, 109, 0.5) 0, rgba(207, 174, 109, 0.5) 26rpx, rgba(207, 174, 109, 0) 26rpx) top left / 2rpx 26rpx no-repeat,
-        linear-gradient(270deg, rgba(207, 174, 109, 0.5) 0, rgba(207, 174, 109, 0.5) 26rpx, rgba(207, 174, 109, 0) 26rpx) top right / 26rpx 2rpx no-repeat,
-        linear-gradient(180deg, rgba(207, 174, 109, 0.5) 0, rgba(207, 174, 109, 0.5) 26rpx, rgba(207, 174, 109, 0) 26rpx) top right / 2rpx 26rpx no-repeat,
-        linear-gradient(90deg, rgba(207, 174, 109, 0.5) 0, rgba(207, 174, 109, 0.5) 26rpx, rgba(207, 174, 109, 0) 26rpx) bottom left / 26rpx 2rpx no-repeat,
-        linear-gradient(0deg, rgba(207, 174, 109, 0.5) 0, rgba(207, 174, 109, 0.5) 26rpx, rgba(207, 174, 109, 0) 26rpx) bottom left / 2rpx 26rpx no-repeat,
-        linear-gradient(270deg, rgba(207, 174, 109, 0.5) 0, rgba(207, 174, 109, 0.5) 26rpx, rgba(207, 174, 109, 0) 26rpx) bottom right / 26rpx 2rpx no-repeat,
-        linear-gradient(0deg, rgba(207, 174, 109, 0.5) 0, rgba(207, 174, 109, 0.5) 26rpx, rgba(207, 174, 109, 0) 26rpx) bottom right / 2rpx 26rpx no-repeat;
+    box-shadow: inset 0 0 0 1rpx rgba(255, 255, 255, 0.28);
 }
 
 .cell {
@@ -1023,36 +999,28 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    /* 边框 = 沟槽，必须跟台面同色；任何状态色都不许改 border-color。 */
-    border: 4rpx solid var(--well, #0b2331);
-    border-radius: 15rpx;
-    background-color: var(--jade, #fdf7e6);
-    /* 牌面：玉絮 → 釉光带 → 顶部受光 → 下缘赭色，四层叠在同一块玉里，中间不出现分界线。
-       玉絮用 118° 的极淡细线 + 左上角一团更淡的雾，远看是整块暖玉，凑近才看出纤维；
-       釉光带是斜着掠过的一道白，静态牌也有光，不是只在选中时才亮。 */
+    /* 边框 = 格间沟槽，取底板色：格与格之间自然空出两道 4rpx，缝就是板本身。
+       任何状态色都不许改 border-color（空位 .cell--hole 例外，它连边框都不要）。 */
+    border: 4rpx solid var(--board-gap, #f7eedf);
+    border-radius: 14rpx;
+    background-color: var(--tile-face, #fdf7ec);
+    /* 格面：上缘一道白受光 → 中段奶油 → 下缘一档暖暗，三层都在同一块奶油里，不出现分界线。
+       凸起感靠「上亮下暗」与底下 3rpx 的厚度，而不是重描边。 */
     background-image:
-        repeating-linear-gradient(118deg, var(--jade-veil) 0, var(--jade-veil) 1rpx, rgba(255, 250, 232, 0) 1rpx, rgba(255, 250, 232, 0) 12rpx),
-        radial-gradient(140% 90% at 18% 8%, var(--jade-veil), rgba(255, 250, 232, 0) 46%),
-        linear-gradient(116deg, rgba(255, 255, 255, 0) 34%, var(--jade-glaze) 50%, rgba(255, 255, 255, 0) 66%),
-        radial-gradient(124% 96% at 50% -22%, var(--jade-hi), rgba(255, 255, 255, 0) 58%),
-        linear-gradient(180deg, rgba(255, 253, 244, 0) 46%, var(--jade-lo));
-    color: var(--jade-ink, #3c382a);
+        linear-gradient(180deg, var(--tile-hi, rgba(255, 255, 255, 0.92)) 0%, rgba(255, 255, 255, 0) 46%),
+        linear-gradient(180deg, rgba(255, 255, 255, 0) 64%, var(--tile-shade, rgba(160, 132, 96, 0.24)) 100%);
+    color: var(--jade-ink, #4a3b2a);
     /* 字是盘面的内容：3 列盘给到 34rpx，4 / 6 / 9 列再按档降，别让数字缩成注解。 */
     font-size: 34rpx;
     font-weight: 600;
     /* 数字每局都在跳，等宽数字才不会让盘面跟着左右抖。 */
     font-variant-numeric: tabular-nums;
-    /* 四面倒角：上缘最亮、左缘次亮、右缘压暗、下缘赭色沉底，再压一圈内柔光。
-       旧版只有上缘一道白，牌看着像贴纸；四面受光才读得出「这是一块有厚度的玉」。 */
+    /* 格面微凸：贴边一道暖色细内描边、上缘受光、底下 3rpx 厚度加落影 */
     box-shadow:
-        0 4rpx 0 rgba(0, 0, 0, 0.34),
-        0 8rpx 14rpx rgba(0, 0, 0, 0.3),
-        inset 0 2rpx 0 var(--jade-hi),
-        inset 2rpx 0 0 var(--jade-rim),
-        inset -2rpx 0 0 var(--jade-shade),
-        inset 0 -7rpx 10rpx var(--jade-lo),
-        inset 0 0 0 1rpx rgba(164, 134, 86, 0.24),
-        inset 8rpx 8rpx 18rpx rgba(255, 255, 255, 0.18);
+        inset 0 0 0 2rpx var(--tile-edge, rgba(214, 193, 163, 0.62)),
+        inset 0 3rpx 0 var(--tile-hi, rgba(255, 255, 255, 0.92)),
+        0 3rpx 0 rgba(206, 184, 150, 0.36),
+        0 6rpx 10rpx rgba(120, 92, 54, 0.10);
     transition: background-color 0.18s ease, color 0.18s ease, box-shadow 0.18s ease, transform 0.1s ease;
 }
 
@@ -1078,13 +1046,11 @@
     display: none;
 }
 
-/* ---------- 牌面角花：玉牌四角的一小段金线 ----------
-   数字盘与形状盘没有可替换的图案（数字是信息、箭头是方向），它们的「不简陋」
-   靠这一层：四角各一枚 8rpx 的金线角花。密盘（6 列以上）不挂——格子只有 100rpx 宽，
-   四角角花会跟数字抢注意力，反而显得脏。
-   用伪元素而不是改 .cell 的 background-image：很多状态类（.cell--lit / --dead）
-   会用 background 简写清掉图片，写进底盘会被状态色擦掉。
-   四角各补一枚金铆点，角花从「一根线」变成「装了铜脚的玉牌」；只在宽格上出现。 */
+/* ---------- 格面柔光：左上受光的一层薄釉 ----------
+   数字盘与形状盘没有可替换的图案（数字是信息、箭头是方向），纹样牌也共用同一层底光：
+   左上角受光、右下角收暗。用伪元素而不是改 .cell 的 background-image：很多状态类
+   （.cell--lit / --dead）会用 background 简写清掉图片，写进底盘会被状态色擦掉。
+   密盘（6 列以上）不挂这层：格子只有百来 rpx 宽，多一层光反而糊住数字。 */
 .cell::before {
     content: "";
     position: absolute;
@@ -1092,14 +1058,8 @@
     border-radius: inherit;
     pointer-events: none;
     background:
-        linear-gradient(135deg, var(--gold-line, rgba(207, 174, 109, 0.55)) 0, var(--gold-line, rgba(207, 174, 109, 0.55)) 2rpx, rgba(207, 174, 109, 0) 2rpx) top left / 14rpx 14rpx no-repeat,
-        linear-gradient(225deg, var(--gold-line, rgba(207, 174, 109, 0.55)) 0, var(--gold-line, rgba(207, 174, 109, 0.55)) 2rpx, rgba(207, 174, 109, 0) 2rpx) top right / 14rpx 14rpx no-repeat,
-        linear-gradient(45deg, var(--gold-line, rgba(207, 174, 109, 0.55)) 0, var(--gold-line, rgba(207, 174, 109, 0.55)) 2rpx, rgba(207, 174, 109, 0) 2rpx) bottom left / 14rpx 14rpx no-repeat,
-        linear-gradient(315deg, var(--gold-line, rgba(207, 174, 109, 0.55)) 0, var(--gold-line, rgba(207, 174, 109, 0.55)) 2rpx, rgba(207, 174, 109, 0) 2rpx) bottom right / 14rpx 14rpx no-repeat,
-        radial-gradient(circle at 3rpx 3rpx, var(--gold-line, rgba(207, 174, 109, 0.55)) 0, var(--gold-line, rgba(207, 174, 109, 0.55)) 1rpx, rgba(207, 174, 109, 0) 1.4rpx) top left / 14rpx 14rpx no-repeat,
-        radial-gradient(circle at 11rpx 3rpx, var(--gold-line, rgba(207, 174, 109, 0.55)) 0, var(--gold-line, rgba(207, 174, 109, 0.55)) 1rpx, rgba(207, 174, 109, 0) 1.4rpx) top right / 14rpx 14rpx no-repeat,
-        radial-gradient(circle at 3rpx 11rpx, var(--gold-line, rgba(207, 174, 109, 0.55)) 0, var(--gold-line, rgba(207, 174, 109, 0.55)) 1rpx, rgba(207, 174, 109, 0) 1.4rpx) bottom left / 14rpx 14rpx no-repeat,
-        radial-gradient(circle at 11rpx 11rpx, var(--gold-line, rgba(207, 174, 109, 0.55)) 0, var(--gold-line, rgba(207, 174, 109, 0.55)) 1rpx, rgba(207, 174, 109, 0) 1.4rpx) bottom right / 14rpx 14rpx no-repeat;
+        linear-gradient(135deg, rgba(255, 255, 255, 0.78) 0, rgba(255, 255, 255, 0) 44%),
+        radial-gradient(120% 80% at 50% -10%, rgba(255, 255, 255, 0.5), rgba(255, 255, 255, 0) 68%);
 }
 
 /* 命中一笔一次性金圈：只动 transform / opacity，不是常驻循环，也不占粒子预算。
@@ -1151,7 +1111,7 @@
     background: var(--acc, #2a87ab);
     /* 选中格在玉絮之上多一道釉光带：同一张牌「被点亮」是一次受光变化，不是换成塑料色块。 */
     background-image:
-        linear-gradient(116deg, rgba(255, 255, 255, 0) 28%, var(--jade-glaze) 48%, rgba(255, 255, 255, 0) 68%),
+        linear-gradient(116deg, rgba(255, 255, 255, 0) 28%, rgba(255, 255, 255, 0.42) 48%, rgba(255, 255, 255, 0) 68%),
         radial-gradient(124% 120% at 50% -20%, rgba(255, 255, 255, 0.6), rgba(255, 255, 255, 0) 64%);
     color: #fffdf7;
     box-shadow: 0 0 0 2rpx var(--gold-line, rgba(207, 174, 109, 0.55)), 0 6rpx 16rpx rgba(0, 0, 0, 0.42),
@@ -1226,9 +1186,13 @@
    接近白，最亮的地方只有数字那么几个点。 */
 .board--mines {
     --well: var(--c-imm-bg, #f2e9d6);
-    /* 盘面色板（--mine-* 十二键 + 夜色五键）定义在 styles/tokens.wxss，
-       跟其余 18 门的玉牌色住在一起；夜里由 .pg--t-night 转接。
+    /* 探禁整盘落低亮区：底板与沟槽取页面底色，不铺奶油板——
+       深青石格浮在一块亮奶油板上会立刻破掉「全盘没有一处接近白」的极性。
+       盘面色板（--mine-* 十二键 + 夜色五键）定义在 styles/tokens.wxss；
        亮度分档：未探 L≈37% > 已探 L≈15%，跟实体棋盘的「凸起 / 挖开」同极性。 */
+    --board-panel: var(--c-imm-bg, #f2e9d6);
+    --board-panel-2: var(--c-imm-bg, #f2e9d6);
+    --board-gap: var(--c-imm-bg, #f2e9d6);
 }
 
 /* 通用盘的「上缘暖光 + 底部暗角 + 内圈压黑」是给玉牌托底用的：牌是浅的，
@@ -1241,6 +1205,14 @@
     background-image: none;
     box-shadow: none;
 }
+
+/* 探禁的底盘不画奶油板与落影：底色交给页面底，格与格之间就是页面本身。 */
+.grid.board--mines::before {
+    background-image: none;
+    box-shadow: none;
+}
+
+.grid.board--mines::after { display: none; }
 
 /* 「字加不粗」的真正原因不在色值，在字体栈。
    全局是 "Songti SC" / "STSong" / "SimSun"（app.wxss 的 page 级），宋体族没有 800
@@ -1439,7 +1411,7 @@
 .grid--lane .cell--stone {
     background-color: var(--jade, #fdf7e6);
     color: var(--jade-ink, #3c382a);
-    border-color: var(--well, #0b2331);
+    border-color: var(--board-gap, #f7eedf);
     font-size: 34rpx;
     font-weight: 700;
 }
@@ -1530,9 +1502,9 @@
     justify-content: center;
     width: 112rpx;
     height: 112rpx;
-    border: 4rpx solid var(--well, #0b2331);
+    border: 4rpx solid var(--board-gap, #f7eedf);
     border-radius: 50%;
-    /* 五盏灯是玉牌做的小盏：表面受光、底下留一圈台色的沟槽，和盘上的牌同一套材质。 */
+    /* 五盏灯是奶油格做的小盏：表面受光、底下留一圈板色的沟槽，和盘上的格同一套材质。 */
     background-color: var(--jade, #fdf7e6);
     background-image:
         radial-gradient(124% 96% at 50% -22%, rgba(255, 255, 255, 0.98), rgba(255, 255, 255, 0) 56%),
@@ -1594,7 +1566,7 @@
     width: 72rpx;
     height: 72rpx;
     margin: 0 12rpx 12rpx 0;
-    border: 3rpx solid var(--well, #0b2331);
+    border: 3rpx solid var(--board-gap, #f7eedf);
     border-radius: 50%;
     background-color: var(--jade, #fdf7e6);
     background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.9), rgba(255, 253, 244, 0) 52%, rgba(176, 142, 90, 0.3));
@@ -1647,7 +1619,7 @@
     justify-content: center;
     height: 120rpx;
     margin-right: 12rpx;
-    border: 4rpx solid var(--well, #0b2331);
+    border: 4rpx solid var(--board-gap, #f7eedf);
     border-radius: 16rpx;
     background-color: var(--jade, #fdf7e6);
     background-image:
@@ -2672,9 +2644,9 @@
   background-image:
     radial-gradient(124% 96% at 50% -22%, rgba(255, 255, 255, 0.95), rgba(255, 255, 255, 0) 58%),
     linear-gradient(180deg, rgba(255, 253, 244, 0) 44%, rgba(176, 142, 90, 0.3));
-  border: 4rpx solid var(--well, #0b2331);
+  border: 4rpx solid var(--board-gap, #f7eedf);
   border-radius: var(--r-md);
-  /* 一颗能按下去的玉键：底边留 5rpx 厚度，按下去缩回 3rpx，手感靠这两行。 */
+  /* 一颗能按下去的奶油键：底边留 5rpx 厚度，按下去缩回 3rpx，手感靠这两行。 */
   box-shadow: 0 5rpx 0 rgba(0, 0, 0, 0.34), inset 0 2rpx 0 rgba(255, 255, 255, 0.9);
   transition: transform 0.08s ease, box-shadow 0.08s ease;
 }
@@ -3150,19 +3122,16 @@
 .klotski,
 .scroll,
 .orbit {
-    background-color: var(--well, #0b2331);
-    /* 与格子盘同一方墨玉：石纹与斜光也带过来，换盘不换料。 */
+    background-color: var(--board-panel, #f8f0e2);
+    /* 与格子盘同一块奶油板：顶缘受光、近底一档暖暗、底下一层深青落影，换盘不换料。 */
     background-image:
-        repeating-linear-gradient(90deg, var(--well-vein) 0, var(--well-vein) 1rpx, rgba(216, 236, 241, 0) 1rpx, rgba(216, 236, 241, 0) 9rpx),
-        repeating-linear-gradient(0deg, var(--well-vein) 0, var(--well-vein) 1rpx, rgba(216, 236, 241, 0) 1rpx, rgba(216, 236, 241, 0) 11rpx),
-        linear-gradient(112deg, rgba(255, 243, 214, 0) 30%, var(--well-sheen) 48%, rgba(255, 243, 214, 0) 66%),
-        radial-gradient(120% 76% at 50% -18%, rgba(255, 243, 214, 0.16), rgba(255, 243, 214, 0) 62%),
-        radial-gradient(135% 96% at 50% 120%, rgba(0, 0, 0, 0.5), rgba(0, 0, 0, 0) 64%);
+        linear-gradient(180deg, rgba(255, 255, 255, 0.55) 0%, rgba(255, 255, 255, 0) 9%),
+        linear-gradient(180deg, rgba(255, 255, 255, 0) 70%, var(--board-panel-2, #f2e8d8) 100%);
     box-shadow:
-        0 0 0 1rpx rgba(207, 174, 109, 0.42),
-        0 0 0 7rpx rgba(5, 10, 9, 0.5),
-        0 20rpx 44rpx rgba(0, 0, 0, 0.5),
-        inset 0 8rpx 22rpx rgba(0, 0, 0, 0.45);
+        inset 0 3rpx 0 var(--board-outline, rgba(255, 250, 238, 0.92)),
+        0 0 0 1rpx rgba(255, 250, 236, 0.32),
+        0 16rpx 36rpx var(--board-shadow, rgba(4, 20, 28, 0.52)),
+        0 4rpx 10rpx rgba(4, 20, 28, 0.28);
 }
 
 /* ---------- 滑块让路：整块定位，不拿格子拼 ---------- */
@@ -3173,17 +3142,13 @@
     margin-top: 24rpx;
     border-radius: 18rpx;
     overflow: hidden;
-    /* 台面下压出 4×4 的棋格：块挪动时，玩家需要一个「格」做参照，
-       否则只看见几块色片在飘。格子比台亮一点点，不抢块。 */
+    /* 板面下压出 4×4 的棋格：块挪动时，玩家需要一个「格」做参照，
+       否则只看见几块色片在飘。格线比板深一点点，不抢块。 */
     background-image:
-        linear-gradient(90deg, rgba(255, 246, 220, 0.07) 1rpx, rgba(255, 246, 220, 0) 1rpx),
-        linear-gradient(180deg, rgba(255, 246, 220, 0.07) 1rpx, rgba(255, 246, 220, 0) 1rpx),
-        repeating-linear-gradient(90deg, var(--well-vein) 0, var(--well-vein) 1rpx, rgba(216, 236, 241, 0) 1rpx, rgba(216, 236, 241, 0) 9rpx),
-        repeating-linear-gradient(0deg, var(--well-vein) 0, var(--well-vein) 1rpx, rgba(216, 236, 241, 0) 1rpx, rgba(216, 236, 241, 0) 11rpx),
-        linear-gradient(112deg, rgba(255, 243, 214, 0) 30%, var(--well-sheen) 48%, rgba(255, 243, 214, 0) 66%),
-        radial-gradient(120% 76% at 50% -18%, rgba(255, 243, 214, 0.16), rgba(255, 243, 214, 0) 62%),
-        radial-gradient(135% 96% at 50% 120%, rgba(0, 0, 0, 0.5), rgba(0, 0, 0, 0) 64%);
-    background-size: 25% 25%, 25% 25%, auto, auto, auto, 100% 100%, 100% 100%;
+        linear-gradient(90deg, rgba(190, 164, 126, 0.22) 1rpx, rgba(190, 164, 126, 0) 1rpx),
+        linear-gradient(180deg, rgba(190, 164, 126, 0.22) 1rpx, rgba(190, 164, 126, 0) 1rpx),
+        linear-gradient(180deg, rgba(255, 255, 255, 0.4) 0%, rgba(255, 255, 255, 0) 12%);
+    background-size: 25% 25%, 25% 25%, 100% 100%;
 }
 
 /* 出口：盘底正中那两格。虚线是「这里能出去」，箭头是「往这边」。
@@ -3238,8 +3203,8 @@
     position: absolute;
     box-sizing: border-box;
     transition: left 0.14s cubic-bezier(0.22, 0.8, 0.3, 1), top 0.14s cubic-bezier(0.22, 0.8, 0.3, 1);
-    /* 边框取台色 = 块与块之间留沟槽，和盘上的玉牌同一套「摆在一块板上」的做法。 */
-    border: 4rpx solid var(--well, #0b2331);
+    /* 边框取板色 = 块与块之间留沟槽，和盘上的格同一套「摆在一块板上」的做法。 */
+    border: 4rpx solid var(--board-gap, #f7eedf);
     border-radius: 12rpx;
     /* 木块：上缘受光、底边留 6rpx 厚度、整体落影。挪动时块与块之间才有「叠着」的关系。 */
     background-color: #d9c8a8;

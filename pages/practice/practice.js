@@ -100,7 +100,10 @@ Page({
     hintLabel: '提示',
     copy: copy.UI,
     vm: null,
-    // 局内格高（rpx）：按视口和行数现算，盘面至少吃掉七成竖屏；固定 rpx 会让 8×8 只占半屏。
+    // 读数条胶囊拆出的标签与数值：scoreText 仍是玩法层唯一的真源（如「得分 12」），
+    // 页面只在渲染口把它拆成「标签 / 数值」两段，好让数值单独走金色，不写死任何文案。
+    readout: { scoreLabel: '', scoreValue: '', meterValue: '' },
+    // 局内格高（rpx）：格宽（686 ÷ 列数）取整，与宽同源即正方形。
     cellH: 96,
     chargeWidth: 0,
     heartList: [],
@@ -161,6 +164,7 @@ Page({
   onLoad: function (query) {
     pageTheme.syncPage(this);
     this.pageAlive = true;
+    this.chromeScene = false;
     this.controller = null;
     // 教学盘是独立控制器：它不结算、不进存档，只负责把「点一格翻五格」演一遍。
     this.teachController = null;
@@ -611,6 +615,20 @@ Page({
     }
   },
 
+  // 读数胶囊的拆分口：玩法层给的 scoreText 是「得分 12」「用时 8 秒」「已探 0 / 8」这类
+  // 一句半的文案，标签与数值只隔一个空格。这里只在第一次空格处切开，标签给白字、数值给金色；
+  // 切不开（没有空格）就整句当数值，不丢字。meterValue 按「值/上限」拼，数值同样走金色。
+  readoutOf: function (vm) {
+    const text = String((vm && vm.scoreText) || '').trim();
+    const sp = text.indexOf(' ');
+    const meter = vm && vm.meter;
+    return {
+      scoreLabel: sp > 0 ? text.slice(0, sp) : '',
+      scoreValue: sp > 0 ? text.slice(sp + 1).trim() : text,
+      meterValue: meter ? meter.value + '/' + meter.max : '',
+    };
+  },
+
   // 每格严格正方形：高 = 宽，只能有一个算法。宽度是硬几何——盘面满宽后每格分到
   // 686/cols rpx，高就取同一个数。宽高只要各算各的，长屏上玉牌就会被拉成竖条：
   // 2026-12-13 按「视口高 ÷ 行数」算出 200rpx 高 / 116rpx 宽；12-14 放宽到格宽 1.1 倍
@@ -688,6 +706,7 @@ Page({
         const events = fr.fxEvents;
         delete fr.fxEvents;
         fr.cellH = self.boardCellHeight(vm);
+        fr.readout = self.readoutOf(vm);
         self.setData(fr);
         if (events.length) self.emitFx(events);
         self.syncBar();
@@ -760,6 +779,36 @@ Page({
     this.setData({ settlePhase: 4 });
   },
 
+  // 原生导航栏与海幕同色：局内舞台固定深青，最顶上那条原生栏若还是纸白，
+  // 会在天顶切出一条两截的亮边。只按「是否在局内」出一档（与 .pg--scene 的挂载条件一致）：
+  // 进局改深青底白字，出局（结算 / 结束 / 回准备屏）交还当前皮肤的主题色。
+  // 不写进 tokens/theme：它不跟昼夜走，只是局内这一屏的顶栏，所以跟 .pg--scene 一样归页面自己。
+  syncSceneChrome: function () {
+    if (typeof wx === 'undefined' || !wx.setNavigationBarColor) return;
+    const inScene = !!(this.data.started && !this.data.showResult
+      && (this.data.sceneOn || this.data.ambientOn));
+    if (inScene === this.chromeScene) return;
+    this.chromeScene = inScene;
+    if (inScene) {
+      wx.setNavigationBarColor({
+        frontColor: '#ffffff',
+        backgroundColor: '#132d39',
+        animation: { duration: 160 },
+        fail: function () {},
+      });
+      if (wx.setBackgroundColor) {
+        wx.setBackgroundColor({
+          backgroundColor: '#0c2530',
+          backgroundColorTop: '#132d39',
+          backgroundColorBottom: '#0c2530',
+          fail: function () {},
+        });
+      }
+    } else {
+      pageTheme.applyChrome(pageTheme.tone());
+    }
+  },
+
   // 吸底条只在真有操作可给的时候出现：准备页是「开始参悟」，局内只有带撤销/提示的玩法才占位。
   // 其余玩法不挂条也不留底部空白，盘面能多占一截屏幕。
   syncBar: function () {
@@ -775,6 +824,7 @@ Page({
     else if (this.data.started) mode = vm && (vm.extras.showUndo || vm.extras.showHint || vm.extras.showReset) ? 'tools' : '';
     else mode = 'start';
     if (mode !== this.data.barMode) this.setData({ barMode: mode });
+    this.syncSceneChrome();
   },
 
   clearCountdown: function () {

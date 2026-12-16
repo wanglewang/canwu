@@ -4,6 +4,12 @@
        舞台开关 sceneOn 留给以后真机验过的门；局内一律夜舞台（盘面要跳出来，台必须暗），收工回准备页才回纸色。 -->
   <view wx:if="{{(sceneOn || ambientOn) && started && !showResult}}" class="scene {{sceneOn ? '' : 'scene--ambient'}}">
     <view class="scene__sky"></view>
+    <!-- 海面浪线：三条只留上缘一弧的扁椭圆，叠在海平线附近，静态不循环。 -->
+    <view class="scene__waves">
+      <view class="scene__wave scene__wave--a"></view>
+      <view class="scene__wave scene__wave--b"></view>
+      <view class="scene__wave scene__wave--c"></view>
+    </view>
     <!-- 气机：按族色漂浮的光点，两档共用同一组位置。 -->
     <view class="scene__qi">
       <view wx:for="{{qiDots}}" wx:key="id" class="scene__qi-dot" style="left:{{item.x}}%;top:{{item.y}}%;opacity:{{item.o}}"></view>
@@ -138,10 +144,10 @@
     <view wx:if="{{!sceneOn && !tutorial}}" class="hud">
       <view class="row--between hud__top">
         <view class="hud__id">
-          <!-- 局内报「哪一段 · 第几关」：段位是走出来的，关号是走通才推的，
-               只写「普通」会让人以为自己还在一个叫「普通」的池子里。 -->
-          <text class="eyebrow hud__skill">{{title}}<text wx:if="{{stageName}}"> · {{stageName}} · 第 {{level}} 关</text></text>
-          <text class="hud__time">{{vm.timeText || '正在参悟'}}</text>
+          <!-- 局内页头只报两件身份：哪一门（title 自带「类别·正名」）、走通到哪一档。
+               段位是走出来的，关号另起一行大字；只写「普通」会让人以为还在一个叫「普通」的池子里。 -->
+          <text class="eyebrow hud__skill">{{title}}<text wx:if="{{rankLabel}}"> · {{rankLabel}}</text></text>
+          <text class="hud__level">第 {{level}} 关</text>
           <!-- 三秀是步数制：主时间是「本步 30 秒」，余几手必须另给一行，
                否则玩家只看到进度条，说不出自己还剩几手可走。vm.match 只在三秀存在。 -->
           <text wx:if="{{vm.match && vm.progressText}}" class="hud__speed">{{vm.progressText}}</text>
@@ -150,6 +156,7 @@
           <text wx:if="{{vm.beatText}}" class="hud__speed">{{vm.beatText}}</text>
         </view>
         <view class="hud__right">
+          <text class="hud__time">{{vm.timeText || '正在参悟'}}</text>
           <text wx:if="{{vm.comboText}}" class="combo-chip {{comboFocus >= 20 ? 'combo-focus--20' : comboFocus >= 10 ? 'combo-focus--10' : comboFocus >= 5 ? 'combo-focus--5' : ''}}">{{vm.comboText}}</text>
           <view wx:if="{{!boardHeld}}" class="hud__quit" bindtap="onAbandon">{{copy.actions.endRound}}</view>
         </view>
@@ -209,16 +216,23 @@
 
     <text wx:if="{{vm.banner && !tutorial}}" class="banner" style="{{sceneOn ? 'color:' + stage.glow : ''}}">{{vm.banner}}</text>
 
-    <!-- 读数并入目标横幅：剩余、得分与进度收在同一条带里，不再自成一个带框的焦点。
-         评级已退役，原本那格「当前评级」并进剩余读数，不再有必然是最高档的徽章。 -->
+    <!-- 读数并入目标横幅：三枚半透明胶囊报剩余、得分与计量进度（如「已收录灵契 0/24」）。
+         标签走白字、数值走金色，一眼扫出哪一格是这局最要紧的数。
+         标签与数值在渲染层拆成两段（readout.scoreLabel / scoreValue），不往 WXML 里写死文案。 -->
     <view wx:if="{{!tutorial && vm.extras.showReadout}}" class="readout">
       <view class="readout__field">
         <text class="readout__field-name">{{copy.labels.remaining}}</text>
         <text class="readout__field-mark">{{vm.progressText}}</text>
       </view>
       <view class="readout__figures">
-        <text class="readout__score">{{vm.scoreText}}</text>
-        <text wx:if="{{vm.meter}}" class="readout__progress">{{vm.meter.label}} {{vm.meter.value}} / {{vm.meter.max}}</text>
+        <view class="readout__score">
+          <text class="readout__score-label">{{readout.scoreLabel}}</text>
+          <text wx:if="{{readout.scoreValue}}" class="readout__score-value">{{readout.scoreValue}}</text>
+        </view>
+        <view wx:if="{{vm.meter}}" class="readout__progress">
+          <text class="readout__progress-label">{{vm.meter.label}}</text>
+          <text class="readout__progress-value">{{readout.meterValue}}</text>
+        </view>
       </view>
     </view>
     </view><!-- /play-head 目标横幅 -->

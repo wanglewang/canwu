@@ -2159,7 +2159,7 @@ check('灵纹工艺层：二十六格同一道受光收口，图与样式同一�
     'crest 类不是二十六格');
 });
 
-check('国风色板与盘面读数：矿物色不回退、雕花框只装裱、读数成组', function () {
+check('国风色板与盘面读数：矿物色不回退、奶油棋盘、读数成组', function () {
   const gen = read('scripts/gen-crest.js');
   const visual = require('../data/visual.js');
   const tokens = read('styles/tokens.wxss');
@@ -2249,20 +2249,40 @@ check('国风色板与盘面读数：矿物色不回退、雕花框只装裱、�
     '马卡龙三层端面不对齐了：夹心会探出方角或露出豁口');
   assert.ok(/弧形条纹：以远处一点为心画同心弧带/.test(gen), '糖包条纹退回贴在椭圆上的直带');
 
-  // 二、雕花框的令牌都在 tokens 里，且只做装裱——亮度压在玉牌之下。
-  ['--frame-wood', '--frame-carve', '--frame-carve-hi', '--frame-groove', '--frame-cloud'].forEach(function (k) {
-    assert.ok(tokens.indexOf(k) >= 0, '盘框令牌 ' + k + ' 不在 tokens 真源里');
+  // 二、盘面是一块奶油棋盘：底板、沟槽、格面与受光令牌都在 tokens 里，各只有一份；
+  // 底板画在 .grid::before 上向外扩一圈（板沿留白），格子在它之上，不被压灰。
+  ['--board-panel', '--board-panel-2', '--board-gap', '--tile-face',
+    '--tile-hi', '--tile-edge', '--tile-shade', '--board-shadow'].forEach(function (k) {
+    assert.strictEqual((tokens.match(new RegExp(k + '\s*:', 'g')) || []).length, 1,
+      '棋盘令牌 ' + k + ' 不在 tokens 真源里，或写了两份');
   });
-  assert.ok(/\.grid::before/.test(wxss) && /var\(--frame-cloud\)/.test(wxss),
-    '盘框的云纹角饰没挂上');
-  // 框必须画在盘外：负 inset 保证伪元素不盖住格子，否则整盘会被压成一片灰。
-  assert.ok(/\.grid::before[\s\S]{0,200}top:\s*-20rpx/.test(wxss),
-    '盘框伪元素盖到格子上，会把整盘压灰');
+  assert.ok(/\.grid::before[\s\S]{0,320}var\(--board-panel[,\-]/.test(wxss),
+    '奶油底板没挂上 .grid::before');
+  assert.ok(/\.grid::before[\s\S]{0,160}top:\s*-10rpx/.test(wxss),
+    '底板伪元素没向外扩出板沿，或反过来盖住格子');
+  assert.ok(/\.grid::before[\s\S]{0,320}z-index:\s*0/.test(wxss),
+    '底板压在格子上，整盘会被压灰');
+  assert.ok(!/--frame-wood|--frame-cloud|--frame-carve|--well-vein|--well-sheen/.test(tokens + wxss),
+    '雕花框 / 石纹 / 玉絮的旧令牌与新盘面并存，材质又成了两套');
+  // 探禁仍守「整盘落低亮区」：它把底板与沟槽换回页面底色，不铺亮奶油。
+  assert.ok(/\.board--mines \{[\s\S]{0,420}--board-panel:\s*var\(--c-imm-bg/.test(wxss),
+    '探禁也铺上了奶油底板，深青石格会浮在亮板上');
+  assert.ok(/\.grid\.board--mines::before \{[\s\S]{0,120}box-shadow:\s*none/.test(wxss),
+    '探禁的底盘还留着奶油板的落影');
 
-  // 三、剩余 / 得分 / 进度成一组读数，评级徽章已整体退役。
+  // 三、剩余 / 得分 / 进度成一组胶囊读数，评级徽章已整体退役；
+  // 得分与计量的标签 / 数值由页面在渲染口拆开（readout.scoreLabel / scoreValue），数值走金色。
+  const pageJs = read('pages/practice/practice.js');
   assert.ok(/class="readout"/.test(wxml), '盘面上方的读数条没了');
   assert.ok(/readout__field-mark.*vm\.progressText/.test(wxml), '读数条没显示剩余');
-  assert.ok(/readout__score.*vm\.scoreText/.test(wxml), '读数条没显示得分');
+  assert.ok(/readout__score[\s\S]{0,180}readout\.scoreLabel/.test(wxml)
+    && /readout__score-value.*readout\.scoreValue/.test(wxml), '读数条没显示得分，或标签与数值没拆开');
+  assert.ok(/readout__progress[\s\S]{0,160}readout\.meterValue/.test(wxml),
+    '计量进度没显示在胶囊里');
+  assert.ok(/readoutOf: function \(vm\)/.test(pageJs) && /fr\.readout = self\.readoutOf\(vm\)/.test(pageJs),
+    '读数拆分函数没接进渲染补丁');
+  assert.ok(/readout: \{ scoreLabel: '', scoreValue: '', meterValue: '' \}/.test(pageJs),
+    '读数胶囊字段缺默认值，首帧会渲染出 undefined');
   assert.ok(!/vm\.gradeNow|readout__grade/.test(wxml), '评级徽章或评级样式又回到了 WXML');
 
   // 四、读数条不得挑门：并蒂引按剩余息读，其余门报剩余档位，都要摆一条，
@@ -2287,15 +2307,34 @@ check('局内收成目标横幅 + 满宽盘面，格子不拉变形，操作与�
   assert.ok(head, '目标横幅包裹层没了，四块文字又散回盘面上方');
   assert.ok(/class="hud"/.test(head[0]) && /class="banner"/.test(head[0])
     && /class="readout"/.test(head[0]), 'HUD / 判定 / 读数没有都收进目标横幅');
-  // 只套壳还不够：内部各块必须去掉自己的边框与底色，用一条底线统一收口，
-  // 否则视觉上仍是四个带框的焦点，等于没收敛。
-  assert.ok(/\.play-head \{[\s\S]{0,220}grid-template-columns[\s\S]{0,220}border-bottom/.test(wxss),
-    '目标横幅没有压成一行并统一收口');
+  // 页头按海幕构图分两行：上排是两行身份（哪一门·哪一档 / 第几关）+ 计时 + 描边胶囊「结束」，
+  // 下排是「剩余 / 得分 / 已收录」三枚半透明胶囊；各块都不带卡片底与底线，不再各成焦点。
+  assert.ok(/\.play-head \{[\s\S]{0,160}display:\s*flex[\s\S]{0,80}flex-direction:\s*column/.test(wxss),
+    '目标横幅没有改成上下两行（身份行 + 读数胶囊行）');
+  assert.ok(/\.play-head \.hud,[\s\S]{0,60}\.play-head \.scene-hud \{[\s\S]{0,120}display:\s*block/.test(wxss),
+    '横幅里的 HUD 还压成一行，身份与读数仍在抢同一条横格');
+  assert.ok(/class="hud__level">第 \{\{level\}\} 关<\/text>/.test(wxml) && /\.hud__level \{/.test(wxss)
+    && /\.hud__level\s*\{[\s\S]{0,220}font-size:\s*36rpx/.test(wxss),
+    '关号没有单起一行大字');
+  assert.ok(/class="hud__quit" bindtap="onAbandon"/.test(head[0])
+    && /\.hud__quit \{[\s\S]{0,320}border-radius:\s*999rpx/.test(wxss)
+    && /\.hud__quit \{[\s\S]{0,320}border:\s*2rpx solid rgba\(222, 245, 242, 0\.62\)/.test(wxss),
+    '结束按钮没做成细白描边的圆角胶囊');
   assert.ok(/\.play-head \.readout \{[\s\S]{0,220}background: transparent/.test(wxss),
     '读数条还留着独立卡片的底色，仍是第二个焦点');
+  assert.ok(/\.readout__field,[\s\S]{0,80}\.readout__score,[\s\S]{0,80}\.readout__progress \{[\s\S]{0,360}border-radius:\s*999rpx/.test(wxss),
+    '读数没有做成圆角胶囊');
+  assert.ok(/\.readout__field,[\s\S]{0,80}\.readout__score,[\s\S]{0,80}\.readout__progress \{[\s\S]{0,320}background:\s*rgba\(8, 36, 46, 0\.55\)/.test(wxss),
+    '读数胶囊没有深青半透明底');
+  assert.ok(/\.readout__field-mark,[\s\S]{0,90}\.readout__score-value,[\s\S]{0,90}\.readout__progress-value \{[\s\S]{0,140}color:\s*var\(--c-imm-gold/.test(wxss),
+    '读数数值没走金色，和标签分不开');
   assert.ok(/\.play-head \.banner \{[\s\S]{0,220}border-top: 0/.test(wxss),
     '判定口播还带着上下金线框，仍自成一个焦点');
-  // 操作与术语整块撤出局内：盘面是唯一的下方焦点，不再有底部细提示。
+  // 原生导航栏在局内随海幕转深青底白字：不处理的话最顶上会切出一条纸白亮边。
+  assert.ok(/syncSceneChrome: function/.test(js) && /wx\.setNavigationBarColor\(\{[\s\S]{0,120}backgroundColor: '#132d39'/.test(js),
+    '局内原生导航栏没跟着海幕转深青底');
+  assert.ok(/this\.syncSceneChrome\(\)/.test(js) && /pageTheme\.applyChrome\(pageTheme\.tone\(\)\)/.test(js),
+    '出局后原生导航栏没交还当前皮肤的主题色');  // 操作与术语整块撤出局内：盘面是唯一的下方焦点，不再有底部细提示。
   assert.ok(/<view class="stage">/.test(wxml) && !/class="pr-hint/.test(wxml),
     '局内又摆回了操作与术语提示');
   // 得分只在读数条报一次，不在 HUD 里重复第二遍。
@@ -3031,36 +3070,47 @@ check('并蒂引连收接进特效层：层数上报、三层起金招', functio
 
 // 玉牌原来只有一道顶高光，远看像贴纸；这一轮补上四面倒角与玉絮、釉光。
 // 断言钉的是「工艺层真的在，并且走令牌真源」——改回裸色或删掉任一面都会变红。
-check('玉牌有玉絮釉光与四面倒角，墨玉台有石纹', function () {
+check('奶油棋盘：圆角底板托凸起格面，格间缝就是板本身', function () {
   const css = read('pages/practice/practice.wxss');
   const tokens = read('styles/tokens.wxss');
-  ['--jade-hi', '--jade-rim', '--jade-shade', '--jade-lo',
-    '--jade-veil', '--jade-glaze', '--well-vein', '--well-sheen'].forEach(function (k) {
-    assert.strictEqual((tokens.match(new RegExp(k + '\\s*:', 'g')) || []).length, 1,
+  ['--board-panel', '--board-gap', '--tile-face', '--tile-hi', '--tile-edge',
+    '--tile-shade', '--board-shadow'].forEach(function (k) {
+    assert.strictEqual((tokens.match(new RegExp(k + '\s*:', 'g')) || []).length, 1,
       k + ' 不在令牌真源里，或写了两份');
   });
   const cell = /\.cell\s*\{([\s\S]*?)\n\}/.exec(css);
   assert.ok(cell, '.cell 规则不在了');
   const body = cell[1];
-  assert.ok(/repeating-linear-gradient\(118deg/.test(body), '玉牌没有玉絮纹');
-  assert.ok(/linear-gradient\(116deg/.test(body), '玉牌没有斜向釉光带');
-  assert.ok(/var\(--jade-veil\)/.test(body) && /var\(--jade-glaze\)/.test(body),
-    '玉牌材质没走令牌，改成裸色了');
+  assert.ok(/border:\s*4rpx solid var\(--board-gap/.test(body), '格间沟槽没取底板色');
+  assert.ok(/background-color:\s*var\(--tile-face/.test(body), '格面没取奶油令牌');
+  assert.ok(/linear-gradient\(180deg, var\(--tile-hi/.test(body), '格面上缘受光丢了');
+  assert.ok(/linear-gradient\(180deg, rgba\(255, 255, 255, 0\) 64%, var\(--tile-shade/.test(body),
+    '格面下缘暖暗丢了');
   const shadow = /box-shadow:\s*([^;]+);/.exec(body);
   assert.ok(shadow, '.cell 没有 box-shadow');
-  assert.ok(/inset 0 2rpx 0 var\(--jade-hi\)/.test(shadow[1]), '上缘高光丢了');
-  assert.ok(/inset 2rpx 0 0 var\(--jade-rim\)/.test(shadow[1]), '左缘细亮线丢了');
-  assert.ok(/inset -2rpx 0 0 var\(--jade-shade\)/.test(shadow[1]), '右缘暗边丢了');
-  assert.ok(/inset 0 -7rpx 10rpx var\(--jade-lo\)/.test(shadow[1]), '下缘厚度丢了');
-  // 必须锚到行首：后面还有 `.pg--scene .grid { margin-top: 8rpx; }` 这种局内覆盖，
-  // 不锚行首会抓错规则，把台面石纹误判成丢了。
+  assert.ok(/inset 0 0 0 2rpx var\(--tile-edge/.test(shadow[1]), '格缘暖色内描边丢了');
+  assert.ok(/inset 0 3rpx 0 var\(--tile-hi/.test(shadow[1]), '格面上缘高光丢了');
+  assert.ok(/0 3rpx 0 rgba\(206, 184, 150, 0\.36\)/.test(shadow[1]), '格面底下 3rpx 厚度丢了');
+  // 旧材质整组退役：玉絮、釉光带、四面玉倒角、墨玉台石纹、雕花木框都不许借尸还魂。
+  assert.ok(!/repeating-linear-gradient\(118deg/.test(body) && !/--jade-veil|--jade-glaze/.test(body),
+    '玉牌的絮纹 / 釉光带又回到了格面上');
   const grid = /^\.grid\s*\{([\s\S]*?)\n\}/m.exec(css);
   assert.ok(grid, '.grid 规则不在了');
-  assert.strictEqual((grid[1].match(/repeating-linear-gradient/g) || []).length, 2,
-    '墨玉台没有横竖两道石纹');
-  assert.ok(/var\(--well-sheen\)/.test(grid[1]), '台面斜光没走令牌');
-  assert.ok((css.match(/var\(--well-vein\)/g) || []).length >= 6,
-    '石纹只在部分盘面上，换盘换了料');
+  assert.ok(!/repeating-linear-gradient/.test(grid[1]) && !/--frame-wood|--frame-carve/.test(css),
+    '墨玉台石纹或雕花木框又回到了盘面上');
+  // 底板向外扩一圈但不改格子内容宽：格宽仍是 686 ÷ 列数（boardCellHeight 唯一的算法）。
+  const panel = /\.grid::before\s*\{\s*([\s\S]*?)\n\}/.exec(css);
+  assert.ok(panel, '奶油底板 .grid::before 不在了');
+  assert.ok(/var\(--board-panel/.test(panel[1]) && /top:\s*-10rpx/.test(panel[1]),
+    '底板没挂令牌，或没向外扩出板沿');
+  assert.ok(/z-index:\s*0/.test(panel[1]), '底板层级不在格子之下');
+  // 格面柔光仍挂伪元素、走 135deg：状态类用 background 简写不会把它擦掉。
+  assert.ok(/\.cell::before \{[\s\S]{0,260}linear-gradient\(135deg/.test(css),
+    '格面左上柔光没挂上或方向改了');
+  // 另三块盘面（滑块 / 卷轴 / 五行环）跟格子盘共用同一块奶油板，不再回到墨玉或引用已退役令牌。
+  assert.ok(/\.klotski,\s*\n\.scroll,\s*\n\.orbit \{[\s\S]{0,160}var\(--board-panel/.test(css),
+    '另三块盘面没换成同一块奶油板');
+  assert.ok(!/--well-vein|--well-sheen/.test(css), '样式里还在引用已退役的石纹令牌');
 });
 
 // 落下旧版只做过冲、不做形变，读起来是「滑进去」而不是「落在台上」。

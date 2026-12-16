@@ -45,7 +45,7 @@
     --c-imm-mask: var(--night-mask);
     --c-imm-shadow: var(--night-shadow);
     position: relative;
-    background: var(--night-bg);
+    background: var(--sea-sky-top, #132d39);
     color: var(--night-text);
 }
 
@@ -63,39 +63,124 @@
     pointer-events: none;
 }
 
+/* 海幕：天顶深青 → 海平线一道冷白青光 → 近处压回深青。
+   整片背景只用渐变画，不挂图片，也不做常驻循环：海平线一根，浪线三根，
+   全部静态，低端机与「减少动效」下都稳。 */
 .scene__sky {
     position: absolute;
     top: 0;
     right: 0;
     bottom: 0;
     left: 0;
-    background: linear-gradient(180deg, #0e2030 0%, #153146 34%, #0b1a26 66%, #08131c 100%);
+    background:
+        /* 海平线核心的冷白一道 */
+        radial-gradient(58% 3.4% at 50% 24%, var(--sea-horizon-hi, #cdf7f2), rgba(205, 247, 242, 0) 72%),
+        /* 海平线向两侧散开的青光 */
+        radial-gradient(130% 11% at 50% 24.4%, var(--sea-horizon, #4d9aa3), rgba(77, 154, 163, 0) 70%),
+        /* 天顶两侧的薄雾云 */
+        radial-gradient(56% 20% at 4% 5%, var(--sea-mist, rgba(132, 204, 208, 0.16)), rgba(132, 204, 208, 0) 72%),
+        radial-gradient(50% 18% at 97% 9%, var(--sea-mist, rgba(132, 204, 208, 0.16)), rgba(132, 204, 208, 0) 72%),
+        /* 天 → 海：海平线处提亮，往下沉到深青 */
+        linear-gradient(180deg,
+            var(--sea-sky-top, #132d39) 0%,
+            var(--sea-sky-mid, #1d4552) 13%,
+            #2a5f6b 20.6%,
+            #3f858e 23.2%,
+            var(--sea-horizon, #4d9aa3) 24.2%,
+            #2a6270 26.8%,
+            #173e4c 44%,
+            var(--sea-deep, #0c2530) 88%);
 }
 
-/* 气机氛围（其余门）：天幕换成「族色的一团暗光压在夜底上」——
-   兵刃青、心法绿、丹道赭、阵法紫，只换色相不换骨架，盘面仍是全场最高对比。
-   族色取页面根节点上的 --deep / --well（data/visual.js 的 FAMILIES 注入），这里不写字面色值；
-   底色走 --night-bg，所以系统深色模式下页面底与舞台底同一个值，进局没有明暗硬切。 */
-.scene--ambient .scene__sky {
-    background:
-        radial-gradient(90% 54% at 50% 30%, var(--deep, #2B7FA8), rgba(0, 0, 0, 0) 70%),
-        linear-gradient(180deg, var(--well, #0D202B) 0%, var(--night-bg) 62%, var(--night-bg) 100%);
-    opacity: 0.9;
-}
-.scene--ambient .scene__sky::after {
+/* 天幕上的碎光与海平线的反光：小亮点全在一层背景里，不添节点、不动画。 */
+.scene__sky::before {
     content: "";
     position: absolute;
     top: 0;
     right: 0;
+    left: 0;
+    height: 42%;
+    pointer-events: none;
+    background:
+        radial-gradient(circle at 16% 20%, rgba(236, 255, 252, 0.85) 0 2rpx, rgba(236, 255, 252, 0) 4rpx),
+        radial-gradient(circle at 29% 12%, rgba(236, 255, 252, 0.6) 0 2rpx, rgba(236, 255, 252, 0) 4rpx),
+        radial-gradient(circle at 41% 34%, rgba(236, 255, 252, 0.5) 0 2rpx, rgba(236, 255, 252, 0) 4rpx),
+        radial-gradient(circle at 57% 16%, rgba(236, 255, 252, 0.75) 0 2rpx, rgba(236, 255, 252, 0) 4rpx),
+        radial-gradient(circle at 68% 30%, rgba(236, 255, 252, 0.55) 0 2rpx, rgba(236, 255, 252, 0) 4rpx),
+        radial-gradient(circle at 79% 15%, rgba(236, 255, 252, 0.7) 0 2rpx, rgba(236, 255, 252, 0) 4rpx),
+        radial-gradient(circle at 90% 33%, rgba(236, 255, 252, 0.5) 0 2rpx, rgba(236, 255, 252, 0) 4rpx),
+        radial-gradient(24% 3% at 50% 52%, rgba(220, 255, 250, 0.36), rgba(220, 255, 250, 0) 72%);
+}
+
+/* 海面：细密横纹 + 海平线下的一层反光，越往下越沉。 */
+.scene__sky::after {
+    content: "";
+    position: absolute;
+    top: 24%;
+    right: 0;
     bottom: 0;
     left: 0;
-    background: radial-gradient(60% 40% at 50% 104%, var(--glow, #6FD4E8), rgba(0, 0, 0, 0) 70%);
-    opacity: 0.12;
+    pointer-events: none;
+    background:
+        repeating-linear-gradient(180deg, rgba(190, 238, 234, 0.05) 0, rgba(190, 238, 234, 0.05) 2rpx, rgba(190, 238, 234, 0) 2rpx, rgba(190, 238, 234, 0) 26rpx),
+        radial-gradient(46% 9% at 50% 0%, rgba(170, 236, 232, 0.32), rgba(170, 236, 232, 0) 72%),
+        linear-gradient(180deg, rgba(10, 34, 44, 0) 0%, rgba(7, 24, 32, 0.5) 68%, rgba(5, 18, 25, 0.82) 100%);
 }
+
+/* 浪线：三条拉扁的椭圆只留上缘一弧，错开倾角叠在海平线附近。
+   它们的弧度与海平线在同一片天光里，读作水流而不是装饰边框。 */
+.scene__waves {
+    position: absolute;
+    top: 17%;
+    right: 0;
+    left: 0;
+    height: 22%;
+    overflow: hidden;
+    pointer-events: none;
+}
+
+.scene__wave {
+    position: absolute;
+    box-sizing: border-box;
+    border-top: 2rpx solid var(--sea-foam, rgba(190, 238, 234, 0.42));
+    border-radius: 50%;
+    opacity: 0.66;
+}
+
+.scene__wave--a {
+    left: -28%;
+    top: 40rpx;
+    width: 156%;
+    height: 260rpx;
+    border-top-color: rgba(190, 238, 234, 0.22);
+    transform: rotate(-1.4deg);
+}
+
+.scene__wave--b {
+    left: -34%;
+    top: 88rpx;
+    width: 168%;
+    height: 300rpx;
+    transform: rotate(1.1deg);
+    opacity: 0.52;
+}
+
+.scene__wave--c {
+    left: 8%;
+    top: 150rpx;
+    width: 110%;
+    height: 240rpx;
+    border-top-color: rgba(190, 238, 234, 0.26);
+    transform: rotate(-0.6deg);
+    opacity: 0.44;
+}
+
+/* 气机氛围（其余门）：所有门共用同一片海幕，族色只留给盘面与粒子，
+   不再把天幕染成族色——海天是一整块，换门不换天。 */
 .scene--ambient .scene__qi-dot {
-    width: 10rpx;
-    height: 10rpx;
-    box-shadow: 0 0 12rpx 2rpx var(--glow, #6FD4E8);
+    width: 6rpx;
+    height: 6rpx;
+    box-shadow: 0 0 12rpx 2rpx rgba(190, 244, 240, 0.85);
 }
 
 .scene__moon {
