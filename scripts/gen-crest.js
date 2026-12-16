@@ -2276,9 +2276,86 @@ function inlayFinish(cv) {
   }
 }
 
-function renderCell(draw) {
-  const cv = makeCanvas(CELL * SS, CELL * SS);
+// 动物类十二格（海洋 / 灵兽）画幅原本各画各的：竖长的鱿鱼与孔雀几乎顶满整格，
+// 河豚与海星只占中间一小团，摆进同一盘就一大一小。这里在渲染之后、工艺层之前，
+// 按 alpha 包围盒把图案等比缩放到同一个「等效方边」（sqrt(宽×高)），再摆回格心。
+// 只动几何，不改形体函数、配色与描边粗细；工艺层仍在归一后的轮廓上统一收口。
+// 甜点与果器不是动物，保持原画幅不动。
+const FIT_SIDE = 70;   // 96 格里的等效方边 70，四周至少留 6 像素余量
+const FIT_SETS = { sea: FIT_SIDE, beast: FIT_SIDE };
+
+function fitInk(cv, target) {
+  const w = cv.w;
+  const h = cv.h;
+  const d = cv.data;
+  let x0 = w;
+  let y0 = h;
+  let x1 = -1;
+  let y1 = -1;
+  for (let y = 0; y < h; y += 1) {
+    for (let x = 0; x < w; x += 1) {
+      if (d[(y * w + x) * 4 + 3] > 24) {
+        if (x < x0) x0 = x;
+        if (x > x1) x1 = x;
+        if (y < y0) y0 = y;
+        if (y > y1) y1 = y;
+      }
+    }
+  }
+  if (x1 < 0) return cv;
+  const bw = x1 - x0 + 1;
+  const bh = y1 - y0 + 1;
+  const k = (target * SS) / Math.sqrt(bw * bh);
+  const cx = (x0 + x1 + 1) / 2;
+  const cy = (y0 + y1 + 1) / 2;
+  const tx = w / 2;
+  const ty = h / 2;
+  // 预乘 alpha 再双线性采样，放大后的边缘才不会带一圈发暗的边。
+  const sample = function (sx, sy, out) {
+    const ix = Math.floor(sx);
+    const iy = Math.floor(sy);
+    const fx = sx - ix;
+    const fy = sy - iy;
+    out[0] = 0; out[1] = 0; out[2] = 0; out[3] = 0;
+    for (let j = 0; j < 2; j += 1) {
+      for (let i = 0; i < 2; i += 1) {
+        const px = ix + i;
+        const py = iy + j;
+        if (px < 0 || py < 0 || px >= w || py >= h) continue;
+        const wt = (i ? fx : 1 - fx) * (j ? fy : 1 - fy);
+        const p = (py * w + px) * 4;
+        const a = d[p + 3] / 255;
+        out[0] += d[p] * a * wt;
+        out[1] += d[p + 1] * a * wt;
+        out[2] += d[p + 2] * a * wt;
+        out[3] += a * wt;
+      }
+    }
+  };
+  const out = makeCanvas(w, h);
+  const acc = [0, 0, 0, 0];
+  const dx0 = Math.max(0, Math.floor(tx - (bw * k) / 2) - 2);
+  const dx1 = Math.min(w - 1, Math.ceil(tx + (bw * k) / 2) + 2);
+  const dy0 = Math.max(0, Math.floor(ty - (bh * k) / 2) - 2);
+  const dy1 = Math.min(h - 1, Math.ceil(ty + (bh * k) / 2) + 2);
+  for (let y = dy0; y <= dy1; y += 1) {
+    for (let x = dx0; x <= dx1; x += 1) {
+      sample((x + 0.5 - tx) / k + cx - 0.5, (y + 0.5 - ty) / k + cy - 0.5, acc);
+      if (acc[3] <= 0.002) continue;
+      const q = (y * w + x) * 4;
+      out.data[q] = Math.max(0, Math.min(255, Math.round(acc[0] / acc[3])));
+      out.data[q + 1] = Math.max(0, Math.min(255, Math.round(acc[1] / acc[3])));
+      out.data[q + 2] = Math.max(0, Math.min(255, Math.round(acc[2] / acc[3])));
+      out.data[q + 3] = Math.max(0, Math.min(255, Math.round(acc[3] * 255)));
+    }
+  }
+  return out;
+}
+
+function renderCell(draw, fit) {
+  let cv = makeCanvas(CELL * SS, CELL * SS);
   draw(cv);
+  if (fit) cv = fitInk(cv, fit);
   inlayFinish(cv);
   return downsample(cv);
 }
@@ -2301,7 +2378,7 @@ function main() {
     const set = SETS[name];
     if (!set || set.length !== 6) throw new Error(name + ' 不是六格');
     set.forEach(function (draw, i) {
-      const cell = renderCell(draw);
+      const cell = renderCell(draw, FIT_SETS[name]);
       const ox = (BASE_CELLS + t * 6 + i) * CELL * 4;
       for (let y = 0; y < CELL; y += 1) {
         cell.copy(sheet, y * ROW + ox, y * CELL * 4, (y + 1) * CELL * 4);

@@ -5,6 +5,7 @@
 const assert = require('assert');
 const fs = require('fs');
 const path = require('path');
+const zlib = require('zlib');
 
 const ROOT = path.join(__dirname, '..');
 let passed = 0;
@@ -17,6 +18,48 @@ function check(name, fn) {
 
 function read(rel) {
   return fs.readFileSync(path.join(ROOT, rel), 'utf8');
+}
+
+// 读回 assets/crest.png 的 RGBA 像素（8 位、filter 0–4），用来量真实图而不是只读源码锚点。
+function decodePng(file) {
+  const buf = fs.readFileSync(file);
+  let w = 0;
+  let h = 0;
+  const idat = [];
+  let off = 8;
+  while (off < buf.length) {
+    const len = buf.readUInt32BE(off);
+    const type = buf.toString('ascii', off + 4, off + 8);
+    const data = buf.subarray(off + 8, off + 8 + len);
+    if (type === 'IHDR') { w = data.readUInt32BE(0); h = data.readUInt32BE(4); }
+    if (type === 'IDAT') idat.push(data);
+    off += 12 + len;
+  }
+  const raw = zlib.inflateSync(Buffer.concat(idat));
+  const stride = w * 4;
+  const out = Buffer.alloc(stride * h);
+  for (let y = 0; y < h; y += 1) {
+    const f = raw[y * (stride + 1)];
+    const line = raw.subarray(y * (stride + 1) + 1, (y + 1) * (stride + 1));
+    for (let i = 0; i < stride; i += 1) {
+      const a = i >= 4 ? out[y * stride + i - 4] : 0;
+      const b = y > 0 ? out[(y - 1) * stride + i] : 0;
+      const c = (i >= 4 && y > 0) ? out[(y - 1) * stride + i - 4] : 0;
+      let v = line[i];
+      if (f === 1) v += a;
+      else if (f === 2) v += b;
+      else if (f === 3) v += (a + b) >> 1;
+      else if (f === 4) {
+        const pp = a + b - c;
+        const pa = Math.abs(pp - a);
+        const pb = Math.abs(pp - b);
+        const pc = Math.abs(pp - c);
+        v += pa <= pb && pa <= pc ? a : pb <= pc ? b : c;
+      }
+      out[y * stride + i] = v & 255;
+    }
+  }
+  return { w: w, h: h, data: out };
 }
 
 // 内核源码：2026-11 起拆到 utils/game/ 下（state / profs / idle / settle / battle / realm / view）。
@@ -2141,7 +2184,7 @@ check('收牌迸溅与选中跳动：只动 transform / opacity，都是一次�
   assert.ok(selRule && !/transform/.test(selRule), '选中态动了格子本身的 transform，会和按压反馈打架');
 });
 
-check('灵纹工艺层：二十六格同一道受光收口，图与样式同一次生成', function () {
+check('灵纹工艺层：二十六格同一道受光收口，动物十二格尺寸统一，图与样式同一次生成', function () {
   const gen = read('scripts/gen-crest.js');
   const css = read('styles/crest.wxss');
   // 工艺层必须是「渲染 → 统一收口 → 降采样」这一条路。只在某几格里手写高光，
@@ -2157,6 +2200,38 @@ check('灵纹工艺层：二十六格同一道受光收口，图与样式同一�
   assert.ok(/background-size:\s*2600%/.test(css), '二十六格图的背景尺寸不是 2600%');
   assert.ok((css.match(/\.crest--\d+ \{ background-position-x:/g) || []).length === 26,
     'crest 类不是二十六格');
+  // 动物十二格（海洋 15–20 / 灵兽 21–26）画幅不再各画各的：按 alpha 包围盒
+  // 等比缩到同一个等效方边并摆回格心，不然同一盘里鱿鱼顶满、海星缩成一小团。
+  assert.ok(/const FIT_SIDE = 70;/.test(gen), '动物尺寸归一的目标边被改了');
+  assert.ok(/const FIT_SETS = \{ sea: FIT_SIDE, beast: FIT_SIDE \};/.test(gen),
+    '尺寸归一没盖到海洋与灵兽两套动物');
+  assert.ok(/function fitInk\(cv, target\)/.test(gen), '缺少按 alpha 包围盒归一的函数');
+  assert.ok(/if \(fit\) cv = fitInk\(cv, fit\);/.test(gen), '出图没走尺寸归一');
+  assert.ok(/renderCell\(draw, FIT_SETS\[name\]\)/.test(gen), '主题格没按套传尺寸归一边');
+  // 同样量真图：海洋六格等效方边落在统一档内且回到格心，空白与描边不靠源码锚点自证。
+  const sheet = decodePng(path.join(ROOT, 'assets/crest.png'));
+  assert.strictEqual(sheet.w, 26 * 96, 'crest.png 不是二十六格横排');
+  for (let i = 14; i < 20; i += 1) {
+    let x0 = 96;
+    let y0 = 96;
+    let x1 = -1;
+    let y1 = -1;
+    for (let y = 0; y < 96; y += 1) {
+      for (let x = 0; x < 96; x += 1) {
+        if (sheet.data[(y * sheet.w + i * 96 + x) * 4 + 3] > 40) {
+          x0 = Math.min(x0, x);
+          y0 = Math.min(y0, y);
+          x1 = Math.max(x1, x);
+          y1 = Math.max(y1, y);
+        }
+      }
+    }
+    const eq = Math.sqrt((x1 - x0 + 1) * (y1 - y0 + 1));
+    assert.ok(eq >= 67 && eq <= 73,
+      '海洋第 ' + (i - 13) + ' 格大小跑出统一档：等效方边 ' + eq.toFixed(1));
+    assert.ok(Math.abs((x0 + x1 + 1) / 2 - 48) <= 1.5 && Math.abs((y0 + y1 + 1) / 2 - 48) <= 1.5,
+      '海洋第 ' + (i - 13) + ' 格没摆回格心');
+  }
 });
 
 check('国风色板与盘面读数：矿物色不回退、奶油棋盘、读数成组', function () {
