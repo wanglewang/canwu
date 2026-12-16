@@ -1,3 +1,275 @@
+/* 主卡：战力做大字号主视觉，资源收成两条胶囊——首页先回答「走到哪、还有多少」。
+   数字用衬线体提一档刻印感，不引外部字体，靠系统自带字形。 */
+.home-hero__main {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: var(--sp-4);
+    margin-top: var(--sp-2);
+}
+
+.home-hero__power { display: flex; align-items: baseline; gap: var(--sp-2); }
+
+.home-hero__num {
+    color: var(--c-imm-text);
+    font-family: Georgia, 'Times New Roman', serif;
+    font-size: 88rpx;
+    font-weight: 700;
+    line-height: 1;
+    letter-spacing: 0;
+    text-shadow: 0 2rpx 0 var(--c-imm-paper-hi);
+}
+
+.home-hero__unit {
+    color: var(--c-imm-text-3);
+    font-size: var(--fs-caption);
+    letter-spacing: 2rpx;
+}
+
+.home-hero__side { text-align: right; padding-bottom: 4rpx; }
+
+.home-hero__realm {
+    display: block;
+    color: var(--c-imm-text);
+    font-size: var(--fs-h2);
+    font-weight: 700;
+    letter-spacing: 2rpx;
+}
+
+.home-hero__gap {
+    display: block;
+    color: var(--c-imm-text-3);
+    font-size: var(--fs-caption);
+    margin-top: var(--sp-1);
+}
+
+.home-hero__rank {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: var(--sp-4);
+    margin-top: var(--sp-3);
+    color: var(--c-imm-text-3);
+    font-size: var(--fs-caption);
+}
+
+.home-hero__rank-value { color: var(--c-imm-text-2); text-align: right; }
+
+.home-pills {
+    display: flex;
+    gap: var(--sp-3);
+    margin-top: var(--sp-5);
+}
+
+.home-pill {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    align-items: center;
+    gap: var(--sp-2);
+    padding: var(--sp-3) var(--sp-4);
+    border: 1rpx solid var(--c-imm-line);
+    border-radius: var(--r-pill);
+    background: var(--c-imm-bg-2);
+    box-shadow: var(--sh-card-hi);
+}
+
+.home-pill__ico {
+    width: 44rpx;
+    height: 44rpx;
+    flex: none;
+}
+
+.home-pill__label {
+    flex: none;
+    color: var(--c-imm-text-3);
+    font-size: var(--fs-caption);
+}
+
+.home-pill__value {
+    flex: 1;
+    min-width: 0;
+    color: var(--c-imm-text);
+    font-family: Georgia, 'Times New Roman', serif;
+    font-size: var(--fs-h3);
+    font-weight: 700;
+    text-align: right;
+    white-space: nowrap;
+}
+
+.home-pill__mark {
+    flex: none;
+    color: var(--c-imm-text-3);
+    font-size: 20rpx;
+    padding: 0 6rpx;
+    border: 1rpx solid var(--c-imm-line);
+    border-radius: 4rpx;
+}
+
+/* 日常三件收成一行三列的小格：图标在上、标签居中、状态一行收尾。
+   机缘 / 打坐 / 份例仍是直接可点的入口，只把三张长行换成一张矮卡。 */
+.home-daily {
+    display: flex;
+    gap: var(--sp-2);
+    margin-top: var(--sp-4);
+    padding: var(--sp-2);
+    border: 1rpx solid var(--c-imm-line);
+    border-radius: var(--r-lg);
+    background-color: var(--c-imm-panel);
+    background-image: linear-gradient(180deg, var(--c-imm-panel-2), var(--c-imm-panel) 72%, var(--c-imm-tile));
+    box-shadow: var(--sh-card-hi);
+}
+
+.home-daily__item {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4rpx;
+    padding: var(--sp-3) var(--sp-2);
+    border: 1rpx solid transparent;
+    border-radius: var(--r-md);
+    text-align: center;
+}
+
+.home-daily__item + .home-daily__item { border-left-color: var(--c-imm-line-soft); }
+
+.home-daily__item--ready {
+    border-color: var(--c-imm-gold-dim);
+    background-color: var(--c-imm-gold-soft);
+}
+
+.home-daily__ico {
+    width: 56rpx;
+    height: 56rpx;
+}
+
+.home-daily__label {
+    color: var(--c-imm-text);
+    font-size: 22rpx;
+    font-weight: 600;
+    line-height: 1.3;
+    white-space: nowrap;
+}
+
+.home-daily__sub {
+    color: var(--c-imm-text-3);
+    font-size: 18rpx;
+    line-height: 1.35;
+    word-break: break-all;
+}
+
+.home-daily__sub--jade { color: var(--c-imm-jade); }
+.home-daily__sub--go { color: var(--c-imm-gold-text); font-weight: 700; }
+
+/* 今日三课拆成三张小卡：每条有圆勾、有行距，像一张可逐条划掉的清单。 */
+.pg--imm .home-quest {
+    padding: var(--sp-3);
+    background: var(--c-imm-tile);
+}
+
+.pg--imm .home-quest > .imm-row {
+    padding: var(--sp-3) var(--sp-4);
+}
+
+.pg--imm .home-quest > .imm-row + .imm-row {
+    border-top: 1rpx solid var(--c-imm-line-soft);
+    margin-top: 0;
+}
+
+/* 三课步骤：三张并排小卡，每张一个圆徽图标 + 步骤名，右上角挂完成圆勾。
+   与资源胶囊、宫格共用同一套圆徽线性图标，比整行列表更像「今日清单」。 */
+.home-quest__steps {
+    display: flex;
+    gap: var(--sp-2);
+    margin-top: var(--sp-2);
+}
+
+.home-quest__step {
+    position: relative;
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: var(--sp-2);
+    box-sizing: border-box;
+    padding: var(--sp-4) var(--sp-2) var(--sp-3);
+    border: 1rpx solid var(--c-imm-line-soft);
+    border-radius: var(--r-md);
+    background: var(--c-imm-panel);
+}
+
+.home-quest__step--done {
+    border-color: var(--c-imm-jade-dim);
+    background: var(--c-imm-jade-soft);
+}
+
+.home-quest__ico {
+    width: 64rpx;
+    height: 64rpx;
+}
+
+.home-quest__name {
+    color: var(--c-imm-text-2);
+    font-size: 22rpx;
+    line-height: 1.35;
+    text-align: center;
+}
+
+.home-quest__step--done .home-quest__name { color: var(--c-imm-text); }
+
+.home-quest__step .quest-mark {
+    position: absolute;
+    top: 8rpx;
+    right: 8rpx;
+    width: 28rpx;
+    height: 28rpx;
+    margin-right: 0;
+}
+
+.home-quest__step .quest-mark--done::after {
+    left: 8rpx;
+    top: 4rpx;
+    width: 7rpx;
+    height: 13rpx;
+}
+
+/* 吸底在练条：左边报「哪门 · 哪一段 · 多少百分比 · 这一局耗多少」，
+   右边一枚朱砂主按钮；没有可练功法时退回整宽按钮。 */
+.home-bar__info {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 2rpx;
+}
+
+.home-bar__name {
+    color: var(--c-imm-text);
+    font-size: var(--fs-body-sm);
+    font-weight: 600;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.home-bar__sub {
+    color: var(--c-imm-text-3);
+    font-size: var(--fs-caption);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.home-bar__btn {
+    flex: none;
+    padding: 0 var(--sp-5);
+    border-radius: var(--r-pill);
+    white-space: nowrap;
+}
+
 /* 主页：一张境界卡 + 一行提示 + 一整块六宫格。除此之外不放任何说明文字。 */
 .pg--imm .sticky-bar {
     background: var(--c-imm-bg);
@@ -19,6 +291,7 @@
    只留一行注脚色小字；◆ 也跟着降成注脚色，不再抢境界卡和主按钮的视线。 */
 .pg--imm .imm-hint {
     padding: 0;
+    margin-top: var(--sp-4);
     background: none;
     border-left: 0;
     color: var(--c-imm-text-3);
@@ -26,6 +299,12 @@
 }
 
 .pg--imm .imm-hint__pin { color: var(--c-imm-text-3); }
+
+/* 提示条并进主卡后，与上方胶囊留一点呼吸，不再独立成块。 */
+.home-hero__hint {
+    padding-top: var(--sp-3);
+    border-top: 1rpx solid var(--c-imm-line-soft);
+}
 
 /* 突破进度那一行的左字比右侧百分比更重要一点 */
 .imm-strip + .imm-strip { margin-top: var(--sp-2); }

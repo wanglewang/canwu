@@ -1,0 +1,88 @@
+/* 自绘底栏：固定底部，三格等分；当前格图标托一枚浅朱砂胶囊、文字压深一档。
+   颜色与 theme.json / styles/tokens.wxss 的 --c-nav / --c-tab 同值（底栏是脱离 .pg
+   根节点的组件，取不到页面上的 --c-imm-* 令牌，所以在这里各留一份字面量）。 */
+.tb {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    /* 压在吸底条（--z-sticky 40）之上、页面遮罩（--z-mask 90）之下：弹层弹出时底栏一起被蒙住。 */
+    z-index: 70;
+    box-sizing: border-box;
+    display: flex;
+    align-items: center;
+    height: calc(112rpx + env(safe-area-inset-bottom));
+    padding: 8rpx 36rpx env(safe-area-inset-bottom);
+    border-top: 1rpx solid #eadfc9;
+    background-color: #fffcf2;
+    box-shadow: 0 -10rpx 24rpx rgba(51, 41, 31, 0.06);
+}
+
+.tb--night {
+    border-top-color: #223a4d;
+    background-color: #0f2030;
+    box-shadow: 0 -10rpx 24rpx rgba(0, 0, 0, 0.36);
+}
+
+.tb__item {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 2rpx;
+}
+
+.tb__pill {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 84rpx;
+    height: 56rpx;
+    border-radius: 999rpx;
+    transition: transform 180ms cubic-bezier(0.2, 0.8, 0.2, 1), background-color 180ms ease;
+}
+
+.tb__item--on .tb__pill {
+    background-color: #f8e8e2;
+    transform: translateY(-2rpx);
+}
+
+.tb--night .tb__item--on .tb__pill {
+    background-color: rgba(221, 146, 124, 0.16);
+}
+
+.tb__item--hover .tb__pill {
+    transform: scale(0.94);
+}
+
+.tb__icon {
+    width: 46rpx;
+    height: 46rpx;
+    transition: transform 180ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.tb__item--on .tb__icon {
+    transform: scale(1.08);
+}
+
+.tb__label {
+    color: #786850;
+    font-size: 20rpx;
+    line-height: 1.2;
+    letter-spacing: 1rpx;
+}
+
+.tb--night .tb__label {
+    color: #9fc3d4;
+}
+
+.tb__item--on .tb__label {
+    color: #b1503a;
+    font-weight: 700;
+}
+
+.tb--night .tb__item--on .tb__label {
+    color: #dd927c;
+}

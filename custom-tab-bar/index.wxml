@@ -1,0 +1,20 @@
+<view class="tb tb--{{themeTone}}">
+  <view
+    class="tb__item {{selected === index ? 'tb__item--on' : ''}}"
+    wx:for="{{list}}"
+    wx:key="pagePath"
+    data-index="{{index}}"
+    bindtap="onSwitch"
+    hover-class="tb__item--hover"
+    hover-stay-time="80"
+  >
+    <view class="tb__pill">
+      <image
+        class="tb__icon"
+        src="/assets/tab/{{item.icon}}{{themeTone === 'night' ? '-night' : ''}}{{selected === index ? '-on' : ''}}.png"
+        mode="aspectFit"
+      />
+    </view>
+    <text class="tb__label">{{item.text}}</text>
+  </view>
+</view>

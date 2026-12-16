@@ -1,10 +1,18 @@
-<view class="pg pg--imm pg--profile pg--t-{{themeTone}}">
+<view class="pg pg--imm pg--tab pg--profile pg--t-{{themeTone}}">
   <view wx:if="{{!ov}}" class="state">
     <text class="state__glyph">◇</text>
     <text class="state__desc">{{copy.loading}}</text>
   </view>
 
   <block wx:if="{{ov}}">
+    <view class="pg-mast">
+      <view class="pg-mast__text">
+        <text class="pg-mast__kicker">{{copy.mast.profileKicker}}</text>
+        <text class="pg-mast__title">{{copy.mast.profileTitle}}</text>
+      </view>
+      <view class="pg-mast__seal">{{copy.mast.profileSeal}}</view>
+    </view>
+
     <view wx:if="{{syncTone !== 'ok'}}" class="sync-bar sync-bar--{{syncTone}} pressable" hover-class="pressable--on" bindtap="onRetrySync">
       <text class="sync-bar__dot"></text>
       <text class="sync-bar__text">{{syncLabel}}</text>
@@ -34,8 +42,21 @@
       </view>
     </view>
 
+    <!-- 仙榜名次：一条横向带状入口，左边方印、右边报第几与差价，点开去仙榜。 -->
+    <view wx:if="{{rankText}}" class="imm-rank pressable" hover-class="pressable--on" bindtap="onGoBoard">
+      <view class="imm-rank__seal">
+        <image class="imm-rank__ico" src="/assets/ui/board{{themeTone === 'night' ? '-night' : ''}}.png" mode="aspectFit" />
+      </view>
+      <view class="imm-rank__body">
+        <text class="imm-rank__label">{{copy.labels.rank}}</text>
+        <text class="imm-rank__value">{{rankText}}</text>
+      </view>
+      <text wx:if="{{rankGapText}}" class="imm-rank__gap">{{rankGapText}}</text>
+      <text class="imm-rank__arrow">›</text>
+    </view>
+
     <view class="imm-attrs">
-      <view class="imm-attr" wx:for="{{ov.attrs}}" wx:key="key">
+      <view class="imm-attr imm-attr--{{item.key}}" wx:for="{{ov.attrs}}" wx:key="key">
         <view class="imm-attr__head">
           <view class="imm-attr__seal"><view class="sig sig--attr-{{item.key}}"></view></view>
           <view class="imm-attr__caption">
@@ -44,6 +65,27 @@
           </view>
         </view>
         <text class="imm-attr__value">{{item.value}}</text>
+      </view>
+    </view>
+
+    <!-- 修炼总历：只报三笔可核对的累计数，不加叙述。 -->
+    <view class="imm-panel imm-history">
+      <view class="imm-panel__head">
+        <text class="imm-panel__label">修炼总历</text>
+      </view>
+      <view class="imm-history__grid">
+        <view class="imm-history__cell">
+          <text class="imm-history__num">{{clearedTotal}}</text>
+          <text class="imm-history__label">已走通关</text>
+        </view>
+        <view class="imm-history__cell">
+          <text class="imm-history__num">{{ov.unlockedCount}} / {{ov.skillTotal}}</text>
+          <text class="imm-history__label">已习得功法</text>
+        </view>
+        <view class="imm-history__cell">
+          <text class="imm-history__num">{{ov.practiceCount}}</text>
+          <text class="imm-history__label">参悟次数</text>
+        </view>
       </view>
     </view>
 
@@ -60,126 +102,160 @@
       </view>
     </view>
 
-    <view class="imm-panel">
+    <!-- 境界突破：首屏只看两条硬条件（战力 / 布阵灵石）的进度，细目收进「查看突破条件」。 -->
+    <view class="imm-panel imm-break">
       <view class="imm-panel__head">
         <text class="imm-panel__label">境界突破</text>
         <text class="imm-chip">{{ov.realmName}} → {{ov.breakthrough.nextName}}</text>
       </view>
-      <view class="imm-check {{item.off ? 'imm-check--off' : ''}}" wx:for="{{breakList}}" wx:key="text">
-        <text class="imm-check__mark {{item.markCls}}">{{item.mark}}</text>
-        <view class="imm-check__body grow">
-          <text class="imm-check__text">{{item.text}}</text>
-          <view wx:if="{{item.pct !== undefined}}" class="imm-bar imm-bar--thin"><view class="imm-bar__fill" style="width:{{item.pct}}%"></view></view>
+      <view wx:if="{{!ov.breakthrough.maxed}}" class="imm-break__grid">
+        <view class="imm-break__cond {{item.ok ? 'imm-break__cond--ok' : ''}}" wx:for="{{breakCore}}" wx:key="key">
+          <view class="imm-break__top">
+            <text class="imm-break__name">{{item.title}}</text>
+            <text class="imm-break__value">{{item.value}}</text>
+          </view>
+          <view class="imm-bar imm-bar--thin"><view class="imm-bar__fill" style="width:{{item.pct}}%"></view></view>
         </view>
       </view>
-      <!-- 这一排只放「突破境界」。原来右边还并着一个「背包」按钮，它与下面折叠头
-           「背包 · 战力码」是同一个 onToggleMore、同一句词——同一屏两处入口，
-           删掉面板里那个，战力码只从折叠头进。 -->
-      <view class="imm-btn-row">
+      <text wx:else class="imm-break__maxed">已至大圆满</text>
+      <view class="imm-btn-row imm-break__actions">
+        <button class="imm-btn imm-btn--ghost" bindtap="openBreak">查看突破条件</button>
         <button class="imm-btn {{ov.breakthrough.available && ov.breakthrough.stoneReady ? '' : 'imm-btn--off'}}" bindtap="onBreakthrough">突破境界</button>
       </view>
     </view>
 
-    <!-- 低频功能全部折叠：首屏不出现说明书式文字，要用点开即可。 -->
-    <view class="help-sec">
-      <view class="help-sec__head pressable" hover-class="pressable--on" bindtap="onToggleAchBlock">
-        <text class="help-sec__idx">◇</text><text class="help-sec__title grow">成就 {{achievementUnlocked}} / {{achievementTotal}}</text>
-        <text class="help-sec__arrow">{{achOpen ? '−' : '+'}}</text>
+    <!-- 低频功能收进一条五格工具栏：常驻只占一行，点开哪项才在下方展开哪块面板。 -->
+    <view class="imm-rail">
+      <view class="imm-rail__item pressable" hover-class="pressable--on" bindtap="onGoTitles">
+        <image class="imm-rail__ico" src="/assets/ui/titles{{themeTone === 'night' ? '-night' : ''}}.png" mode="aspectFit" />
+        <text class="imm-rail__label">称号簿</text>
       </view>
-      <view wx:if="{{achOpen}}" class="help-sec__body">
-        <view class="ach-wall">
-          <view class="ach-wall__seal {{item.unlocked ? 'ach-wall__seal--on' : ''}}" wx:for="{{achievements}}" wx:key="id"><view class="sig sig--{{item.sig}}"></view></view>
-        </view>
-        <view class="imm-bar imm-bar--thin ach-wall__bar"><view class="imm-bar__fill" style="width:{{achPct}}%"></view></view>
-        <view class="fold-row" wx:for="{{achievementShown}}" wx:key="id">
-          <view class="ach__glyph {{item.unlocked ? 'ach__glyph--on' : ''}}"><view class="sig sig--{{item.sig}}"></view></view>
-          <view class="grow">
-            <text class="fold-row__name">{{item.name}}</text>
-            <text class="fold-row__desc">{{item.desc}}</text>
-          </view>
-          <text class="ach__progress">{{item.current}} / {{item.goal}}</text>
-        </view>
-        <button class="imm-btn--ghost imm-btn--block imm-btn--sm" bindtap="onToggleAchievements">{{showAllAchievements ? copy.actions.collapse : copy.actions.allAchievements}}</button>
+      <view class="imm-rail__item {{achOpen ? 'imm-rail__item--on' : ''}} pressable" hover-class="pressable--on" bindtap="onToggleAchBlock">
+        <image class="imm-rail__ico" src="/assets/ui/trophy{{themeTone === 'night' ? '-night' : ''}}.png" mode="aspectFit" />
+        <text class="imm-rail__label">成就</text>
+        <text class="imm-rail__meta">{{achievementUnlocked}} / {{achievementTotal}}</text>
       </view>
-    </view>
-
-    <view class="help-sec">
-      <view class="help-sec__head pressable" hover-class="pressable--on" bindtap="onToggleMore">
-        <text class="help-sec__idx">◈</text><text class="help-sec__title grow">背包 · 战力码</text>
-        <text class="help-sec__arrow">{{moreOpen ? '−' : '+'}}</text>
+      <view class="imm-rail__item {{moreOpen ? 'imm-rail__item--on' : ''}} pressable" hover-class="pressable--on" bindtap="onToggleMore">
+        <image class="imm-rail__ico" src="/assets/ui/bag{{themeTone === 'night' ? '-night' : ''}}.png" mode="aspectFit" />
+        <text class="imm-rail__label">背包</text>
       </view>
-      <view wx:if="{{moreOpen}}" class="help-sec__body">
-        <text class="fold-row__desc">{{statsLine}}</text>
-        <text class="fold-row__desc">{{attrsLine}}</text>
-        <text class="fold-row__desc">战力码 {{myCode}}</text>
-        <view class="btn-row btn-row--tight">
-          <button class="imm-btn--ghost imm-btn--sm" bindtap="onMakeCard">{{copy.actions.makeCard}}</button>
-          <button class="imm-btn--ghost imm-btn--sm" bindtap="onCopyCode">复制战力码</button>
-        </view>
-        <view class="link-row">
-          <text class="text-link text-link--muted" bindtap="onCopyCardText">复制文案</text>
-          <text class="text-link text-link--muted" bindtap="onGoBattle">{{copy.actions.goBattle}}</text>
-          <button class="imm-btn--ghost imm-btn--sm" open-type="share">邀道友同修</button>
-        </view>
+      <view class="imm-rail__item {{settingsOpen ? 'imm-rail__item--on' : ''}} pressable" hover-class="pressable--on" bindtap="onToggleSettings">
+        <image class="imm-rail__ico" src="/assets/ui/gear{{themeTone === 'night' ? '-night' : ''}}.png" mode="aspectFit" />
+        <text class="imm-rail__label">设置</text>
+      </view>
+      <view class="imm-rail__item {{worldOpen ? 'imm-rail__item--on' : ''}} pressable" hover-class="pressable--on" bindtap="onToggleWorld">
+        <image class="imm-rail__ico" src="/assets/ui/world{{themeTone === 'night' ? '-night' : ''}}.png" mode="aspectFit" />
+        <text class="imm-rail__label">诸界</text>
       </view>
     </view>
 
-    <view class="help-sec">
-      <view class="help-sec__head pressable" hover-class="pressable--on" bindtap="onToggleSettings">
-        <text class="help-sec__idx">☷</text><text class="help-sec__title grow">设置</text>
-        <text class="help-sec__arrow">{{settingsOpen ? '−' : '+'}}</text>
+    <view wx:if="{{achOpen}}" class="imm-rail__panel">
+      <view class="imm-rail__head">
+        <text class="imm-rail__title">成就 {{achievementUnlocked}} / {{achievementTotal}}</text>
       </view>
-      <view wx:if="{{settingsOpen}}" class="help-sec__body">
-        <view class="row--between">
-          <text class="imm-row__name">局内音效</text>
-          <button class="imm-btn--ghost imm-btn--sm" bindtap="onToggleSfx">音效 · {{sfxLabel}}</button>
+      <view class="ach-wall">
+        <view class="ach-wall__seal {{item.unlocked ? 'ach-wall__seal--on' : ''}}" wx:for="{{achievements}}" wx:key="id"><view class="sig sig--{{item.sig}}"></view></view>
+      </view>
+      <view class="imm-bar imm-bar--thin ach-wall__bar"><view class="imm-bar__fill" style="width:{{achPct}}%"></view></view>
+      <view class="fold-row" wx:for="{{achievementShown}}" wx:key="id">
+        <view class="ach__glyph {{item.unlocked ? 'ach__glyph--on' : ''}}"><view class="sig sig--{{item.sig}}"></view></view>
+        <view class="grow">
+          <text class="fold-row__name">{{item.name}}</text>
+          <text class="fold-row__desc">{{item.desc}}</text>
         </view>
-        <view class="row--between">
-          <text class="imm-row__name">皮肤</text>
-          <button class="imm-btn--ghost imm-btn--sm" bindtap="onPickTheme">皮肤 · {{themeLabel}}</button>
-        </view>
-        <view class="row--wrap mt16">
-          <term term-key="daohao" />
-          <term term-key="code" />
-          <term term-key="tier" />
-        </view>
-        <button class="imm-btn--ghost imm-btn--block imm-btn--sm mt12" bindtap="onGoGuide">修行指南 ›</button>
-        <view class="divider"></view>
-        <text class="fold-row__desc">当前账号：{{accountLabel || '读取中'}}</text>
-        <button wx:if="{{guest}}" class="imm-btn--ghost imm-btn--block imm-btn--sm mt12" bindtap="onGoLogin">{{copy.actions.goLogin}} ›</button>
-        <view class="btn-row btn-row--tight">
-          <button class="imm-btn--ghost imm-btn--sm" bindtap="onExportSave">导出存档</button>
-          <button class="imm-btn--ghost imm-btn--sm" bindtap="openImport">导入存档</button>
-        </view>
-        <!-- 不可逆的后果说明是解释，收进问号；危险按钮仍以红色分区，作可见的操作警示。 -->
-        <info title="操作后果"><text class="fold-row__desc">以下操作不可撤销，动手前建议先导出存档码</text></info>
-        <view class="btn-row btn-row--tight">
-          <button class="imm-btn--ghost imm-btn--sm imm-btn--danger" bindtap="onReset">重置存档</button>
-          <button class="imm-btn--ghost imm-btn--sm imm-btn--danger" bindtap="onSignOut">退出登录</button>
-        </view>
-        <view class="divider"></view>
-        <!-- 发布必备：客服入口与协议入口。客服消息在后台开通，这里的按钮先就位。 -->
-        <button class="imm-btn--ghost imm-btn--block imm-btn--sm" open-type="contact">{{copy.actions.contact}}</button>
-        <view class="row--wrap mt12">
-          <text class="text-link pressable" hover-class="pressable--on" bindtap="onOpenPrivacy">{{copy.actions.privacy}} ›</text>
-          <text class="fold-row__desc">{{versionLabel}}</text>
-        </view>
+        <text class="ach__progress">{{item.current}} / {{item.goal}}</text>
+      </view>
+      <button class="imm-btn--ghost imm-btn--block imm-btn--sm" bindtap="onToggleAchievements">{{showAllAchievements ? copy.actions.collapse : copy.actions.allAchievements}}</button>
+    </view>
+
+    <view wx:if="{{moreOpen}}" class="imm-rail__panel">
+      <view class="imm-rail__head">
+        <text class="imm-rail__title">背包 · 战力码</text>
+      </view>
+      <text class="fold-row__desc">{{statsLine}}</text>
+      <text class="fold-row__desc">{{attrsLine}}</text>
+      <text class="fold-row__desc">战力码 {{myCode}}</text>
+      <view class="btn-row btn-row--tight">
+        <button class="imm-btn--ghost imm-btn--sm" bindtap="onMakeCard">{{copy.actions.makeCard}}</button>
+        <button class="imm-btn--ghost imm-btn--sm" bindtap="onCopyCode">复制战力码</button>
+      </view>
+      <view class="link-row">
+        <text class="text-link text-link--muted" bindtap="onCopyCardText">复制文案</text>
+        <text class="text-link text-link--muted" bindtap="onGoBattle">{{copy.actions.goBattle}}</text>
+        <button class="imm-btn--ghost imm-btn--sm" open-type="share">邀道友同修</button>
       </view>
     </view>
 
-    <view class="help-sec">
-      <view class="help-sec__head pressable" hover-class="pressable--on" bindtap="onToggleWorld">
-        <text class="help-sec__idx">☰</text><text class="help-sec__title grow">诸界</text>
-        <text class="help-sec__arrow">{{worldOpen ? '−' : '+'}}</text>
+    <view wx:if="{{settingsOpen}}" class="imm-rail__panel">
+      <view class="imm-rail__head">
+        <text class="imm-rail__title">设置</text>
       </view>
-      <view wx:if="{{worldOpen}}" class="help-sec__body">
-        <view class="world-row" wx:for="{{worlds}}" wx:key="id">
-          <text class="world-row__name">{{item.label}} · {{item.name}}</text>
-          <text class="world-row__state">{{item.enabled ? '进行中' : '暂未开放'}}</text>
-        </view>
+      <view class="row--between">
+        <text class="imm-row__name">局内音效</text>
+        <button class="imm-btn--ghost imm-btn--sm" bindtap="onToggleSfx">音效 · {{sfxLabel}}</button>
+      </view>
+      <view class="row--between">
+        <text class="imm-row__name">皮肤</text>
+        <button class="imm-btn--ghost imm-btn--sm" bindtap="onPickTheme">皮肤 · {{themeLabel}}</button>
+      </view>
+      <view class="row--wrap mt16">
+        <term term-key="daohao" />
+        <term term-key="code" />
+        <term term-key="tier" />
+      </view>
+      <button class="imm-btn--ghost imm-btn--block imm-btn--sm mt12" bindtap="onGoGuide">修行指南 ›</button>
+      <view class="divider"></view>
+      <text class="fold-row__desc">当前账号：{{accountLabel || '读取中'}}</text>
+      <button wx:if="{{guest}}" class="imm-btn--ghost imm-btn--block imm-btn--sm mt12" bindtap="onGoLogin">{{copy.actions.goLogin}} ›</button>
+      <view class="btn-row btn-row--tight">
+        <button class="imm-btn--ghost imm-btn--sm" bindtap="onExportSave">导出存档</button>
+        <button class="imm-btn--ghost imm-btn--sm" bindtap="openImport">导入存档</button>
+      </view>
+      <!-- 不可逆的后果说明是解释，收进问号；危险按钮仍以红色分区，作可见的操作警示。 -->
+      <info title="操作后果"><text class="fold-row__desc">以下操作不可撤销，动手前建议先导出存档码</text></info>
+      <view class="btn-row btn-row--tight">
+        <button class="imm-btn--ghost imm-btn--sm imm-btn--danger" bindtap="onReset">重置存档</button>
+        <button class="imm-btn--ghost imm-btn--sm imm-btn--danger" bindtap="onSignOut">退出登录</button>
+      </view>
+      <view class="divider"></view>
+      <!-- 发布必备：客服入口与协议入口。客服消息在后台开通，这里的按钮先就位。 -->
+      <button class="imm-btn--ghost imm-btn--block imm-btn--sm" open-type="contact">{{copy.actions.contact}}</button>
+      <view class="row--wrap mt12">
+        <text class="text-link pressable" hover-class="pressable--on" bindtap="onOpenPrivacy">{{copy.actions.privacy}} ›</text>
+        <text class="fold-row__desc">{{versionLabel}}</text>
+      </view>
+    </view>
+
+    <view wx:if="{{worldOpen}}" class="imm-rail__panel">
+      <view class="imm-rail__head">
+        <text class="imm-rail__title">诸界</text>
+      </view>
+      <view class="world-row" wx:for="{{worlds}}" wx:key="id">
+        <text class="world-row__name">{{item.label}} · {{item.name}}</text>
+        <text class="world-row__state">{{item.enabled ? '进行中' : '暂未开放'}}</text>
       </view>
     </view>
   </block>
+
+  <!-- 突破条件细目：唯一一份 breakList 全表，点「查看突破条件」才展开。 -->
+  <view class="mask" wx:if="{{showBreak}}" bindtap="closeBreak">
+    <view class="modal" catchtap="noop">
+      <text class="modal__title">突破条件</text>
+      <text class="modal__sub">{{ov.realmName}} → {{ov.breakthrough.nextName}}</text>
+      <view class="modal__body">
+        <view class="imm-check {{item.off ? 'imm-check--off' : ''}}" wx:for="{{breakList}}" wx:key="text">
+          <text class="imm-check__mark {{item.markCls}}">{{item.mark}}</text>
+          <view class="imm-check__body grow">
+            <text class="imm-check__text">{{item.text}}</text>
+            <view wx:if="{{item.pct !== undefined}}" class="imm-bar imm-bar--thin"><view class="imm-bar__fill" style="width:{{item.pct}}%"></view></view>
+          </view>
+        </view>
+      </view>
+      <view class="modal__actions">
+        <button class="imm-btn imm-btn--block" bindtap="closeBreak">{{copy.actions.collapse}}</button>
+      </view>
+    </view>
+  </view>
 
   <canvas type="2d" id="shareCanvas" class="share-canvas"></canvas>
 

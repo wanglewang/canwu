@@ -97,27 +97,32 @@
    境界 chip 与道号退成角标。进度条走通用 .imm-bar（凹槽 + 玉条），
    不另起一套——主页已经用同一条语言，人物页只是把它接过来。 */
 .imm-idcard {
+    position: relative;
     display: flex;
     align-items: center;
     gap: var(--sp-5);
-    padding: var(--sp-6);
-    border: 1rpx solid var(--c-imm-gold-dim);
-    border-radius: var(--r-lg);
+    padding: var(--sp-6) var(--sp-6) var(--sp-6) var(--sp-4);
+    border: 2rpx solid var(--c-imm-gold-dim);
+    border-radius: 36rpx;
     background-color: var(--c-imm-panel);
-    background-image: linear-gradient(to bottom, var(--c-imm-panel-2), transparent 280rpx);
-    box-shadow: var(--sh-card-hi);
+    background-image:
+        radial-gradient(circle at 86% -10%, var(--c-imm-gold-soft), transparent 48%),
+        radial-gradient(circle at 8% -6%, var(--c-imm-paper-hi), transparent 44%),
+        linear-gradient(155deg, var(--c-imm-panel-2) 0%, var(--c-imm-panel) 48%, var(--c-imm-tile) 100%);
+    box-shadow: var(--sh-card-hi), 0 14rpx 34rpx var(--c-imm-gold-soft);
 }
 
-/* 道相底盘：一层浅金晕把 CSS 道相托起来，不接图片、不改组件画法。 */
+/* 道相盘：圆徽章图本身自带宽边与光泽，这里只托一层暖金晕。 */
 .imm-idcard__crest {
     flex: none;
-    /* 道相 large = 24rpx × 12em = 288rpx，容器必须容得下，否则圆形底纹会切掉光环。 */
+    /* 道相 large = 24rpx × 12em = 288rpx，容器按徽章直径留位，外圈光环允许溢出。 */
     width: 296rpx;
     display: flex;
     justify-content: center;
-    padding: var(--sp-2) 0;
+    align-items: center;
+    padding: 0;
     border-radius: 50%;
-    background-image: radial-gradient(circle at 50% 45%, var(--c-imm-gold-soft), transparent 68%);
+    background-image: radial-gradient(circle at 50% 48%, var(--c-imm-gold-soft), transparent 66%);
 }
 
 .imm-idcard__text {
@@ -138,41 +143,65 @@
     flex: none;
 }
 
+/* 境界签：金边小胶囊，与头像徽章同一套圆润语言。 */
+.imm-idcard__top .imm-chip--gold {
+    padding: 6rpx 20rpx;
+    border: 2rpx solid var(--c-imm-gold-dim);
+    border-radius: 999rpx;
+    background-color: var(--c-imm-gold-soft);
+    background-image: linear-gradient(180deg, var(--c-imm-paper-hi), transparent 58%);
+    color: var(--c-imm-gold-text);
+    font-weight: 800;
+    box-shadow: var(--sh-card-hi);
+}
+
 .imm-idcard__name {
     color: var(--c-imm-text);
     font-size: var(--fs-lead);
-    font-weight: 700;
-    letter-spacing: 2rpx;
+    font-weight: 800;
+    letter-spacing: 1rpx;
+    text-shadow: 0 2rpx 0 var(--c-imm-paper-hi);
 }
 
-/* 战力主视觉：display 字号 + 细金下划线，整页只有这一处用最大字号。 */
+/* 战力主视觉：display 字号 + 朱砂厚描影，整页只有这一处用最大字号。 */
 .imm-idcard__power {
     display: flex;
     align-items: baseline;
     gap: var(--sp-2);
-    margin-top: var(--sp-3);
+    margin-top: var(--sp-2);
 }
 
 .imm-idcard__power-num {
     color: var(--c-imm-primary);
     font-size: var(--fs-display);
-    font-weight: 700;
+    font-weight: 800;
     line-height: 1;
+    text-shadow: 0 4rpx 0 var(--c-imm-primary-soft), 0 10rpx 20rpx var(--c-imm-gold-soft);
 }
 
 .imm-idcard__power-label {
-    color: var(--c-imm-text-3);
+    color: var(--c-imm-text-2);
     font-size: var(--fs-note);
+    font-weight: 700;
     letter-spacing: 2rpx;
 }
 
 .imm-idcard__power-bar {
+    height: 18rpx;
     margin-top: var(--sp-4);
+    border-radius: 999rpx;
+}
+
+.imm-idcard__power-bar .imm-bar__fill {
+    border-radius: 999rpx;
+    background-color: var(--c-imm-jade);
+    background-image: linear-gradient(180deg, var(--c-imm-paper-hi) 0%, transparent 54%);
+    box-shadow: inset 0 2rpx 0 var(--c-imm-paper-hi), inset 0 -3rpx 0 var(--c-imm-jade-dim);
 }
 
 .imm-idcard__foot {
     display: flex;
-    align-items: baseline;
+    align-items: center;
     justify-content: space-between;
     gap: var(--sp-2);
 }
@@ -189,30 +218,70 @@
 }
 
 .imm-idcard__edit {
+    flex: none;
+    margin-top: var(--sp-3);
+    padding: 6rpx 18rpx;
+    border: 2rpx solid var(--c-imm-gold-dim);
+    border-radius: 999rpx;
+    background-color: var(--c-imm-gold-soft);
+    background-image: linear-gradient(180deg, var(--c-imm-paper-hi), transparent 58%);
     color: var(--c-imm-gold-text);
-    font-size: var(--fs-note);
-    margin-top: var(--sp-2);
+    font-size: var(--fs-caption);
+    font-weight: 700;
+    box-shadow: var(--sh-card-hi);
 }
 
 .imm-check {
     display: flex;
-    align-items: center;
+    align-items: flex-start;
     margin-top: var(--sp-4);
 }
 
+/* 勾 / 叉收进彩色圆徽：对勾走石绿、叉走朱砂、参考项只留一枚中性点。
+   仍是字形的 ✓ / ✕ / ·，不接 emoji，也不新增节点。 */
 .imm-check__mark {
-    width: var(--sp-6);
+    display: inline-block;
+    width: 44rpx;
+    height: 44rpx;
+    line-height: 42rpx;
     flex: none;
+    margin-top: 2rpx;
+    margin-right: var(--sp-3);
+    box-sizing: border-box;
+    text-align: center;
+    border: 2rpx solid var(--c-imm-line);
+    border-radius: 50%;
+    background-color: var(--c-imm-panel-2);
+    background-image: linear-gradient(180deg, var(--c-imm-paper-hi), transparent 60%);
     color: var(--c-imm-text-3);
-    font-size: var(--fs-body);
+    font-size: 24rpx;
+    font-weight: 800;
+    box-shadow: var(--sh-card-hi);
 }
 
-/* 勾 / 叉都用细线字符，不用 emoji：墨金底上彩色 emoji 会跳出来抢视线 */
-.imm-check__mark--on { color: var(--c-imm-jade); }
-.imm-check__mark--off { color: var(--c-imm-danger); }
+.imm-check__mark--on {
+    border-color: var(--c-imm-jade-dim);
+    background-color: var(--c-imm-jade-soft);
+    background-image: linear-gradient(180deg, var(--c-imm-paper-hi), transparent 60%);
+    color: var(--c-imm-jade);
+}
+
+.imm-check__mark--off {
+    border-color: var(--c-imm-danger-soft);
+    background-color: var(--c-imm-primary-soft);
+    background-image: linear-gradient(180deg, var(--c-imm-paper-hi), transparent 60%);
+    color: var(--c-imm-primary);
+}
 
 /* 主修三门只是参考项，用中性点；只有战力那一行才是勾叉 */
-.imm-check__mark--ref { color: var(--c-imm-text-3); }
+.imm-check__mark--ref {
+    border-color: transparent;
+    background: transparent;
+    background-image: none;
+    box-shadow: none;
+    color: var(--c-imm-text-3);
+    font-size: 34rpx;
+}
 
 /* 未达标的条件文字压暗一档，让「还差哪几项」一眼分得出来 */
 .imm-check--off .imm-check__text { color: var(--c-imm-text-2); }
@@ -220,6 +289,7 @@
 .imm-check__text {
     color: var(--c-imm-text);
     font-size: var(--fs-body-sm);
+    line-height: 44rpx;
 }
 
 .fold-row {
@@ -272,15 +342,70 @@
     color: var(--c-imm-text);
 }
 
-/* ---------- 属性印章：把 glyph（山/气/心/风）做成 CSS 方章 ----------
-   纹样走 CSS 图形，不用图片也不用彩色 emoji；浅金描边 + 淡金晕与 imm-row__mark
-   同一套语言，四项是并排罗列的同类信息，所以不给每项上色。 */
-/* 人物页自己的属性格改成上下两行：印章 + 名/作用在上一行，数值放大到右下。
-   通用层的 .imm-attr 是基线对齐的横向两栏，这里在页面内覆盖，不改公共样式。 */
+/* ---------- 属性格：四块独立的糖果色瓷片 ----------
+   通用层 .imm-attrs 是一整块面板切成 2×2 细线格；人物页把它拆成四块各自带圆角、
+   高光与淡彩晕的瓷片，像消消乐里的方形块。四项各绑一支颜料色做底晕（体魄→藤黄、
+   真元→石青、悟性→石绿、身法→绛紫），颜色只落在底晕与图章上，数值仍是墨色。 */
+.imm-attrs {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    row-gap: 16rpx;
+    margin-top: var(--sp-5);
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+    overflow: visible;
+}
+
+.imm-attr,
+.imm-attr:nth-child(odd),
+.imm-attr:nth-last-child(-n + 2) {
+    width: calc(50% - 8rpx);
+    box-sizing: border-box;
+    border: 2rpx solid var(--c-imm-line);
+}
+
 .imm-attr {
-    align-items: flex-end;
+    position: relative;
+    display: flex;
     flex-direction: column;
-    gap: var(--sp-3);
+    align-items: stretch;
+    justify-content: space-between;
+    gap: var(--sp-5);
+    padding: var(--sp-5);
+    border-radius: 28rpx;
+    background-color: var(--c-imm-panel);
+    background-image:
+        radial-gradient(circle at 88% 0%, var(--c-imm-gold-soft), transparent 58%),
+        linear-gradient(180deg, var(--c-imm-panel-2), var(--c-imm-panel) 64%, var(--c-imm-tile));
+    box-shadow: var(--sh-card-hi), 0 8rpx 18rpx var(--c-imm-gold-soft);
+    overflow: hidden;
+}
+
+.imm-attr--ti {
+    background-image:
+        radial-gradient(circle at 88% 0%, var(--c-imm-gold-soft), transparent 60%),
+        linear-gradient(180deg, var(--c-imm-panel-2), var(--c-imm-panel) 64%, var(--c-imm-tile));
+}
+
+.imm-attr--ling {
+    background-image:
+        radial-gradient(circle at 88% 0%, var(--c-imm-azure-soft), transparent 60%),
+        linear-gradient(180deg, var(--c-imm-panel-2), var(--c-imm-panel) 64%, var(--c-imm-tile));
+}
+
+.imm-attr--wu {
+    background-image:
+        radial-gradient(circle at 88% 0%, var(--c-imm-jade-soft), transparent 60%),
+        linear-gradient(180deg, var(--c-imm-panel-2), var(--c-imm-panel) 64%, var(--c-imm-tile));
+}
+
+.imm-attr--shen {
+    background-image:
+        radial-gradient(circle at 88% 0%, var(--c-imm-violet-soft), transparent 60%),
+        linear-gradient(180deg, var(--c-imm-panel-2), var(--c-imm-panel) 64%, var(--c-imm-tile));
 }
 
 .imm-attr__head {
@@ -290,19 +415,66 @@
     gap: var(--sp-3);
 }
 
+/* 图章：圆角方糖，顶面受光、底面压一条同色暗边，中间是象形图标。 */
 .imm-attr__seal {
     flex: none;
-    width: 64rpx;
-    height: 64rpx;
-    line-height: 60rpx;
-    text-align: center;
+    width: 88rpx;
+    height: 88rpx;
     box-sizing: border-box;
-    border: 1rpx solid var(--c-imm-gold-dim);
-    border-radius: var(--r-xs);
-    background-image: radial-gradient(circle at 50% 42%, var(--c-imm-gold-soft), transparent 62%);
-    color: var(--c-imm-text-2);
+    padding: 18rpx;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border: 2rpx solid var(--c-imm-gold-dim);
+    border-radius: 28rpx;
+    background-color: var(--c-imm-panel-2);
+    background-image:
+        linear-gradient(155deg, var(--c-imm-paper-hi), transparent 48%),
+        linear-gradient(180deg, var(--c-imm-gold-soft), var(--c-imm-panel));
+    box-shadow:
+        inset 0 2rpx 0 var(--c-imm-paper-hi),
+        inset 0 -4rpx 0 var(--c-imm-gold-soft),
+        var(--sh-card-hi);
+    color: var(--c-imm-gold-text);
     font-size: var(--fs-h3);
+    line-height: 1;
     font-family: serif;
+}
+
+.imm-attr--ling .imm-attr__seal {
+    border-color: var(--c-imm-azure-soft);
+    background-image:
+        linear-gradient(155deg, var(--c-imm-paper-hi), transparent 48%),
+        linear-gradient(180deg, var(--c-imm-azure-soft), var(--c-imm-panel));
+    box-shadow:
+        inset 0 2rpx 0 var(--c-imm-paper-hi),
+        inset 0 -4rpx 0 var(--c-imm-azure-soft),
+        var(--sh-card-hi);
+    color: var(--c-imm-azure);
+}
+
+.imm-attr--wu .imm-attr__seal {
+    border-color: var(--c-imm-jade-dim);
+    background-image:
+        linear-gradient(155deg, var(--c-imm-paper-hi), transparent 48%),
+        linear-gradient(180deg, var(--c-imm-jade-soft), var(--c-imm-panel));
+    box-shadow:
+        inset 0 2rpx 0 var(--c-imm-paper-hi),
+        inset 0 -4rpx 0 var(--c-imm-jade-soft),
+        var(--sh-card-hi);
+    color: var(--c-imm-jade);
+}
+
+.imm-attr--shen .imm-attr__seal {
+    border-color: var(--c-imm-violet-soft);
+    background-image:
+        linear-gradient(155deg, var(--c-imm-paper-hi), transparent 48%),
+        linear-gradient(180deg, var(--c-imm-violet-soft), var(--c-imm-panel));
+    box-shadow:
+        inset 0 2rpx 0 var(--c-imm-paper-hi),
+        inset 0 -4rpx 0 var(--c-imm-violet-soft),
+        var(--sh-card-hi);
+    color: var(--c-imm-violet);
 }
 
 .imm-attr__caption {
@@ -311,11 +483,30 @@
     min-width: 0;
 }
 
+.imm-attr__name {
+    display: block;
+    color: var(--c-imm-text);
+    font-size: var(--fs-body);
+    font-weight: 700;
+    line-height: 1.3;
+}
+
 .imm-attr__caption .imm-attr__role {
     display: block;
-    color: var(--c-imm-text-3);
+    color: var(--c-imm-text-2);
     font-size: var(--fs-caption);
-    line-height: var(--lh-body);
+    line-height: 1.4;
+    margin-top: 2rpx;
+}
+
+.imm-attr__value {
+    align-self: flex-end;
+    color: var(--c-imm-text);
+    font-size: 46rpx;
+    font-weight: 800;
+    line-height: 1;
+    letter-spacing: 1rpx;
+    text-shadow: 0 2rpx 0 var(--c-imm-paper-hi);
 }
 
 /* 勾叉右边那一段进度：行由「符号 + 文字」改成「符号 + 文字 + 槽」，
@@ -340,13 +531,15 @@
 }
 
 .ach-wall__seal {
-    width: 60rpx;
-    height: 60rpx;
-    line-height: 58rpx;
-    text-align: center;
+    width: 64rpx;
+    height: 64rpx;
     box-sizing: border-box;
-    border: 1rpx dashed var(--c-imm-line);
-    border-radius: 50%;
+    padding: 15rpx;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border: 2rpx dashed var(--c-imm-line);
+    border-radius: 22rpx;
     color: var(--c-imm-text-3);
     font-size: var(--fs-body-sm);
     font-family: serif;
@@ -354,9 +547,13 @@
 
 .ach-wall__seal--on {
     border-style: solid;
-    border-color: var(--c-imm-jade);
-    background: var(--c-imm-gold-soft);
-    color: var(--c-imm-text);
+    border-color: var(--c-imm-gold-dim);
+    background-color: var(--c-imm-gold-soft);
+    background-image:
+        linear-gradient(155deg, var(--c-imm-paper-hi), transparent 48%),
+        linear-gradient(180deg, var(--c-imm-gold-soft), var(--c-imm-panel));
+    box-shadow: inset 0 2rpx 0 var(--c-imm-paper-hi), inset 0 -3rpx 0 var(--c-imm-gold-soft);
+    color: var(--c-imm-gold-text);
 }
 
 .ach-wall__bar {
@@ -380,7 +577,7 @@
 
 /* 体魄·山峰：一大一小两枚三角错开，像远山近山。
    font-size 钉在图标自身，em 才有确定基准，不随父容器字号漂移。 */
-.sig--attr-ti { font-size: 15rpx; }
+.sig--attr-ti { font-size: 12rpx; }
 .sig--attr-ti::before,
 .sig--attr-ti::after {
     content: '';
@@ -390,8 +587,8 @@
     border-right: 1.9em solid transparent;
     border-bottom: 2.9em solid currentColor;
 }
-.sig--attr-ti::before { left: 2%; }
-.sig--attr-ti::after { right: 4%; font-size: 11rpx; opacity: 0.62; }
+.sig--attr-ti::before { left: 4%; }
+.sig--attr-ti::after { right: 4%; font-size: 9rpx; opacity: 0.62; }
 
 /* 真元·气海：同心双环，中一点，像丹田聚气。 */
 .sig--attr-ling::before {
@@ -400,7 +597,7 @@
     left: 12%; top: 12%;
     width: 76%; height: 76%;
     box-sizing: border-box;
-    border: 3rpx solid currentColor;
+    border: 4rpx solid currentColor;
     border-radius: 50%;
 }
 .sig--attr-ling::after {
@@ -412,18 +609,20 @@
     background: currentColor;
 }
 
-/* 悟性·心形：两圆加一方块旋转叠成心，是 CSS 的经典画法，不用字。 */
+/* 悟性·心形：左右两瓣各是一枚圆顶方瓣，分别绕底边中点向内外压 45°，
+   两瓣在底端汇成心尖，是 CSS 经典心形画法，不用字。 */
 .sig--attr-wu::before,
 .sig--attr-wu::after {
     content: '';
     position: absolute;
-    top: 20%;
-    width: 34%; height: 34%;
+    top: 14%;
+    width: 32%;
+    height: 56%;
     border-radius: 50% 50% 0 0;
     background: currentColor;
 }
-.sig--attr-wu::before { left: 12%; transform: rotate(-45deg); }
-.sig--attr-wu::after { left: 50%; transform: rotate(45deg); }
+.sig--attr-wu::before { left: 50%; transform: rotate(-45deg); transform-origin: 0 100%; }
+.sig--attr-wu::after { left: 18%; transform: rotate(45deg); transform-origin: 100% 100%; }
 
 /* 身法·气流：三条两端收尖的风线，右端错开，像风掠过。
    每条线用透明→实→透明的渐变收笔锋，不像三根等长的菜单横杠。 */
@@ -432,8 +631,8 @@
         linear-gradient(90deg, transparent, currentColor 30%, currentColor 70%, transparent),
         linear-gradient(90deg, transparent, currentColor 30%, currentColor 70%, transparent);
     background-repeat: no-repeat;
-    background-size: 68% 3rpx, 86% 3rpx, 58% 3rpx;
-    background-position: 26% 24%, 8% 50%, 34% 76%;
+    background-size: 68% 4rpx, 88% 4rpx, 58% 4rpx;
+    background-position: 26% 22%, 6% 50%, 34% 78%;
 }
 
 /* 修行·卷册：三片竹简加上下两道编绳，横向铺开像一卷摊开的书。
@@ -509,6 +708,149 @@
     border-top: 3rpx solid currentColor;
 }
 
+/* ---------- 人物页卡片质感：圆角瓷片、金线、顶光 ---------- */
+.pg--profile .imm-list {
+    border: 2rpx solid var(--c-imm-line);
+    border-radius: 28rpx;
+    background-color: var(--c-imm-panel);
+    background-image:
+        radial-gradient(circle at 90% -6%, var(--c-imm-gold-soft), transparent 46%),
+        linear-gradient(180deg, var(--c-imm-panel-2), var(--c-imm-panel) 72%, var(--c-imm-tile));
+    box-shadow: var(--sh-card-hi), 0 8rpx 18rpx var(--c-imm-gold-soft);
+}
+
+.pg--profile .imm-row {
+    padding: var(--sp-5) var(--sp-6);
+}
+
+.pg--profile .imm-row__mark {
+    width: 84rpx;
+    height: 84rpx;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border: 2rpx solid var(--c-imm-gold-dim);
+    border-radius: 26rpx;
+    background-color: var(--c-imm-panel-2);
+    background-image:
+        linear-gradient(155deg, var(--c-imm-paper-hi), transparent 48%),
+        linear-gradient(180deg, var(--c-imm-gold-soft), var(--c-imm-panel));
+    box-shadow:
+        inset 0 2rpx 0 var(--c-imm-paper-hi),
+        inset 0 -4rpx 0 var(--c-imm-gold-soft),
+        var(--sh-card-hi);
+    color: var(--c-imm-gold-text);
+    font-size: var(--fs-h3);
+    font-weight: 700;
+    font-family: serif;
+}
+
+.pg--profile .imm-row__name {
+    font-size: var(--fs-h3);
+    font-weight: 700;
+}
+
+.pg--profile .imm-row__sub {
+    color: var(--c-imm-text-2);
+}
+
+.pg--profile .imm-row__value {
+    flex: none;
+    width: 56rpx;
+    height: 56rpx;
+    line-height: 52rpx;
+    text-align: center;
+    box-sizing: border-box;
+    border: 2rpx solid var(--c-imm-gold-dim);
+    border-radius: 50%;
+    background-color: var(--c-imm-gold-soft);
+    color: var(--c-imm-gold-text);
+    font-size: var(--fs-h3);
+    font-weight: 800;
+    box-shadow: inset 0 2rpx 0 var(--c-imm-paper-hi);
+}
+
+.pg--profile .imm-panel {
+    border: 2rpx solid var(--c-imm-line);
+    border-radius: 28rpx;
+    background-color: var(--c-imm-panel);
+    background-image:
+        radial-gradient(circle at 92% -6%, var(--c-imm-gold-soft), transparent 46%),
+        linear-gradient(180deg, var(--c-imm-panel-2), var(--c-imm-panel) 64%, var(--c-imm-tile));
+    box-shadow: var(--sh-card-hi), 0 8rpx 18rpx var(--c-imm-gold-soft);
+}
+
+.pg--profile .imm-panel__head {
+    align-items: center;
+}
+
+.pg--profile .imm-panel__label {
+    margin-bottom: 0;
+    color: var(--c-imm-text);
+    font-size: var(--fs-h3);
+    font-weight: 800;
+    letter-spacing: 1rpx;
+}
+
+.pg--profile .imm-panel__head .imm-chip {
+    padding: 6rpx 18rpx;
+    border: 2rpx solid var(--c-imm-gold-dim);
+    border-radius: 999rpx;
+    background-color: var(--c-imm-gold-soft);
+    background-image: linear-gradient(180deg, var(--c-imm-paper-hi), transparent 58%);
+    color: var(--c-imm-gold-text);
+    font-weight: 700;
+}
+
+.pg--profile .imm-bar--thin {
+    height: 10rpx;
+    border-radius: 999rpx;
+}
+
+.pg--profile .imm-bar__fill {
+    border-radius: 999rpx;
+    background-color: var(--c-imm-jade);
+    background-image: linear-gradient(180deg, var(--c-imm-paper-hi), transparent 56%);
+    box-shadow: inset 0 2rpx 0 var(--c-imm-paper-hi), inset 0 -2rpx 0 var(--c-imm-jade-dim);
+}
+
+/* 主操作：胶囊形朱砂键，上沿一道受光、下沿一圈压暗，按下时既有缩放也有内收。 */
+.pg--profile .imm-btn {
+    height: 88rpx;
+    border: 0;
+    border-radius: 999rpx;
+    background-color: var(--c-imm-primary);
+    background-image: linear-gradient(180deg, var(--c-imm-primary-hi), var(--c-imm-primary) 52%, var(--c-imm-primary-deep));
+    box-shadow:
+        inset 0 2rpx 0 var(--c-imm-paper-hi),
+        inset 0 -4rpx 0 var(--c-imm-primary-deep),
+        0 10rpx 22rpx var(--c-imm-primary-soft);
+    color: var(--c-imm-panel);
+    font-size: var(--fs-h3);
+    font-weight: 800;
+    letter-spacing: 4rpx;
+}
+
+.pg--profile .imm-btn--off {
+    border: 2rpx solid var(--c-imm-line);
+    background-color: var(--c-imm-panel-2);
+    background-image: linear-gradient(180deg, var(--c-imm-panel-2), var(--c-imm-tile));
+    box-shadow: var(--sh-card-hi);
+    color: var(--c-imm-text-3);
+}
+
+/* 次按钮（查看突破条件）：浅金胶囊，和朱砂主按钮并排时仍明显轻一档。 */
+.pg--profile .imm-btn--ghost {
+    padding: 0 var(--sp-4);
+    border: 2rpx solid var(--c-imm-gold-dim);
+    background-color: var(--c-imm-gold-soft);
+    background-image: linear-gradient(180deg, var(--c-imm-paper-hi), transparent 58%);
+    box-shadow: var(--sh-card-hi);
+    color: var(--c-imm-gold-text);
+    font-size: var(--fs-body);
+    letter-spacing: 1rpx;
+}
+
 /* ---------- 入场动效：只动 transform，不用 opacity 起跳 ----------
    约定：禁止 opacity:0 起跳入场（安卓上会先闪一下空白），只动 transform。
    战力数字轻微上浮、进度条横向长出、徽章从中心弹开、战力条呼吸点亮，
@@ -531,4 +873,234 @@
 @keyframes sigPop {
     from { transform: scale(0.6); }
     to { transform: scale(1); }
+}
+
+/* ---------- 修炼总历：三笔累计数横向排开 ---------- */
+.imm-history__grid {
+    display: flex;
+    gap: var(--sp-3);
+}
+
+.imm-history__cell {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: var(--sp-1);
+    padding: var(--sp-3);
+    border: 1rpx solid var(--c-imm-line-soft);
+    border-radius: var(--r-md);
+    background: var(--c-imm-bg-2);
+}
+
+.imm-history__num {
+    color: var(--c-imm-text);
+    font-family: Georgia, 'Times New Roman', serif;
+    font-size: var(--fs-h2);
+    font-weight: 700;
+    line-height: 1.1;
+    white-space: nowrap;
+}
+
+.imm-history__label {
+    color: var(--c-imm-text-3);
+    font-size: var(--fs-caption);
+}
+
+/* ---------- 仙榜名次带：横向一条，左边方印、中间名次、右边差价 ---------- */
+.imm-rank {
+    display: flex;
+    align-items: center;
+    gap: var(--sp-3);
+    margin-top: var(--sp-4);
+    padding: var(--sp-3) var(--sp-4);
+    border: 2rpx solid var(--c-imm-gold-dim);
+    border-radius: 28rpx;
+    background-color: var(--c-imm-panel);
+    background-image:
+        radial-gradient(circle at 92% -20%, var(--c-imm-gold-soft), transparent 56%),
+        linear-gradient(180deg, var(--c-imm-panel-2), var(--c-imm-panel) 70%, var(--c-imm-tile));
+    box-shadow: var(--sh-card-hi), 0 8rpx 18rpx var(--c-imm-gold-soft);
+}
+
+.imm-rank__seal {
+    flex: none;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 68rpx;
+    height: 68rpx;
+    box-sizing: border-box;
+    border: 1rpx solid var(--c-imm-gold-dim);
+    border-radius: 50%;
+    background-color: var(--c-imm-gold-soft);
+    background-image: radial-gradient(circle at 50% 35%, var(--c-imm-paper-hi), transparent 70%);
+}
+
+.imm-rank__ico {
+    width: 46rpx;
+    height: 46rpx;
+}
+
+.imm-rank__body {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 2rpx;
+}
+
+.imm-rank__label {
+    color: var(--c-imm-text-3);
+    font-size: var(--fs-caption);
+    letter-spacing: 1rpx;
+}
+
+.imm-rank__value {
+    color: var(--c-imm-text);
+    font-size: var(--fs-body);
+    font-weight: 800;
+    line-height: 1.25;
+}
+
+.imm-rank__gap {
+    flex: none;
+    max-width: 250rpx;
+    color: var(--c-imm-text-3);
+    font-size: var(--fs-caption);
+    line-height: 1.35;
+    text-align: right;
+}
+
+.imm-rank__arrow {
+    flex: none;
+    color: var(--c-imm-gold-text);
+    font-size: var(--fs-h3);
+    font-weight: 700;
+    line-height: 1;
+}
+
+/* ---------- 境界突破：两条硬条件并排，细目进弹层 ---------- */
+.imm-break__grid {
+    display: flex;
+    gap: var(--sp-3);
+}
+
+.imm-break__cond {
+    flex: 1;
+    min-width: 0;
+    padding: var(--sp-3) var(--sp-4);
+    border: 1rpx solid var(--c-imm-line-soft);
+    border-radius: var(--r-md);
+    background-color: var(--c-imm-bg-2);
+}
+
+.imm-break__top {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: var(--sp-2);
+    margin-bottom: var(--sp-2);
+}
+
+.imm-break__name {
+    flex: none;
+    color: var(--c-imm-text-3);
+    font-size: var(--fs-caption);
+}
+
+.imm-break__value {
+    color: var(--c-imm-text);
+    font-size: var(--fs-body-sm);
+    font-weight: 700;
+    white-space: nowrap;
+    text-align: right;
+}
+
+.imm-break__cond--ok .imm-break__value { color: var(--c-imm-jade); }
+
+.imm-break__maxed {
+    display: block;
+    padding: var(--sp-4) 0;
+    color: var(--c-imm-gold-text);
+    font-size: var(--fs-body-sm);
+    font-weight: 700;
+    text-align: center;
+}
+
+.imm-break__actions { margin-top: var(--sp-4); }
+
+/* ---------- 底部功能栏：五格图标一行，点开哪项就展开哪块面板 ---------- */
+.imm-rail {
+    display: flex;
+    gap: 4rpx;
+    margin-top: var(--sp-5);
+    padding: var(--sp-2);
+    border: 2rpx solid var(--c-imm-line);
+    border-radius: var(--r-lg);
+    background-color: var(--c-imm-panel);
+    background-image:
+        radial-gradient(circle at 90% -10%, var(--c-imm-gold-soft), transparent 50%),
+        linear-gradient(180deg, var(--c-imm-panel-2), var(--c-imm-panel) 72%, var(--c-imm-tile));
+    box-shadow: var(--sh-card-hi), 0 8rpx 18rpx var(--c-imm-gold-soft);
+}
+
+.imm-rail__item {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4rpx;
+    padding: var(--sp-3) 2rpx;
+    border: 1rpx solid transparent;
+    border-radius: var(--r-md);
+}
+
+.imm-rail__item--on {
+    border-color: var(--c-imm-gold-dim);
+    background-color: var(--c-imm-gold-soft);
+}
+
+.imm-rail__ico {
+    width: 56rpx;
+    height: 56rpx;
+}
+
+.imm-rail__label {
+    color: var(--c-imm-text-2);
+    font-size: 20rpx;
+    font-weight: 600;
+    line-height: 1.2;
+    white-space: nowrap;
+}
+
+.imm-rail__item--on .imm-rail__label { color: var(--c-imm-gold-text); }
+
+.imm-rail__meta {
+    color: var(--c-imm-text-3);
+    font-size: 18rpx;
+    line-height: 1.2;
+    white-space: nowrap;
+}
+
+.imm-rail__panel {
+    margin-top: var(--sp-4);
+    padding: var(--sp-5) var(--sp-6) var(--sp-6);
+    border: 2rpx solid var(--c-imm-line);
+    border-radius: 28rpx;
+    background-color: var(--c-imm-panel);
+    background-image:
+        radial-gradient(circle at 92% -8%, var(--c-imm-gold-soft), transparent 46%),
+        linear-gradient(180deg, var(--c-imm-panel-2), var(--c-imm-panel) 64%, var(--c-imm-tile));
+    box-shadow: var(--sh-card-hi), 0 8rpx 18rpx var(--c-imm-gold-soft);
+}
+
+.imm-rail__head { margin-bottom: var(--sp-4); }
+
+.imm-rail__title {
+    color: var(--c-imm-text);
+    font-size: var(--fs-h3);
+    font-weight: 800;
+    letter-spacing: 1rpx;
 }

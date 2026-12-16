@@ -1,0 +1,71 @@
+<view class="pg pg--imm pg--t-{{themeTone}} plan-page">
+  <view class="pl-field">
+    <text class="pl-label">{{copy.plan.nameLabel}}</text>
+    <input class="pl-input" value="{{name}}" maxlength="16" bindinput="onNameInput" placeholder="{{copy.plan.namePlaceholder}}" placeholder-class="pl-ph" />
+  </view>
+
+  <view class="pl-card">
+    <view class="pl-mode">
+      <text class="pl-mode__title">{{copy.plan.modeTitle}}</text>
+      <text class="pl-mode__sub">{{modeLine}}</text>
+    </view>
+    <view class="pl-row">
+      <text class="pl-row__label">{{copy.plan.focusLabel}}</text>
+      <view class="pl-stepper">
+        <view class="pl-step pressable" hover-class="pressable--on" bindtap="onFocusDec">−</view>
+        <text class="pl-step__value">{{focusMin}} 分钟</text>
+        <view class="pl-step pressable" hover-class="pressable--on" bindtap="onFocusInc">+</view>
+      </view>
+    </view>
+    <view class="pl-row">
+      <text class="pl-row__label">{{copy.plan.breakLabel}}</text>
+      <view class="pl-stepper">
+        <view class="pl-step pressable" hover-class="pressable--on" bindtap="onBreakDec">−</view>
+        <text class="pl-step__value">{{breakMin}} 分钟</text>
+        <view class="pl-step pressable" hover-class="pressable--on" bindtap="onBreakInc">+</view>
+      </view>
+    </view>
+  </view>
+
+  <view class="pl-section-head">
+    <text class="pl-section-title">{{copy.plan.chaptersTitle}}</text>
+    <text class="pl-section-count">{{chapters.length}} / 30</text>
+  </view>
+
+  <view class="pl-chapters">
+    <view class="pl-chapter" wx:for="{{chapters}}" wx:key="id">
+      <view class="pl-chapter__top">
+        <text class="pl-chapter__no">{{index + 1}}</text>
+        <input class="pl-chapter__title" value="{{item.title}}" maxlength="20" data-idx="{{index}}" bindinput="onChapterTitleInput" placeholder="{{copy.plan.chapterPlaceholder}}" placeholder-class="pl-ph" />
+        <view class="pl-chapter__ops">
+          <view class="pl-op pressable {{index === 0 ? 'pl-op--off' : ''}}" hover-class="pressable--on" data-idx="{{index}}" data-dir="-1" bindtap="onMoveChapter">↑</view>
+          <view class="pl-op pressable {{index === chapters.length - 1 ? 'pl-op--off' : ''}}" hover-class="pressable--on" data-idx="{{index}}" data-dir="1" bindtap="onMoveChapter">↓</view>
+          <view class="pl-op pl-op--del pressable {{chapters.length <= 1 ? 'pl-op--off' : ''}}" hover-class="pressable--on" data-idx="{{index}}" bindtap="onRemoveChapter">删</view>
+        </view>
+      </view>
+      <view class="pl-chapter__bottom">
+        <view class="pl-stepper">
+          <view class="pl-step pressable" hover-class="pressable--on" data-idx="{{index}}" bindtap="onTomatoDec">−</view>
+          <text class="pl-step__value">{{item.tomatoes}} 个番茄</text>
+          <view class="pl-step pressable" hover-class="pressable--on" data-idx="{{index}}" bindtap="onTomatoInc">+</view>
+        </view>
+        <text class="pl-chapter__est">{{item.estText}}</text>
+      </view>
+    </view>
+  </view>
+
+  <view class="pl-add pressable" hover-class="pressable--on" bindtap="onAddChapter">＋ {{copy.plan.addChapter}}</view>
+
+  <view class="pl-summary">{{summary}}</view>
+
+  <view class="pl-actions">
+    <button wx:if="{{!editing}}" class="imm-btn imm-btn--block" bindtap="onSaveAndStart">{{copy.plan.createAndStart}}</button>
+    <button wx:else class="imm-btn imm-btn--block" bindtap="onSaveOnly">{{copy.plan.saveAndBack}}</button>
+    <button wx:if="{{!editing}}" class="imm-btn--ghost imm-btn--block pl-sub-btn" bindtap="onSaveOnly">{{copy.plan.saveOnly}}</button>
+    <button wx:if="{{editing}}" class="imm-btn imm-btn--danger imm-btn--block pl-sub-btn" bindtap="onDelete">{{copy.plan.deletePlan}}</button>
+  </view>
+
+  <view class="pg__foot">
+    <text class="pl-hint">{{copy.plan.draftHint}}</text>
+  </view>
+</view>

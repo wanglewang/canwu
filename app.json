@@ -11,6 +11,9 @@
     "pages/guide/guide",
     "pages/help/help",
     "pages/log/log",
+    "pages/plan/plan",
+    "pages/focus/focus",
+    "pages/focus-log/focus-log",
     "pages/login/login"
   ],
   "window": {
@@ -21,6 +24,7 @@
     "backgroundTextStyle": "@bgTxtStyle"
   },
   "tabBar": {
+    "custom": true,
     "color": "@tabColor",
     "selectedColor": "@tabSelectedColor",
     "backgroundColor": "@tabBgColor",

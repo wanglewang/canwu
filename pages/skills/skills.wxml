@@ -1,10 +1,19 @@
-<view class="pg pg--imm pg--t-{{themeTone}}">
+<view class="pg pg--imm pg--tab pg--t-{{themeTone}}">
+  <view class="pg-mast">
+    <view class="pg-mast__text">
+      <text class="pg-mast__kicker">{{copy.mast.skillsKicker}}</text>
+      <text class="pg-mast__title">{{copy.mast.skillsTitle}}</text>
+    </view>
+    <view class="pg-mast__seal">{{copy.mast.skillsSeal}}</view>
+  </view>
+
   <!-- 两个分区页签滚动时钉在顶上。sticky 挂在外层条上：直接钉 .imm-tabs，
        它上方的页面留白会透出下面滚过的卡片，像一条漏光的缝。 -->
   <view class="sk-tabs-bar">
     <view class="imm-tabs">
       <view class="imm-tab {{tab === 'learned' ? 'imm-tab--on' : ''}} pressable" hover-class="pressable--on" data-tab="learned" bindtap="onTab">{{copy.skillsTabs.learned}} {{learnedCount}}</view>
       <view class="imm-tab {{tab === 'shop' ? 'imm-tab--on' : ''}} pressable" hover-class="pressable--on" data-tab="shop" bindtap="onTab">{{copy.skillsTabs.shop}} {{shopCount}}</view>
+      <view class="imm-tab {{tab === 'own' ? 'imm-tab--on' : ''}} pressable" hover-class="pressable--on" data-tab="own" bindtap="onTab">{{copy.skillsTabs.own}} {{ownCount}}</view>
     </view>
   </view>
 
@@ -31,28 +40,59 @@
     <text class="state__desc">{{copy.loading}}</text>
   </view>
 
+  <!-- 自创功法（番茄钟）：顶部新建入口 + 我的功法列表。 -->
+  <block wx:elif="{{tab === 'own'}}">
+    <view class="imm-panel sk-own-head">
+      <button class="imm-btn imm-btn--block" bindtap="onNewPlan">{{copy.own.newPlan}}</button>
+      <text wx:if="{{ownPlans.length === 0}}" class="sk-own-empty">{{copy.own.empty}}</text>
+    </view>
+    <view wx:if="{{ownPlans.length > 0}}" class="imm-list">
+      <view class="imm-row pressable" hover-class="pressable--on" wx:for="{{ownPlans}}" wx:key="id" data-id="{{item.id}}" bindtap="onOpenPlan">
+        <view class="imm-row__body">
+          <text class="imm-row__name sk-own-name">{{item.name}}</text>
+          <text class="imm-row__sub">{{item.metaText}}</text>
+        </view>
+        <text class="sk-own-arrow">›</text>
+      </view>
+    </view>
+  </block>
+
   <view wx:elif="{{cards.length === 0}}" class="imm-panel">
     <text class="imm-empty">{{copy.emptySkills}}</text>
   </view>
 
-  <view wx:else class="imm-list">
-    <view class="imm-row pressable" hover-class="pressable--on" wx:for="{{cards}}" wx:key="id" data-id="{{item.id}}" bindtap="openDetail">
-      <view class="imm-row__mark">{{item.mark}}</view>
-      <view class="imm-row__body">
-        <view class="sk-line">
+  <block wx:else>
+    <!-- 置顶在练卡：与主页吸底同一份推荐，回答「今天接着练哪门、练到哪、这一局花多少」。 -->
+    <view wx:if="{{tab === 'learned' && pinned}}" class="sk-pin pressable" hover-class="pressable--on" data-id="{{pinned.id}}" bindtap="openDetail">
+      <view class="sk-pin__top">
+        <text class="sk-pin__tag">{{copy.labels.currentPractice}}</text>
+        <text class="imm-chip sk-tier">{{pinned.tierLabel}}</text>
+      </view>
+      <text class="sk-pin__name">{{pinned.name}}</text>
+      <view class="sk-pin__meta">
+        <text class="sk-pin__stage">{{pinned.stageName}} · {{pinned.percent}}%</text>
+        <text class="sk-pin__cost">预计灵力 -{{pinned.qiCost}}</text>
+      </view>
+      <view class="imm-bar sk-pin__bar"><view class="imm-bar__fill" style="width:{{pinned.percent}}%"></view></view>
+      <button class="imm-btn sk-pin__btn" data-id="{{pinned.id}}" catchtap="onCardAction">{{copy.actions.continuePractice}}</button>
+    </view>
+
+    <view class="sk-grid">
+      <view class="sk-card pressable" hover-class="pressable--on" wx:for="{{cards}}" wx:key="id" data-id="{{item.id}}" bindtap="openDetail">
+        <view class="sk-card__head">
           <text class="sk-name">{{item.cardName}}</text>
           <text class="imm-chip sk-tier">{{item.tierLabel}}</text>
         </view>
         <text class="imm-row__sub sk-meta">{{item.metaText}}</text>
         <!-- 藏经阁分区：这一行只回答「怎么拿到」——能换的写代价，不能换的写获取途径。 -->
         <text wx:if="{{item.costText}}" class="imm-row__sub sk-cost">{{item.costText}}</text>
-        <view wx:if="{{item.percent > 0}}" class="imm-bar imm-bar--thin {{item.barTone}}">
+        <view wx:if="{{item.percent > 0}}" class="imm-bar imm-bar--thin sk-card__bar {{item.barTone}}">
           <view class="imm-bar__fill" style="width:{{item.percent}}%"></view>
         </view>
+        <button wx:if="{{item.actionText}}" class="imm-btn imm-btn--ghost imm-btn--sm sk-act" data-id="{{item.id}}" catchtap="onCardAction">{{item.actionText}}</button>
       </view>
-      <button wx:if="{{item.actionText}}" class="imm-btn--ghost imm-btn--sm sk-act" data-id="{{item.id}}" catchtap="onCardAction">{{item.actionText}}</button>
     </view>
-  </view>
+  </block>
 
   <!-- 图鉴：还没拿到的也能查全本，锁的只有开练。分节短、可展开，不再一口气堆全文。 -->
   <view class="mask" wx:if="{{showDetail && detail}}" bindtap="closeDetail">
@@ -63,6 +103,21 @@
       </view>
       <text class="modal__title">{{detail.name}}</text>
       <text class="modal__sub">{{detail.methodName}} · {{detail.gameName}} · {{detail.tierLabel}}</text>
+
+      <view wx:if="{{detail.unlocked}}" class="codex-stage">
+        <view class="codex-stage__hero">
+          <text class="codex-stage__num">{{detail.cleared}}</text>
+          <text class="codex-stage__unit">/ {{detail.levelTotal}} 关</text>
+          <text class="codex-stage__rank">{{detail.rankName}}</text>
+        </view>
+        <view class="codex-stage__axis">
+          <view class="codex-axis__node {{item.on ? 'codex-axis__node--on' : ''}} {{item.now ? 'codex-axis__node--now' : ''}}" wx:for="{{detail.stageNodes}}" wx:key="name">
+            <view class="codex-axis__dot"></view>
+            <text class="codex-axis__name">{{item.name}}</text>
+          </view>
+        </view>
+        <view class="imm-bar imm-bar--thin codex-stage__bar"><view class="imm-bar__fill" style="width:{{detail.percent}}%"></view></view>
+      </view>
 
       <text class="body codex__text">{{detail.desc}}</text>
       <text class="quote codex__text">{{detail.flavor}}</text>

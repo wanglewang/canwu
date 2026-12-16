@@ -1,105 +1,249 @@
 'use strict';
 
-// 零依赖生成 tabBar 图标：81x81 RGBA PNG，2 倍超采样降采样获得平滑边缘。
+// 零依赖生成界面图标：
+//   1. 底部 tab 图标：81x81 RGBA，无外圈，纯线稿（assets/tab/*.png）；
+//   2. 圆徽线性图标：96x96 RGBA，细环 + 内线稿（assets/ui/*.png）。
+// 两套都从 theme.json 读取当日 / 夜里的墨色，输出日间一份、夜间一份（-night）。
 // 用法：node scripts/gen-icons.js
-// 输出：assets/tab/{home,book,seal}[-night][-on].png（三个 tab × 昼夜两套 × 常态/选中）
-//       色值从 theme.json 读，白天、夜里各一套。
 
 const fs = require('fs');
 const path = require('path');
 const zlib = require('zlib');
 
-const SIZE = 81;
-const SCALE = 2;
-const N = SIZE * SCALE;
+// ---------- 距离场：单位坐标 [0,1] 里的一组形状，返回到最近笔画的距离 ----------
 
-const ICONS = {
-  home: [
-    ['line', 20, 76, 81, 26, 13],
-    ['line', 81, 26, 142, 76, 13],
-    ['rect', 36, 76, 90, 62, 11],
-    ['rect', 70, 102, 22, 36, 9],
-  ],
-  book: [
-    ['rect', 22, 36, 118, 94, 11],
-    ['line', 81, 36, 81, 130, 9],
-    ['line', 38, 60, 68, 60, 8],
-    ['line', 38, 84, 68, 84, 8],
-    ['line', 94, 60, 124, 60, 8],
-    ['line', 94, 84, 124, 84, 8],
-  ],
-  seal: [
-    ['rect', 26, 26, 110, 110, 11],
-    ['line', 50, 56, 112, 56, 9],
-    ['line', 50, 84, 112, 84, 9],
-    ['line', 81, 56, 81, 112, 9],
-    ['line', 50, 110, 112, 110, 9],
-  ],
-};
-
-function hexToRgb(hex) {
-  const s = hex.replace('#', '');
-  return [parseInt(s.slice(0, 2), 16), parseInt(s.slice(2, 4), 16), parseInt(s.slice(4, 6), 16)];
+function distSeg(px, py, x1, y1, x2, y2) {
+  const dx = x2 - x1;
+  const dy = y2 - y1;
+  const len2 = dx * dx + dy * dy || 1e-9;
+  let t = ((px - x1) * dx + (py - y1) * dy) / len2;
+  if (t < 0) t = 0;
+  else if (t > 1) t = 1;
+  const qx = x1 + t * dx;
+  const qy = y1 + t * dy;
+  return Math.hypot(px - qx, py - qy);
 }
 
-function render(shapes) {
-  const alpha = new Uint8Array(N * N);
-
-  function dot(x, y) {
-    if (x < 0 || y < 0 || x >= N || y >= N) return;
-    alpha[y * N + x] = 255;
+function distShape(px, py, s) {
+  if (s.t === 'seg') {
+    return distSeg(px, py, s.a[0], s.a[1], s.b[0], s.b[1]) - s.w / 2;
   }
-
-  function line(x0, y0, x1, y1, width) {
-    const dx = x1 - x0;
-    const dy = y1 - y0;
-    const len2 = dx * dx + dy * dy || 1;
-    const r = width / 2;
-    const minX = Math.floor(Math.min(x0, x1) - r - 1);
-    const maxX = Math.ceil(Math.max(x0, x1) + r + 1);
-    const minY = Math.floor(Math.min(y0, y1) - r - 1);
-    const maxY = Math.ceil(Math.max(y0, y1) + r + 1);
-    for (let y = minY; y <= maxY; y += 1) {
-      for (let x = minX; x <= maxX; x += 1) {
-        const t = Math.max(0, Math.min(1, ((x - x0) * dx + (y - y0) * dy) / len2));
-        const px = x0 + t * dx;
-        const py = y0 + t * dy;
-        if ((x - px) * (x - px) + (y - py) * (y - py) <= r * r) dot(x, y);
-      }
+  if (s.t === 'poly') {
+    let best = Infinity;
+    const pts = s.pts;
+    const n = s.closed ? pts.length : pts.length - 1;
+    for (let i = 0; i < n; i += 1) {
+      const a = pts[i];
+      const b = pts[(i + 1) % pts.length];
+      const d = distSeg(px, py, a[0], a[1], b[0], b[1]);
+      if (d < best) best = d;
     }
+    return best - s.w / 2;
   }
-
-  function rect(x, y, w, h, t) {
-    line(x, y, x + w, y, t);
-    line(x, y + h, x + w, y + h, t);
-    line(x, y, x, y + h, t);
-    line(x + w, y, x + w, y + h, t);
+  if (s.t === 'circle') {
+    return Math.abs(Math.hypot(px - s.c[0], py - s.c[1]) - s.r) - s.w / 2;
   }
+  if (s.t === 'arc') {
+    const dx = px - s.c[0];
+    const dy = py - s.c[1];
+    const d = Math.hypot(dx, dy);
+    let deg = Math.atan2(dy, dx) * 180 / Math.PI;
+    if (deg < 0) deg += 360;
+    if (deg >= s.a0 && deg <= s.a1) return Math.abs(d - s.r) - s.w / 2;
+    const p0 = [s.c[0] + s.r * Math.cos(s.a0 * Math.PI / 180), s.c[1] + s.r * Math.sin(s.a0 * Math.PI / 180)];
+    const p1 = [s.c[0] + s.r * Math.cos(s.a1 * Math.PI / 180), s.c[1] + s.r * Math.sin(s.a1 * Math.PI / 180)];
+    const e = Math.min(Math.hypot(px - p0[0], py - p0[1]), Math.hypot(px - p1[0], py - p1[1]));
+    return e - s.w / 2;
+  }
+  return Infinity;
+}
 
-  for (let i = 0; i < shapes.length; i += 1) {
-    const s = shapes[i];
-    if (s[0] === 'line') line(s[1], s[2], s[3], s[4], s[5]);
-    else if (s[0] === 'rect') rect(s[1], s[2], s[3], s[4], s[5]);
+function insideFill(px, py, s) {
+  const pts = s.pts;
+  let inside = false;
+  for (let i = 0, j = pts.length - 1; i < pts.length; j = i, i += 1) {
+    const xi = pts[i][0], yi = pts[i][1];
+    const xj = pts[j][0], yj = pts[j][1];
+    if (((yi > py) !== (yj > py)) && (px < (xj - xi) * (py - yi) / (yj - yi) + xi)) inside = !inside;
+  }
+  return inside;
+}
+
+function coverage(size, shapes) {
+  const SS = 4;
+  const alpha = new Uint8Array(size * size);
+  for (let y = 0; y < size; y += 1) {
+    for (let x = 0; x < size; x += 1) {
+      let hit = 0;
+      for (let sy = 0; sy < SS; sy += 1) {
+        for (let sx = 0; sx < SS; sx += 1) {
+          const px = (x + (sx + 0.5) / SS) / size;
+          const py = (y + (sy + 0.5) / SS) / size;
+          let inside = false;
+          for (let i = 0; i < shapes.length; i += 1) {
+            const s = shapes[i];
+            if (s.t === 'fill') {
+              if (insideFill(px, py, s)) { inside = true; break; }
+            } else if (distShape(px, py, s) <= 0) { inside = true; break; }
+          }
+          if (inside) hit += 1;
+        }
+      }
+      alpha[y * size + x] = Math.round(hit / (SS * SS) * 255);
+    }
   }
   return alpha;
 }
 
-function downsample(alpha) {
-  const rgba = Buffer.alloc(SIZE * SIZE * 4);
-  for (let y = 0; y < SIZE; y += 1) {
-    for (let x = 0; x < SIZE; x += 1) {
-      let sum = 0;
-      for (let dy = 0; dy < SCALE; dy += 1) {
-        for (let dx = 0; dx < SCALE; dx += 1) {
-          sum += alpha[(y * SCALE + dy) * N + (x * SCALE + dx)];
-        }
-      }
-      const i = (y * SIZE + x) * 4;
-      rgba[i + 3] = Math.round(sum / (SCALE * SCALE));
-    }
-  }
-  return rgba;
+// ---------- 形状助手 ----------
+
+function seg(x1, y1, x2, y2, w) { return { t: 'seg', a: [x1, y1], b: [x2, y2], w: w || 0.05 }; }
+function poly(pts, closed, w) { return { t: 'poly', pts: pts, closed: !!closed, w: w || 0.05 }; }
+function circle(c, r, w) { return { t: 'circle', c: c, r: r, w: w || 0.05 }; }
+function arc(c, r, a0, a1, w) { return { t: 'arc', c: c, r: r, a0: a0, a1: a1, w: w || 0.05 }; }
+function rect(x0, y0, x1, y1, w) {
+  return poly([[x0, y0], [x1, y0], [x1, y1], [x0, y1]], true, w);
 }
+function wave(y, x0, x1, amp, n, w) {
+  const pts = [];
+  for (let i = 0; i <= n; i += 1) {
+    const t = i / n;
+    pts.push([x0 + (x1 - x0) * t, y + Math.sin(t * Math.PI * 2) * amp]);
+  }
+  return poly(pts, false, w);
+}
+
+const RING = circle([0.5, 0.5], 0.452, 0.03);
+const W = 0.052;
+
+// 一套线性符号：以笔画为主，不填色，线宽一致，统一落在圆徽内。
+const GLYPHS = {
+  // 机缘：四角星芒
+  chance: [
+    poly([[0.50, 0.24], [0.57, 0.43], [0.76, 0.50], [0.57, 0.57], [0.50, 0.76], [0.43, 0.57], [0.24, 0.50], [0.43, 0.43]], true, W * 0.9),
+  ],
+  // 气：三道水波纹
+  qi: [
+    wave(0.35, 0.28, 0.72, 0.032, 8, W),
+    wave(0.50, 0.28, 0.72, 0.032, 8, W),
+    wave(0.65, 0.33, 0.67, 0.028, 6, W),
+  ],
+  // 灵石：菱形晶石 + 腰带 + 切面
+  stone: [
+    poly([[0.50, 0.23], [0.72, 0.42], [0.62, 0.73], [0.38, 0.73], [0.28, 0.42]], true, W),
+    seg(0.28, 0.42, 0.72, 0.42, W * 0.85),
+    seg(0.50, 0.23, 0.41, 0.42, W * 0.85),
+    seg(0.50, 0.23, 0.59, 0.42, W * 0.85),
+  ],
+  // 打坐：头与肩弧
+  practice: [
+    circle([0.50, 0.35], 0.09, W),
+    arc([0.50, 0.78], 0.24, 200, 340, W),
+    seg(0.34, 0.70, 0.66, 0.70, W * 0.8),
+  ],
+  // 份例：碗与热气
+  daily: [
+    seg(0.30, 0.44, 0.70, 0.44, W),
+    arc([0.50, 0.44], 0.18, 10, 170, W),
+    seg(0.42, 0.68, 0.58, 0.68, W * 0.9),
+    poly([[0.43, 0.34], [0.45, 0.30], [0.43, 0.25]], false, W * 0.75),
+    poly([[0.57, 0.34], [0.59, 0.30], [0.57, 0.25]], false, W * 0.75),
+  ],
+  // 剑：交叉双剑
+  battle: [
+    seg(0.32, 0.70, 0.68, 0.26, W * 0.95),
+    seg(0.32, 0.70, 0.273, 0.756, W),
+    seg(0.32 - 0.075, 0.70 - 0.062, 0.32 + 0.075, 0.70 + 0.062, W * 0.9),
+    seg(0.68, 0.70, 0.32, 0.26, W * 0.95),
+    seg(0.68, 0.70, 0.727, 0.756, W),
+    seg(0.68 - 0.075, 0.70 + 0.062, 0.68 + 0.075, 0.70 - 0.062, W * 0.9),
+  ],
+  // 秘境：两座山峰
+  secret: [
+    poly([[0.25, 0.68], [0.40, 0.38], [0.50, 0.52], [0.62, 0.30], [0.75, 0.68]], false, W),
+    seg(0.24, 0.68, 0.76, 0.68, W * 0.85),
+  ],
+  // 榜单：三根高低柱
+  board: [
+    rect(0.29, 0.56, 0.39, 0.72, W * 0.9),
+    rect(0.45, 0.38, 0.55, 0.72, W * 0.9),
+    rect(0.61, 0.48, 0.71, 0.72, W * 0.9),
+    seg(0.24, 0.72, 0.76, 0.72, W * 0.85),
+  ],
+  // 称号：方印 + 十字
+  titles: [
+    rect(0.33, 0.33, 0.67, 0.67, W),
+    seg(0.33, 0.50, 0.67, 0.50, W * 0.85),
+    seg(0.50, 0.33, 0.50, 0.67, W * 0.85),
+  ],
+  // 日志：纸页 + 三行
+  log: [
+    rect(0.34, 0.25, 0.66, 0.75, W),
+    seg(0.41, 0.38, 0.59, 0.38, W * 0.75),
+    seg(0.41, 0.50, 0.59, 0.50, W * 0.75),
+    seg(0.41, 0.62, 0.54, 0.62, W * 0.75),
+  ],
+  // 说明：摊开的书
+  guide: [
+    poly([[0.27, 0.34], [0.475, 0.30], [0.475, 0.68], [0.27, 0.72]], true, W * 0.9),
+    poly([[0.525, 0.30], [0.73, 0.34], [0.73, 0.72], [0.525, 0.68]], true, W * 0.9),
+    seg(0.50, 0.30, 0.50, 0.68, W * 0.8),
+  ],
+  // 主页：屋脊与门
+  home: [
+    poly([[0.27, 0.48], [0.50, 0.27], [0.73, 0.48]], false, W),
+    poly([[0.34, 0.45], [0.34, 0.71], [0.66, 0.71], [0.66, 0.45]], false, W * 0.95),
+    poly([[0.44, 0.71], [0.44, 0.57], [0.56, 0.57], [0.56, 0.71]], false, W * 0.8),
+  ],
+  // 人物：头与肩弧
+  profile: [
+    circle([0.50, 0.36], 0.10, W),
+    arc([0.50, 0.80], 0.25, 200, 340, W),
+  ],
+  // 功法：书页
+  book: [
+    poly([[0.27, 0.34], [0.475, 0.30], [0.475, 0.68], [0.27, 0.72]], true, W * 0.9),
+    poly([[0.525, 0.30], [0.73, 0.34], [0.73, 0.72], [0.525, 0.68]], true, W * 0.9),
+    seg(0.50, 0.30, 0.50, 0.68, W * 0.8),
+  ],
+  // 成就：双耳奖杯
+  trophy: [
+    poly([[0.38, 0.30], [0.62, 0.30], [0.60, 0.48], [0.54, 0.56], [0.46, 0.56], [0.40, 0.48]], true, W * 0.9),
+    arc([0.37, 0.38], 0.08, 90, 270, W * 0.8),
+    arc([0.63, 0.38], 0.08, -90, 90, W * 0.8),
+    seg(0.50, 0.56, 0.50, 0.68, W),
+    seg(0.39, 0.70, 0.61, 0.70, W),
+  ],
+  // 背包：束口行囊 + 搭扣
+  bag: [
+    poly([[0.38, 0.36], [0.62, 0.36], [0.68, 0.62], [0.62, 0.72], [0.38, 0.72], [0.32, 0.62]], true, W * 0.9),
+    arc([0.50, 0.36], 0.13, 190, 350, W * 0.8),
+    seg(0.42, 0.52, 0.58, 0.52, W * 0.8),
+    seg(0.50, 0.48, 0.50, 0.58, W * 0.75),
+  ],
+  // 设置：中心小环 + 八向齿线
+  gear: (function () {
+    const out = [circle([0.50, 0.50], 0.10, W * 0.9)];
+    for (let i = 0; i < 8; i += 1) {
+      const a = Math.PI / 4 * i;
+      out.push(seg(0.50 + Math.cos(a) * 0.20, 0.50 + Math.sin(a) * 0.20,
+        0.50 + Math.cos(a) * 0.28, 0.50 + Math.sin(a) * 0.28, W * 0.95));
+    }
+    return out;
+  })(),
+  // 诸界：经纬球
+  world: [
+    circle([0.50, 0.50], 0.24, W * 0.9),
+    seg(0.27, 0.50, 0.73, 0.50, W * 0.75),
+    poly([[0.50, 0.26], [0.40, 0.36], [0.39, 0.50], [0.40, 0.64], [0.50, 0.74]], false, W * 0.7),
+    poly([[0.50, 0.26], [0.60, 0.36], [0.61, 0.50], [0.60, 0.64], [0.50, 0.74]], false, W * 0.7),
+  ],
+};
+
+const UI_NAMES = ['qi', 'stone', 'chance', 'practice', 'daily', 'battle', 'secret', 'board', 'titles', 'log', 'guide', 'home', 'book', 'profile', 'trophy', 'bag', 'gear', 'world'];
+const TAB = { home: 'home', book: 'book', seal: 'profile' };
+
+// ---------- PNG 编码 ----------
 
 const CRC_TABLE = (function () {
   const table = new Uint32Array(256);
@@ -126,28 +270,24 @@ function chunk(type, data) {
   return Buffer.concat([len, body, crc]);
 }
 
-function encodePng(rgba, rgb) {
-  const stride = SIZE * 4 + 1;
-  const raw = Buffer.alloc(stride * SIZE);
-  for (let y = 0; y < SIZE; y += 1) {
+function encodePng(alpha, size, rgb) {
+  const stride = size * 4 + 1;
+  const raw = Buffer.alloc(stride * size);
+  for (let y = 0; y < size; y += 1) {
     raw[y * stride] = 0;
-    for (let x = 0; x < SIZE; x += 1) {
-      const src = (y * SIZE + x) * 4;
+    for (let x = 0; x < size; x += 1) {
       const dst = y * stride + 1 + x * 4;
       raw[dst] = rgb[0];
       raw[dst + 1] = rgb[1];
       raw[dst + 2] = rgb[2];
-      raw[dst + 3] = rgba[src + 3];
+      raw[dst + 3] = alpha[y * size + x];
     }
   }
   const ihdr = Buffer.alloc(13);
-  ihdr.writeUInt32BE(SIZE, 0);
-  ihdr.writeUInt32BE(SIZE, 4);
-  ihdr[8] = 8;   // bit depth
-  ihdr[9] = 6;   // RGBA
-  ihdr[10] = 0;
-  ihdr[11] = 0;
-  ihdr[12] = 0;
+  ihdr.writeUInt32BE(size, 0);
+  ihdr.writeUInt32BE(size, 4);
+  ihdr[8] = 8;
+  ihdr[9] = 6;
   return Buffer.concat([
     Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
     chunk('IHDR', ihdr),
@@ -156,31 +296,49 @@ function encodePng(rgba, rgb) {
   ]);
 }
 
+function hexToRgb(hex) {
+  const s = hex.replace('#', '');
+  return [parseInt(s.slice(0, 2), 16), parseInt(s.slice(2, 4), 16), parseInt(s.slice(4, 6), 16)];
+}
+
 function main() {
-  const outDir = path.join(__dirname, '..', 'assets', 'tab');
-  fs.mkdirSync(outDir, { recursive: true });
-  // 色值不在这里写死，直接从 theme.json 读——真源在 theme.json。
-  // 链条是 tokens → theme.json → 这四张 png，任何一处改了忘了重跑本脚本，
-  // 浅底上就会出现「看不见的图标」或者深底上一片脏褐。
-  const theme = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'theme.json'), 'utf8'));
-  // 两套：白天与夜里各一份。tabBar 的 iconPath 不支持 theme.json 的 @变量，
-  // 所以夜版只能靠 app.js 在切主题时用 wx.setTabBarItem 换图。
+  const root = path.join(__dirname, '..');
+  const tabDir = path.join(root, 'assets', 'tab');
+  const uiDir = path.join(root, 'assets', 'ui');
+  fs.mkdirSync(tabDir, { recursive: true });
+  fs.mkdirSync(uiDir, { recursive: true });
+
+  // 色值不写死：真源在 theme.json（与 tokens.wxss 的 tab 令牌同值）。
+  const theme = JSON.parse(fs.readFileSync(path.join(root, 'theme.json'), 'utf8'));
   const SETS = [
     { suffix: '', mode: 'light' },
     { suffix: '-night', mode: 'dark' },
   ];
+
+  // tab 图标：81x81，无外圈；用与圆徽同一组线稿。
   let count = 0;
-  for (const key of Object.keys(ICONS)) {
-    const alpha = downsample(render(ICONS[key]));
+  for (const key of Object.keys(TAB)) {
+    const alpha = coverage(81, GLYPHS[TAB[key]]);
     for (const set of SETS) {
       const normal = hexToRgb(theme[set.mode].tabColor);
       const active = hexToRgb(theme[set.mode].tabSelectedColor);
-      fs.writeFileSync(path.join(outDir, key + set.suffix + '.png'), encodePng(alpha, normal));
-      fs.writeFileSync(path.join(outDir, key + set.suffix + '-on.png'), encodePng(alpha, active));
-      count += 2;
+      fs.writeFileSync(path.join(tabDir, key + set.suffix + '.png'), encodePng(alpha, 81, normal));
+      fs.writeFileSync(path.join(tabDir, key + set.suffix + '-on.png'), encodePng(alpha, 81, active));
+      count += 1;
     }
   }
-  console.log('generated ' + count + ' icons in ' + outDir);
+
+  // 圆徽图标：96x96，外圈 + 线稿；每个符号昼 / 夜各一份。
+  for (const name of UI_NAMES) {
+    const shapes = [RING].concat(GLYPHS[name]);
+    const alpha = coverage(96, shapes);
+    for (const set of SETS) {
+      const rgb = hexToRgb(theme[set.mode].tabColor);
+      fs.writeFileSync(path.join(uiDir, name + set.suffix + '.png'), encodePng(alpha, 96, rgb));
+      count += 1;
+    }
+  }
+  console.log('generated ' + count + ' png assets (tab + ui)');
 }
 
 main();

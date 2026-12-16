@@ -131,6 +131,9 @@ page {
     --c-imm-jade-dim:    rgba(106, 156, 120, 0.34);   /* 石绿描边：只做边框，不做字色 */
     --c-imm-azure:       #3d6f88;   /* 石青：灵力 / 信息 / 秘境 */
     --c-imm-violet:      #8a67a0;   /* 绛紫：稀有 / 特殊 */
+    --c-imm-jade-soft:   rgba(106, 156, 120, 0.14);   /* 石绿淡底：图章 / 属性格 */
+    --c-imm-azure-soft:  rgba(61, 111, 136, 0.12);    /* 石青淡底 */
+    --c-imm-violet-soft: rgba(138, 103, 160, 0.13);   /* 绛紫淡底 */
     --c-imm-track:       rgba(51, 41, 31, 0.09);
     --c-imm-danger:      #b3352b;   /* 警示文字：只用于不可撤销说明 */
     --c-imm-danger-soft: rgba(179, 53, 43, 0.08);   /* 警示块底 */
@@ -238,6 +241,9 @@ page {
     --night-jade-dim:      rgba(149, 189, 169, 0.42);
     --night-azure:         #8db7e0;
     --night-violet:        #ac98d6;
+    --night-jade-soft:     rgba(149, 189, 169, 0.16);
+    --night-azure-soft:    rgba(141, 183, 224, 0.16);
+    --night-violet-soft:   rgba(172, 152, 214, 0.16);
     --night-neutral:       #8fa6b5;
     --night-neutral-soft:  rgba(227, 241, 248, 0.08);
     --night-track:         rgba(227, 241, 248, 0.12);
@@ -290,6 +296,7 @@ page {
     --page-x:            28rpx;     /* 页面左右留白 */
     --page-top:          28rpx;
     --page-bottom:       60rpx;     /* 页面底部留白（不含安全区） */
+    --tabbar-h:          112rpx;    /* 自绘底栏内容高度（不含底部安全区） */
     --card-pad:          28rpx;     /* 卡片内边距 */
     --card-gap:          24rpx;     /* 卡片间距 */
     --section-gap:       40rpx;     /* 区块间距 */
@@ -413,6 +420,9 @@ page {
         --c-imm-jade-dim:    var(--night-jade-dim);
         --c-imm-azure:       var(--night-azure);
         --c-imm-violet:      var(--night-violet);
+        --c-imm-jade-soft:   var(--night-jade-soft);
+        --c-imm-azure-soft:  var(--night-azure-soft);
+        --c-imm-violet-soft: var(--night-violet-soft);
         --c-imm-track:       var(--night-track);
         --c-imm-danger:      var(--night-danger);
         --c-imm-danger-soft: var(--night-danger-soft);

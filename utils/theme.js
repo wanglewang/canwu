@@ -184,7 +184,13 @@ function watch() {
         if (typeof getCurrentPages !== 'function') return;
         const pages = getCurrentPages();
         const top = pages[pages.length - 1];
-        if (top && top.setData) top.setData({ themeTone: toneOf(mode) });
+        const nextTone = toneOf(mode);
+        if (top && top.setData) top.setData({ themeTone: nextTone });
+        // 三个 tab 页的底栏是自绘组件，不继承页面 class，也要同步换昼夜皮。
+        if (top && typeof top.getTabBar === 'function') {
+            const bar = top.getTabBar();
+            if (bar && bar.setData) bar.setData({ themeTone: nextTone });
+        }
     });
 }
 

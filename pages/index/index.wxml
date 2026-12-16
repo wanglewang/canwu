@@ -1,4 +1,4 @@
-<view class="pg pg--imm pg--t-{{themeTone}} pg--with-bar">
+<view class="pg pg--imm pg--tab pg--with-bar pg--t-{{themeTone}}">
   <!-- 只在同步出问题时出现，正常状态不占任何文字。 -->
   <view wx:if="{{syncTone !== 'ok'}}" class="alert-bar alert-bar--{{syncTone}} pressable" hover-class="pressable--on" bindtap="onRetrySync">
     <text class="alert-bar__text">{{syncLabel}}</text>
@@ -16,85 +16,83 @@
   </view>
 
   <block wx:if="{{viewState === 'ready' && ov}}">
-    <view class="imm-panel">
+    <view class="pg-mast">
+      <view class="pg-mast__text">
+        <text class="pg-mast__kicker">{{copy.mast.indexKicker}}</text>
+        <text class="pg-mast__title">{{copy.mast.indexTitle}}</text>
+      </view>
+      <view class="pg-mast__seal">{{copy.mast.indexSeal}}</view>
+    </view>
+
+    <view class="imm-panel home-hero">
       <view class="imm-panel__head">
         <text class="imm-panel__label">{{ov.roleName}}</text>
         <text class="imm-chip">境界 {{ov.realmIndex + 1}} / {{ov.realmCount}}</text>
       </view>
-      <text class="imm-realm">{{ov.realmName}}</text>
-      <view class="imm-bar"><view class="imm-bar__fill" style="width:{{breakPercent}}%"></view></view>
-      <view class="imm-strip">
-        <text>{{ov.breakthrough.maxed ? '境界' : '突破需'}}</text>
-        <text class="imm-strip__value">{{ov.breakthrough.maxed ? '已至大圆满' : ov.breakthrough.need + ' 战力'}}</text>
-      </view>
-      <view wx:if="{{rankText}}" class="imm-strip">
-        <text>{{copy.labels.rank}}</text>
-        <text class="imm-strip__value imm-strip__value--rank">{{rankText}}{{rankGapText}}</text>
-      </view>
-      <view class="imm-stats">
-        <view class="imm-stat">
-          <text class="imm-stat__label">战 力</text>
-          <text class="imm-stat__value">{{ov.power}}</text>
+      <view class="home-hero__main">
+        <view class="home-hero__power">
+          <text class="home-hero__num">{{ov.power}}</text>
+          <text class="home-hero__unit">战力</text>
         </view>
-        <view class="imm-stat">
-          <text class="imm-stat__label">灵 力</text>
-          <text class="imm-stat__value">{{ov.qi}}<text class="imm-stat__cap">/{{ov.qiMax}}</text></text>
+        <view class="home-hero__side">
+          <text class="home-hero__realm">{{ov.realmName}}</text>
+          <text class="home-hero__gap">{{ov.breakthrough.maxed ? '已至大圆满' : '距下一境还需 ' + ov.breakthrough.need + ' 战力'}}</text>
+        </view>
+      </view>
+      <view class="imm-bar"><view class="imm-bar__fill" style="width:{{breakPercent}}%"></view></view>
+      <view wx:if="{{rankText}}" class="home-hero__rank">
+        <text class="home-hero__rank-label">{{copy.labels.rank}}</text>
+        <text class="home-hero__rank-value">{{rankText}}{{rankGapText}}</text>
+      </view>
+      <view class="home-pills">
+        <view class="home-pill home-pill--qi">
+          <image class="home-pill__ico" src="/assets/ui/qi{{themeTone === 'night' ? '-night' : ''}}.png" mode="aspectFit" />
+          <text class="home-pill__label">灵力</text>
+          <text class="home-pill__value">{{ov.qi}}<text class="imm-stat__cap">/{{ov.qiMax}}</text></text>
         </view>
         <!-- 灵石是主页唯一能花的东西：点这一格开兑换。标一个「兑」字，
              否则没人会想到数字能点。 -->
-        <view class="imm-stat imm-stat--tap pressable" hover-class="pressable--on" bindtap="onOpenExchange">
-          <text class="imm-stat__label">灵 石<text class="imm-stat__mark">兑</text></text>
-          <text class="imm-stat__value">{{ov.stone}}</text>
+        <view class="home-pill home-pill--stone pressable" hover-class="pressable--on" bindtap="onOpenExchange">
+          <image class="home-pill__ico" src="/assets/ui/stone{{themeTone === 'night' ? '-night' : ''}}.png" mode="aspectFit" />
+          <text class="home-pill__label">灵石</text>
+          <text class="home-pill__value">{{ov.stone}}</text>
+          <text class="home-pill__mark">兑</text>
         </view>
+      </view>
+      <view class="imm-hint home-hero__hint">
+        <text class="imm-hint__pin">◆</text>
+        <text class="grow">{{hintText}}</text>
       </view>
     </view>
 
-    <view class="imm-hint">
-      <text class="imm-hint__pin">◆</text>
-      <text class="grow">{{hintText}}</text>
-    </view>
-
-    <!-- 今日机缘：每天一桩可顺手做的修仙小事，不给资源、不惩罚错过。
-         主页只留一个入口信号，叙事放进弹窗按需唤起；不常驻铺整段文字，
-         也不给这一行上主色高亮——高亮留给当前项。点开再读，关掉就回干净主页。 -->
-    <view wx:if="{{chance}}" class="imm-row pressable" hover-class="pressable--on" bindtap="onChance">
-      <view class="imm-row__body">
-        <text class="imm-row__name">今日机缘</text>
-        <text class="imm-row__sub">{{copy.labels.chanceHint}}</text>
+    <!-- 日常三件（机缘 / 打坐 / 份例）压成一行三列的小格：仍然一眼可点、数字照报，
+         但不再各占一整行把首屏撑长。 -->
+    <view class="home-daily">
+      <!-- 今日机缘：每天一桩可顺手做的修仙小事，不给资源、不惩罚错过。
+           入口只留短信号，叙事放进按需唤起的弹窗。 -->
+      <view wx:if="{{chance}}" class="home-daily__item pressable" hover-class="pressable--on" bindtap="onChance">
+        <image class="home-daily__ico" src="/assets/ui/chance{{themeTone === 'night' ? '-night' : ''}}.png" mode="aspectFit" />
+        <text class="home-daily__label">今日机缘</text>
+        <text class="home-daily__sub">{{copy.labels.chanceHint}}</text>
       </view>
-      <text class="imm-row__value">{{copy.actions.go}} ›</text>
-    </view>
 
-    <view wx:if="{{idleReady}}" class="imm-list">
-      <view class="imm-row pressable" hover-class="pressable--on" bindtap="onMeditate">
-        <view class="imm-row__body">
-          <text class="imm-row__name">闭关打坐</text>
-          <text class="imm-row__sub">{{idleText}}</text>
-        </view>
-        <text class="imm-row__value">{{copy.actions.claim}} ›</text>
+      <view wx:if="{{idleReady}}" class="home-daily__item pressable" hover-class="pressable--on" bindtap="onMeditate">
+        <image class="home-daily__ico" src="/assets/ui/practice{{themeTone === 'night' ? '-night' : ''}}.png" mode="aspectFit" />
+        <text class="home-daily__label">闭关打坐</text>
+        <text class="home-daily__sub home-daily__sub--jade">{{idleShort}}</text>
       </view>
-    </view>
 
-    <view class="imm-list">
-      <view wx:if="{{dailyReady}}" class="imm-row pressable" hover-class="pressable--on" bindtap="onClaimDaily">
-        <view class="imm-row__body">
-          <text class="imm-row__name">{{copy.sections.today}}</text>
-          <text class="imm-row__sub">{{dailyGain}}</text>
-        </view>
-        <text class="imm-row__value">{{dailyAction}}</text>
-      </view>
-      <!-- 未凑满时这一行也在：玩家得看得见「今天走了几局」，才知道还差几次。 -->
-      <view wx:else class="imm-row">
-        <view class="imm-row__body">
-          <text class="imm-row__name">{{copy.sections.today}}</text>
-          <text class="imm-row__sub">{{copy.labels.todayDone}} {{dailyCount}} / {{dailyTarget}} · {{copy.labels.dailyLeft}} {{dailyLeft}} {{copy.labels.times}}</text>
-        </view>
+      <view class="home-daily__item {{dailyReady ? 'home-daily__item--ready pressable' : ''}}" hover-class="{{dailyReady ? 'pressable--on' : 'none'}}" bindtap="onClaimDaily">
+        <image class="home-daily__ico" src="/assets/ui/daily{{themeTone === 'night' ? '-night' : ''}}.png" mode="aspectFit" />
+        <text class="home-daily__label">{{copy.sections.today}}</text>
+        <text wx:if="{{dailyReady}}" class="home-daily__sub home-daily__sub--go">{{dailyGain}} · {{dailyAction}}</text>
+        <text wx:else class="home-daily__sub">{{dailyCount}} / {{dailyTarget}} · {{copy.labels.dailyLeft}} {{dailyLeft}} {{copy.labels.times}}</text>
       </view>
     </view>
 
     <!-- 今日三课：把散着的日常动作串成一条阶梯。三步全做成额外给灵石，
          没做也不扣——这里给的是牵引，不是签到威胁。 -->
-    <view wx:if="{{quest}}" class="imm-list">
+    <view wx:if="{{quest}}" class="imm-list home-quest">
       <view class="imm-row">
         <view class="imm-row__body">
           <text class="imm-row__name">{{copy.sections.questTitle}}</text>
@@ -102,10 +100,11 @@
         </view>
         <text wx:if="{{quest.claimed}}" class="imm-chip imm-chip--jade">{{copy.states.claimed}}</text>
       </view>
-      <view wx:for="{{quest.steps}}" wx:key="key" class="imm-row">
-        <view class="quest-mark {{item.done ? 'quest-mark--done' : ''}}"></view>
-        <view class="imm-row__body">
-          <text class="imm-row__name">{{item.label}}</text>
+      <view class="home-quest__steps">
+        <view wx:for="{{quest.steps}}" wx:key="key" class="home-quest__step {{item.done ? 'home-quest__step--done' : ''}}">
+          <image class="home-quest__ico" src="/assets/ui/{{item.icon}}{{themeTone === 'night' ? '-night' : ''}}.png" mode="aspectFit" />
+          <text class="home-quest__name">{{item.label}}</text>
+          <view class="quest-mark {{item.done ? 'quest-mark--done' : ''}}"></view>
         </view>
       </view>
       <view wx:if="{{quest.ready}}" class="imm-row pressable" hover-class="pressable--on" bindtap="onClaimQuest">
@@ -120,7 +119,7 @@
     <view class="imm-grid" data-tour="home-tiles">
       <view class="imm-tile" wx:for="{{tiles}}" wx:key="key">
         <view class="imm-tile__inner pressable" hover-class="pressable--on" data-key="{{item.key}}" bindtap="onTile">
-          <text class="imm-tile__glyph">{{item.glyph}}</text>
+          <image class="imm-tile__icon" src="/assets/ui/{{item.key}}{{themeTone === 'night' ? '-night' : ''}}.png" mode="aspectFit" />
           <text class="imm-tile__label">{{item.label}}</text>
         </view>
       </view>
@@ -128,7 +127,11 @@
   </block>
 
   <view wx:if="{{viewState === 'ready' && ov}}" class="sticky-bar">
-    <button class="imm-btn imm-btn--block" data-tour="home-start" bindtap="onQuickPractice">{{quickLabel}}</button>
+    <view wx:if="{{practiceCard}}" class="home-bar__info">
+      <text class="home-bar__name">{{practiceCard.name}}</text>
+      <text class="home-bar__sub">{{practiceCard.stageName}} · {{practiceCard.percent}}% · 预计灵力 -{{practiceCard.qiCost}}</text>
+    </view>
+    <button class="imm-btn {{practiceCard ? 'home-bar__btn' : 'imm-btn--block'}}" data-tour="home-start" bindtap="onQuickPractice">{{quickLabel}}</button>
   </view>
 
   <view class="mask" wx:if="{{showOffline && offline}}">

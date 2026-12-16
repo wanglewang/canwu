@@ -1,6 +1,7 @@
 /* 全局基础层：只定义「跨页面复用」的类，颜色 / 尺寸一律取自 styles/tokens.wxss。
    页面私有样式放各自 .wxss；玩法盘面主题放 styles/scene.wxss，不要往这里堆。 */
 @import "./styles/tokens.wxss";
+@import "./styles/paper.wxss";
 @import "./styles/immortal.wxss";
 @import "./styles/scene.wxss";
 
@@ -296,6 +297,20 @@ button::after {
 /* 提高优先级，避免被文件末尾的 .pg 安全区规则覆盖 */
 .pg.pg--with-bar {
     padding-bottom: calc(var(--bar-height) + env(safe-area-inset-bottom));
+}
+
+/* 三个 tab 页使用自绘底栏：底栏脱离原生 tabBar 槽位、固定压在窗口底部，
+   所以页面自己留出 --tabbar-h；主页吸底条再叠一层，抬到底栏正上方。 */
+.pg.pg--tab {
+    padding-bottom: calc(var(--tabbar-h) + var(--page-bottom) + env(safe-area-inset-bottom));
+}
+
+.pg.pg--tab.pg--with-bar {
+    padding-bottom: calc(var(--bar-height) + var(--tabbar-h) + env(safe-area-inset-bottom));
+}
+
+.pg--tab .sticky-bar {
+    bottom: calc(var(--tabbar-h) + env(safe-area-inset-bottom));
 }
 
 /* ---------- 标签 ---------- */

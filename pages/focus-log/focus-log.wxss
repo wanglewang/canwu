@@ -1,0 +1,115 @@
+/* 专注记录页：按日分组的时间线，每行可展开主题与笔记。颜色全走令牌。 */
+.fl-group {
+    margin-top: var(--sp-6);
+}
+
+.fl-group__head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    padding: 0 var(--sp-1) var(--sp-3);
+}
+
+.fl-group__label {
+    color: var(--c-imm-text);
+    font-size: var(--fs-body);
+    font-weight: 600;
+}
+
+.fl-group__sum {
+    color: var(--c-imm-text-3);
+    font-size: var(--fs-caption);
+}
+
+.fl-list {
+    border: 1rpx solid var(--c-imm-line);
+    border-radius: var(--r-lg);
+    background: var(--c-imm-panel);
+    box-shadow: var(--sh-card-hi);
+    overflow: hidden;
+}
+
+.fl-item + .fl-item {
+    border-top: 1rpx solid var(--c-imm-line-soft);
+}
+
+.fl-item__row {
+    display: flex;
+    align-items: center;
+    gap: var(--sp-4);
+    padding: var(--sp-4) var(--sp-5);
+}
+
+.fl-item__time {
+    flex: none;
+    width: 88rpx;
+    color: var(--c-imm-text-3);
+    font-size: var(--fs-body-sm);
+}
+
+.fl-item__body {
+    flex: 1;
+    min-width: 0;
+}
+
+.fl-item__title {
+    display: block;
+    color: var(--c-imm-text);
+    font-size: var(--fs-body);
+    font-weight: 500;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.fl-item__sub {
+    display: block;
+    margin-top: var(--sp-1);
+    color: var(--c-imm-text-3);
+    font-size: var(--fs-caption);
+}
+
+.fl-item__tag {
+    flex: none;
+    padding: var(--sp-1) var(--sp-3);
+    border-radius: var(--r-pill);
+    font-size: var(--fs-caption);
+}
+
+.fl-item__tag--done {
+    background: var(--c-imm-primary-soft);
+    color: var(--c-imm-primary);
+}
+
+.fl-item__tag--miss {
+    background: var(--c-imm-track);
+    color: var(--c-imm-text-3);
+}
+
+.fl-item__more {
+    padding: 0 var(--sp-5) var(--sp-5) calc(88rpx + var(--sp-5) + var(--sp-4));
+}
+
+.fl-item__theme {
+    display: block;
+    color: var(--c-imm-text-2);
+    font-size: var(--fs-body-sm);
+    line-height: var(--lh-body);
+}
+
+.fl-item__note {
+    display: block;
+    margin-top: var(--sp-2);
+    color: var(--c-imm-text-3);
+    font-size: var(--fs-body-sm);
+    line-height: var(--lh-body);
+    word-break: break-all;
+}
+
+.fl-more {
+    margin-top: var(--sp-6);
+    padding: var(--sp-4) 0;
+    text-align: center;
+    color: var(--c-imm-primary);
+    font-size: var(--fs-body-sm);
+}

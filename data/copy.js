@@ -58,6 +58,20 @@ const UI = {
     // 后来改成每页一个入口，那句就没人引用了，已删（断言见 tests/layout.test.js）。
     footGuide: '参 悟 · 青云界',
 
+    // 首屏标题区：三页各一组楷体大标题 + 朱砂方印，同一套版式。标题只报「这一页是什么」，
+    // 不写规则或介绍句；页头仍由原生导航栏留白，这里只是内容区的第一块。
+    mast: {
+        indexKicker: '修行概览',
+        indexTitle: '洞府',
+        indexSeal: '悟',
+        skillsKicker: '玉简藏经',
+        skillsTitle: '功法',
+        skillsSeal: '法',
+        profileKicker: '人物道牒',
+        profileTitle: '道牒',
+        profileSeal: '身',
+    },
+
     // 状态：只说在等什么，不拟人、不写「气机 / 翻检 / 整理论道台」这类黑话。
     loading: '正在读取进度…',
     errorTitle: '读取存档失败',
@@ -72,6 +86,7 @@ const UI = {
     actions: {
         start: '开始参悟',
         practice: '参悟',
+        continuePractice: '继续参悟',
         swap: '换一门 ›',
         leave: '退出',
         close: '关闭',
@@ -131,6 +146,98 @@ const UI = {
     skillsTabs: {
         learned: '已持玉简',
         shop: '藏经阁',
+        own: '自创',
+    },
+
+    // 自创功法（番茄钟）：用现代白话，不套修仙口吻。规则只讲一遍在说明页，页面只留数字与按钮。
+    own: {
+        newPlan: '新建功法',
+        empty: '还没有自创功法。新建一门，学什么都可以。',
+    },
+
+    // 新建 / 编辑功法页。
+    plan: {
+        titleNew: '新建功法',
+        titleEdit: '编辑功法',
+        nameLabel: '名称',
+        namePlaceholder: '给这门功法起个名',
+        modeTitle: '番茄钟',
+        focusLabel: '专注时长',
+        breakLabel: '休息时长',
+        chaptersTitle: '章节',
+        chapterPlaceholder: '章节名',
+        addChapter: '添加章节',
+        createAndStart: '创建并开始',
+        saveAndBack: '保存并返回',
+        saveOnly: '仅保存',
+        deletePlan: '删除功法',
+        deleteTitle: '删除这门功法？',
+        deleteBody: '会连同这门功法的全部专注记录一起删除，无法恢复。',
+        deleteConfirm: '删除',
+        deleteCancel: '取消',
+        saved: '已保存',
+        removed: '已删除',
+        tooManyChapters: '最多 30 章',
+        tooManyTomatoes: '每章最多 20 个番茄',
+        tooFewTomatoes: '每章至少 1 个番茄',
+        draftHint: '修改会自动保存为草稿',
+        noPlan: '这门功法已删除',
+    },
+
+    // 番茄钟页。
+    focus: {
+        start: '开始专注',
+        pause: '暂停',
+        resume: '继续专注',
+        abandon: '放弃本轮',
+        skipBreak: '跳过休息',
+        startBreakPrefix: '开始休息（',
+        startBreakSuffix: '）',
+        themeLabel: '本轮主题',
+        themePlaceholder: '这一轮要专心做什么',
+        themeEmpty: '（未填写主题）',
+        stateReady: '准备专注',
+        stateFocusing: '专注中',
+        statePaused: '已暂停',
+        stateBreaking: '休息中',
+        stateSettle: '已完成',
+        statToday: '今日专注 / 分钟',
+        statStreak: '连续 / 天',
+        statDone: '累计 / 个番茄',
+        settleTitle: '专注完成',
+        settleBadge: '+1 个番茄',
+        notePlaceholder: '记下这一轮的收获，可以不填',
+        logLink: '专注记录',
+        editLink: '编辑功法',
+        abandonTitle: '放弃本轮？',
+        abandonBody: '这一轮还没到点。放弃后会记下已专注的时间，但不计入完成。',
+        abandonConfirm: '放弃',
+        abandonCancel: '继续专注',
+        breakOver: '休息结束，可以开始下一轮了',
+        deleted: '这门功法已删除',
+        chapterOvertime: '加练',
+        progressDone: '本章 ',
+        progressUnit: ' 个番茄',
+        allDone: '全部章节已完成 · 加练中',
+        settleMinute: ' 分钟 · ',
+    },
+
+    // 专注记录页。
+    focusLog: {
+        empty: '还没有专注记录。完成一轮专注后会记在这里。',
+        today: '今天',
+        yesterday: '昨天',
+        done: '已完成',
+        abandoned: '未完成',
+        themeLabel: '主题',
+        none: '（未填写）',
+        noNote: '没有笔记',
+        morePrefix: '显示更早的记录（还有 ',
+        moreSuffix: ' 条）',
+        daySumPrefix: '当日共 ',
+        daySumSuffix: ' 分钟',
+        underMinute: '不足 1 分钟',
+        minutesUnit: '分钟',
     },
 
     // 页面名只有一处真源：data/navigation.js 的 PAGE_TITLES（导航标题、tabBar、
@@ -185,13 +292,13 @@ const UI = {
         boardChange: '本关变化',
         // 盘上读数的小标签：先说「剩余」再摆秒息数，评级徽章已退役。
         remaining: '剩余',
-        todayDone: '今日已参悟',
         dailyLeft: '还差',
         times: '次',
         progress: '功法进度',
         rank: '战力仙榜',
         // 主页机缘行的短信号：只说这里有件事可做，叙事留给点开的弹窗。
         chanceHint: '今天有一件小事可做',
+        currentPractice: '当前在练',
     },
 
     // 功法图鉴：未习得也能查全本功法。状态与按钮只说明「现在能不能做什么」，不写黑话。
@@ -252,6 +359,7 @@ const SHARE = {
     // 参悟页战场报：{skill} 是功法正名，{realm} / {power} 是分享者的身份，
     // 由页面用引擎现值填。外人哪怕不认识功法名，也看得懂「筑基 · 战力 150」。
     practice: '我在参悟「{skill}」· {realm} 战力 {power}',
+    focus: '番茄钟：专注一轮，记下收获',
 };
 
 function termOf(key) {

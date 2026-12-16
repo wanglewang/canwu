@@ -1,6 +1,7 @@
 'use strict';
 
 const pageTheme = require('../../utils/theme.js');
+const tabBar = require('../../utils/tab-bar.js');
 const store = require('../../utils/store.js');
 const engine = require('../../utils/game.js');
 const worldData = require('../../data/world.js');
@@ -86,6 +87,13 @@ Page({
     sfxLabel: '轻',
     themeLabel: '跟随系统',
     breakList: [],
+    // 首屏只摆两条硬条件（战力 / 布阵灵石）的进度；细目收进「查看突破条件」弹层。
+    breakCore: [],
+    showBreak: false,
+    // 仙榜名次只读一份本机缓存榜；拿不到就留空，不写假名次。
+    rankText: '',
+    rankGapText: '',
+    clearedTotal: 0,
     // 进度条百分比：人物页的战力 / 称号 / 成就都画成条，数字仍常驻，条只补「差多少」的直觉。
     powerPct: 0,
     titlePct: 0,
@@ -98,6 +106,7 @@ Page({
 
   onLoad: function () {
     pageTheme.syncPage(this);
+    tabBar.sync(this, 2);
     this.listener = this.refresh.bind(this);
     store.subscribe(this.listener);
     this.setData({ sfxLabel: SFX_LABEL[sfx.level()] || '轻', versionLabel: appVersion() });
@@ -107,9 +116,31 @@ Page({
 
   onShow: function () {
     pageTheme.syncPage(this);
+    tabBar.sync(this, 2);
     this.refresh();
+    this.loadRank();
     this.loadAccount();
     social.publishScore(store.get());
+  },
+
+  // 人物页只报「榜上第几」一项；失败时留空，不拿网络问题假装没上榜。
+  loadRank: async function () {
+    const state = store.get();
+    if (!state) return;
+    try {
+      const result = await social.refreshBoard(state, false);
+      if (!result.board.ok) { this.setData({ rankText: '', rankGapText: '' }); return; }
+      const rows = result.board.rows;
+      const rank = social.myRankOf(rows);
+      this.setData({
+        rankText: rank > 0 ? copy.formatRank(rank) : '',
+        rankGapText: rank > 0 ? '' : copy.formatRankGap(
+          social.rankGapOf(rows, engine.computePower(state)), social.RANK_LIMIT
+        ),
+      });
+    } catch (e) {
+      this.setData({ rankText: '', rankGapText: '' });
+    }
   },
 
   onUnload: function () { store.unsubscribe(this.listener); },
@@ -165,6 +196,23 @@ Page({
     // 三条进度都从同一批现成读数算，页面不再自己减。境界封顶时按满格画。
     const achUnlocked = achievements.filter(function (a) { return a.unlocked; }).length;
     const powerPct = bt.maxed || bt.need <= 0 ? 100 : Math.min(100, Math.round(bt.power / bt.need * 100));
+    const stonePct = bt.maxed || !bt.stoneCost ? 100 : Math.min(100, Math.round(ov.stone / bt.stoneCost * 100));
+    const breakCore = bt.maxed ? [] : [
+      {
+        key: 'power',
+        title: '战力',
+        value: ov.power + ' / ' + bt.need,
+        pct: powerPct,
+        ok: !!bt.available,
+      },
+      {
+        key: 'stone',
+        title: '布阵灵石',
+        value: ov.stone + ' / ' + bt.stoneCost,
+        pct: stonePct,
+        ok: !!bt.stoneReady,
+      },
+    ];
     const titlePct = ov.titlesTotal ? Math.min(100, Math.round(ov.titlesCount / ov.titlesTotal * 100)) : 0;
     const achPct = achievements.length ? Math.min(100, Math.round(achUnlocked / achievements.length * 100)) : 0;
     const breakList = [{
@@ -206,12 +254,14 @@ Page({
     }));
     this.setData({
       breakList: breakList,
+      breakCore: breakCore,
       ov: ov,
       topSkills: top,
       worlds: worlds,
       myCode: engine.battleCode(state),
       attrsLine: attrsLine,
       progressLine: progressLine,
+      clearedTotal: clearedTotal,
       statsLine: '习得 ' + ov.unlockedCount + ' / ' + ov.skillTotal + ' 门 · 共走通 ' + clearedTotal
         + ' 关 · 参悟 ' + ov.practiceCount + ' 次 · 胜 ' + ov.wins + ' 场',
       syncLabel: sync.label,
@@ -234,10 +284,27 @@ Page({
     this.setData({ showAllAchievements: show, achievementShown: show ? sorted : sorted.slice(0, 6) });
   },
 
-  // 低频区块默认全折叠：首屏只有身份、属性、称号、突破条件。
-  onToggleAchBlock: function () { this.setData({ achOpen: !this.data.achOpen }); },
-  onToggleMore: function () { this.setData({ moreOpen: !this.data.moreOpen }); },
-  onToggleSettings: function () { this.setData({ settingsOpen: !this.data.settingsOpen }); },
+  // 低频区块收在底部工具栏下：点开哪一项就只展开哪一块，再点同一项收起。
+  onToggleAchBlock: function () {
+    const next = !this.data.achOpen;
+    this.setData({ achOpen: next, moreOpen: false, settingsOpen: false, worldOpen: false });
+  },
+  onToggleMore: function () {
+    const next = !this.data.moreOpen;
+    this.setData({ achOpen: false, moreOpen: next, settingsOpen: false, worldOpen: false });
+  },
+  onToggleSettings: function () {
+    const next = !this.data.settingsOpen;
+    this.setData({ achOpen: false, moreOpen: false, settingsOpen: next, worldOpen: false });
+  },
+  onToggleWorld: function () {
+    const next = !this.data.worldOpen;
+    this.setData({ achOpen: false, moreOpen: false, settingsOpen: false, worldOpen: next });
+  },
+
+  openBreak: function () { this.setData({ showBreak: true }); },
+  closeBreak: function () { this.setData({ showBreak: false }); },
+  onGoBoard: function () { wx.navigateTo({ url: '/pages/board/board' }); },
 
   onBreakthrough: function () {
     const bt = this.data.ov && this.data.ov.breakthrough;
@@ -332,6 +399,7 @@ Page({
         const mode = keys[res.tapIndex] || 'auto';
         pageTheme.setMode(mode);
         pageTheme.syncPage(self);
+        tabBar.sync(self, 2);
         self.setData({ themeLabel: pageTheme.label(mode) });
       },
       fail: function () { /* 取消就不动 */ },
@@ -341,10 +409,6 @@ Page({
   onGoBattle: function () { wx.navigateTo({ url: '/pages/battle/battle' }); },
 
   onGoTitles: function () { wx.navigateTo({ url: '/pages/titles/titles' }); },
-
-  onToggleWorld: function () {
-    this.setData({ worldOpen: !this.data.worldOpen });
-  },
 
   onCopyCode: function () {
     const self = this;

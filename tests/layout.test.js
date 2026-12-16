@@ -1069,7 +1069,7 @@ check('文案真源：跨页复用文案只在 data/copy.js 写一次', function
     copy.UI.emptyLog, copy.UI.emptyBoard, copy.UI.emptySkills,
     copy.UI.sections.today, copy.UI.sections.battleCode,
     copy.UI.labels.boardSpec, copy.UI.labels.boardChange,
-    copy.UI.labels.todayDone, copy.UI.labels.dailyLeft, copy.UI.labels.times,
+    copy.UI.labels.dailyLeft, copy.UI.labels.times,
     copy.UI.labels.progress, copy.UI.labels.rank,
   ];
   for (const text of shared) {

@@ -50,6 +50,10 @@ const PAGE_TITLES = [
     '修行日志',
     '战力仙榜',
     '称号簿',
+    '新建功法',
+    '编辑功法',
+    '番茄钟',
+    '专注记录',
 ];
 
 // 说明页按主题取内容（见 data/help.js）；guide 是完整手册，本身不再挂「本页说明」——
@@ -63,6 +67,7 @@ const HELP_TOPICS = {
     board: 'board',
     titles: 'titles',
     log: 'log',
+    focus: 'focus',
 };
 
 function helpUrl(pageKey) {

@@ -1,0 +1,36 @@
+<view class="pg pg--imm pg--t-{{themeTone}} fl-page">
+  <view wx:if="{{groups.length === 0}}" class="imm-panel">
+    <text class="imm-empty">{{copy.focusLog.empty}}</text>
+  </view>
+
+  <block wx:for="{{groups}}" wx:for-item="g" wx:key="key">
+    <view class="fl-group">
+      <view class="fl-group__head">
+        <text class="fl-group__label">{{g.label}}</text>
+        <text class="fl-group__sum">{{g.sumText}}</text>
+      </view>
+      <view class="fl-list">
+        <view class="fl-item" wx:for="{{g.items}}" wx:key="id">
+          <view class="fl-item__row pressable" hover-class="pressable--on" data-id="{{item.id}}" bindtap="onToggleLog">
+            <text class="fl-item__time">{{item.time}}</text>
+            <view class="fl-item__body">
+              <text class="fl-item__title">{{item.chapterTitle}}</text>
+              <text class="fl-item__sub">{{item.sceneLabel}} · {{item.minutesText}}</text>
+            </view>
+            <text class="fl-item__tag {{item.done ? 'fl-item__tag--done' : 'fl-item__tag--miss'}}">{{item.resultText}}</text>
+          </view>
+          <view wx:if="{{item.open}}" class="fl-item__more">
+            <text class="fl-item__theme">{{copy.focusLog.themeLabel}}：{{item.theme || copy.focusLog.none}}</text>
+            <text class="fl-item__note">{{item.note || copy.focusLog.noNote}}</text>
+          </view>
+        </view>
+      </view>
+    </view>
+  </block>
+
+  <view wx:if="{{remaining > 0}}" class="fl-more pressable" hover-class="pressable--on" bindtap="onMore">{{copy.focusLog.morePrefix}}{{remaining}}{{copy.focusLog.moreSuffix}}</view>
+
+  <view class="pg__foot">
+    <text class="text-link text-link--muted pressable" hover-class="pressable--on" bindtap="onGoHelp">本页说明 ›</text>
+  </view>
+</view>

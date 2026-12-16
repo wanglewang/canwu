@@ -55,16 +55,76 @@
     /* 底色走 background-color 兜住，顶部那层微亮单独挂在 background-image 上：
        它即便解析失败，页面仍是完整的一块墨，不会塌成「白底黑字的纯文本流」。 */
     background-color: var(--c-imm-bg);
-    background-image: linear-gradient(to bottom, var(--c-imm-bg-2), transparent 360rpx);
+    /* 最上面一层宣纸纤维（paper.wxss，昼夜各一份），下面仍是藤黄纸晕与顶部亮层：
+       纹理只加纸张颗粒，不改原有的受光方向和底色。 */
+    background-image:
+        var(--paper-tex),
+        radial-gradient(ellipse 90% 40% at 50% 0%, var(--c-imm-gold-soft), transparent 70%),
+        linear-gradient(to bottom, var(--c-imm-bg-2), transparent 360rpx);
     color: var(--c-imm-text);
     min-height: 100vh;
     padding-bottom: calc(var(--page-bottom) + var(--safe-bottom));
 }
 
-/* ---------- 页头：不再有返回、标题，也没有单独一行动作 ----------
-   返回箭头与标题都由小程序原生导航栏承担，页面里再画一遍就是两层导航；
-   「说明」原本占着顶部一行、右边一个字，把首屏上方整条留白——
-   现在沉到页尾（.pg__foot），首屏直接接第一块面板。 */
+/* ---------- 页头标题区：原生导航栏之外的第一块内容 ----------
+   原生导航栏只留返回与系统胶囊，内容区用一组「眉标 + 衬线大标题 + 朱砂方印」
+   把这一页的题眼立住，四页同一套尺度。标题不承担导航，也不写规则句。 */
+.pg-mast {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: var(--sp-4);
+    margin: 4rpx 0 var(--sp-5);
+}
+
+.pg-mast__kicker {
+    display: block;
+    color: var(--c-imm-gold-text);
+    font-size: 20rpx;
+    font-weight: 700;
+    letter-spacing: 6rpx;
+    line-height: 1.2;
+}
+
+.pg-mast__title {
+    display: block;
+    margin-top: 8rpx;
+    color: var(--c-imm-text);
+    font-family: "Songti SC", "STSong", "SimSun", serif;
+    font-size: 56rpx;
+    font-weight: 800;
+    line-height: 1.1;
+    letter-spacing: 4rpx;
+    text-shadow: 0 2rpx 0 var(--c-imm-paper-hi);
+}
+
+.pg-mast__seal {
+    flex: none;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 76rpx;
+    height: 76rpx;
+    box-sizing: border-box;
+    border: 2rpx solid var(--c-imm-primary);
+    border-radius: 22rpx;
+    background-color: var(--c-imm-primary-soft);
+    background-image: linear-gradient(155deg, var(--c-imm-paper-hi), transparent 55%);
+    box-shadow: inset 0 2rpx 0 var(--c-imm-paper-hi), 0 6rpx 14rpx var(--c-imm-primary-soft);
+    color: var(--c-imm-primary);
+    font-family: "Songti SC", "STSong", "SimSun", serif;
+    font-size: 34rpx;
+    font-weight: 800;
+    line-height: 1;
+    transform: rotate(-3deg);
+}
+
+.pg-mast + .imm-panel,
+.pg-mast + .imm-idcard { margin-top: 0; }
+
+/* 功法页页签条原本靠负上边距抵掉页面顶留白；标题区进场后抵掉标题区下边距即可，
+   页签条吸顶时的内边距与左右出血都不变。 */
+.pg-mast + .sk-tabs-bar { margin-top: calc(-1 * var(--sp-5)); }
 
 /* 页头下一句引导：只有真需要一句的时候才用，默认不出现。 */
 .imm-lead {
@@ -261,14 +321,15 @@
     background-image: radial-gradient(circle at 50% 42%, var(--c-imm-gold-soft), transparent 58%);
 }
 
-.imm-tile__glyph {
-    color: var(--c-imm-text);
-    font-size: 46rpx;
-    font-weight: 500;
-    line-height: 1;
-    /* 字底下压一线受光（1rpx 下移的玉白），像刻进纸里的字口；
-       text-shadow 不是盒阴影，不占布局，深色主题里换成同一条令牌自动变暗。 */
-    text-shadow: 0 1rpx 0 var(--c-imm-paper-hi);
+.imm-row__ico {
+    width: 64rpx;
+    height: 64rpx;
+    flex: none;
+}
+
+.imm-tile__icon {
+    width: 96rpx;
+    height: 96rpx;
 }
 
 /* 宫格字形一律墨褐。曾经六格六色（剑石青 / 秘绛紫 / 榜藤黄 / 印朱砂 / 录墨 / 典石绿），

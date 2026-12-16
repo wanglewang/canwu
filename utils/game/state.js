@@ -5,6 +5,7 @@
 
 const { SAVE_VERSION, STORAGE_KEY, economyData, levelData, practiceData, readStorage, skillData, todayKey, worldData, writeStorage } = require('./base.js');
 const { qiCap } = require('./profs.js');
+const focus = require('./focus.js');
 
 // ---------------------------------------------------------------- 存档
 
@@ -55,6 +56,9 @@ function createNewState() {
     equippedTitle: '',
     titles: [],
     log: [],
+    // 自创功法（番茄钟）：plans 与 logs 都由玩家运行时生成，不进静态功法表、不接经济。
+    // 老存档没有这个键时 normalizeState 补成空表，不升 SAVE_VERSION。
+    focus: { plans: [], logs: [] },
     lastSeen: Date.now(),
   };
 }
@@ -280,6 +284,8 @@ function normalizeState(input) {
   }
   if (typeof raw.equippedTitle === 'string') base.equippedTitle = raw.equippedTitle;
   if (Array.isArray(raw.log)) base.log = raw.log.slice(0, 12);
+  // 自创功法逐字段夹取：未知字段丢弃、脏数据夹到合法范围、日志只留最近 300 条。
+  base.focus = focus.normalizeFocus(raw.focus);
   base.lastSeen = num(raw.lastSeen, Date.now());
   checkDaily(base);
   // 气海装不下的部分读档时一次夹平：旧版灵力没有上限，老档可能攒到几百点，

@@ -1,0 +1,84 @@
+<view class="pg pg--imm pg--t-{{themeTone}} focus-page">
+  <view class="fc-scenes">
+    <view wx:for="{{scenes}}" wx:key="key" class="fc-scene {{scene === item.key ? 'fc-scene--on' : ''}} pressable" hover-class="pressable--on" data-key="{{item.key}}" bindtap="onPickScene">
+      <text>{{item.label}}</text>
+    </view>
+  </view>
+
+  <view class="fc-plan">
+    <view class="fc-plan__row">
+      <text class="fc-plan__name">{{planName}}</text>
+      <text class="fc-plan__chapter">{{chapterLabel}}</text>
+    </view>
+    <text class="fc-plan__sub">{{progressText}}</text>
+    <view class="fc-bar"><view class="fc-bar__fill" style="width:{{chapterPercent}}%"></view></view>
+  </view>
+
+  <view class="fc-theme">
+    <text class="fc-theme__label">{{copy.focus.themeLabel}}</text>
+    <input wx:if="{{mode === 'ready'}}" class="fc-theme__input" value="{{themeText}}" maxlength="40" bindinput="onThemeInput" placeholder="{{copy.focus.themePlaceholder}}" placeholder-class="fc-ph" />
+    <text wx:else class="fc-theme__text">{{themeText || copy.focus.themeEmpty}}</text>
+  </view>
+
+  <view class="fc-ring-wrap">
+    <view class="fc-ring" style="{{ringStyle}}">
+      <view class="fc-ring__inner">
+        <text class="fc-clock">{{clock}}</text>
+        <text class="fc-state">{{stateLabel}}</text>
+      </view>
+    </view>
+  </view>
+
+  <view class="fc-stats">
+    <view class="fc-stat">
+      <text class="fc-stat__value">{{todayMin}}</text>
+      <text class="fc-stat__label">{{copy.focus.statToday}}</text>
+    </view>
+    <view class="fc-stat">
+      <text class="fc-stat__value">{{streak}}</text>
+      <text class="fc-stat__label">{{copy.focus.statStreak}}</text>
+    </view>
+    <view class="fc-stat">
+      <text class="fc-stat__value">{{doneCount}}</text>
+      <text class="fc-stat__label">{{copy.focus.statDone}}</text>
+    </view>
+  </view>
+
+  <view class="fc-actions">
+    <block wx:if="{{mode === 'ready'}}">
+      <button class="imm-btn imm-btn--block fc-main" bindtap="onStart">{{copy.focus.start}}</button>
+    </block>
+    <block wx:elif="{{mode === 'focusing'}}">
+      <button class="imm-btn--ghost imm-btn--block fc-sub" bindtap="onPause">{{copy.focus.pause}}</button>
+      <text class="fc-danger pressable" hover-class="pressable--on" bindtap="onAbandon">{{copy.focus.abandon}}</text>
+    </block>
+    <block wx:elif="{{mode === 'paused'}}">
+      <button class="imm-btn imm-btn--block fc-main" bindtap="onResume">{{copy.focus.resume}}</button>
+      <text class="fc-danger pressable" hover-class="pressable--on" bindtap="onAbandon">{{copy.focus.abandon}}</text>
+    </block>
+    <block wx:else>
+      <button class="imm-btn--ghost imm-btn--block fc-sub" bindtap="onSkipBreak">{{copy.focus.skipBreak}}</button>
+    </block>
+  </view>
+
+  <view class="fc-links">
+    <text class="text-link text-link--muted pressable" hover-class="pressable--on" bindtap="onOpenLog">{{copy.focus.logLink}}</text>
+    <text class="fc-links__sep">·</text>
+    <text class="text-link text-link--muted pressable" hover-class="pressable--on" bindtap="onEdit">{{copy.focus.editLink}}</text>
+  </view>
+
+  <view class="pg__foot">
+    <text class="text-link text-link--muted pressable" hover-class="pressable--on" bindtap="onGoHelp">本页说明 ›</text>
+  </view>
+
+  <view wx:if="{{mode === 'settle'}}" class="mask">
+    <view class="modal fc-settle" catchtap="noop">
+      <text class="fc-settle__title">{{copy.focus.settleTitle}}</text>
+      <text class="fc-settle__badge">{{copy.focus.settleBadge}}</text>
+      <text class="fc-settle__meta">{{settleMeta}}</text>
+      <textarea class="fc-settle__note" value="{{note}}" maxlength="500" bindinput="onNoteInput" placeholder="{{copy.focus.notePlaceholder}}" placeholder-class="fc-ph"></textarea>
+      <button class="imm-btn imm-btn--block" bindtap="onStartBreak">{{breakButtonText}}</button>
+      <button class="imm-btn--ghost imm-btn--block fc-settle__skip" bindtap="onSkipBreak">{{copy.focus.skipBreak}}</button>
+    </view>
+  </view>
+</view>

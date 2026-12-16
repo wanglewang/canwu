@@ -1,11 +1,13 @@
 'use strict';
 
 const pageTheme = require('../../utils/theme.js');
+const tabBar = require('../../utils/tab-bar.js');
 const store = require('../../utils/store.js');
 const engine = require('../../utils/game.js');
 const copy = require('../../data/copy.js');
 const nav = require('../../data/navigation.js');
 const skillsData = require('../../data/skills.js');
+const worldData = require('../../data/world.js');
 const share = require('../../utils/share.js');
 const navParams = require('../../utils/nav-params.js');
 
@@ -23,6 +25,11 @@ function detailOf(state, id) {
   d.stateText = d.unlocked ? copy.UI.states.learned
     : (d.canBuy ? copy.UI.states.buyable : d.unlock.label);
   d.primary = primaryOf(d);
+  // 段位轴：六档节点从真实数据取，当前档之前点亮、当前档单独标「今」。
+  // 图鉴弹窗里用轴的形状回答「这门走到哪、下一档叫什么」，不另写一句话。
+  d.stageNodes = worldData.TIERS.map(function (t, i) {
+    return { name: t.name, on: i <= d.rankIndex, now: i === d.rankIndex };
+  });
   return d;
 }
 
@@ -42,8 +49,11 @@ Page({
     ov: null,
     tab: 'learned',
     cards: [],
+    pinned: null,
     learnedCount: 0,
     shopCount: 0,
+    ownCount: 0,
+    ownPlans: [],
     qi: 0,
     stone: 0,
     showDetail: false,
@@ -54,6 +64,7 @@ Page({
 
   onLoad: function () {
     pageTheme.syncPage(this);
+    tabBar.sync(this, 1);
     this.listener = this.refresh.bind(this);
     store.subscribe(this.listener);
     this.refresh();
@@ -63,6 +74,7 @@ Page({
   // tab 页不能带 query，这是 switchTab 唯一的传参办法；读完即清，免得下次再进还停在那儿。
   onShow: function () {
     pageTheme.syncPage(this);
+    tabBar.sync(this, 1);
     const want = navParams.takeSkillsTab();
     if (want) {
       this.setData({ tab: want }, this.refresh.bind(this));
@@ -137,13 +149,58 @@ Page({
         canBuy: s.canBuy,
       };
     });
+    // 自创功法（番茄钟）：最近练过的在前，没练过的按创建时间倒序。
+    const focus = state.focus || { plans: [], logs: [] };
+    const focusPlans = Array.isArray(focus.plans) ? focus.plans : [];
+    const focusLogs = Array.isArray(focus.logs) ? focus.logs : [];
+    const lastRunAt = {};
+    for (let i = 0; i < focusLogs.length; i += 1) {
+      const l = focusLogs[i];
+      if (!l || !l.planId) continue;
+      const at = Number(l.endedAt) || Number(l.startedAt) || 0;
+      if (!lastRunAt[l.planId] || at > lastRunAt[l.planId]) lastRunAt[l.planId] = at;
+    }
+    const ownPlans = focusPlans.map(function (p) {
+      const st = engine.computeFocusStats(state, p.id, Date.now());
+      const chapterText = st.chapterCount > 0
+        ? '第 ' + (st.chapterIndex + 1) + ' / ' + st.chapterCount + ' 章 · '
+        : '';
+      return {
+        id: p.id,
+        name: p.name,
+        metaText: chapterText + '累计 ' + st.done + ' 个番茄',
+        lastAt: lastRunAt[p.id] || 0,
+        createdAt: Number(p.createdAt) || 0,
+      };
+    });
+    ownPlans.sort(function (a, b) {
+      if (a.lastAt !== b.lastAt) return b.lastAt - a.lastAt;
+      return b.createdAt - a.createdAt;
+    });
     const detailId = this.data.showDetail && this.data.detail ? this.data.detail.id : '';
     const detail = detailId ? detailOf(state, detailId) : null;
+    // 置顶在练卡：默认推荐的那一门（与主页吸底同一份推荐），只报名、段位、百分比与这一局实价。
+    const rec = engine.recommend(state);
+    let pinned = null;
+    if (rec.id) {
+      const rs = list.filter(function (s) { return s.id === rec.id; })[0];
+      pinned = {
+        id: rec.id,
+        name: rec.name,
+        tierLabel: rs ? rs.tierLabel : '',
+        stageName: rec.rankName || '',
+        percent: rec.percent || 0,
+        qiCost: engine.practiceCostOf(state, rec.id),
+      };
+    }
     this.setData({
       ov: ov,
       cards: cards,
+      pinned: pinned,
+      ownPlans: ownPlans,
       learnedCount: learned.length,
       shopCount: pending.length,
+      ownCount: ownPlans.length,
       qi: state.resources.qi,
       stone: state.resources.stone,
       detail: detail,
@@ -217,6 +274,13 @@ Page({
 
   onGoHelp: function () { wx.navigateTo({ url: nav.helpUrl('skills') }); },
   onGoGuide: function () { wx.navigateTo({ url: '/pages/guide/guide' }); },
+
+  // 自创分区：新建进编辑页，点一行进这门功法的番茄钟。
+  onNewPlan: function () { wx.navigateTo({ url: '/pages/plan/plan' }); },
+  onOpenPlan: function (event) {
+    const id = event.currentTarget.dataset.id;
+    if (id) wx.navigateTo({ url: '/pages/focus/focus?id=' + encodeURIComponent(id) });
+  },
 
   // 分享落在功法页本身：接住的人第一眼看到的就是「有哪些功法、锁的是哪几门」。
   onShareAppMessage: function () { return share.page(copy.SHARE.skills, '/pages/skills/skills'); },

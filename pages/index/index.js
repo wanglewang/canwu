@@ -1,6 +1,7 @@
 'use strict';
 
 const pageTheme = require('../../utils/theme.js');
+const tabBar = require('../../utils/tab-bar.js');
 const kit = require('../../utils/page-kit.js');
 const navParams = require('../../utils/nav-params.js');
 const store = require('../../utils/store.js');
@@ -13,6 +14,18 @@ const skillsData = require('../../data/skills.js');
 
 function toast(title) {
   wx.showToast({ title: title, icon: 'none', duration: 1800 });
+}
+
+// 三课步骤的圆徽图标名：引擎只报 key，图标资源名在这里对上，页面不再各写一套。
+const QUEST_ICON = { practice: 'practice', battle: 'battle', fene: 'daily' };
+
+function questView(q) {
+  if (!q) return null;
+  return Object.assign({}, q, {
+    steps: q.steps.map(function (s) {
+      return Object.assign({}, s, { icon: QUEST_ICON[s.key] || 'daily' });
+    }),
+  });
 }
 
 Page({
@@ -30,6 +43,8 @@ Page({
     chance: null,
     quickSkillId: '',
     quickLabel: '去参悟',
+    // 在练一门：主页与吸底条共用同一份「现在该练哪门、这一局花多少」。
+    practiceCard: null,
     dailyReady: false,
     dailyGain: '',
     dailyAction: '',
@@ -44,6 +59,7 @@ Page({
     rankGapText: '',
     idleReady: false,
     idleText: '',
+    idleShort: '',
     syncLabel: '',
     syncTone: 'ok',
     showOffline: false,
@@ -59,12 +75,14 @@ Page({
 
   onLoad: function () {
     pageTheme.syncPage(this);
+    tabBar.sync(this, 0);
     kit.bind(this);
     this.refresh();
   },
 
   onShow: function () {
     pageTheme.syncPage(this);
+    tabBar.sync(this, 0);
     // 先清再挂：两次 onShow 之间没走 onHide 的话，不清会叠出第二个定时器。
     this.clearTick();
     this.refresh();
@@ -122,7 +140,11 @@ Page({
     const text = ready
       ? '已坐 ' + pending.minutes + ' 分 · 灵力 +' + pending.qi + ' / 上限 ' + pending.qiCap
       : '';
-    this.setData({ idleReady: ready, idleText: text });
+    this.setData({
+      idleReady: ready,
+      idleText: text,
+      idleShort: ready ? '可收 +' + pending.qi : '',
+    });
   },
 
   // 主页只报「我在榜上第几」和「差多少能上榜」，完整榜单仍在仙榜页。
@@ -160,6 +182,19 @@ Page({
     // 兑换面板要的数一次算清：页面不再自己拿灵石与气海再推一遍，
     // 否则按钮亮着、点下去却说装不下——两处各算一次必漂。
     const quote = engine.exchangeQuote(state);
+
+    // 在练一门：名字、当前段位、段位百分比与这一局实价都走引擎现成接口，
+    // 页面不自己算系数；没有可练功法时留空，吸底条退回单按钮。
+    let practiceCard = null;
+    if (rec.id) {
+      practiceCard = {
+        id: rec.id,
+        name: rec.name,
+        stageName: rec.rankName || '',
+        percent: rec.percent || 0,
+        qiCost: engine.practiceCostOf(state, rec.id),
+      };
+    }
 
     // 一行提示只报「下一步」，不讲原理；原理在「说明」页。
     let hintText = '今日之课：' + (rec.name || '去功法页择一门');
@@ -214,7 +249,7 @@ Page({
       chance: engine.dailyChance(),
       dailyReady: dailyReady,
       // 三课读 overview 里那份状态，页面不再自己判完成：判据只在一处。
-      quest: ov.quest || null,
+      quest: questView(ov.quest),
       dailyCount: ov.daily.count,
       dailyTarget: ov.daily.target,
       dailyLeft: Math.max(0, ov.daily.target - ov.daily.count),
@@ -229,7 +264,8 @@ Page({
           : '气海满了 · 先练一局再来领'),
       quickSkillId: rec.id || (learned.length > 0 ? learned[0].id : ''),
       // 「参悟」进这一门的详情，「开始参悟」才开一局：两个词分别代表两件事，不再混用。
-      quickLabel: rec.id ? '参悟 · ' + rec.name : copy.UI.actions.goSkills,
+      quickLabel: rec.id ? '开始参悟' : copy.UI.actions.goSkills,
+      practiceCard: practiceCard,
       exchange: quote,
     });
     this.refreshIdle();
@@ -259,6 +295,8 @@ Page({
   },
 
   onClaimDaily: function () {
+    // 份例未凑满时这一格仍在，但只报进度、不触发领取（也不弹失败提示）。
+    if (!this.data.dailyReady) return;
     const r = store.commitCritical(function (s) { return engine.claimDaily(s); });
     if (!r.ok) { toast(r.msg); this.refresh(); return; }
     // 装不下就领不到这件事曾经让玩家以为功能是坏的：数字没动，提示是一长串算术。

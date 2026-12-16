@@ -1,0 +1,241 @@
+/* 新建 / 编辑功法（番茄钟）：现代工具式表单，浅底卡片 + 圆角步进器，颜色全走令牌。 */
+.plan-page {
+    padding-bottom: calc(var(--page-bottom) + var(--safe-bottom));
+}
+
+.pl-field {
+    padding: var(--sp-5);
+    border: 1rpx solid var(--c-imm-line);
+    border-radius: var(--r-lg);
+    background: var(--c-imm-panel);
+    box-shadow: var(--sh-card-hi);
+}
+
+.pl-label {
+    display: block;
+    color: var(--c-imm-text-3);
+    font-size: var(--fs-caption);
+    letter-spacing: 2rpx;
+}
+
+.pl-input {
+    margin-top: var(--sp-3);
+    height: 72rpx;
+    color: var(--c-imm-text);
+    font-size: var(--fs-lead);
+    font-weight: 600;
+}
+
+.pl-ph {
+    color: var(--c-placeholder);
+    font-weight: 400;
+}
+
+.pl-card {
+    margin-top: var(--sp-5);
+    padding: var(--sp-5);
+    border: 1rpx solid var(--c-imm-line);
+    border-radius: var(--r-lg);
+    background: var(--c-imm-panel);
+    box-shadow: var(--sh-card-hi);
+}
+
+.pl-mode {
+    display: flex;
+    flex-direction: column;
+    padding-bottom: var(--sp-4);
+    border-bottom: 1rpx solid var(--c-imm-line-soft);
+}
+
+.pl-mode__title {
+    color: var(--c-imm-text);
+    font-size: var(--fs-h3);
+    font-weight: 600;
+}
+
+.pl-mode__sub {
+    margin-top: var(--sp-2);
+    color: var(--c-imm-text-3);
+    font-size: var(--fs-note);
+}
+
+.pl-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-top: var(--sp-4);
+}
+
+.pl-row__label {
+    color: var(--c-imm-text-2);
+    font-size: var(--fs-body);
+}
+
+.pl-stepper {
+    display: flex;
+    align-items: center;
+    gap: var(--sp-3);
+}
+
+.pl-step {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 64rpx;
+    height: 64rpx;
+    border: 1rpx solid var(--c-imm-line);
+    border-radius: var(--r-sm);
+    background: var(--c-imm-bg-2);
+    color: var(--c-imm-text);
+    font-size: var(--fs-h3);
+    line-height: 1;
+}
+
+.pl-step__value {
+    min-width: 148rpx;
+    text-align: center;
+    color: var(--c-imm-text);
+    font-size: var(--fs-body);
+    font-weight: 600;
+}
+
+.pl-section-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    margin-top: var(--sp-8);
+    padding: 0 var(--sp-1);
+}
+
+.pl-section-title {
+    color: var(--c-imm-text);
+    font-size: var(--fs-body);
+    font-weight: 600;
+}
+
+.pl-section-count {
+    color: var(--c-imm-text-3);
+    font-size: var(--fs-caption);
+}
+
+.pl-chapters {
+    margin-top: var(--sp-4);
+    border: 1rpx solid var(--c-imm-line);
+    border-radius: var(--r-lg);
+    background: var(--c-imm-panel);
+    box-shadow: var(--sh-card-hi);
+    overflow: hidden;
+}
+
+.pl-chapter {
+    padding: var(--sp-4) var(--sp-5);
+}
+
+.pl-chapter + .pl-chapter {
+    border-top: 1rpx solid var(--c-imm-line-soft);
+}
+
+.pl-chapter__top {
+    display: flex;
+    align-items: center;
+    gap: var(--sp-3);
+}
+
+.pl-chapter__no {
+    flex: none;
+    width: 44rpx;
+    height: 44rpx;
+    line-height: 44rpx;
+    text-align: center;
+    border-radius: var(--r-pill);
+    background: var(--c-imm-primary-soft);
+    color: var(--c-imm-primary);
+    font-size: var(--fs-caption);
+    font-weight: 600;
+}
+
+.pl-chapter__title {
+    flex: 1;
+    min-width: 0;
+    height: 64rpx;
+    color: var(--c-imm-text);
+    font-size: var(--fs-body);
+}
+
+.pl-chapter__ops {
+    flex: none;
+    display: flex;
+    align-items: center;
+    gap: var(--sp-2);
+}
+
+.pl-op {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 56rpx;
+    height: 56rpx;
+    border: 1rpx solid var(--c-imm-line);
+    border-radius: var(--r-sm);
+    color: var(--c-imm-text-2);
+    font-size: var(--fs-caption);
+    line-height: 1;
+}
+
+.pl-op--del {
+    color: var(--c-danger-text);
+    font-size: var(--fs-note);
+}
+
+.pl-op--off {
+    opacity: 0.35;
+}
+
+.pl-chapter__bottom {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-top: var(--sp-3);
+    padding-left: calc(44rpx + var(--sp-3));
+}
+
+.pl-chapter__est {
+    color: var(--c-imm-text-3);
+    font-size: var(--fs-caption);
+}
+
+.pl-add {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    height: 88rpx;
+    margin-top: var(--sp-4);
+    border: 1rpx dashed var(--c-imm-line);
+    border-radius: var(--r-md);
+    color: var(--c-imm-primary);
+    font-size: var(--fs-body);
+}
+
+.pl-summary {
+    margin-top: var(--sp-6);
+    text-align: center;
+    color: var(--c-imm-text-2);
+    font-size: var(--fs-note);
+}
+
+.pl-actions {
+    margin-top: var(--sp-6);
+}
+
+.pl-sub-btn {
+    margin-top: var(--sp-4);
+}
+
+.plan-page .pg__foot {
+    margin-top: var(--sp-5);
+}
+
+.pl-hint {
+    color: var(--c-imm-text-3);
+    font-size: var(--fs-caption);
+}

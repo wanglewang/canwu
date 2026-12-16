@@ -1,3 +1,222 @@
+/* 置顶在练卡：一张横向主卡，报「哪门 · 哪段 · 百分比 · 这一局花多少」，底下一枚整宽主按钮。
+   与主页吸底条共用同一份推荐，目标是把「接着练」放在进入功法页后的第一眼。 */
+.sk-pin {
+    margin-top: var(--sp-5);
+    padding: var(--sp-5) var(--sp-5) var(--sp-4);
+    border: 2rpx solid var(--c-imm-gold-dim);
+    border-radius: var(--r-lg);
+    background-color: var(--c-imm-panel);
+    background-image:
+        radial-gradient(circle at 88% -10%, var(--c-imm-gold-soft), transparent 52%),
+        linear-gradient(160deg, var(--c-imm-panel-2), var(--c-imm-panel) 58%);
+    box-shadow: var(--sh-card-hi);
+    display: flex;
+    flex-direction: column;
+}
+
+.sk-pin__top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--sp-2);
+}
+
+.sk-pin__tag {
+    color: var(--c-imm-gold-text);
+    font-size: var(--fs-caption);
+    font-weight: 700;
+    letter-spacing: 2rpx;
+}
+
+.sk-pin__name {
+    margin-top: var(--sp-3);
+    color: var(--c-imm-text);
+    font-size: 44rpx;
+    font-weight: 700;
+    line-height: 1.25;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.sk-pin__meta {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: var(--sp-3);
+    margin-top: var(--sp-2);
+}
+
+.sk-pin__stage {
+    color: var(--c-imm-text-2);
+    font-size: var(--fs-body-sm);
+}
+
+.sk-pin__cost {
+    color: var(--c-imm-text-3);
+    font-size: var(--fs-caption);
+}
+
+.sk-pin__bar {
+    height: 14rpx;
+    margin-top: var(--sp-3);
+    border-radius: var(--r-pill);
+}
+
+.sk-pin__bar .imm-bar__fill { border-radius: var(--r-pill); }
+
+.sk-pin__btn {
+    width: 100%;
+    margin-top: var(--sp-4);
+    border-radius: var(--r-pill);
+}
+
+/* 功法卡网格：两列白纸卡，每张卡自足（正名、段位、进度、按钮），
+   扫一眼就知道哪门快成了，不必点进弹窗才知道进度。 */
+.sk-grid {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    row-gap: var(--sp-4);
+    margin-top: var(--sp-5);
+}
+
+.sk-card {
+    width: calc((100% - var(--sp-4)) / 2);
+    box-sizing: border-box;
+    display: flex;
+    flex-direction: column;
+    padding: var(--sp-5) var(--sp-4) var(--sp-4);
+    border: 1rpx solid var(--c-imm-line);
+    border-radius: var(--r-lg);
+    background-color: var(--c-imm-panel);
+    background-image: linear-gradient(to bottom, var(--c-imm-panel-2), transparent 120rpx);
+    box-shadow: var(--sh-card-hi);
+    overflow: hidden;
+}
+
+.sk-card__head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--sp-2);
+    min-width: 0;
+}
+
+.sk-card .sk-name { font-size: var(--fs-body); }
+
+.sk-card .sk-tier {
+    flex: none;
+    padding: 0 8rpx;
+    font-size: 18rpx;
+}
+
+.sk-card .sk-meta {
+    white-space: normal;
+    overflow: hidden;
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-height: 1.5;
+    min-height: 58rpx;
+}
+
+.sk-card__bar { margin-top: var(--sp-3); }
+
+.sk-card .sk-act {
+    width: 100%;
+    margin-top: var(--sp-4);
+    border-radius: var(--r-pill);
+    box-sizing: border-box;
+}
+
+/* ---------- 弹窗段位轴 ---------- */
+.codex-stage {
+    margin-top: var(--sp-5);
+    padding: var(--sp-4) var(--sp-4) var(--sp-5);
+    border: 1rpx solid var(--c-imm-line-soft);
+    border-radius: var(--r-md);
+    background: var(--c-imm-bg-2);
+}
+
+.codex-stage__hero {
+    display: flex;
+    align-items: baseline;
+    gap: var(--sp-2);
+    margin-bottom: var(--sp-4);
+}
+
+.codex-stage__num {
+    color: var(--c-imm-text);
+    font-family: Georgia, 'Times New Roman', serif;
+    font-size: 56rpx;
+    font-weight: 700;
+    line-height: 1;
+}
+
+.codex-stage__unit {
+    color: var(--c-imm-text-3);
+    font-size: var(--fs-caption);
+}
+
+.codex-stage__rank {
+    margin-left: auto;
+    color: var(--c-imm-gold-text);
+    font-size: var(--fs-caption);
+    font-weight: 600;
+}
+
+.codex-stage__axis {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    margin-bottom: var(--sp-3);
+}
+
+.codex-axis__node {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: var(--sp-2);
+    min-width: 0;
+}
+
+.codex-axis__dot {
+    width: 18rpx;
+    height: 18rpx;
+    border-radius: 50%;
+    border: 2rpx solid var(--c-imm-line);
+    background: var(--c-imm-panel);
+    position: relative;
+    box-sizing: border-box;
+}
+
+.codex-axis__node + .codex-axis__node .codex-axis__dot {
+    box-shadow: -1px 0 0 0 var(--c-imm-line);
+}
+
+.codex-axis__node--on .codex-axis__dot {
+    background: var(--c-imm-jade);
+    border-color: var(--c-imm-jade);
+}
+
+.codex-axis__node--now .codex-axis__dot {
+    background: var(--c-imm-primary);
+    border-color: var(--c-imm-primary);
+}
+
+.codex-axis__name {
+    color: var(--c-imm-text-3);
+    font-size: 20rpx;
+    white-space: nowrap;
+}
+
+.codex-axis__node--on .codex-axis__name { color: var(--c-imm-text-2); }
+.codex-axis__node--now .codex-axis__name { color: var(--c-imm-primary); font-weight: 700; }
+
+.codex-stage__bar { margin-top: 0; }
+
 /* 分区页签常驻：滚到列表深处仍能在「已持玉简 / 藏经阁」之间切换。
    负 margin 把条铺到页面左右边缘、顶到导航栏下沿（抵掉 .pg 的 page-top），
    再用同色 padding 把第一屏的间距还回去——首屏位置不变，滚动时才盖住底下的行。 */
@@ -157,3 +376,32 @@
 }
 
 .codex__warn { color: var(--c-danger-text); }
+
+/* ---------- 自创功法分区（番茄钟）：一行新建按钮 + 我的功法列表 ---------- */
+.sk-own-head { padding: var(--sp-5); }
+
+.sk-own-empty {
+    display: block;
+    margin-top: var(--sp-4);
+    text-align: center;
+    color: var(--c-imm-text-3);
+    font-size: var(--fs-body-sm);
+    line-height: var(--lh-body);
+}
+
+.sk-own-name {
+    display: block;
+    color: var(--c-imm-text);
+    font-size: var(--fs-h3);
+    font-weight: 600;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.sk-own-arrow {
+    flex: none;
+    color: var(--c-imm-text-3);
+    font-size: var(--fs-h3);
+    margin-left: var(--sp-4);
+}
