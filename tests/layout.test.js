@@ -191,8 +191,11 @@ check('低频信息不占首屏：日志独立成页，诸界与设置以弹层�
     assert.ok(new RegExp(fn + '\\s*:').test(read('pages/profile/profile.js')), '人物页缺弹层方法 ' + fn);
   }
   assert.ok(!/imm-rail__panel/.test(profile), '工具栏仍把面板展开在页面里');
-  // 称号本不再埋在人物页，而是六宫格里的独立页；人物页只留一行入口。
-  assert.ok(/bindtap="onGoTitles"/.test(profile), '人物页没有通往称号簿的入口');
+  // 称号簿走身份卡称号行点开的弹层，不再切到称号页；人物页也不再留页面内折叠状态。
+  assert.ok(/bindtap="openTitles"/.test(profile) && /wx:if="\{\{showTitles\}\}"/.test(profile),
+    '人物页称号簿弹层入口缺失');
+  assert.ok(/onEquipTitle/.test(profile), '称号弹层里没有佩戴/卸下');
+  assert.ok(!/onGoTitles/.test(profile), '称号行仍在跳称号页');
   assert.ok(!/titlesOpen/.test(profile), '称号仍然埋在人物页折叠区里');
 });
 
@@ -2952,11 +2955,15 @@ check('主页与人物页把关卡进度、今日份例和名次摆在明处', f
     '今日份例未达三次前仍是隐形行');
   assert.ok(/progressLine/.test(profileJs) && /copy\.labels\.progress/.test(profileWxml),
     '人物页没显示本门走到了哪一段第几关');
-  // 道相即入口：点头像开「立道号 · 塑道相」弹层，名字只作展示，不再单独挂按钮或可点。
-  assert.ok(/class="imm-idcard__crest pressable"[^>]*bindtap="openRoleEditor"/.test(profileWxml),
-    '身份卡的头像没接上立道号弹层');
-  assert.ok(!/class="imm-idcard__name pressable"/.test(profileWxml),
-    '用户名仍可点，与头像入口重复');
+  // 头像与名字各管各的：点头像换道相，点名字立道号，两件事拆成两个弹层。
+  assert.ok(/class="imm-idcard__crest pressable"[^>]*bindtap="openPortraitEditor"/.test(profileWxml),
+    '身份卡的头像没接上换道相弹层');
+  assert.ok(/class="imm-idcard__name pressable"[^>]*bindtap="openNameEditor"/.test(profileWxml),
+    '身份卡的名字没接上立道号弹层');
+  assert.ok(/wx:if="\{\{showPortraitEditor\}\}"/.test(profileWxml) && /wx:if="\{\{showNameEditor\}\}"/.test(profileWxml),
+    '换道相与立道号没拆成两个弹层');
+  assert.ok(!/showRoleEditor|openRoleEditor|onNextPortrait/.test(profileWxml + profileJs),
+    '旧的「立道号 · 塑道相」合并弹层还在');
   assert.ok(!/imm-idcard__edit|立道号 ›/.test(profileWxml + profileJs),
     '身份卡还挂着独立的「立道号 ›」按钮');
   // 工具栏三格（成就 / 设置 / 诸界）各自打开弹层看详情，不在页面里展开面板。
@@ -2992,7 +2999,9 @@ check('主页与人物页把关卡进度、今日份例和名次摆在明处', f
   // 称号收进身份卡称号行，境界突破收进境界签点开的弹层，首屏不再各占一整块。
   assert.ok(/class="imm-chip imm-chip--gold pressable"[^>]*bindtap="openBreak"/.test(profileWxml),
     '身份卡境界签没接上境界突破弹层');
-  assert.ok(/bindtap="onGoTitles"/.test(profileWxml), '身份卡称号行没有直达称号簿');
+  assert.ok(/bindtap="openTitles"/.test(profileWxml) && /wx:if="\{\{showTitles\}\}"/.test(profileWxml),
+    '身份卡称号行没有打开称号簿弹层');
+  assert.ok(/bindtap="onEquipTitle"/.test(profileWxml), '称号簿弹层里没有佩戴/卸下按钮');
   assert.ok(!/class="imm-break"/.test(profileWxml) && !/class="imm-panel imm-list"/.test(profileWxml),
     '首屏又摆回独立的突破卡或称号簿行');
   assert.ok(/wx:if="\{\{showBreak\}\}"/.test(profileWxml)

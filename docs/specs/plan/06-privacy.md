@@ -101,7 +101,7 @@ privacy.guard(
 | --- | --- | --- |
 | `battle.js:96` | 复制战力码 | `setClipboardData` |
 | `battle.js:107` | 粘贴来码 | `getClipboardData` |
-| `profile.js:535` | 立道号（`type="nickname"` 输入框） | `ensure()` 单用 |
+| `profile.js:563` | 立道号（`type="nickname"` 输入框） | `ensure()` 单用 |
 | `profile.js:614` | 导出存档 | `setClipboardData` |
 | `profile.js:633` | 导入存档（读剪贴板） | `getClipboardData` |
 

@@ -87,13 +87,17 @@ Page({
     saveCode: '',
     showImport: false,
     importCode: '',
-    showRoleEditor: false,
+    showNameEditor: false,
+    showPortraitEditor: false,
     draftName: '',
     draftPortrait: 0,
+    portraits: [0, 1, 2, 3, 4, 5],
     sfxLabel: '轻',
     themeLabel: '跟随系统',
     breakList: [],
     showBreak: false,
+    showTitles: false,
+    titleItems: [],
     // 仙榜名次只读一份本机缓存榜；拿不到就留空，不写假名次。
     rankText: '',
     rankGapText: '',
@@ -240,14 +244,25 @@ Page({
     const titlePct = ov.titlesTotal ? Math.min(100, Math.round(ov.titlesCount / ov.titlesTotal * 100)) : 0;
     const achPct = achievements.length ? Math.min(100, Math.round(achUnlocked / achievements.length * 100)) : 0;
     const qiPct = ov.qiMax ? Math.min(100, Math.round(ov.qi / ov.qiMax * 100)) : 0;
+    // 称号簿弹层：条目与进度全由 getTitleList 现算，佩戴/卸下后 refresh 会连带刷新这一份。
+    const titleItems = engine.getTitleList(state).map(function (t) {
+      return {
+        id: t.id,
+        name: t.name,
+        desc: t.desc,
+        unlocked: t.unlocked,
+        equipped: t.equipped,
+        progressText: t.unlocked ? '' : t.progress + ' / ' + t.target,
+        percent: t.target > 0 ? Math.min(100, Math.round(t.progress / t.target * 100)) : 0,
+      };
+    });
 
     // 从宗门页迁来的资源与日常：数值全部读引擎现值，页面不另算一份。
     const quote = engine.exchangeQuote(state);
     let hintText = '今日之课：' + (main ? main.name : '去背包择一门');
     const near = engine.getSkillList(state).filter(function (s) { return s.unlocked && !s.maxed && s.percent >= 75; });
     near.sort(function (a, b) { return b.percent - a.percent; });
-    if (ov.qiFull) hintText = '灵力已满 ' + ov.qi + ' / ' + ov.qiMax + ' · 去参一局，气海存不住更多了';
-    else if (near.length > 0) hintText = near[0].name + ' 即将升段。';
+    if (near.length > 0) hintText = near[0].name + ' 即将升段。';
     else if (bt.available) hintText = '境界已足，可突破 · 突破后战力 +' + (bt.powerGain || 0);
     else if (!bt.maxed && bt.need > 0) {
       hintText = '距「' + bt.nextName + '」还差 ' + Math.max(0, bt.need - bt.power) + ' 战力';
@@ -307,6 +322,7 @@ Page({
     }));
     this.setData({
       breakList: breakList,
+      titleItems: titleItems,
       ov: ov,
       worlds: worlds,
       progressLine: progressLine,
@@ -500,6 +516,12 @@ Page({
 
   openBreak: function () { this.setData({ showBreak: true }); },
   closeBreak: function () { this.setData({ showBreak: false }); },
+  // 称号行直接开弹层，不切到称号页：佩戴/卸下当场生效，列表随 refresh 重算。
+  openTitles: function () {
+    this.refresh();
+    this.setData({ showTitles: true });
+  },
+  closeTitles: function () { this.setData({ showTitles: false }); },
   onGoBoard: function () { wx.navigateTo({ url: '/pages/board/board' }); },
 
   onBreakthrough: function () {
@@ -526,37 +548,59 @@ Page({
 
   onGoHelp: function () { wx.navigateTo({ url: nav.helpUrl('profile') }); },
 
-  openRoleEditor: function () {
+  // 头像是换道相入口：弹层里六尊道相平铺，点中一尊先只看样，定下才写存档。
+  openPortraitEditor: function () {
+    const s = store.get();
+    this.setData({
+      showPortraitEditor: true,
+      draftPortrait: s.portrait || 0,
+    });
+  },
+
+  closePortraitEditor: function () { this.setData({ showPortraitEditor: false }); },
+
+  onPickPortrait: function (event) {
+    const idx = Number(event.currentTarget.dataset.index);
+    if (!isFinite(idx)) return;
+    this.setData({ draftPortrait: ((Math.floor(idx) % 6) + 6) % 6 });
+  },
+
+  onSavePortrait: function () {
+    const portrait = this.data.draftPortrait;
+    const r = store.commitCritical(function (s) {
+      return engine.updateRole(s, { portrait: portrait });
+    });
+    if (!r.ok) { toast(r.msg); return; }
+    this.setData({ showPortraitEditor: false });
+    this.refresh();
+    toast('道相已换');
+  },
+
+  // 名字是立道号入口。弹窗里那个输入框是 type="nickname"，属于隐私接口：
+  // 没过授权就开，输入框会静默带不出微信昵称，玩家只会以为是自己手机的问题。
+  openNameEditor: function () {
     const self = this;
-    // 弹窗里那个输入框是 type="nickname"，同样属于隐私接口：
-    // 没过授权就开，输入框会静默带不出微信昵称，玩家只会以为是自己手机的问题。
     privacy.ensure().then(function (ok) {
       if (!ok) { toast('同意隐私保护指引后才能立道号'); return; }
       const s = store.get();
       self.setData({
-        showRoleEditor: true,
+        showNameEditor: true,
         draftName: s.roleName || '',
-        draftPortrait: s.portrait || 0,
       });
     });
   },
 
-  closeRoleEditor: function () { this.setData({ showRoleEditor: false }); },
+  closeNameEditor: function () { this.setData({ showNameEditor: false }); },
 
   onRoleNameInput: function (event) { this.setData({ draftName: event.detail.value }); },
 
-  onNextPortrait: function () {
-    this.setData({ draftPortrait: (this.data.draftPortrait + 1) % 6 });
-  },
-
-  onSaveRole: function () {
+  onSaveName: function () {
     const name = this.data.draftName;
-    const portrait = this.data.draftPortrait;
     const r = store.commitCritical(function (s) {
-      return engine.updateRole(s, { name: name, portrait: portrait });
+      return engine.updateRole(s, { name: name });
     });
     if (!r.ok) { toast(r.msg); return; }
-    this.setData({ showRoleEditor: false });
+    this.setData({ showNameEditor: false });
     this.refresh();
     toast('道号已定下');
   },
@@ -603,7 +647,12 @@ Page({
     });
   },
 
-  onGoTitles: function () { wx.navigateTo({ url: '/pages/titles/titles' }); },
+  onEquipTitle: function (event) {
+    const id = event.currentTarget.dataset.id;
+    const r = store.commitCritical(function (s) { return engine.equipTitle(s, id); });
+    toast(r.ok ? (r.equipped ? '已佩戴' : '已卸下') : r.msg);
+    this.refresh();
+  },
 
   onExportSave: function () {
     const code = engine.exportSaveCode(store.get());

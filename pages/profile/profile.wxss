@@ -27,6 +27,31 @@
     color: var(--c-text);
 }
 
+/* 换道相弹层：六尊道相三列两行平铺，选中一尊金框淡底，不必盲点循环。 */
+.portrait-pick {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    row-gap: var(--sp-3);
+    margin-top: var(--sp-5);
+}
+
+.portrait-pick__item {
+    width: calc(33.33% - 8rpx);
+    min-height: 148rpx;
+    box-sizing: border-box;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    border: 2rpx solid transparent;
+    border-radius: var(--r-md);
+}
+
+.portrait-pick__item--on {
+    border-color: var(--c-imm-gold-dim);
+    background-color: var(--c-imm-gold-soft);
+}
+
 .sync-bar {
     display: flex;
     flex-direction: row;
@@ -770,6 +795,29 @@
     box-shadow: var(--sh-card-hi);
     color: var(--c-imm-gold-text);
     font-size: var(--fs-body);
+    letter-spacing: 1rpx;
+}
+
+/* ---------- 称号簿弹层：列表收进描边圆角框，行内操作按钮压成次级尺寸 ---------- */
+.title-book__bar {
+    margin: var(--sp-2) 0 var(--sp-4);
+}
+
+.title-book__list {
+    border: 1rpx solid var(--c-imm-line-soft);
+    border-radius: var(--r-md);
+    overflow: hidden;
+}
+
+.title-book__list .imm-row {
+    padding: var(--sp-4) var(--sp-5);
+}
+
+.pg--profile .title-row__btn {
+    flex: none;
+    height: 64rpx;
+    padding: 0 var(--sp-5);
+    font-size: var(--fs-body-sm);
     letter-spacing: 1rpx;
 }
 

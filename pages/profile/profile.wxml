@@ -39,13 +39,13 @@
     <!-- 身份卡：道相与战力做成主视觉——数字用 display 字号，进度用凹槽条，
          称号与道号退成角标。战力仍是一个数，但一眼就能看出处在什么位置。 -->
     <view class="imm-idcard">
-      <!-- 道相即入口：点头像打开「立道号 · 塑道相」弹层，不再单独挂按钮。 -->
-      <view class="imm-idcard__crest pressable" hover-class="pressable--on" bindtap="openRoleEditor">
+      <!-- 道相即换头像入口：点头像开「换道相」弹层；名字另开「立道号」弹层。 -->
+      <view class="imm-idcard__crest pressable" hover-class="pressable--on" bindtap="openPortraitEditor">
         <portrait variant="{{ov.portrait}}" realm="{{ov.realmIndex}}" size="large" />
       </view>
       <view class="imm-idcard__text">
         <view class="imm-idcard__top">
-          <text class="imm-idcard__name">{{ov.roleName}}</text>
+          <text class="imm-idcard__name pressable" hover-class="pressable--on" bindtap="openNameEditor">{{ov.roleName}} ›</text>
           <text class="imm-chip imm-chip--gold pressable" hover-class="pressable--on" bindtap="openBreak">{{ov.realmName}} ›</text>
         </view>
         <view class="imm-idcard__power">
@@ -55,7 +55,7 @@
         <view class="imm-bar imm-idcard__power-bar"><view class="imm-bar__fill" style="width:{{powerPct}}%"></view></view>
         <text class="imm-idcard__line">{{copy.labels.progress}} · {{progressLine}}</text>
         <view class="imm-idcard__foot">
-          <text class="imm-idcard__line pressable" hover-class="pressable--on" bindtap="onGoTitles">称号 · {{ov.equippedTitleName}} ›</text>
+          <text class="imm-idcard__line pressable" hover-class="pressable--on" bindtap="openTitles">称号 · {{ov.equippedTitleName}} ›</text>
         </view>
       </view>
     </view>
@@ -405,6 +405,35 @@
     </view>
   </view>
 
+  <!-- 称号簿：点身份卡称号行展开，全部称号与进度逐行列出，点一下佩戴或卸下。 -->
+  <view class="mask" wx:if="{{showTitles}}" bindtap="closeTitles">
+    <view class="modal" catchtap="noop">
+      <text class="modal__title">称号簿</text>
+      <text class="modal__sub">当前佩戴 · {{ov.equippedTitleName}}</text>
+      <view class="modal__body">
+        <text class="fold-row__desc">已解锁 {{ov.titlesCount}} / {{ov.titlesTotal}}</text>
+        <view class="imm-bar imm-bar--thin title-book__bar"><view class="imm-bar__fill" style="width:{{titlePct}}%"></view></view>
+        <view class="title-book__list">
+          <view class="imm-row {{item.equipped ? 'imm-row--on' : ''}}" wx:for="{{titleItems}}" wx:key="id">
+            <view class="imm-row__body">
+              <text class="imm-row__name">{{item.name}}</text>
+              <text class="imm-row__sub">{{item.desc}}</text>
+              <view wx:if="{{!item.unlocked}}" class="imm-bar imm-bar--thin">
+                <view class="imm-bar__fill" style="width:{{item.percent}}%"></view>
+              </view>
+              <text wx:if="{{!item.unlocked}}" class="imm-row__sub">{{item.progressText}}</text>
+            </view>
+            <button wx:if="{{item.unlocked}}" class="imm-btn imm-btn--ghost title-row__btn" data-id="{{item.id}}" bindtap="onEquipTitle">{{item.equipped ? '卸下' : '佩戴'}}</button>
+            <text wx:else class="imm-chip">未解锁</text>
+          </view>
+        </view>
+      </view>
+      <view class="modal__actions">
+        <button class="imm-btn--ghost imm-btn--block" bindtap="closeTitles">{{copy.actions.close}}</button>
+      </view>
+    </view>
+  </view>
+
   <!-- 境界突破：点身份卡上的境界签展开，条件细目与突破按钮都在这一层。 -->
   <view class="mask" wx:if="{{showBreak}}" bindtap="closeBreak">
     <view class="modal" catchtap="noop">
@@ -426,19 +455,36 @@
     </view>
   </view>
 
-  <view class="mask" wx:if="{{showRoleEditor}}" bindtap="closeRoleEditor">
+  <!-- 立道号：点身份卡上的名字展开，输入框走微信昵称或自起道号。 -->
+  <view class="mask" wx:if="{{showNameEditor}}" bindtap="closeNameEditor">
     <view class="modal" catchtap="noop">
-      <text class="modal__title">立道号 · 塑道相</text>
-      <text class="modal__sub">给自己一个称呼，挑一尊随身道相</text>
+      <text class="modal__title">立道号</text>
+      <text class="modal__sub">给自己一个称呼</text>
       <view class="role-editor__preview">
-        <portrait variant="{{draftPortrait}}" realm="{{ov ? ov.realmIndex : 0}}" size="small" />
+        <portrait variant="{{ov ? ov.portrait : 0}}" realm="{{ov ? ov.realmIndex : 0}}" size="small" />
         <text class="role-editor__name">{{draftName || '未命名'}}</text>
       </view>
       <input class="role-editor__input mt16" type="nickname" value="{{draftName}}" bindinput="onRoleNameInput" maxlength="12" placeholder="点这里用微信昵称，或自己起道号" placeholder-class="code-ph" />
-      <button class="imm-btn--ghost imm-btn--block imm-btn--sm mt16" bindtap="onNextPortrait">换一尊道相</button>
       <view class="modal__actions">
-        <button class="imm-btn--ghost" bindtap="closeRoleEditor">{{copy.actions.cancel}}</button>
-        <button class="imm-btn" bindtap="onSaveRole">定下</button>
+        <button class="imm-btn--ghost" bindtap="closeNameEditor">{{copy.actions.cancel}}</button>
+        <button class="imm-btn" bindtap="onSaveName">定下</button>
+      </view>
+    </view>
+  </view>
+
+  <!-- 换道相：点身份卡上的头像展开，六尊道相平铺可选，选中一尊金框点亮。 -->
+  <view class="mask" wx:if="{{showPortraitEditor}}" bindtap="closePortraitEditor">
+    <view class="modal" catchtap="noop">
+      <text class="modal__title">换道相</text>
+      <text class="modal__sub">挑一尊随身道相</text>
+      <view class="portrait-pick">
+        <view class="portrait-pick__item {{draftPortrait === item ? 'portrait-pick__item--on' : ''}}" wx:for="{{portraits}}" wx:key="*this" bindtap="onPickPortrait" data-index="{{index}}">
+          <portrait variant="{{item}}" realm="{{ov ? ov.realmIndex : 0}}" size="small" />
+        </view>
+      </view>
+      <view class="modal__actions">
+        <button class="imm-btn--ghost" bindtap="closePortraitEditor">{{copy.actions.cancel}}</button>
+        <button class="imm-btn" bindtap="onSavePortrait">定下</button>
       </view>
     </view>
   </view>
