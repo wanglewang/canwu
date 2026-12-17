@@ -10,7 +10,12 @@
         <text class="pg-mast__kicker">{{copy.mast.profileKicker}}</text>
         <text class="pg-mast__title">{{copy.mast.profileTitle}}</text>
       </view>
-      <view class="pg-mast__seal">{{copy.mast.profileSeal}}</view>
+      <!-- 日常入口收进右上角：机缘 / 打坐 / 份例 / 三课都在点开的弹层里，首屏不再铺三格与三课。 -->
+      <view class="pg-mast__daily pressable" hover-class="pressable--on" bindtap="openDaily">
+        <image class="pg-mast__daily-ico" src="/assets/ui/daily{{themeTone === 'night' ? '-night' : ''}}.png" mode="aspectFit" />
+        <text class="pg-mast__daily-label">{{copy.daily.entry}}</text>
+        <text wx:if="{{dailyDot}}" class="pg-mast__daily-dot"></text>
+      </view>
     </view>
 
     <view wx:if="{{syncTone !== 'ok'}}" class="sync-bar sync-bar--{{syncTone}} pressable" hover-class="pressable--on" bindtap="onRetrySync">
@@ -60,53 +65,6 @@
       <view class="imm-hint home-res__hint">
         <text class="imm-hint__pin">◆</text>
         <text class="grow">{{hintText}}</text>
-      </view>
-    </view>
-
-    <!-- 日常三件（机缘 / 打坐 / 份例）压成一行三列的小格：一眼可点、数字照报。 -->
-    <view class="home-daily">
-      <view wx:if="{{chance}}" class="home-daily__item pressable" hover-class="pressable--on" bindtap="onChance">
-        <image class="home-daily__ico" src="/assets/ui/chance{{themeTone === 'night' ? '-night' : ''}}.png" mode="aspectFit" />
-        <text class="home-daily__label">今日机缘</text>
-        <text class="home-daily__sub">{{copy.labels.chanceHint}}</text>
-      </view>
-
-      <view wx:if="{{idleReady}}" class="home-daily__item pressable" hover-class="pressable--on" bindtap="onMeditate">
-        <image class="home-daily__ico" src="/assets/ui/practice{{themeTone === 'night' ? '-night' : ''}}.png" mode="aspectFit" />
-        <text class="home-daily__label">闭关打坐</text>
-        <text class="home-daily__sub home-daily__sub--jade">{{idleShort}}</text>
-      </view>
-
-      <view class="home-daily__item {{dailyReady ? 'home-daily__item--ready pressable' : ''}}" hover-class="{{dailyReady ? 'pressable--on' : 'none'}}" bindtap="onClaimDaily">
-        <image class="home-daily__ico" src="/assets/ui/daily{{themeTone === 'night' ? '-night' : ''}}.png" mode="aspectFit" />
-        <text class="home-daily__label">{{copy.sections.today}}</text>
-        <text wx:if="{{dailyReady}}" class="home-daily__sub home-daily__sub--go">{{dailyGain}} · {{dailyAction}}</text>
-        <text wx:else class="home-daily__sub">{{dailyCount}} / {{dailyTarget}} · {{copy.labels.dailyLeft}} {{dailyLeft}} {{copy.labels.times}}</text>
-      </view>
-    </view>
-
-    <!-- 今日三课：把散着的日常动作串成一条阶梯，三步全做成额外给灵石。 -->
-    <view wx:if="{{quest}}" class="imm-list home-quest">
-      <view class="imm-row">
-        <view class="imm-row__body">
-          <text class="imm-row__name">{{copy.sections.questTitle}}</text>
-          <text class="imm-row__sub">{{quest.doneCount}} / {{quest.total}} · {{copy.sections.questHint}}</text>
-        </view>
-        <text wx:if="{{quest.claimed}}" class="imm-chip imm-chip--jade">{{copy.states.claimed}}</text>
-      </view>
-      <view class="home-quest__steps">
-        <view wx:for="{{quest.steps}}" wx:key="key" class="home-quest__step {{item.done ? 'home-quest__step--done' : ''}}">
-          <image class="home-quest__ico" src="/assets/ui/{{item.icon}}{{themeTone === 'night' ? '-night' : ''}}.png" mode="aspectFit" />
-          <text class="home-quest__name">{{item.label}}</text>
-          <view class="quest-mark {{item.done ? 'quest-mark--done' : ''}}"></view>
-        </view>
-      </view>
-      <view wx:if="{{quest.ready}}" class="imm-row pressable" hover-class="pressable--on" bindtap="onClaimQuest">
-        <view class="imm-row__body">
-          <text class="imm-row__name">{{copy.sections.questDone}}</text>
-          <text class="imm-row__sub">{{copy.sections.questReward}}</text>
-        </view>
-        <text class="imm-row__value">{{copy.actions.claim}} ›</text>
       </view>
     </view>
 
@@ -371,6 +329,72 @@
       <view class="modal__actions">
         <button class="imm-btn imm-btn--ghost" bindtap="onCloseExchange">{{copy.actions.collapse}}</button>
         <button class="imm-btn" disabled="{{!exchange.ready}}" bindtap="onExchange">兑 1 枚 · +{{exchange.rate}}</button>
+      </view>
+    </view>
+  </view>
+
+  <!-- 日常：右上角按钮点开的弹层，机缘 / 打坐 / 份例 / 三课四行都在这儿。 -->
+  <view class="mask" wx:if="{{showDaily}}" bindtap="closeDaily">
+    <view class="modal daily" catchtap="noop">
+      <text class="modal__title">{{copy.daily.title}}</text>
+      <view class="modal__body daily__list">
+        <view wx:if="{{chance}}" class="daily-row pressable" hover-class="pressable--on" bindtap="onChance">
+          <view class="daily-row__head">
+            <image class="daily-row__ico" src="/assets/ui/chance{{themeTone === 'night' ? '-night' : ''}}.png" mode="aspectFit" />
+            <view class="daily-row__body">
+              <text class="daily-row__name">{{copy.daily.chance}}</text>
+              <text class="daily-row__sub">{{copy.labels.chanceHint}}</text>
+            </view>
+            <text class="daily-row__arrow">›</text>
+          </view>
+        </view>
+
+        <view wx:if="{{idleReady}}" class="daily-row">
+          <view class="daily-row__head">
+            <image class="daily-row__ico" src="/assets/ui/practice{{themeTone === 'night' ? '-night' : ''}}.png" mode="aspectFit" />
+            <view class="daily-row__body">
+              <text class="daily-row__name">{{copy.daily.meditate}}</text>
+              <text class="daily-row__sub daily-row__sub--jade">{{idleText}}</text>
+            </view>
+            <button class="imm-btn imm-btn--sm daily-row__btn" bindtap="onMeditate">{{copy.actions.claim}}</button>
+          </view>
+        </view>
+
+        <view class="daily-row">
+          <view class="daily-row__head">
+            <image class="daily-row__ico" src="/assets/ui/daily{{themeTone === 'night' ? '-night' : ''}}.png" mode="aspectFit" />
+            <view class="daily-row__body">
+              <text class="daily-row__name">{{copy.sections.today}}</text>
+              <text wx:if="{{dailyReady}}" class="daily-row__sub daily-row__sub--go">{{dailyGain}}</text>
+              <text wx:else class="daily-row__sub">{{dailyCount}} / {{dailyTarget}} · {{copy.labels.dailyLeft}} {{dailyLeft}} {{copy.labels.times}}</text>
+              <view class="imm-bar imm-bar--thin daily-row__bar"><view class="imm-bar__fill" style="width:{{dailyPct}}%"></view></view>
+            </view>
+            <text wx:if="{{dailyClaimed}}" class="imm-chip imm-chip--jade daily-row__state">{{copy.states.claimed}}</text>
+            <button wx:elif="{{dailyReady}}" class="imm-btn imm-btn--sm daily-row__btn" bindtap="onClaimDaily">{{copy.actions.claim}}</button>
+          </view>
+        </view>
+
+        <view wx:if="{{quest}}" class="daily-row daily-row--quest">
+          <view class="daily-row__head">
+            <view class="daily-row__body">
+              <text class="daily-row__name">{{copy.sections.questTitle}}</text>
+              <text class="daily-row__sub">{{quest.doneCount}} / {{quest.total}} · {{copy.sections.questHint}}</text>
+            </view>
+            <text wx:if="{{quest.claimed}}" class="imm-chip imm-chip--jade daily-row__state">{{copy.states.claimed}}</text>
+            <button wx:elif="{{quest.ready}}" class="imm-btn imm-btn--sm daily-row__btn" bindtap="onClaimQuest">{{copy.actions.claim}}</button>
+          </view>
+          <view class="home-quest__steps">
+            <view wx:for="{{quest.steps}}" wx:key="key" class="home-quest__step {{item.done ? 'home-quest__step--done' : ''}}">
+              <image class="home-quest__ico" src="/assets/ui/{{item.icon}}{{themeTone === 'night' ? '-night' : ''}}.png" mode="aspectFit" />
+              <text class="home-quest__name">{{item.label}}</text>
+              <view class="quest-mark {{item.done ? 'quest-mark--done' : ''}}"></view>
+            </view>
+          </view>
+          <text class="daily-row__note">{{copy.sections.questReward}}</text>
+        </view>
+      </view>
+      <view class="modal__actions">
+        <button class="imm-btn imm-btn--ghost imm-btn--block" bindtap="closeDaily">{{copy.actions.close}}</button>
       </view>
     </view>
   </view>

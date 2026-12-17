@@ -118,10 +118,13 @@ Page({
     chance: null,
     dailyReady: false,
     dailyGain: '',
-    dailyAction: '',
     dailyCount: 0,
     dailyTarget: 0,
     dailyLeft: 0,
+    dailyClaimed: false,
+    dailyPct: 0,
+    dailyDot: false,
+    showDaily: false,
     quest: null,
     idleReady: false,
     idleText: '',
@@ -280,12 +283,16 @@ Page({
     }
     const dailyReady = !ov.daily.claimed && ov.daily.count >= ov.daily.target;
     const dailyWill = Math.min(ov.daily.qi, ov.qiFree);
-    const dailyAction = dailyWill > 0 ? (copy.UI.actions.claim + ' ›') : '气海已满 ›';
     const dailyGain = dailyWill >= ov.daily.qi
       ? copy.formatGain(dailyWill, 0)
       : (dailyWill > 0
         ? '灵力 +' + dailyWill + '（气海只余 ' + ov.qiFree + '）'
         : '气海满了 · 先练一局再来领');
+    const dailyClaimed = !!ov.daily.claimed;
+    const dailyPct = ov.daily.target ? Math.min(100, Math.round(ov.daily.count / ov.daily.target * 100)) : 0;
+    const questViewData = questView(ov.quest);
+    // 右上角红点：打坐可收 / 份例可领 / 三课可领，任一成立才亮。
+    const dailyDot = dailyReady || !!(questViewData && questViewData.ready) || this.data.idleReady;
     const breakList = [{
       text: '战力 ' + ov.power + ' / ' + (bt.need || ov.power),
       pct: powerPct,
@@ -347,12 +354,14 @@ Page({
       hintText: hintText,
       chance: engine.dailyChance(),
       dailyReady: dailyReady,
-      quest: questView(ov.quest),
+      quest: questViewData,
       dailyCount: ov.daily.count,
       dailyTarget: ov.daily.target,
       dailyLeft: Math.max(0, ov.daily.target - ov.daily.count),
-      dailyAction: dailyAction,
       dailyGain: dailyGain,
+      dailyClaimed: dailyClaimed,
+      dailyPct: dailyPct,
+      dailyDot: dailyDot,
       exchange: quote,
     });
     this.refreshIdle();
@@ -373,12 +382,21 @@ Page({
     const text = ready
       ? '已坐 ' + pending.minutes + ' 分 · 灵力 +' + pending.qi + ' / 上限 ' + pending.qiCap
       : '';
+    const dailyDot = this.data.dailyReady || !!(this.data.quest && this.data.quest.ready) || ready;
     this.setData({
       idleReady: ready,
       idleText: text,
       idleShort: ready ? '可收 +' + pending.qi : '',
+      dailyDot: dailyDot,
     });
   },
+
+  // 日常弹层：右上角按钮点开，四行（机缘 / 打坐 / 份例 / 三课）都在这一层里。
+  openDaily: function () {
+    this.refresh();
+    this.setData({ showDaily: true });
+  },
+  closeDaily: function () { this.setData({ showDaily: false }); },
 
   onMeditate: function () {
     const r = store.commitCritical(function (s) { return engine.meditate(s); });
@@ -454,7 +472,8 @@ Page({
   },
 
   // 今日机缘分两步：点入口只开弹窗读叙事，点弹窗里的「前往」才落页。
-  onChance: function () { this.setData({ showChance: true }); },
+  // 入口现在在「日常」弹层里，点它顺手把日常收起来。
+  onChance: function () { this.setData({ showDaily: false, showChance: true }); },
 
   onCloseChance: function () { this.setData({ showChance: false }); },
 

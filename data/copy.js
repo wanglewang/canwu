@@ -72,7 +72,14 @@ const UI = {
         librarySeal: '经',
         profileKicker: '人物道牒',
         profileTitle: '主页',
-        profileSeal: '身',
+    },
+
+    // 主页右上角「日常」入口与点开的弹层：四行都在这儿，首屏不再铺日常三格与三课。
+    daily: {
+        entry: '日常',
+        title: '每日任务',
+        chance: '今日机缘',
+        meditate: '闭关打坐',
     },
 
     // 状态：只说在等什么，不拟人、不写「气机 / 翻检 / 整理论道台」这类黑话。
@@ -298,7 +305,6 @@ const UI = {
         // 今日三课：把散着的日常动作串成一条阶梯。
         questTitle: '今日三课',
         questHint: '做完三件，额外得灵石',
-        questDone: '三课皆成',
         questReward: '额外灵石 · 只此一份',
     },
 

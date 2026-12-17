@@ -1955,8 +1955,8 @@ check('页面引文案真源只允许写顶层导出：copy.actions 会把主页
     }
   });
   assert.deepStrictEqual(bad, [], '文案真源的层级写错（会抛 TypeError 让整页空白）：' + bad.join('；'));
-  assert.ok(/copy\.UI\.actions\.claim/.test(read('pages/profile/profile.js')),
-    '主页领奖按钮没走 copy.UI.actions.claim');
+  assert.ok(/copy\.actions\.claim/.test(read('pages/profile/profile.wxml')),
+    '主页日常弹层的领取按钮没走文案真源');
 });
 
 check('领奖只写「领取」，关弹层只写「确定」', function () {
@@ -2951,6 +2951,13 @@ check('主页与人物页把关卡进度、今日份例和名次摆在明处', f
   assert.ok(/progressLine/.test(profileJs) && /copy\.labels\.progress/.test(profileWxml),
     '人物页没显示本门走到了哪一段第几关');
   assert.ok(/共走通/.test(profileJs), '人物页没有跨门累计关卡数');
+  // 日常收进右上角按钮点开的弹层：首屏不再铺日常三格与三课。
+  assert.ok(/bindtap="openDaily"/.test(profileWxml) && /wx:if="\{\{showDaily\}\}"/.test(profileWxml),
+    '主页没有右上角「日常」按钮或日常弹层');
+  assert.ok(!/class="home-daily"/.test(profileWxml) && !/class="imm-list home-quest"/.test(profileWxml),
+    '日常三格或三课又铺回主页首屏');
+  assert.ok(/openDaily: function[\s\S]{0,160}showDaily: true/.test(profileJs),
+    '日常按钮没打开弹层');
 
   // 榜单辅助函数在 node 下没有 wx 也能加载（只用到纯数组运算）。
   global.wx = global.wx || {};
