@@ -1142,7 +1142,7 @@ check('信息架构：主页只做导航，说明独立成页，低频内容默�
   const appJson = require('../app.json');
   assert.strictEqual(appJson.tabBar.list.length, 3, 'tabBar 不是三页结构');
   assert.deepStrictEqual(appJson.tabBar.list.map(function (x) { return x.text; }),
-    ['主页', '功法', '人物'], '三个 tab 的名称或顺序不对');
+    ['主页', '背包', '宗门'], '三个 tab 的名称或顺序不对');
   // 参悟不是 tab：它要带 ?skillId 才能对着某一门，而 tab 页不能带 query。
   // 留成 tab 的话，「点哪门功法练哪门」就做不到——只会进「上一次练的那门」。
   assert.ok(appJson.tabBar.list.every(function (t) { return t.pagePath !== 'pages/practice/practice'; }),

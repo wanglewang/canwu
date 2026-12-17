@@ -106,7 +106,7 @@ Page({
 
   onLoad: function () {
     pageTheme.syncPage(this);
-    tabBar.sync(this, 2);
+    tabBar.sync(this, 0);
     this.listener = this.refresh.bind(this);
     store.subscribe(this.listener);
     this.setData({ sfxLabel: SFX_LABEL[sfx.level()] || '轻', versionLabel: appVersion() });
@@ -116,7 +116,7 @@ Page({
 
   onShow: function () {
     pageTheme.syncPage(this);
-    tabBar.sync(this, 2);
+    tabBar.sync(this, 0);
     this.refresh();
     this.loadRank();
     this.loadAccount();
@@ -399,7 +399,7 @@ Page({
         const mode = keys[res.tapIndex] || 'auto';
         pageTheme.setMode(mode);
         pageTheme.syncPage(self);
-        tabBar.sync(self, 2);
+        tabBar.sync(self, 0);
         self.setData({ themeLabel: pageTheme.label(mode) });
       },
       fail: function () { /* 取消就不动 */ },

@@ -75,14 +75,14 @@ Page({
 
   onLoad: function () {
     pageTheme.syncPage(this);
-    tabBar.sync(this, 0);
+    tabBar.sync(this, 2);
     kit.bind(this);
     this.refresh();
   },
 
   onShow: function () {
     pageTheme.syncPage(this);
-    tabBar.sync(this, 0);
+    tabBar.sync(this, 2);
     // 先清再挂：两次 onShow 之间没走 onHide 的话，不清会叠出第二个定时器。
     this.clearTick();
     this.refresh();

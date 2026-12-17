@@ -62,13 +62,13 @@ const UI = {
     // 不写规则或介绍句；页头仍由原生导航栏留白，这里只是内容区的第一块。
     mast: {
         indexKicker: '修行概览',
-        indexTitle: '洞府',
+        indexTitle: '宗门',
         indexSeal: '悟',
         skillsKicker: '玉简藏经',
-        skillsTitle: '功法',
+        skillsTitle: '背包',
         skillsSeal: '法',
         profileKicker: '人物道牒',
-        profileTitle: '道牒',
+        profileTitle: '主页',
         profileSeal: '身',
     },
 

@@ -30,9 +30,9 @@
     "backgroundColor": "@tabBgColor",
     "borderStyle": "@tabBorderStyle",
     "list": [
-      { "pagePath": "pages/index/index", "text": "主页", "iconPath": "assets/tab/home.png", "selectedIconPath": "assets/tab/home-on.png" },
-      { "pagePath": "pages/skills/skills", "text": "功法", "iconPath": "assets/tab/book.png", "selectedIconPath": "assets/tab/book-on.png" },
-      { "pagePath": "pages/profile/profile", "text": "人物", "iconPath": "assets/tab/seal.png", "selectedIconPath": "assets/tab/seal-on.png" }
+      { "pagePath": "pages/profile/profile", "text": "主页", "iconPath": "assets/tab/seal.png", "selectedIconPath": "assets/tab/seal-on.png" },
+      { "pagePath": "pages/skills/skills", "text": "背包", "iconPath": "assets/tab/book.png", "selectedIconPath": "assets/tab/book-on.png" },
+      { "pagePath": "pages/index/index", "text": "宗门", "iconPath": "assets/tab/home.png", "selectedIconPath": "assets/tab/home-on.png" }
     ]
   },
   "style": "v2",

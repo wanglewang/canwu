@@ -12,12 +12,12 @@
 
 // 三个 tab：修炼不是一级页面，也不是一个中间页——点一门功法直接进参悟页（pages/practice）。
 // 这样点哪门功法就进哪门的静室，不必先去修炼页再换一次功法。
-const TAB_ORDER = ['index', 'skills', 'profile'];
+const TAB_ORDER = ['profile', 'skills', 'index'];
 
 const TAB_LABELS = {
-    index: '主页',
-    skills: '功法',
-    profile: '人物',
+    profile: '主页',
+    skills: '背包',
+    index: '宗门',
 };
 
 // glyph 用一个汉字而不是符号：⚔ ✦ 这类字符在部分机型会渲染成彩色 emoji，

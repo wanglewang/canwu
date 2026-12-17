@@ -48,7 +48,7 @@ const CHROME = {
 
 // tabBar 图标是纯色 png，不认 theme.json 的 @变量：底色跟着主题换、图标不会。
 // 白天的墨褐图标压在夜里的 #0f2030 上等于消失，所以切主题时要换一套图。
-const TAB_ICONS = ['home', 'book', 'seal'];
+const TAB_ICONS = ['seal', 'book', 'home'];
 
 let iconApplied = '';
 
