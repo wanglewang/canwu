@@ -40,7 +40,7 @@
 | 5 | 打坐行 | `.imm-list > .imm-row` | `idleReady` |
 | 6 | 份例行 | `.imm-list > .imm-row` | `dailyReady` |
 | 7 | 六宫格 | `.imm-grid` | 常态 |
-| 8 | 吸底主操作 | `.sticky-bar > .imm-btn` | 常态 |
+| 8 | 页尾说明链 | `.pg__foot` | 常态 |
 | 9 | 闭关收获弹窗 | `.mask > .modal` | 冷启动有离线收益 |
 | 10 | 页尾说明链 | `.pg__foot` | 常态 |
 
@@ -110,7 +110,7 @@
 | 修行日志 | 录 | `/pages/log/log` |
 | 藏经阁 | 经 | `/pages/library/library` |
 
-六宫格现挂在宗门 tab（`pages/index/index`）上，页面只留标题区、六宫格与吸底条；境界卡、属性、资源与日常读数已迁到主页（`pages/profile/profile`）。藏经阁是未习得功法的兑换去处，背包只收已持功法与自创功法。
+六宫格现挂在宗门 tab（`pages/index/index`）上，页面只留标题区、六宫格与页尾说明入口；境界卡、属性、资源、日常读数与参悟入口均不在本页（身份与资源在主页 `pages/profile/profile`，参悟从背包与藏经阁进入）。藏经阁是未习得功法的兑换去处，背包只收已持功法与自创功法。
 
 四条规则：
 
@@ -119,20 +119,9 @@
 3. **六格一律墨褐，不许一色一格**。曾经做过六格六色（剑石青 / 秘绛紫 / 榜藤黄 / 印朱砂 / 录墨 / 典石绿），理由是色相跟盘面的族色板对齐；真机上立刻露馅：六个同权重的字各带一个色相，既没有信息（标签就写在字下面），又把一屏的彩点从 0 抬到 6，玩家反馈「花里胡哨刺眼」。**颜色只给需要「选一个」或「看状态」的东西，不给「一眼罗列的一组」**；族色板属于盘面（舞台辉光），不属于宫格，两处不要求对齐；
 4. **宫格是一整块 3×2 细线格**，不是六个小盒（见 `03-components.md` 的边框数学）。
 
-## 8. 吸底主操作
+## 8. 参悟入口（已撤出宗门页）
 
-```html
-<button class="imm-btn imm-btn--block" bindtap="onQuickPractice">{{quickLabel}}</button>
-```
-
-`quickLabel` 分两种：
-
-- 有推荐功法：`参悟 · 吐纳周天诀`
-- 没有：`去功法页`
-
-**「参悟」进的是参悟页，不是开局**。段位、规则速记、上一局评价都在那一屏——原来中间还有一层「功法详情」页，那一跳已经并掉。
-
-推荐功法来自 `engine.recommend(state)`，与功法页默认排序**同源**。这一点很重要：两处排序算法分叉，就会出现「主页推荐 A、功法页第一是 B」。
+宗门页原先在底部挂一条 `sticky-bar`，左边报「在练某门 · 某段 · 百分比 · 这一局耗多少灵力」，右边是「开始参悟」主按钮（无推荐时写「去背包」）。这条吸底栏现已整体撤掉：宗门页只保留标题区、六宫格与页尾说明入口，参悟入口统一收在背包（已持功法卡整卡点击）与藏经阁（图鉴主按钮）。推荐功法 `engine.recommend(state)` 仍由主页与背包置顶在练卡共用，两处排序保持同源。
 
 ## 9. 闭关收获弹窗
 
@@ -174,7 +163,7 @@
 ## 12. 代码指路
 
 - `pages/index/index.wxml` 负责十段结构。
-- `pages/index/index.js` 负责 `refresh()`（`hintText` 五级优先）、`refreshIdle()`、`onMeditate`、`onClaimDaily`、`onQuickPractice`。
+- `pages/index/index.js` 负责 `refresh()`、`onTile`、`onGoHelp` 与同步重试（吸底参悟与推荐计算已随吸底条一并撤掉）。
 - `data/navigation.js` 定义 `TILES` / `openTile()`。
 - `utils/game/` 提供 `getOverview()` / `recommend()` / `idlePending()` / `meditate()` / `claimDaily()`。
 - `styles/immortal.wxss` 定义 `.imm-panel` / `.imm-grid` / `.imm-hint` / `.imm-stats`。

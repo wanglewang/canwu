@@ -131,11 +131,11 @@ check('每个页面绑定的事件处理方法都在同名 js 里有定义', fun
   }
 });
 
-check('洞府页有常驻吸底主按钮，且不再重复 tabBar 的跳转', function () {
+check('宗门页只留六宫格与说明入口，不再挂参悟吸底条', function () {
   const s = read('pages/index/index.wxml');
-  assert.ok(/class="sticky-bar"/.test(s), '缺少吸底操作条');
-  assert.ok(/bindtap="onQuickPractice"/.test(s), '主按钮未绑定 onQuickPractice');
-  assert.ok(/pg--with-bar/.test(s), '未给吸底条预留页面底部空间');
+  assert.ok(!/sticky-bar/.test(s), '宗门页还挂着参悟吸底条');
+  assert.ok(!/onQuickPractice/.test(s), '宗门页还留着「开始参悟」按钮');
+  assert.ok(!/pg--with-bar/.test(s), '宗门页还替吸底条预留底部空间');
   assert.ok(!/bindtap="onGoBattle"/.test(s), '仍保留与 tabBar 重复的「去切磋」');
   assert.ok(!/>看道牒</.test(s), '仍保留与 tabBar 重复的「看道牒」');
 });
@@ -1150,8 +1150,8 @@ check('信息架构：主页只做导航，说明独立成页，低频内容默�
   assert.strictEqual(nav.TILES.length, 6, '主页宫格不是 6 个入口');
   const index = read('pages/index/index.wxml');
   assert.ok(/class="imm-grid"/.test(index) && /bindtap="onTile"/.test(index), '主页没有宫格导航');
-  assert.strictEqual((index.match(/bindtap="onQuickPractice"/g) || []).length, 1,
-    '主页主行动入口重复：吸底按钮之外不该再放一个');
+  assert.strictEqual((index.match(/bindtap="onQuickPractice"/g) || []).length, 0,
+    '宗门页又挂回了参悟吸底按钮：参悟从背包与藏经阁进');
   assert.ok(index.indexOf('近况') < 0 && index.indexOf('就差一点') < 0, '主页仍有含糊区块标题');
   assert.ok(!/class="card card--ink rec-card"/.test(index), '主页还留着整张「今日之课」长卡');
   const skills = read('pages/skills/skills.wxml');
@@ -1324,16 +1324,18 @@ check('主页宫格各进各的子页，不再借道别的 tab', function () {
     assert.ok(!/imm-head__back/.test(read('pages/' + name + '/' + name + '.wxml')), name + ' 又画了页内返回');
     assert.ok(!/onBack/.test(read('pages/' + name + '/' + name + '.js')), name + ' 还留着没人调用的 onBack');
   }
-  // 参悟只有一条路：主页吸底与功法页卡片都直达 pages/practice，
+  // 参悟直达：功法页卡片与藏经阁图鉴都直达 pages/practice，
   // 中间那层「功法详情」页已经并进参悟页，全项目不许再出现它的路径。
   for (const name of ['index', 'skills', 'profile', 'practice', 'battle', 'secret']) {
     const src = read('pages/' + name + '/' + name + '.js');
     assert.ok(src.indexOf('/pages/cultivate/') < 0, name + ' 还指向已经删掉的功法详情页');
   }
-  assert.ok(/\/pages\/practice\/practice\?skillId=/.test(read('pages/index/index.js')),
-    '主页吸底没有直达参悟页');
+  assert.ok(!/\/pages\/practice\/practice\?skillId=/.test(read('pages/index/index.js')),
+    '宗门页又挂回了参悟入口');
   assert.ok(/\/pages\/practice\/practice\?skillId=/.test(read('pages/skills/skills.js')),
     '功法页点卡片没有直达参悟页');
+  assert.ok(/\/pages\/practice\/practice\?skillId=/.test(read('pages/library/library.js')),
+    '藏经阁图鉴没有直达参悟页');
   // 榜单只在一个页面里出现：仙门切磋页不再复述前十，否则两处都能打、两处都要刷新。
   assert.ok(!/refreshBoard|onFightRival/.test(read('pages/battle/battle.js')),
     '仙门切磋页又接回了榜单（榜单只在战力仙榜页）');
@@ -1585,6 +1587,9 @@ check('已持功法按最近练过的在前，藏经阁仍是兑换顺序', func
   // 比较函数在引擎里（`orderLearned`），另一头有跑结果的断言（`rank.test`）。
   assert.ok(/function orderLearned[\s\S]{0,600}a\.cleared !== b\.cleared/.test(engine),
     '引擎里的 orderLearned 少了「已走通关数降序」这一级：全表无时间戳时会退化成按门名');
+  // 置顶在练卡必须认「最近练过的那门」，不能拿 recommend 顶替：练了别的功法卡片要跟着换人。
+  assert.ok(/learned\[0\]\.lastAt > 0 \? learned\[0\] : engine\.recommend\(state\)/.test(js),
+    '背包置顶在练卡没认最近练过的那门：练了别的仍停在推荐门上');
   // 时间戳必须真的被写进去。只声明不写，全表 lastAt 恒 0，
   // 排序会静默退化成「按门名」——看起来正常，其实「最近玩」根本没生效。
   assert.ok(/rec\.lastAt = Date\.now\(\)/.test(engine), '参悟结算没有写 rec.lastAt');
@@ -1924,7 +1929,7 @@ check('玩家可见文案不写「看详情 / 去看看」这类口语前缀', f
   }
   assert.ok(/copy\.actions\.continuePractice/.test(read('pages/skills/skills.wxml')), '背包在练卡的动作没走文案真源');
   assert.ok(/copy\.UI\.actions\.buy/.test(read('pages/library/library.js')), '藏经阁换取没走文案真源');
-  assert.ok(/copy\.UI\.actions\.goSkills/.test(read('pages/index/index.js')), '主页无推荐时没走文案真源');
+  assert.ok(/copy\.UI\.actions\.goSkills/.test(read('pages/guide/guide.js')), '指南「去背包」没走文案真源');
   assert.ok(/copy\.actions\.allAchievements/.test(read('pages/profile/profile.wxml')), '成就入口没走文案真源');
 });
 

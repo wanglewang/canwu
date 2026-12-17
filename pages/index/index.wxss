@@ -1,44 +1,4 @@
-/* 宗门：只留六宫格与吸底在练条。身份、资源与日常已迁到主页。 */
-
-/* 吸底在练条：左边报「哪门 · 哪一段 · 多少百分比 · 这一局耗多少」，
-   右边一枚朱砂主按钮；没有可练功法时退回整宽按钮。 */
-.home-bar__info {
-    flex: 1;
-    min-width: 0;
-    display: flex;
-    flex-direction: column;
-    gap: 2rpx;
-}
-
-.home-bar__name {
-    color: var(--c-imm-text);
-    font-size: var(--fs-body-sm);
-    font-weight: 600;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-}
-
-.home-bar__sub {
-    color: var(--c-imm-text-3);
-    font-size: var(--fs-caption);
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-}
-
-.home-bar__btn {
-    flex: none;
-    padding: 0 var(--sp-5);
-    border-radius: var(--r-pill);
-    white-space: nowrap;
-}
-
-.pg--imm .sticky-bar {
-    background: var(--c-imm-bg);
-    border-top: 1rpx solid var(--c-imm-line-soft);
-    box-shadow: var(--sh-none);
-}
+/* 宗门：只留六宫格与说明入口。身份、资源、日常与参悟入口都不在本页。 */
 
 .pg--imm .alert-bar {
     border: 1rpx solid var(--c-imm-gold-dim);

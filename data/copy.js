@@ -353,7 +353,6 @@ const UI = {
 // 改皮肤、改布局不会把引导指错地方。加新流程只在这里加一组，页面只传 tourKey。
 const TOURS = {
     home: [
-        { anchor: 'home-start', tip: '点这里，直接开始参悟' },
         { anchor: 'home-tiles', tip: '六宫格通往功法、切磋与道牒' },
         { anchor: 'home-help', tip: '有疑问，点这里看本页说明' },
     ],

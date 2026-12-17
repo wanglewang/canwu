@@ -1,4 +1,4 @@
-<view class="pg pg--imm pg--tab pg--with-bar pg--t-{{themeTone}}">
+<view class="pg pg--imm pg--tab pg--t-{{themeTone}}">
   <!-- 只在同步出问题时出现，正常状态不占任何文字。 -->
   <view wx:if="{{syncTone !== 'ok'}}" class="alert-bar alert-bar--{{syncTone}} pressable" hover-class="pressable--on" bindtap="onRetrySync">
     <text class="alert-bar__text">{{syncLabel}}</text>
@@ -34,13 +34,6 @@
     </view>
   </block>
 
-  <view wx:if="{{viewState === 'ready' && ov}}" class="sticky-bar">
-    <view wx:if="{{practiceCard}}" class="home-bar__info">
-      <text class="home-bar__name">{{practiceCard.name}}</text>
-      <text class="home-bar__sub">{{practiceCard.stageName}} · {{practiceCard.percent}}% · 预计灵力 -{{practiceCard.qiCost}}</text>
-    </view>
-    <button class="imm-btn {{practiceCard ? 'home-bar__btn' : 'imm-btn--block'}}" data-tour="home-start" bindtap="onQuickPractice">{{quickLabel}}</button>
-  </view>
   <view class="pg__foot">
     <text class="text-link text-link--muted pressable" hover-class="pressable--on" data-tour="home-help" bindtap="onGoHelp">本页说明 ›</text>
   </view>

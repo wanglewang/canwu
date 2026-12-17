@@ -102,8 +102,10 @@ Page({
       if (a.lastAt !== b.lastAt) return b.lastAt - a.lastAt;
       return b.createdAt - a.createdAt;
     });
-    // 置顶在练卡：默认推荐的那一门（与主页吸底同一份推荐），只报名、段位、百分比与这一局实价。
-    const rec = engine.recommend(state);
+    // 置顶在练卡：认「最近真练过的那一门」。learned 已按 orderLearned 排好，
+    // 首位带时间戳的就是刚碰过的那门；只有从没练过任何一门（lastAt 全 0）时才退回
+    // engine.recommend 给个起手推荐。否则练了别的功法，卡片仍停在「离下一段最近」那门上。
+    const rec = learned.length > 0 && learned[0].lastAt > 0 ? learned[0] : engine.recommend(state);
     let pinned = null;
     if (rec.id) {
       const rs = list.filter(function (s) { return s.id === rec.id; })[0];

@@ -23,7 +23,7 @@
 
   <!-- 功法分区：置顶在练卡 + 已持功法网格 + 自创功法。 -->
   <block wx:elif="{{tab === 'skills'}}">
-    <!-- 置顶在练卡：与主页吸底同一份推荐，回答「今天接着练哪门、练到哪、这一局花多少」。 -->
+    <!-- 置顶在练卡：认最近练过的那一门（没练过才退回推荐），回答「接着练哪门、练到哪、这一局花多少」。 -->
     <view wx:if="{{pinned}}" class="sk-pin pressable" hover-class="pressable--on" data-id="{{pinned.id}}" bindtap="openDetail">
       <view class="sk-pin__top">
         <text class="sk-pin__tag">{{copy.labels.currentPractice}}</text>
