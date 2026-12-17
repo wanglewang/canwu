@@ -68,6 +68,14 @@
 
 .sk-pin__bar .imm-bar__fill { border-radius: var(--r-pill); }
 
+/* 已持卡的元信息只有「段位 进度」一行，不再按藏经阁的两行高预留空位；
+   卡面结构一致（名 + 一行 + 进度条），同排卡片自然等高。 */
+.sk-card .sk-meta {
+    min-height: 0;
+    display: block;
+    -webkit-line-clamp: 1;
+}
+
 .sk-pin__btn {
     width: 100%;
     margin-top: var(--sp-4);

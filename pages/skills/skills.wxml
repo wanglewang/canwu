@@ -51,7 +51,6 @@
         <view wx:if="{{item.percent > 0}}" class="imm-bar imm-bar--thin sk-card__bar {{item.barTone}}">
           <view class="imm-bar__fill" style="width:{{item.percent}}%"></view>
         </view>
-        <button class="imm-btn imm-btn--ghost imm-btn--sm sk-act" data-id="{{item.id}}" catchtap="onCardAction">{{item.actionText}}</button>
       </view>
     </view>
 

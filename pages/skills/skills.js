@@ -60,25 +60,18 @@ Page({
     // 列表的职责是「我手上有什么」，顺序就该按「我刚碰过谁」。
     learned.sort(engine.orderLearned);
     const cards = learned.map(function (s) {
-      const bonusText = s.bonusText || s.effectText;
-      // 已持：只写「档位 + 进度 + 再练一段能换多少战力」。
-      // 已大圆满没有下一段，回落到属性加成那句，不留一行空话。
-      const gainText = s.powerGain > 0
-        ? '再练到' + s.nextName + '：战力 +' + s.powerGain
-        : '';
-      const metaText = s.rankName + ' ' + s.percent + '% · ' + (gainText || bonusText);
+      // 已持：只写「档位 + 进度」。整张卡可点，点哪门进哪门静室，不再单挂动作按钮；
+      // 下一段的战力加成也不铺在列表里，战力明细与段位收益留在图鉴与结算里。
+      const metaText = s.rankName + ' ' + s.percent + '%';
       return {
         id: s.id,
         // 列表只留正名（四到六字），不再重复一遍「心法 ·」。
         cardName: s.name.split(skillsData.NAME_RULE.sep)[1] || s.name,
-        mark: s.type.slice(0, 1),
         tierLabel: s.tierLabel,
         metaText: metaText,
         percent: s.percent,
         // 档位只分三档、颜色全走 tokens：未入门弱化 / 常规青玉 / 大成以上旧金。
         barTone: s.rankIndex === 0 ? 'imm-bar--dim' : (s.rankIndex >= 3 ? 'imm-bar--gold' : ''),
-        actionText: copy.UI.actions.practice,
-        unlocked: true,
       };
     });
     // 自创功法（番茄钟）：最近练过的在前，没练过的按创建时间倒序。
