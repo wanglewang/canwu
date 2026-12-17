@@ -42,6 +42,74 @@
       </view>
     </view>
 
+    <!-- 资源与下一步：从宗门页迁来，灵力/灵石胶囊 + 一行提示，兑灵石入口保留在灵石上。 -->
+    <view class="imm-panel home-res">
+      <view class="home-pills">
+        <view class="home-pill home-pill--qi">
+          <image class="home-pill__ico" src="/assets/ui/qi{{themeTone === 'night' ? '-night' : ''}}.png" mode="aspectFit" />
+          <text class="home-pill__label">灵力</text>
+          <text class="home-pill__value">{{ov.qi}}<text class="imm-stat__cap">/{{ov.qiMax}}</text></text>
+        </view>
+        <view class="home-pill home-pill--stone pressable" hover-class="pressable--on" bindtap="onOpenExchange">
+          <image class="home-pill__ico" src="/assets/ui/stone{{themeTone === 'night' ? '-night' : ''}}.png" mode="aspectFit" />
+          <text class="home-pill__label">灵石</text>
+          <text class="home-pill__value">{{ov.stone}}</text>
+          <text class="home-pill__mark">兑</text>
+        </view>
+      </view>
+      <view class="imm-hint home-res__hint">
+        <text class="imm-hint__pin">◆</text>
+        <text class="grow">{{hintText}}</text>
+      </view>
+    </view>
+
+    <!-- 日常三件（机缘 / 打坐 / 份例）压成一行三列的小格：一眼可点、数字照报。 -->
+    <view class="home-daily">
+      <view wx:if="{{chance}}" class="home-daily__item pressable" hover-class="pressable--on" bindtap="onChance">
+        <image class="home-daily__ico" src="/assets/ui/chance{{themeTone === 'night' ? '-night' : ''}}.png" mode="aspectFit" />
+        <text class="home-daily__label">今日机缘</text>
+        <text class="home-daily__sub">{{copy.labels.chanceHint}}</text>
+      </view>
+
+      <view wx:if="{{idleReady}}" class="home-daily__item pressable" hover-class="pressable--on" bindtap="onMeditate">
+        <image class="home-daily__ico" src="/assets/ui/practice{{themeTone === 'night' ? '-night' : ''}}.png" mode="aspectFit" />
+        <text class="home-daily__label">闭关打坐</text>
+        <text class="home-daily__sub home-daily__sub--jade">{{idleShort}}</text>
+      </view>
+
+      <view class="home-daily__item {{dailyReady ? 'home-daily__item--ready pressable' : ''}}" hover-class="{{dailyReady ? 'pressable--on' : 'none'}}" bindtap="onClaimDaily">
+        <image class="home-daily__ico" src="/assets/ui/daily{{themeTone === 'night' ? '-night' : ''}}.png" mode="aspectFit" />
+        <text class="home-daily__label">{{copy.sections.today}}</text>
+        <text wx:if="{{dailyReady}}" class="home-daily__sub home-daily__sub--go">{{dailyGain}} · {{dailyAction}}</text>
+        <text wx:else class="home-daily__sub">{{dailyCount}} / {{dailyTarget}} · {{copy.labels.dailyLeft}} {{dailyLeft}} {{copy.labels.times}}</text>
+      </view>
+    </view>
+
+    <!-- 今日三课：把散着的日常动作串成一条阶梯，三步全做成额外给灵石。 -->
+    <view wx:if="{{quest}}" class="imm-list home-quest">
+      <view class="imm-row">
+        <view class="imm-row__body">
+          <text class="imm-row__name">{{copy.sections.questTitle}}</text>
+          <text class="imm-row__sub">{{quest.doneCount}} / {{quest.total}} · {{copy.sections.questHint}}</text>
+        </view>
+        <text wx:if="{{quest.claimed}}" class="imm-chip imm-chip--jade">{{copy.states.claimed}}</text>
+      </view>
+      <view class="home-quest__steps">
+        <view wx:for="{{quest.steps}}" wx:key="key" class="home-quest__step {{item.done ? 'home-quest__step--done' : ''}}">
+          <image class="home-quest__ico" src="/assets/ui/{{item.icon}}{{themeTone === 'night' ? '-night' : ''}}.png" mode="aspectFit" />
+          <text class="home-quest__name">{{item.label}}</text>
+          <view class="quest-mark {{item.done ? 'quest-mark--done' : ''}}"></view>
+        </view>
+      </view>
+      <view wx:if="{{quest.ready}}" class="imm-row pressable" hover-class="pressable--on" bindtap="onClaimQuest">
+        <view class="imm-row__body">
+          <text class="imm-row__name">{{copy.sections.questDone}}</text>
+          <text class="imm-row__sub">{{copy.sections.questReward}}</text>
+        </view>
+        <text class="imm-row__value">{{copy.actions.claim}} ›</text>
+      </view>
+    </view>
+
     <!-- 仙榜名次：一条横向带状入口，左边方印、右边报第几与差价，点开去仙榜。 -->
     <view wx:if="{{rankText}}" class="imm-rank pressable" hover-class="pressable--on" bindtap="onGoBoard">
       <view class="imm-rank__seal">
@@ -236,6 +304,91 @@
       </view>
     </view>
   </block>
+
+  <!-- 闭关收获：从宗门页迁来，与开山礼共用一套 mask/modal，顺序由 closeOffline 串起来。 -->
+  <view class="mask" wx:if="{{showOffline && offline}}">
+    <view class="modal">
+      <text class="modal__title">闭关收获</text>
+      <view class="row--between">
+        <text class="modal__sub">离线 {{offline.duration}}</text>
+        <info title="累计规则"><text class="modal__sub">最多累计 8 小时</text></info>
+      </view>
+      <view class="modal__body">
+        <view class="res-line">
+          <text class="muted">灵力</text>
+          <text class="h3 jade">+{{offline.qi}}<text class="imm-stat__cap"> / {{offline.qiCap}}</text></text>
+        </view>
+        <view wx:if="{{offline.overflowText}}" class="res-line">
+          <text class="muted">{{offline.overflowText}}</text>
+        </view>
+      </view>
+      <view class="modal__actions">
+        <button class="imm-btn imm-btn--block" bindtap="closeOffline">{{copy.actions.claim}}</button>
+      </view>
+    </view>
+  </view>
+
+  <view class="mask" wx:if="{{showGift && gift}}">
+    <view class="modal">
+      <text class="modal__title">{{copy.gift.title}}</text>
+      <text class="modal__sub">{{copy.gift.sub}}</text>
+      <view class="modal__body">
+        <view class="res-line">
+          <text class="muted">{{copy.gift.stoneLabel}}</text>
+          <text class="h3 gold">+{{gift.stone}}</text>
+        </view>
+        <text class="tiny">{{copy.gift.note}}</text>
+      </view>
+      <view class="modal__actions">
+        <button class="imm-btn imm-btn--block" bindtap="closeGift">{{copy.gift.confirm}}</button>
+      </view>
+    </view>
+  </view>
+
+  <!-- 灵石兑灵力：只此一向，反向永远不开。 -->
+  <view class="mask" wx:if="{{showExchange && exchange}}" bindtap="onCloseExchange">
+    <view class="modal" catchtap="noop">
+      <text class="modal__title">灵石兑灵力</text>
+      <view class="row--between">
+        <text class="modal__sub">1 枚灵石 = {{exchange.rate}} 点灵力</text>
+        <info title="兑换说明"><text class="modal__sub">换来即刻可用</text></info>
+      </view>
+      <view class="modal__body">
+        <view class="res-line">
+          <text class="muted">灵石</text>
+          <text class="h3">{{exchange.stone}} 枚</text>
+        </view>
+        <view class="res-line">
+          <text class="muted">灵力</text>
+          <text class="h3 jade">{{exchange.qi}} / {{exchange.cap}}</text>
+        </view>
+        <view class="res-line">
+          <text class="muted">气海空位</text>
+          <text class="h3">{{exchange.room}} 点</text>
+        </view>
+        <text class="tiny muted exchange__hint">{{exchange.hint}}</text>
+      </view>
+      <view class="modal__actions">
+        <button class="imm-btn imm-btn--ghost" bindtap="onCloseExchange">{{copy.actions.collapse}}</button>
+        <button class="imm-btn" disabled="{{!exchange.ready}}" bindtap="onExchange">兑 1 枚 · +{{exchange.rate}}</button>
+      </view>
+    </view>
+  </view>
+
+  <!-- 今日机缘的叙事：点入口只开弹窗，读完再决定去不去。 -->
+  <view class="mask" wx:if="{{showChance && chance}}" bindtap="onCloseChance">
+    <view class="modal" catchtap="noop">
+      <text class="modal__title">今日机缘</text>
+      <text class="modal__sub">{{copy.labels.chanceHint}}</text>
+      <view class="modal__body">
+        <text class="chance-text">{{chance.text}}</text>
+      </view>
+      <view class="modal__actions">
+        <button class="imm-btn imm-btn--ghost" bindtap="onCloseChance">{{copy.actions.collapse}}</button>
+        <button wx:if="{{chance.action !== 'home'}}" class="imm-btn" bindtap="onChanceGo">{{copy.actions.go}} ›</button>
+      </view>
+    </view>
+  </view>
 
   <!-- 突破条件细目：唯一一份 breakList 全表，点「查看突破条件」才展开。 -->
   <view class="mask" wx:if="{{showBreak}}" bindtap="closeBreak">

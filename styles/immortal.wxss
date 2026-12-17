@@ -122,7 +122,7 @@
 .pg-mast + .imm-panel,
 .pg-mast + .imm-idcard { margin-top: 0; }
 
-/* 功法页页签条原本靠负上边距抵掉页面顶留白；标题区进场后抵掉标题区下边距即可，
+/* 背包页签条原本靠负上边距抵掉页面顶留白；标题区进场后抵掉标题区下边距即可，
    页签条吸顶时的内边距与左右出血都不变。 */
 .pg-mast + .sk-tabs-bar { margin-top: calc(-1 * var(--sp-5)); }
 
@@ -281,8 +281,8 @@
 .imm-hint__pin { color: var(--c-imm-primary); flex: none; }
 
 /* ---------- 宫格：一整块 3×2 细线格，而不是六个小盒 ---------- */
-/* 宫格：三个入口一行。现在只有五个入口（藏经阁并进了功法页），
-   所以第一行 3 个、第二行 2 个并居中；最后一行只有两格，右侧那条竖线要收掉，
+/* 宫格：三个入口一行。宗门六宫格是完整的 3 列 × 2 行（藏经阁占其中一格），
+   六格等宽、细线分隔；若日后入口少于六个，最后一行只剩两格时右侧那条竖线要收掉，
    否则右边会多出一道悬空的边框。
    精工：整块先受光（顶部一层面板色渐到宫格底），格子之间仍是发丝线；
    每格的字底下给一团极淡的藤黄晕（--c-imm-gold-soft，0.13 透明度），
@@ -796,3 +796,99 @@
     color: var(--c-imm-text-3);
     font-size: var(--fs-caption);
 }
+
+/* ---------- 功法卡片网格（背包与藏经阁共用）：两列白纸卡，每张卡信息自足 ---------- */
+.sk-grid {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    row-gap: var(--sp-4);
+    margin-top: var(--sp-5);
+}
+
+.sk-card {
+    width: calc((100% - var(--sp-4)) / 2);
+    box-sizing: border-box;
+    display: flex;
+    flex-direction: column;
+    padding: var(--sp-5) var(--sp-4) var(--sp-4);
+    border: 1rpx solid var(--c-imm-line);
+    border-radius: var(--r-lg);
+    background-color: var(--c-imm-panel);
+    background-image: linear-gradient(to bottom, var(--c-imm-panel-2), transparent 120rpx);
+    box-shadow: var(--sh-card-hi);
+    overflow: hidden;
+}
+
+.sk-card__head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--sp-2);
+    min-width: 0;
+}
+
+.sk-name {
+    flex: 1 1 0;
+    min-width: 0;
+    display: block;
+    color: var(--c-imm-text);
+    font-size: var(--fs-h3);
+    font-weight: 600;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.sk-tier {
+    flex: none;
+    margin-left: var(--sp-3);
+}
+
+.sk-card .sk-name { font-size: var(--fs-body); }
+
+.sk-card .sk-tier {
+    flex: none;
+    padding: 0 8rpx;
+    font-size: 18rpx;
+}
+
+.sk-meta {
+    display: block;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.sk-card .sk-meta {
+    white-space: normal;
+    overflow: hidden;
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-height: 1.5;
+    min-height: 58rpx;
+}
+
+/* 藏经阁卡片第三行：代价或获取途径。用金色弱一档，和上面那行「玩法 · 盘面」分开读。 */
+.sk-cost {
+    display: block;
+    color: var(--c-imm-gold-dim);
+    font-size: var(--fs-caption);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.sk-card__bar { margin-top: var(--sp-3); }
+
+.sk-card .sk-act {
+    width: 100%;
+    margin-top: var(--sp-4);
+    border-radius: var(--r-pill);
+    box-sizing: border-box;
+}
+
+/* 阶段只分三档，颜色全由语义令牌给：未入门弱化、大成以上旧金，常规仍是青玉。 */
+.imm-bar--dim .imm-bar__fill { background: var(--c-imm-text-3); }
+.imm-bar--gold .imm-bar__fill { background: var(--c-imm-gold); }

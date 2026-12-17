@@ -1104,3 +1104,226 @@
     font-weight: 800;
     letter-spacing: 1rpx;
 }
+
+/* ---------- 从宗门页迁来的资源与日常 ---------- */
+.home-res .home-pills { margin-top: 0; }
+
+.home-pills {
+    display: flex;
+    gap: var(--sp-3);
+}
+
+.home-pill {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    align-items: center;
+    gap: var(--sp-2);
+    padding: var(--sp-3) var(--sp-4);
+    border: 1rpx solid var(--c-imm-line);
+    border-radius: var(--r-pill);
+    background: var(--c-imm-bg-2);
+    box-shadow: var(--sh-card-hi);
+}
+
+.home-pill__ico {
+    width: 44rpx;
+    height: 44rpx;
+    flex: none;
+}
+
+.home-pill__label {
+    flex: none;
+    color: var(--c-imm-text-3);
+    font-size: var(--fs-caption);
+}
+
+.home-pill__value {
+    flex: 1;
+    min-width: 0;
+    color: var(--c-imm-text);
+    font-family: Georgia, 'Times New Roman', serif;
+    font-size: var(--fs-h3);
+    font-weight: 700;
+    text-align: right;
+    white-space: nowrap;
+}
+
+.home-pill__mark {
+    flex: none;
+    color: var(--c-imm-text-3);
+    font-size: 20rpx;
+    padding: 0 6rpx;
+    border: 1rpx solid var(--c-imm-line);
+    border-radius: 4rpx;
+}
+
+.pg--imm .imm-hint {
+    padding: 0;
+    margin-top: var(--sp-4);
+    background: none;
+    border-left: 0;
+    color: var(--c-imm-text-3);
+    font-size: var(--fs-caption);
+}
+
+.pg--imm .imm-hint__pin { color: var(--c-imm-text-3); }
+
+.home-res__hint {
+    padding-top: var(--sp-3);
+    margin-top: var(--sp-3);
+    border-top: 1rpx solid var(--c-imm-line-soft);
+}
+
+.home-daily {
+    display: flex;
+    gap: var(--sp-2);
+    margin-top: var(--sp-4);
+    padding: var(--sp-2);
+    border: 1rpx solid var(--c-imm-line);
+    border-radius: var(--r-lg);
+    background-color: var(--c-imm-panel);
+    background-image: linear-gradient(180deg, var(--c-imm-panel-2), var(--c-imm-panel) 72%, var(--c-imm-tile));
+    box-shadow: var(--sh-card-hi);
+}
+
+.home-daily__item {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4rpx;
+    padding: var(--sp-3) var(--sp-2);
+    border: 1rpx solid transparent;
+    border-radius: var(--r-md);
+    text-align: center;
+}
+
+.home-daily__item + .home-daily__item { border-left-color: var(--c-imm-line-soft); }
+
+.home-daily__item--ready {
+    border-color: var(--c-imm-gold-dim);
+    background-color: var(--c-imm-gold-soft);
+}
+
+.home-daily__ico {
+    width: 56rpx;
+    height: 56rpx;
+}
+
+.home-daily__label {
+    color: var(--c-imm-text);
+    font-size: 22rpx;
+    font-weight: 600;
+    line-height: 1.3;
+    white-space: nowrap;
+}
+
+.home-daily__sub {
+    color: var(--c-imm-text-3);
+    font-size: 18rpx;
+    line-height: 1.35;
+    word-break: break-all;
+}
+
+.home-daily__sub--jade { color: var(--c-imm-jade); }
+.home-daily__sub--go { color: var(--c-imm-gold-text); font-weight: 700; }
+
+.pg--imm .home-quest {
+    padding: var(--sp-3);
+    background: var(--c-imm-tile);
+}
+
+.pg--imm .home-quest > .imm-row {
+    padding: var(--sp-3) var(--sp-4);
+}
+
+.pg--imm .home-quest > .imm-row + .imm-row {
+    border-top: 1rpx solid var(--c-imm-line-soft);
+    margin-top: 0;
+}
+
+.home-quest__steps {
+    display: flex;
+    gap: var(--sp-2);
+    margin-top: var(--sp-2);
+}
+
+.home-quest__step {
+    position: relative;
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: var(--sp-2);
+    box-sizing: border-box;
+    padding: var(--sp-4) var(--sp-2) var(--sp-3);
+    border: 1rpx solid var(--c-imm-line-soft);
+    border-radius: var(--r-md);
+    background: var(--c-imm-panel);
+}
+
+.home-quest__step--done {
+    border-color: var(--c-imm-jade-dim);
+    background: var(--c-imm-jade-soft);
+}
+
+.home-quest__ico {
+    width: 64rpx;
+    height: 64rpx;
+}
+
+.home-quest__name {
+    color: var(--c-imm-text-2);
+    font-size: 22rpx;
+    line-height: 1.35;
+    text-align: center;
+}
+
+.home-quest__step--done .home-quest__name { color: var(--c-imm-text); }
+
+.home-quest__step .quest-mark {
+    position: absolute;
+    top: 8rpx;
+    right: 8rpx;
+    width: 28rpx;
+    height: 28rpx;
+    margin-right: 0;
+}
+
+.home-quest__step .quest-mark--done::after {
+    left: 8rpx;
+    top: 4rpx;
+    width: 7rpx;
+    height: 13rpx;
+}
+
+.quest-mark {
+    width: 32rpx;
+    height: 32rpx;
+    margin-right: var(--sp-3);
+    border: 2rpx solid var(--c-imm-line);
+    border-radius: 50%;
+    box-sizing: border-box;
+    flex-shrink: 0;
+}
+
+.quest-mark--done {
+    background: var(--c-imm-jade);
+    border-color: var(--c-imm-jade);
+    position: relative;
+}
+
+.quest-mark--done::after {
+    content: '';
+    position: absolute;
+    left: 9rpx;
+    top: 5rpx;
+    width: 8rpx;
+    height: 15rpx;
+    border-right: 3rpx solid var(--c-imm-panel);
+    border-bottom: 3rpx solid var(--c-imm-panel);
+    transform: rotate(45deg);
+}

@@ -1,6 +1,4 @@
 {
   "navigationBarTitleText": "",
-  "usingComponents": {
-    "info": "../../components/info/info"
-  }
+  "usingComponents": {}
 }

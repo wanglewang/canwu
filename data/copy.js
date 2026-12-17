@@ -35,11 +35,11 @@ const TERMS = [
     { key: 'breakthrough', name: '蓄力停区', group: '成长', desc: '突破境界时的一次试炼：长按蓄力，松手停在两道红线之间才算破关。' },
     { key: 'daodie', name: '道牒', group: '去处', desc: '记录身份、战力、称号、成就与存档的道牒。' },
     { key: 'daohao', name: '道号与道相', group: '去处', desc: '自己起的称呼与自动生成的道相：道相按编号换配色与法印，境界越高多一道光环。' },
-    { key: 'cangjingge', name: '藏经阁', group: '去处', desc: '功法页里用灵石兑换功法的地方。灵石在这里买的是功法，在洞府里买的是灵力，两处都是花，来路只有切磋与秘境。' },
+    { key: 'cangjingge', name: '藏经阁', group: '去处', desc: '宗门六宫格里的去处：用灵石兑换功法，未习得的全部功法与图鉴都在那里。灵石在这里买的是功法，在主页买的是灵力，两处都是花，来路只有切磋与秘境。' },
     { key: 'jiyuan', name: '机缘', group: '去处', desc: '参悟时极小概率拾得残卷，是「不花灵石拿功法」的第三条路；不给灵力也不给灵石。' },
     { key: 'sanke', name: '今日三课', group: '成长', desc: '主页的三件日常：参悟一局、切磋或探秘境一场、领今日份例。三件都做成额外给一笔灵石，没做不扣，第二天照常刷新。' },
     { key: 'poleijing', name: '破记录', group: '对战', desc: '在仙榜挑一位道友，打他某门功法留下的那一关。分数比对方留下的成绩高就算破，第一次破给灵石。竞技只比分，不推进你的关卡。' },
-    { key: 'codex', name: '功法图鉴', group: '去处', desc: '功法页里点开任意一枚玉简展开的详情：玩法规则、练成所得与习得路径。未习得也能查全本，锁的只是开练。' },
+    { key: 'codex', name: '功法图鉴', group: '去处', desc: '藏经阁里点开任意一枚玉简展开的详情：玩法规则、练成所得与习得路径。未习得也能查全本，锁的只是开练。' },
     { key: 'worlds', name: '此界之外', group: '去处', desc: '暂未开放的后续世界；当前只有青云界可玩。' },
     { key: 'code', name: '战力码', group: '对战', desc: '以 CW1- 开头的一串码。复制给朋友，对方粘贴后就能和你的镜像过招。' },
     { key: 'mirror', name: '镜像', group: '对战', desc: '按战力码还原出的「另一个人」，不用同时在线也能打一场。' },
@@ -64,9 +64,12 @@ const UI = {
         indexKicker: '修行概览',
         indexTitle: '宗门',
         indexSeal: '悟',
-        skillsKicker: '玉简藏经',
+        skillsKicker: '囊中所有',
         skillsTitle: '背包',
         skillsSeal: '法',
+        libraryKicker: '灵石换法',
+        libraryTitle: '藏经阁',
+        librarySeal: '经',
         profileKicker: '人物道牒',
         profileTitle: '主页',
         profileSeal: '身',
@@ -100,7 +103,8 @@ const UI = {
         collapse: '收起',
         expandAll: '全部展开',
         collapseAll: '全部收起',
-        goSkills: '去功法页',
+        goSkills: '去背包',
+        goLibrary: '去藏经阁',
         goBattle: '去切磋',
         goHome: '去闭关',
         // 弹窗里跳往目标页的通用动作：落点由机缘自己带，文案只说「前往」。
@@ -140,17 +144,30 @@ const UI = {
         skipTeach: '跳过指引',
     },
 
-    // 功法页两个分区，是「同一座功法楼的两层」，不是两个页面：
-    // 已持玉简 = 已经到手、可以练的；藏经阁 = 还没拿到、要看怎么得的。
-    // 后者装的是**全部**未习得功法（含切磋首胜那几门），所以不叫「可兑换」——它比兑换多了图鉴。
+    // 背包两个分区：功法 = 已持的功法与自创功法；其他物品 = 资源与收藏。
+    // 藏经阁已移到宗门六宫格，未习得的功法不在这两个分区里。
     skillsTabs: {
-        learned: '已持玉简',
-        shop: '藏经阁',
-        own: '自创',
+        skills: '功法',
+        items: '其他物品',
+    },
+
+    // 背包「其他物品」分区：资源与收藏按物品卡排开，名称与副题走这份真源。
+    bag: {
+        resTitle: '资源',
+        colTitle: '收藏',
+        stoneName: '灵石',
+        stoneSub: '可兑灵力',
+        qiName: '灵力',
+        qiSub: '气海',
+        titlesName: '称号',
+        titlesSub: '称号簿',
+        achName: '成就',
+        achSub: '已解锁',
     },
 
     // 自创功法（番茄钟）：用现代白话，不套修仙口吻。规则只讲一遍在说明页，页面只留数字与按钮。
     own: {
+        title: '自创功法',
         newPlan: '新建功法',
         empty: '还没有自创功法。新建一门，学什么都可以。',
     },
@@ -352,6 +369,7 @@ const TOURS = {
 // 主角要是外人也看得懂的身份与战报：境界、战力、走通了几门。
 const SHARE = {
     skills: '我在修仙，手上攒了好几门功法',
+    library: '来藏经阁，挑一门趁手的功法',
     board: '修仙战力榜，我的名次在这',
     titles: '修行路上攒下的名号，都记在这里',
     log: '修行日志：每一局都留下了痕迹',

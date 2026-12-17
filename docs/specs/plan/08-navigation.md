@@ -24,7 +24,7 @@
    （大类）           （去处）          （每页一册）
       │                 │
   profile 主页      切磋 秘境 仙榜
-  skills 背包       称号 日志 指南
+  skills 背包       称号 日志 藏经阁
   index 宗门             │
                          ▼
                   各自的子页（一件事）
@@ -36,9 +36,9 @@
 
 | tab | 标题 | 职责 |
 | --- | --- | --- |
-| `profile` | 主页 | 身份 / 属性 / 突破 |
-| `skills` | 背包 | 已持玉简 / 藏经阁 / 自创 |
-| `index` | 宗门 | 导航中枢：境界 + 六宫格 |
+| `profile` | 主页 | 身份 / 属性 / 突破 + 资源与日常三格 |
+| `skills` | 背包 | 两个分区：功法（已持 + 自创）/ 其他物品（资源 + 收藏） |
+| `index` | 宗门 | 六宫格导航中枢 |
 
 **只有三个**。历史上曾经有四个（含「论道」），tabBar 里混着低频功能，最高频的「修炼」却只藏在洞府页一个吸底按钮后面。
 
@@ -53,13 +53,13 @@
 tab 页不能带 query。这是 `switchTab` 唯一的硬限制，所以：
 
 ```js
-// 别处想让玩家落在功法页的哪个分区，切过去前先写 globalData
-app.globalData.skillsTab = 'shop';
+// 别处想让玩家落在背包的哪个分区，切过去前先经 navParams 写一次（'skills' | 'items'）
+navParams.setSkillsTab('items');
 wx.switchTab({ url: '/pages/skills/skills' });
-// 功法页 onShow 读完即清，免得下次再进还停在那儿
+// 背包 onShow 用 navParams.takeSkillsTab() 读完即清，免得下次再进还停在那儿
 ```
 
-`pendingSection` / `lastSkillId` 是同一套机制的两个用途。
+`setSkillsTab` / `takeSkillsTab` 是同一套机制的两个用途；`lastSkillId` 是常驻兜底，不随读取清空。
 
 ## 3. 六宫格
 
@@ -70,7 +70,7 @@ TILES = [
   { key: 'board',  label: '战力仙榜', glyph: '榜', mode: 'page', url: '/pages/board/board' },
   { key: 'titles', label: '称号簿',   glyph: '印', mode: 'page', url: '/pages/titles/titles' },
   { key: 'log',    label: '修行日志', glyph: '录', mode: 'page', url: '/pages/log/log' },
-  { key: 'guide',  label: '玩法说明', glyph: '典', mode: 'page', url: '/pages/guide/guide' },
+  { key: 'library', label: '藏经阁', glyph: '经', mode: 'page', url: '/pages/library/library' },
 ];
 ```
 
@@ -78,21 +78,25 @@ TILES = [
 
 **glyph 使用汉字单字**，因为 `⚔ ✦` 这类字符在部分机型会被渲染成彩色 emoji，与墨底金线拼在一起非常跳。
 
-## 4. 页面清单（12 个）
+## 4. 页面清单（16 个）
 
 | 路径 | 标题 | 类型 |
 | --- | --- | --- |
-| `pages/index/index` | 主页 | tab |
-| `pages/skills/skills` | 功法 | tab |
-| `pages/profile/profile` | 人物 | tab |
+| `pages/index/index` | 宗门 | tab |
+| `pages/skills/skills` | 背包 | tab |
+| `pages/library/library` | 藏经阁 | 子页（宫格） |
+| `pages/profile/profile` | 主页 | tab |
 | `pages/battle/battle` | 仙门切磋 | 子页（宫格） |
 | `pages/secret/secret` | 秘境探索 | 子页（宫格） |
 | `pages/board/board` | 战力仙榜 | 子页（宫格） |
 | `pages/titles/titles` | 称号簿 | 子页（宫格） |
 | `pages/log/log` | 修行日志 | 子页（宫格） |
-| `pages/guide/guide` | 修行指南 | 子页（宫格） |
+| `pages/guide/guide` | 修行指南 | 子页（主页设置 / 各页说明） |
 | `pages/practice/practice` | 参悟 | 子页（功法 / 主页） |
 | `pages/help/help` | （动态） | 共用容器 |
+| `pages/plan/plan` | 新建功法 / 编辑功法 | 子页（背包） |
+| `pages/focus/focus` | 番茄钟 | 子页（背包 / 主页） |
+| `pages/focus-log/focus-log` | 专注记录 | 子页（番茄钟） |
 | `pages/login/login` | 登录 | 门面 |
 
 **`pages/help/help` 的标题是动态的**：`wx.setNavigationBarTitle({ title: topic.navTitle || topic.title + ' · 说明' })`。共用容器留空标题会丢掉「你现在看的是哪一页」。
@@ -101,7 +105,8 @@ TILES = [
 
 ```js
 const PAGE_TITLES = ['仙门切磋', '秘境探索', '参悟', '登录',
-                     '修行指南', '修行日志', '战力仙榜', '称号簿'];
+                     '修行指南', '修行日志', '战力仙榜', '称号簿', '藏经阁',
+                     '新建功法', '编辑功法', '番茄钟', '专注记录'];
 ```
 
 现在两个校验器都读这一份。
@@ -119,15 +124,15 @@ const PAGE_TITLES = ['仙门切磋', '秘境探索', '参悟', '登录',
 | 对比维度 | 说明 `pages/help` | 指南 `pages/guide` |
 | --- | --- | --- |
 | 范围 | **这一页** | 全部 |
-| 入口 | 每页页脚一个「此处说明 ›」 | 主页宫格 + 人物页设置 |
+| 入口 | 每页页脚一个「本页说明 ›」 | 主页设置 + 各页说明里的手册条目 |
 | 内容 | 按 `topic` 取静态表，或按功法现拼 | 11 章完整手册 |
 | 折叠 | 默认全折叠 | 目录 + 逐节展开 |
 
 ```js
 HELP_TOPICS = {
-  index: 'home', skills: 'skills', profile: 'profile',
+  index: 'home', skills: 'skills', library: 'skills', profile: 'profile',
   battle: 'battle', secret: 'secret', board: 'board',
-  titles: 'titles', log: 'log', guide: 'guide',
+  titles: 'titles', log: 'log', focus: 'focus',
 };
 ```
 
@@ -181,13 +186,13 @@ practiceHelpUrl(methodId, gameId, diffKey)  // → /pages/help/help?topic=practi
 
 ## 11. 被否决的方案
 
-这批否决几乎都是「为一个功能多开一扇门」的诱惑：四个 tab、修炼中间页、藏经阁独立页、子页互相开入口——每一个单看都像在增加便利，其实都是在给玩家多一个选择、多一次犹豫。我宁可让导航窄一点、深一点，也不让它变成一张到处是入口的网。
+这批否决几乎都是「为一个功能多开一扇门」或「把两件事混进一屏」的诱惑：四个 tab、修炼中间页、藏经阁塞进背包当第二分区、子页互相开入口——每一个单看都像在增加便利，其实不是多一个选择、多一次犹豫，就是让玩家分不清「我有什么」与「还能换什么」。我宁可让导航窄一点、深一点，也不让它变成一张到处是入口的网。
 
 | 方案 | 否决理由 |
 | --- | --- |
 | 四个 tab（含论道） | 低频功能占 tab 位 |
 | 「修炼」做成中间页 | 多一跳；点哪门就该进哪门 |
-| 藏经阁做成独立页 | 它是功法页的第二个分区 |
+| 藏经阁塞进背包当第二分区 | 背包是持有物视图，兑换是宗门去处；混在一页，玩家分不清「我有什么」与「还能换什么」 |
 | 切磋与秘境同页 | 首屏要分清两段才能点 |
 | 子页互相开入口 | 与六宫格重复 |
 | `help` 标题留空 | 丢掉「现在看的是哪一页」 |
@@ -197,16 +202,16 @@ practiceHelpUrl(methodId, gameId, diffKey)  // → /pages/help/help?topic=practi
 
 ## 12. 代码指路
 
-- `data/navigation.js`（94 行）定义 `TAB_ORDER`、`TAB_LABELS`、`TILES`、`PAGE_TITLES`、`HELP_TOPICS`、`helpUrl`、`practiceHelpUrl` 与 `openTile`。
-- `app.json` 定义 `pages` 数组（12 项）、`tabBar.list`（3 项）与 `lazyCodeLoading: requiredComponents`。
+- `data/navigation.js`（106 行）定义 `TAB_ORDER`、`TAB_LABELS`、`TILES`、`PAGE_TITLES`、`HELP_TOPICS`、`helpUrl`、`practiceHelpUrl` 与 `openTile`。
+- `app.json` 定义 `pages` 数组（16 项）、`tabBar.list`（3 项）与 `lazyCodeLoading: requiredComponents`。
 - `pages/help/help.js` 负责动态标题。
-- `pages/skills/skills.js:onShow` 负责 `globalData.skillsTab` 的一次性传参。
+- `pages/skills/skills.js:onShow` 负责 `navParams.takeSkillsTab()` 的一次性传参；`pages/library/library.js` 是藏经阁子页（未习得功法与完整图鉴）。
 - `tests/layout.test.js` 守住页面名一致性。
 
 ## 13. 待验
 
 - **删 tab 只动 `tabBar.list`，不要顺手删 `pages` 数组那一行**——页面可能仍被子页跳转引用。这条只写在注释里，没有断言守着。
 - `openTile(app, tile)` 的 `app` 参数没有被使用（函数体只调 `wx.navigateTo`），**签名与实际不符**。
-- `PAGE_TITLES` 是 8 项，而页面是 12 个：说明页动态、`practice` 已列、`login` 已列——但 `index` / `skills` / `profile` 三个 tab 的标题不在这张表里（它们靠 tabBar 的 `text`）。**三个 tab 与 8 个标题之间的对应关系是靠约定而不是数据**。
+- `PAGE_TITLES` 是 13 项，而注册页面是 16 个：说明页动态、`practice`、`login` 已列——但 `index` / `skills` / `profile` 三个 tab 的标题不在这张表里（它们靠 tabBar 的 `text`）。**三个 tab 与二级页标题之间的对应关系是靠约定而不是数据**。
 - 宫格六格的 `mode: 'page'` 字段目前全部相同，`openTile` 也只实现了一种模式——`mode` 是为「将来可能有 `tab` 型格子」预留的，目前是死字段。
 - 分享链接不带 `from` 之类的来源参数，无法区分「从分享进来的」与「自己走到的」。

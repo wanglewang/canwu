@@ -1,0 +1,175 @@
+/* 藏经阁私有样式：身家条 + 图鉴弹窗。卡片网格与进度条共用 styles/immortal.wxss。 */
+
+/* 身家条贴着标签走：上下留白比常规 panel 小一半，免得把列表挤下去。 */
+.sk-wallet {
+    padding: var(--sp-4) var(--sp-5);
+}
+
+/* ---------- 图鉴弹窗 ---------- */
+.modal--codex { padding: var(--sp-8); }
+
+.codex__text {
+    display: block;
+    font-size: var(--fs-body-sm);
+    line-height: var(--lh-body);
+    color: var(--c-imm-text-2);
+    margin-top: var(--sp-4);
+}
+
+.codex__block {
+    margin-top: var(--sp-6);
+    padding-top: var(--sp-5);
+    border-top: 1rpx solid var(--c-imm-line-soft);
+}
+
+.codex__head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: var(--sp-4);
+}
+
+.codex__title {
+    display: block;
+    color: var(--c-imm-text);
+    font-size: var(--fs-body);
+    font-weight: 600;
+}
+
+.codex__more {
+    color: var(--c-imm-gold-text);
+    font-size: var(--fs-caption);
+    padding: var(--sp-1) 0 var(--sp-1) var(--sp-4);
+}
+
+.codex__note {
+    display: block;
+    color: var(--c-imm-text-3);
+    font-size: var(--fs-caption);
+    line-height: var(--lh-body);
+    margin-top: var(--sp-2);
+}
+
+.codex__value {
+    color: var(--c-imm-gold-text);
+    font-size: var(--fs-body);
+    font-weight: 600;
+    flex: none;
+}
+
+.codex__step {
+    display: flex;
+    gap: var(--sp-2);
+    color: var(--c-imm-text-2);
+    font-size: var(--fs-caption);
+    line-height: var(--lh-body);
+    margin-top: var(--sp-2);
+}
+
+.codex__dot { color: var(--c-imm-gold-dim); flex: none; }
+
+.codex__term {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--sp-3);
+    margin-top: var(--sp-2);
+}
+
+.codex__term .imm-chip { flex: none; }
+
+.codex__kv {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: var(--sp-4);
+    margin-top: var(--sp-3);
+}
+
+.codex__warn { color: var(--c-danger-text); }
+
+/* ---------- 弹窗段位轴 ---------- */
+.codex-stage {
+    margin-top: var(--sp-5);
+    padding: var(--sp-4) var(--sp-4) var(--sp-5);
+    border: 1rpx solid var(--c-imm-line-soft);
+    border-radius: var(--r-md);
+    background: var(--c-imm-bg-2);
+}
+
+.codex-stage__hero {
+    display: flex;
+    align-items: baseline;
+    gap: var(--sp-2);
+    margin-bottom: var(--sp-4);
+}
+
+.codex-stage__num {
+    color: var(--c-imm-text);
+    font-family: Georgia, 'Times New Roman', serif;
+    font-size: 56rpx;
+    font-weight: 700;
+    line-height: 1;
+}
+
+.codex-stage__unit {
+    color: var(--c-imm-text-3);
+    font-size: var(--fs-caption);
+}
+
+.codex-stage__rank {
+    margin-left: auto;
+    color: var(--c-imm-gold-text);
+    font-size: var(--fs-caption);
+    font-weight: 600;
+}
+
+.codex-stage__axis {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    margin-bottom: var(--sp-3);
+}
+
+.codex-axis__node {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: var(--sp-2);
+    min-width: 0;
+}
+
+.codex-axis__dot {
+    width: 18rpx;
+    height: 18rpx;
+    border-radius: 50%;
+    border: 2rpx solid var(--c-imm-line);
+    background: var(--c-imm-panel);
+    position: relative;
+    box-sizing: border-box;
+}
+
+.codex-axis__node + .codex-axis__node .codex-axis__dot {
+    box-shadow: -1px 0 0 0 var(--c-imm-line);
+}
+
+.codex-axis__node--on .codex-axis__dot {
+    background: var(--c-imm-jade);
+    border-color: var(--c-imm-jade);
+}
+
+.codex-axis__node--now .codex-axis__dot {
+    background: var(--c-imm-primary);
+    border-color: var(--c-imm-primary);
+}
+
+.codex-axis__name {
+    color: var(--c-imm-text-3);
+    font-size: 20rpx;
+    white-space: nowrap;
+}
+
+.codex-axis__node--on .codex-axis__name { color: var(--c-imm-text-2); }
+.codex-axis__node--now .codex-axis__name { color: var(--c-imm-primary); font-weight: 700; }
+
+.codex-stage__bar { margin-top: 0; }

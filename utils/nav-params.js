@@ -5,10 +5,10 @@
 // getApp().globalData——谁写、谁读、什么时候清，全靠注释约定（2026-11 架构整改收拢）。
 //
 // 两种语义分开：
-//   · lastSkillId —— 常驻兜底：上次对着练的是哪一门。功法页、主页吸底、换门三处写，
+//   · lastSkillId —— 常驻兜底：上次对着练的是哪一门。背包、主页吸底、换门三处写，
 //     参悟页没带 ?skillId 时读它。不清除（下一次进参悟页仍要兜得住）。
-//   · skillsTab —— 一次性传参：别处想让玩家落在功法页哪个分区，切过去前写一次，
-//     功法页 onShow 读完即清，免得下次再进还停在那儿。
+//   · skillsTab —— 一次性传参：别处想让玩家落在背包的哪个分区（'skills' 功法 / 'items' 其他物品），
+//     切过去前写一次，背包 onShow 读完即清，免得下次再进还停在那儿。
 //
 // 存储仍挂 globalData（小程序冷启动即重置，正合「本次会话」的语义），
 // 但页面一律走这里，不再各处直写字段名。
@@ -48,12 +48,12 @@ function takeDuel() {
   return d || null;
 }
 
-// 一次性传参：切到功法页前先写去向，功法页 takeSkillsTab() 读完即清。
+// 一次性传参：切到背包前先写去向，背包 takeSkillsTab() 读完即清。
 function setSkillsTab(tab) { gd().skillsTab = tab || ''; }
 function takeSkillsTab() {
   const g = gd();
   const want = g.skillsTab;
-  if (want === 'learned' || want === 'shop') {
+  if (want === 'skills' || want === 'items') {
     g.skillsTab = '';
     return want;
   }

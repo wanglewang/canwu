@@ -144,9 +144,9 @@ check('洞府页有常驻吸底主按钮，且不再重复 tabBar 的跳转', fu
 // 整段叙事放进按需唤起的弹窗；提示条同样降为弱小字，不再做成通知条。
 // 这条守的是「摆放时机与载体」，和上面的禁词断言（句子怎么写）不是一层。
 check('今日机缘叙事按需唤起，不常驻主页；提示条是弱载体', function () {
-  const wxml = read('pages/index/index.wxml');
-  const js = read('pages/index/index.js');
-  const css = read('pages/index/index.wxss');
+  const wxml = read('pages/profile/profile.wxml');
+  const js = read('pages/profile/profile.js');
+  const css = read('pages/profile/profile.wxss');
   const chanceCard = read('data/world.js');
 
   // 主页常驻行只有标题、短信号与入口文案，不渲染 world.js 里的叙事原文。
@@ -589,10 +589,10 @@ check('战力明细收进「说明」真源，首屏只留数值；指南保留�
   assert.ok(/体魄 ×1\.0/.test(lines) && /境界加成/.test(lines) && /功法特效/.test(lines), '说明没讲公式三项');
   assert.ok(/突破境界/.test(lines) && /大圆满/.test(lines) && /换一门修习/.test(lines)
     && /不减所得/.test(lines), '说明没讲突破、特效与「只奖不罚」');
-  const index = read('pages/index/index.wxml');
-  const indexJs = read('pages/index/index.js');
-  assert.ok(!/powerOpen|powerLines|怎么提升战力/.test(index + indexJs), '主页又把长公式印回脸上');
-  assert.ok(/ov\.power/.test(index), '主页连战力数值都不显示了');
+  const profile = read('pages/profile/profile.wxml');
+  const profileJs = read('pages/profile/profile.js');
+  assert.ok(!/powerOpen|powerLines|怎么提升战力/.test(profile + profileJs), '主页又把长公式印回脸上');
+  assert.ok(/ov\.power/.test(profile), '主页连战力数值都不显示了');
   const guide = read('pages/guide/guide.js');
   assert.ok(/title: '四 · 战力从哪来'/.test(guide), '修行指南没有战力专节');
   assert.ok(/战力 = 属性加权/.test(guide) && /同一门连练不减所得/.test(guide), '指南没讲公式与「只奖不罚」');
@@ -698,7 +698,7 @@ check('战力是阶梯：结算与主页都要说「跳到多少」，不能只�
   assert.ok(/跨段才涨/.test(page), '战力没跳时没解释原因，玩家会以为白练');
   assert.ok(/powerBefore: info\.power/.test(readEngine()), '突破结算没带战力前后值');
 
-  const index = read('pages/index/index.js');
+  const index = read('pages/profile/profile.js');
   assert.ok(/powerGain/.test(index), '主页只报缺口，没说突破能得到什么');
 });
 
@@ -887,7 +887,7 @@ check('连 S 那套已从页面上撤干净：不摆层数、不留回执、指�
 });
 
 check('页面骨架统一：三 tab + 子页用仙箓皮肤，导航只留原生一层', function () {
-  const main = ['index', 'skills', 'profile', 'battle', 'board', 'titles', 'guide', 'help', 'log'];
+  const main = ['index', 'skills', 'library', 'profile', 'battle', 'board', 'titles', 'guide', 'help', 'log'];
   // 说明页是解释本身；指南页是整本手册，它的「本页说明」指向的那一册只讲
   // 「怎么读这本手册」，2026-11-18 随文案盘点一起删了，两页都不再挂页尾入口。
   const noHelpFoot = ['help', 'guide'];
@@ -920,7 +920,7 @@ check('页面骨架统一：三 tab + 子页用仙箓皮肤，导航只留原生
 check('加载 / 空 / 错误状态统一用 .state 占位，不再白屏', function () {
   const index = read('pages/index/index.wxml');
   assert.ok(/class="state"/.test(index) && /\{\{copy\.errorTitle\}\}/.test(index), '洞府页状态占位不完整');
-  for (const name of ['skills', 'battle', 'profile', 'board']) {
+  for (const name of ['skills', 'library', 'battle', 'profile', 'board']) {
     assert.ok(/class="state[ "]/.test(read('pages/' + name + '/' + name + '.wxml')),
       name + ' 数据未就绪时没有状态占位');
   }
@@ -935,7 +935,7 @@ check('加载 / 空 / 错误状态统一用 .state 占位，不再白屏', funct
   }
 });
 
-check('功法页分区页签吸顶：滚到深处仍能换「已持玉简 / 藏经阁」', function () {
+check('背包分区页签吸顶：滚到深处仍能换「功法 / 其他物品」', function () {
   const wxml = read('pages/skills/skills.wxml');
   const wxss = read('pages/skills/skills.wxss');
   assert.ok(/class="sk-tabs-bar"[\s\S]{0,600}class="imm-tabs"/.test(wxml),
@@ -968,7 +968,7 @@ check('可点 view 统一按压反馈，反馈样式落在全局基础层', func
   // 它守的是「样式类存在」，不是「覆盖完整」（见 07-已修归档.md C1）。
   // 每个页面至少一处；四个主交互页按现状留两成余量（现 6 / 18 / 9 / 4）。
   const floor = {
-    'pages/index/index.wxml': 4,
+    'pages/index/index.wxml': 2,
     'pages/practice/practice.wxml': 12,
     'pages/profile/profile.wxml': 6,
     'pages/skills/skills.wxml': 3,
@@ -989,7 +989,7 @@ check('全局基础层与常规页样式不写裸色值，尺寸走令牌', func
   const files = [
     'app.wxss', 'styles/immortal.wxss',
     'pages/index/index.wxss',
-    'pages/skills/skills.wxss', 'pages/battle/battle.wxss',
+    'pages/skills/skills.wxss', 'pages/library/library.wxss', 'pages/battle/battle.wxss',
     'pages/profile/profile.wxss', 'pages/guide/guide.wxss',
     'pages/help/help.wxss', 'pages/log/log.wxss', 'pages/login/login.wxss',
   ];
@@ -1075,7 +1075,7 @@ check('文案真源：跨页复用文案只在 data/copy.js 写一次', function
   for (const text of shared) {
     assert.ok(all.indexOf('>' + text + '<') < 0, '页面又硬编码了共享文案：' + text);
   }
-  for (const name of ['index', 'skills', 'battle', 'profile', 'guide', 'practice', 'help', 'log']) {
+  for (const name of ['index', 'skills', 'library', 'battle', 'profile', 'guide', 'practice', 'help', 'log']) {
     const js = read('pages/' + name + '/' + name + '.js');
     assert.ok(/require\('\.\.\/\.\.\/data\/copy\.js'\)/.test(js), name + ' 没有引用文案真源');
     assert.ok(/copy: copy\.UI/.test(js), name + ' 没有把文案挂进 data');
@@ -1155,13 +1155,15 @@ check('信息架构：主页只做导航，说明独立成页，低频内容默�
   assert.ok(index.indexOf('近况') < 0 && index.indexOf('就差一点') < 0, '主页仍有含糊区块标题');
   assert.ok(!/class="card card--ink rec-card"/.test(index), '主页还留着整张「今日之课」长卡');
   const skills = read('pages/skills/skills.wxml');
-  assert.ok(/bindtap="onTab"/.test(skills) && /\{\{tab ===/.test(skills), '功法页没有两个分区');
-  // 一个容器两个分区，不再有第二个「功法列表页」：藏经阁并进来了。
-  assert.ok(/copy\.skillsTabs\.learned/.test(skills) && /copy\.skillsTabs\.shop/.test(skills),
-    '功法页的两个分区不是「已持玉简 / 藏经阁」');
-  assert.ok(appJson.pages.indexOf('pages/shop/shop') < 0, '藏经阁又变成独立页面了');
+  assert.ok(/bindtap="onTab"/.test(skills) && /\{\{tab ===/.test(skills), '背包没有两个分区');
+  // 背包只分「功法 / 其他物品」；藏经阁已移到宗门六宫格，是独立子页。
+  assert.ok(/copy\.skillsTabs\.skills/.test(skills) && /copy\.skillsTabs\.items/.test(skills),
+    '背包的两个分区不是「功法 / 其他物品」');
+  assert.ok(appJson.pages.indexOf('pages/library/library') >= 0, '藏经阁没有注册为独立子页');
+  assert.ok(nav.TILES.some(function (t) { return t.url === '/pages/library/library'; }),
+    '宗门宫格里没有藏经阁那一格');
   assert.ok(nav.TILES.every(function (t) { return t.url !== '/pages/shop/shop'; }),
-    '主页宫格里还有藏经阁那一格');
+    '宗门宫格里还留着旧的藏经阁路径');
   const battle = read('pages/battle/battle.wxml');
   assert.ok(/onToggleCode/.test(battle) && /\{\{codeOpen\}\}/.test(battle), '战力码没折叠');
   const profile = read('pages/profile/profile.wxml');
@@ -1192,8 +1194,8 @@ check('信息架构：主页只做导航，说明独立成页，低频内容默�
     progress += pairs.length;
   }
   assert.ok(progress >= 5, '进度写法疑似被改散：只找到 ' + progress + ' 处「X / Y」');
-  assert.ok(/copy\.formatCost/.test(read('pages/skills/skills.js'))
-    && /copy\.formatGain/.test(read('pages/index/index.js')), '文案真源的格式化函数没接进页面');
+  assert.ok(/copy\.formatCost/.test(read('pages/library/library.js'))
+    && /copy\.formatGain/.test(read('pages/profile/profile.js')), '文案真源的格式化函数没接进页面');
 });
 
 check('指南目录按新手阅读流排：先挂机保底与资源，主动玩法在后', function () {
@@ -1253,10 +1255,10 @@ check('功法命名统一：类别·四到六字正名，前缀严格等于类�
 check('功法图鉴：未习得也能查全玩法、收益与习得路径', function () {
   const game = require('../utils/game.js');
   const skills = require('../data/skills.js');
-  const js = read('pages/skills/skills.js');
-  const wxml = read('pages/skills/skills.wxml');
-  const wxss = read('pages/skills/skills.wxss');
-  assert.ok(/getSkillDetail\(/.test(js), '功法页没有从引擎取图鉴详情');
+  const js = read('pages/library/library.js');
+  const wxml = read('pages/library/library.wxml');
+  const wxss = read('pages/library/library.wxss');
+  assert.ok(/getSkillDetail\(/.test(js), '藏经阁没有从引擎取图鉴详情');
   assert.ok(/onPrimary: function/.test(js) && /onToggleGuide: function/.test(js), '图鉴缺主按钮或玩法展开');
   assert.ok(/detail\.guide\.steps/.test(wxml) && /detail\.guide\.terms/.test(wxml), '弹窗没展示玩法步骤与盘面符号');
   assert.ok(/detail\.gainLines/.test(wxml) && /detail\.stageRules/.test(wxml), '弹窗没写练成收益与本门新法');
@@ -1283,7 +1285,7 @@ check('功法图鉴：未习得也能查全玩法、收益与习得路径', func
 check('图鉴文案走文案真源，解释统一收进「说明」页', function () {
   const copy = require('../data/copy.js');
   const help = require('../data/help.js');
-  const wxml = read('pages/skills/skills.wxml');
+  const wxml = read('pages/library/library.wxml');
   const helpJs = read('pages/help/help.js');
   assert.ok(copy.termOf('codex'), '术语词典缺「功法图鉴」');
   assert.ok(/copy\.TERMS/.test(helpJs), '说明页名词速查不是由术语词典生成的');
@@ -1315,7 +1317,7 @@ check('主页宫格各进各的子页，不再借道别的 tab', function () {
     assert.ok(tabs.indexOf(rel) < 0, t.label + ' 仍然跳去 tab 页 ' + rel);
   }
   // 子页都是独立四件套，且页面里不再自绘返回。
-  for (const name of ['board', 'titles', 'secret']) {
+  for (const name of ['board', 'titles', 'secret', 'library']) {
     for (const ext of ['.js', '.json', '.wxml', '.wxss']) {
       assert.ok(fs.existsSync(path.join(ROOT, 'pages/' + name + '/' + name + ext)), name + ' 缺 ' + ext);
     }
@@ -1497,8 +1499,8 @@ check('境界超限：文案只从 copy.js 出，讲清加价的是耗气而不�
 
 check('「练不了」只由学习门槛决定：收益上限不许拿去拦人', function () {
   // 金丹期练黄阶是这条的活样本：黄阶上限只到筑基，把上限当门槛就会说「需炼气境界方能修习」。
-  const wxml = read('pages/skills/skills.wxml');
-  const js = read('pages/skills/skills.js');
+  const wxml = read('pages/library/library.wxml');
+  const js = read('pages/library/library.js');
   assert.ok(/wx:if="\{\{!detail\.realmReady\}\}"[^>]*>需「/.test(wxml),
     '功法图鉴的门槛句没挂 realmReady');
   assert.ok(!/realmOk/.test(wxml) && !/realmOk/.test(js), '又把门槛与收益合成一个布尔了');
@@ -1565,8 +1567,9 @@ check('只奖不罚：连练递减全站清零，换门的「省气」有单一�
     '刷法名又写回了 runBudget 不认识的值——那两条曲线会静默变成逐关进');
 });
 
-check('已持玉简按最近练过的在前，藏经阁仍是兑换顺序', function () {
+check('已持功法按最近练过的在前，藏经阁仍是兑换顺序', function () {
   const js = read('pages/skills/skills.js');
+  const libJs = read('pages/library/library.js');
   const engine = readEngine();
   // 列表的职责是「我手上有什么」，顺序就该按「我刚碰过谁」。
   // 「离下一段最近」是主页「今日之课」的判据；搬到列表上只会让列表天天变，
@@ -1598,10 +1601,10 @@ check('已持玉简按最近练过的在前，藏经阁仍是兑换顺序', func
   // 主页「今日之课」仍只由 recommendScore 出，不许被列表顺序带过去。
   assert.ok(/function recommendScore/.test(engine) && /recommendScore: recommendScore/.test(engine),
     '推荐口径没有单一真源');
-  // 藏经阁分区是兑换顺序，不是推荐顺序：换得起的不该被「离圆满最近但买不起」的顶下去。
-  assert.ok(/pending\.sort\(/.test(js), '藏经阁分区没有自己的排序');
-  assert.ok(!/pending\.sort\([\s\S]{0,240}recommendScore/.test(js),
-    '藏经阁分区改用推荐排序了：换得起的会被换不起的顶到下面');
+  // 藏经阁是兑换顺序，不是推荐顺序：换得起的不该被「离圆满最近但买不起」的顶下去。
+  assert.ok(/pending\.sort\(/.test(libJs), '藏经阁没有自己的排序');
+  assert.ok(!/pending\.sort\([\s\S]{0,240}recommendScore/.test(libJs),
+    '藏经阁改用推荐排序了：换得起的会被换不起的顶到下面');
 });
 
 // 2026-11-24 从「玉简排序」那条里拆出：原来断言体里验了三出口作废，但用例标题
@@ -1820,20 +1823,24 @@ check('节律盘装得下：环格子、提示轨、提示句三层不互相压'
   assert.ok(h >= need, '环区高 ' + h + 'rpx 装不下：珠子下沿会压住两行提示轨（至少要 ' + need + 'rpx）');
 });
 
-check('功法卡片紧凑单行：名字不竖排、按钮不抢宽度、阶段色走令牌', function () {
+check('功法卡片网格：名字不竖排、双列卡片、阶段色走令牌', function () {
   const js = read('pages/skills/skills.js');
+  const libJs = read('pages/library/library.js');
   const wxml = read('pages/skills/skills.wxml');
+  const libWxml = read('pages/library/library.wxml');
   const wxss = read('pages/skills/skills.wxss');
+  const shared = read('styles/immortal.wxss');
   // 真机上出现过「名字被 flex 压到一字宽、整张卡片竖排撑成半屏高」，从根上守住。
-  assert.ok(/\.sk-name[\s\S]*?white-space:\s*nowrap/.test(wxss), '功法名没有强制单行，会被压成竖排');
-  assert.ok(/\.sk-name[\s\S]*?min-width:\s*0/.test(wxss), '功法名缺 min-width:0');
-  assert.ok(/\.sk-meta[\s\S]*?text-overflow:\s*ellipsis/.test(wxss), '元信息没有单行截断兜底');
-  assert.ok(/\.imm-row\s*>\s*\.sk-act[\s\S]*?flex:\s*none/.test(wxss), '右侧按钮没锁宽，会抢走文字宽度');
-  assert.ok(/width:\s*160rpx/.test(wxss), '右侧按钮没有固定宽度');
-  assert.ok(/\.imm-row\s*>\s*\.imm-row__body[\s\S]*?width:\s*0/.test(wxss), '文字区没有弹性基准宽度');
+  assert.ok(/\.sk-name[\s\S]*?white-space:\s*nowrap/.test(shared), '功法名没有强制单行，会被压成竖排');
+  assert.ok(/\.sk-name[\s\S]*?min-width:\s*0/.test(shared), '功法名缺 min-width:0');
+  assert.ok(/\.sk-meta[\s\S]*?text-overflow:\s*ellipsis/.test(shared), '元信息没有截断兜底');
+  assert.ok(/\.sk-grid\s*\{[\s\S]*?flex-wrap:\s*wrap/.test(shared), '功法卡片不是可换行的网格');
+  assert.ok(/\.sk-card\s*\{[\s\S]*?width:\s*calc\(\(100% - var\(--sp-4\)\) \/ 2\)/.test(shared),
+    '功法卡片不是双列');
   assert.ok(!/skill-name|skill-game|skill-sub|detailText|catchtap="openDetail"/.test(wxml + js),
     '又回到「一行塞名字 + 玩法名 + 品阶 + 详情链接」的挤压布局');
   assert.ok(/item\.cardName/.test(wxml) && /item\.metaText/.test(wxml), '卡片没用重排后的字段');
+  assert.ok(/item\.cardName/.test(libWxml) && /item\.metaText/.test(libWxml), '藏经阁卡片没用重排后的字段');
   assert.ok(/metaText: metaText/.test(js), '卡片没用统一的元信息字段');
   // 两个分区各写一行：已持讲「练到哪了」，藏经阁讲「这一门怎么玩」。
   // 已持那行不许塞玩法名——小屏会先截掉属性；藏经阁那行没有进度可讲，只讲玩法。
@@ -1844,35 +1851,40 @@ check('功法卡片紧凑单行：名字不竖排、按钮不抢宽度、阶段�
   // 这个数必须从引擎来：页面自己再算一遍，就会与破境页各说各话。
   assert.ok(/powerGain: rec\.unlocked \? skillPowerGain\(state, s\.id\) : 0/.test(readEngine()),
     '战力增量没在引擎里算（页面自算会与破境页对不上）');
-  assert.ok(js.indexOf("s.methodName + ' · ' + s.gameName") >= 0,
+  assert.ok(libJs.indexOf("s.methodName + ' · ' + s.gameName") >= 0,
     '藏经阁卡片的元信息没写成「参悟方式 · 盘面」');
   assert.ok(/barTone/.test(js) && /item\.barTone/.test(wxml), '进度条没按阶段分档');
-  assert.ok(/imm-bar--gold/.test(wxss) && /imm-bar--dim/.test(wxss), '阶段色类名没落地');
-  assert.ok(!/#[0-9a-fA-F]{3,8}/.test(wxss), '功法页 wxss 又写了裸色值');
-  assert.ok(!/copy\.hints\./.test(wxml), '功法页又把提示长句印回列表');
+  assert.ok(/imm-bar--gold/.test(shared) && /imm-bar--dim/.test(shared), '阶段色类名没落地');
+  assert.ok(!/#[0-9a-fA-F]{3,8}/.test(wxss), '背包 wxss 又写了裸色值');
+  assert.ok(!/copy\.hints\./.test(wxml), '背包又把提示长句印回列表');
 });
 
-check('功法页两个分区叫「已持玉简 / 藏经阁」，不再另立一个兑换页', function () {
+check('背包两个分区叫「功法 / 其他物品」，藏经阁移到宗门六宫格', function () {
   const copy = require('../data/copy.js');
+  const nav = require('../data/navigation.js');
   const wxml = read('pages/skills/skills.wxml');
-  assert.strictEqual(copy.UI.skillsTabs.learned, '已持玉简');
-  assert.strictEqual(copy.UI.skillsTabs.shop, '藏经阁');
-  assert.ok(/copy\.skillsTabs\.learned/.test(wxml) && /copy\.skillsTabs\.shop/.test(wxml),
+  assert.strictEqual(copy.UI.skillsTabs.skills, '功法');
+  assert.strictEqual(copy.UI.skillsTabs.items, '其他物品');
+  assert.ok(/copy\.skillsTabs\.skills/.test(wxml) && /copy\.skillsTabs\.items/.test(wxml),
     '两个分区的文案没走真源');
-  assert.ok(!/可解锁|未习得/.test(wxml), '功法页 tab 还写着「可解锁 / 未习得」');
+  assert.ok(!/可解锁|未习得/.test(wxml), '背包 tab 还写着「可解锁 / 未习得」');
+  assert.ok(nav.TILES.some(function (t) { return t.key === 'library' && t.url === '/pages/library/library'; }),
+    '宗门宫格缺少藏经阁');
+  assert.ok(/tab === 'items'/.test(wxml) && /resItems/.test(wxml) && /colItems/.test(wxml),
+    '其他物品分区没有物品卡');
 });
 
-check('藏经阁分区装全部未习得，不是只装能换的那几门', function () {
-  const js = read('pages/skills/skills.js');
+check('藏经阁装全部未习得，不是只装能换的那几门', function () {
+  const js = read('pages/library/library.js');
   // 2026-11 与 2026-12 两轮删门之后：13 门里只剩 1 门（澄心默诵诀）挂在藏经阁卖，
   // 1 门（太虚照见诀）靠切磋首胜，12 门初始赠送。若这一区只装 canBuy 的，那门掉落功法在没拿到之前就没有图鉴与路径可看——
   // 合并时最容易挨的一刀，正是「反正按钮只对能换的画，那就先滤一道」。
-  assert.ok(js.indexOf('if (s.unlocked) learned.push(s);') >= 0,
+  assert.ok(js.indexOf('if (s.unlocked) continue;') >= 0,
     '已持与未得没有分开归堆');
-  assert.ok(js.indexOf('else pending.push(s);') >= 0,
-    '未习得的门没有全部进藏经阁分区');
+  assert.ok(js.indexOf('pending.push(s);') >= 0,
+    '未习得的门没有全部进藏经阁');
   assert.ok(!/if\s*\(\s*!s\.canBuy\s*\)\s*continue/.test(js),
-    '藏经阁分区把「不能兑换的门」滤掉了：切磋来源那门的图鉴会消失');
+    '藏经阁把「不能兑换的门」滤掉了：切磋来源那门的图鉴会消失');
 });
 
 check('参悟页带 ?skillId 认门，「这一门」与换门都在页内', function () {
@@ -1901,6 +1913,7 @@ check('玩家可见文案不写「看详情 / 去看看」这类口语前缀', f
   const files = [
     'pages/practice/practice.wxml', 'pages/profile/profile.wxml',
     'pages/skills/skills.wxml', 'pages/skills/skills.js',
+    'pages/library/library.wxml', 'pages/library/library.js',
     'pages/index/index.js', 'data/copy.js', 'data/help.js',
   ];
   for (const f of files) {
@@ -1908,7 +1921,7 @@ check('玩家可见文案不写「看详情 / 去看看」这类口语前缀', f
       f + ' 还残留口语化的「看」字措辞');
   }
   assert.ok(/copy\.UI\.actions\.practice/.test(read('pages/skills/skills.js')), '功法页动作没走文案真源');
-  assert.ok(/copy\.UI\.actions\.buy/.test(read('pages/skills/skills.js')), '藏经阁换取没走文案真源');
+  assert.ok(/copy\.UI\.actions\.buy/.test(read('pages/library/library.js')), '藏经阁换取没走文案真源');
   assert.ok(/copy\.UI\.actions\.goSkills/.test(read('pages/index/index.js')), '主页无推荐时没走文案真源');
   assert.ok(/copy\.actions\.allAchievements/.test(read('pages/profile/profile.wxml')), '成就入口没走文案真源');
 });
@@ -1935,7 +1948,7 @@ check('页面引文案真源只允许写顶层导出：copy.actions 会把主页
     }
   });
   assert.deepStrictEqual(bad, [], '文案真源的层级写错（会抛 TypeError 让整页空白）：' + bad.join('；'));
-  assert.ok(/copy\.UI\.actions\.claim/.test(read('pages/index/index.js')),
+  assert.ok(/copy\.UI\.actions\.claim/.test(read('pages/profile/profile.js')),
     '主页领奖按钮没走 copy.UI.actions.claim');
 });
 
@@ -1950,9 +1963,9 @@ check('领奖只写「领取」，关弹层只写「确定」', function () {
   files.forEach(function (f) {
     assert.ok(!/领受/.test(read(f)), f + ' 还在写「领受」');
   });
-  assert.ok(/bindtap="closeOffline">\{\{copy\.actions\.claim\}\}/.test(read('pages/index/index.wxml')),
+  assert.ok(/bindtap="closeOffline">\{\{copy\.actions\.claim\}\}/.test(read('pages/profile/profile.wxml')),
     '离线收获的按钮没走 claim 文案');
-  assert.ok(!/收下 ›/.test(read('pages/index/index.wxml')),
+  assert.ok(!/收下 ›/.test(read('pages/profile/profile.wxml')),
     '同一屏领奖还写着「收下」：一个动作两个说法');
 });
 
@@ -2921,14 +2934,12 @@ check('局内与结算的盘面规格取自同一份 stageDetail', function () {
 
 check('主页与人物页把关卡进度、今日份例和名次摆在明处', function () {
   const copy = require('../data/copy.js');
-  const indexJs = read('pages/index/index.js');
-  const indexWxml = read('pages/index/index.wxml');
   const profileJs = read('pages/profile/profile.js');
   const profileWxml = read('pages/profile/profile.wxml');
-  assert.ok(/social\.refreshBoard/.test(indexJs) && /social\.myRankOf/.test(indexJs),
+  assert.ok(/social\.refreshBoard/.test(profileJs) && /social\.myRankOf/.test(profileJs),
     '主页没有读名次，仙榜仍只在子页可见');
-  assert.ok(/copy\.labels\.rank/.test(indexWxml), '主页境界卡没写仙榜那一行');
-  assert.ok(/dailyCount/.test(indexWxml) && /dailyLeft/.test(indexWxml),
+  assert.ok(/copy\.labels\.rank/.test(profileWxml), '主页境界卡没写仙榜那一行');
+  assert.ok(/dailyCount/.test(profileWxml) && /dailyLeft/.test(profileWxml),
     '今日份例未达三次前仍是隐形行');
   assert.ok(/progressLine/.test(profileJs) && /copy\.labels\.progress/.test(profileWxml),
     '人物页没显示本门走到了哪一段第几关');
@@ -3282,10 +3293,11 @@ check('准备页规则句全收进说明不丢失，其余页解释句藏在问�
     'battle': ['首胜功法已得', '不用同时在线', '与朋友的镜像过招', '粘贴对方发来的码'],
     'login': ['登录后接续你的修行'],
     'secret': ['不掉功法，只出灵石', '再走一遍同样要运功', '首次走通再'],
-    'index': ['最多累计 8 小时', '换来即刻可用'],
+    'index': [],
     'board': ['打他那关的盘面', '不推进你的关卡'],
-    'skills': ['境界才能修炼', '{{detail.decayText}}'],
-    'profile': ['以下操作不可撤销'],
+    'skills': [],
+    'library': ['境界才能修炼', '{{detail.decayText}}'],
+    'profile': ['以下操作不可撤销', '最多累计 8 小时', '换来即刻可用'],
   };
   for (const name of Object.keys(cases)) {
     const rel = 'pages/' + name + '/' + name + '.wxml';

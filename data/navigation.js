@@ -28,7 +28,8 @@ const TAB_LABELS = {
 // 又把一屏的彩点从 0 抬到 6，玩家说的是「花里胡哨刺眼」。
 // 教训：**颜色只给需要「选一个」或「看状态」的东西，不给「一眼罗列的一组」**。
 // 族色板属于盘面（舞台辉光），不属于宫格，两处不要求对齐。
-// 藏经阁不再是独立页：它是功法页的第二个标签（未习得的都在那儿换）。
+// 藏经阁是宗门六宫格里的一格（独立子页）：背包只管已持的功法与自创，
+// 未习得的功法（能换的与靠切磋 / 机缘的）都在藏经阁里查与换。
 // 秘境探索曾经和同门对手挤在「仙门切磋」一页里，两段列表各自有按钮、各自有结算，
 // 首屏得先分清「哪一段是同门」才能点——它现在是一格，一个页面只说一件事。
 const TILES = [
@@ -37,7 +38,7 @@ const TILES = [
     { key: 'board', label: '战力仙榜', glyph: '榜', mode: 'page', url: '/pages/board/board' },
     { key: 'titles', label: '称号簿', glyph: '印', mode: 'page', url: '/pages/titles/titles' },
     { key: 'log', label: '修行日志', glyph: '录', mode: 'page', url: '/pages/log/log' },
-    { key: 'guide', label: '玩法说明', glyph: '典', mode: 'page', url: '/pages/guide/guide' },
+    { key: 'library', label: '藏经阁', glyph: '经', mode: 'page', url: '/pages/library/library' },
 ];
 
 // 二级页的导航标题（页面 json 的 navigationBarTitleText）也只此一份。
@@ -50,6 +51,7 @@ const PAGE_TITLES = [
     '修行日志',
     '战力仙榜',
     '称号簿',
+    '藏经阁',
     '新建功法',
     '编辑功法',
     '番茄钟',
@@ -61,6 +63,7 @@ const PAGE_TITLES = [
 const HELP_TOPICS = {
     index: 'home',
     skills: 'skills',
+    library: 'skills',
     profile: 'profile',
     battle: 'battle',
     secret: 'secret',

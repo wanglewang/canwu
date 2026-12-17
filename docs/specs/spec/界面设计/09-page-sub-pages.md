@@ -115,9 +115,9 @@
 
 ### 5.3 三个「看完就能去」的动作
 
-`action` 只给三节：给多了按钮反而把正文挤散。例：第三段末尾一个「去藏经阁」直接 `switchTab` 到功法页的 shop 分区。
+`action` 只给三节：给多了按钮反而把正文挤散。例：第三段末尾一个「去藏经阁」直接 `navigateTo` 到 `/pages/library/library`（宗门六宫格里的独立子页）；第六节末尾的「去背包」则走 `switchTab` 回背包并落在「功法」分区。
 
-`switchTab` 不能带 query，所以用 `globalData.skillsTab` 传参，读完即清——这是 tab 页唯一的传参办法。
+`switchTab` 不能带 query，所以背包的分区去向用 `utils/nav-params.js` 的 `setSkillsTab('skills' | 'items')` 传参，背包 `onShow` 用 `takeSkillsTab()` 读完即清——这是 tab 页唯一的传参办法。
 
 ### 5.4 名词速查
 

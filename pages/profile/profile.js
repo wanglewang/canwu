@@ -25,6 +25,18 @@ function toast(title) {
   wx.showToast({ title: title, icon: 'none', duration: 1800 });
 }
 
+// 三课步骤的圆徽图标名：引擎只报 key，图标资源名在这里对上，页面不再各写一套。
+const QUEST_ICON = { practice: 'practice', battle: 'battle', fene: 'daily' };
+
+function questView(q) {
+  if (!q) return null;
+  return Object.assign({}, q, {
+    steps: q.steps.map(function (s) {
+      return Object.assign({}, s, { icon: QUEST_ICON[s.key] || 'daily' });
+    }),
+  });
+}
+
 // 版本号只用来给玩家报「你在哪个版本」，出问题好对账。
 // 开发者工具里 getAccountInfoSync().miniProgram.version 是空串，此时报「开发版」。
 function appVersion() {
@@ -101,6 +113,26 @@ Page({
     achOpen: false,
     moreOpen: false,
     settingsOpen: false,
+    // 从宗门页迁来的日常与资源：灵力/灵石胶囊、今日机缘、打坐、份例与三课。
+    hintText: '',
+    chance: null,
+    dailyReady: false,
+    dailyGain: '',
+    dailyAction: '',
+    dailyCount: 0,
+    dailyTarget: 0,
+    dailyLeft: 0,
+    quest: null,
+    idleReady: false,
+    idleText: '',
+    idleShort: '',
+    exchange: null,
+    showExchange: false,
+    showChance: false,
+    showOffline: false,
+    offline: null,
+    showGift: false,
+    gift: null,
     copy: copy.UI,
   },
 
@@ -121,7 +153,15 @@ Page({
     this.loadRank();
     this.loadAccount();
     social.publishScore(store.get());
+    // 挂机吐纳要自己走：每半分钟只重算打坐那一格，不重算整页。
+    const self = this;
+    this.clearTick();
+    this.tick = setInterval(function () { self.refreshIdle(); }, 30000);
+    this.maybeShowOffline();
+    this.maybeShowGift();
   },
+
+  onHide: function () { this.clearTick(); },
 
   // 人物页只报「榜上第几」一项；失败时留空，不拿网络问题假装没上榜。
   loadRank: async function () {
@@ -143,7 +183,14 @@ Page({
     }
   },
 
-  onUnload: function () { store.unsubscribe(this.listener); },
+  onUnload: function () {
+    this.clearTick();
+    store.unsubscribe(this.listener);
+  },
+
+  clearTick: function () {
+    if (this.tick) { clearInterval(this.tick); this.tick = 0; }
+  },
 
   loadAccount: async function () {
     // 游客没有会话，问一次必然是失败；直接按「本机进度」报，别让账号那行显示「已登录」。
@@ -215,6 +262,30 @@ Page({
     ];
     const titlePct = ov.titlesTotal ? Math.min(100, Math.round(ov.titlesCount / ov.titlesTotal * 100)) : 0;
     const achPct = achievements.length ? Math.min(100, Math.round(achUnlocked / achievements.length * 100)) : 0;
+
+    // 从宗门页迁来的资源与日常：数值全部读引擎现值，页面不另算一份。
+    const quote = engine.exchangeQuote(state);
+    let hintText = '今日之课：' + (main ? main.name : '去背包择一门');
+    const near = engine.getSkillList(state).filter(function (s) { return s.unlocked && !s.maxed && s.percent >= 75; });
+    near.sort(function (a, b) { return b.percent - a.percent; });
+    if (ov.qiFull) hintText = '灵力已满 ' + ov.qi + ' / ' + ov.qiMax + ' · 去参一局，气海存不住更多了';
+    else if (near.length > 0) hintText = near[0].name + ' 即将升段。';
+    else if (bt.available) hintText = '境界已足，可突破 · 突破后战力 +' + (bt.powerGain || 0);
+    else if (!bt.maxed && bt.need > 0) {
+      hintText = '距「' + bt.nextName + '」还差 ' + Math.max(0, bt.need - bt.power) + ' 战力';
+      if (bt.fastest && bt.fastest.gain > 0) {
+        hintText += ' · ' + String(bt.fastest.name).split(skillsData.NAME_RULE.sep).pop()
+          + '到' + bt.fastest.nextName + ' +' + bt.fastest.gain;
+      }
+    }
+    const dailyReady = !ov.daily.claimed && ov.daily.count >= ov.daily.target;
+    const dailyWill = Math.min(ov.daily.qi, ov.qiFree);
+    const dailyAction = dailyWill > 0 ? (copy.UI.actions.claim + ' ›') : '气海已满 ›';
+    const dailyGain = dailyWill >= ov.daily.qi
+      ? copy.formatGain(dailyWill, 0)
+      : (dailyWill > 0
+        ? '灵力 +' + dailyWill + '（气海只余 ' + ov.qiFree + '）'
+        : '气海满了 · 先练一局再来领');
     const breakList = [{
       text: '战力 ' + ov.power + ' / ' + (bt.need || ov.power),
       pct: powerPct,
@@ -273,7 +344,127 @@ Page({
       powerPct: powerPct,
       titlePct: titlePct,
       achPct: achPct,
+      hintText: hintText,
+      chance: engine.dailyChance(),
+      dailyReady: dailyReady,
+      quest: questView(ov.quest),
+      dailyCount: ov.daily.count,
+      dailyTarget: ov.daily.target,
+      dailyLeft: Math.max(0, ov.daily.target - ov.daily.count),
+      dailyAction: dailyAction,
+      dailyGain: dailyGain,
+      exchange: quote,
     });
+    this.refreshIdle();
+    // 结算（store.settle）是先 notify 再返回的，弹窗只能在这里补一次。
+    this.maybeShowOffline();
+    this.maybeShowGift();
+  },
+
+  // 打坐能收多少：只算不写，结算在引擎里（与冷启动那次闭关同一套算法）。
+  refreshIdle: function () {
+    const state = store.get();
+    if (!state) return;
+    const pending = engine.idlePending(state);
+    // 一分钟只有 0.5 点，取整后可能还是 0：那一行写着「灵力 +0」比不出现更糟。
+    // 闭关只有灵力这一条产出（不推进度），满池就没有可收的东西——不摆一个收不到的入口，
+    // 满池这件事由上面那行 hintText 去说。
+    const ready = pending.minutes >= 1 && pending.qi >= 1;
+    const text = ready
+      ? '已坐 ' + pending.minutes + ' 分 · 灵力 +' + pending.qi + ' / 上限 ' + pending.qiCap
+      : '';
+    this.setData({
+      idleReady: ready,
+      idleText: text,
+      idleShort: ready ? '可收 +' + pending.qi : '',
+    });
+  },
+
+  onMeditate: function () {
+    const r = store.commitCritical(function (s) { return engine.meditate(s); });
+    if (!r.ok) { toast(r.msg); return; }
+    toast('打坐 ' + r.minutes + ' 分：灵力 +' + r.qi + '（' + r.qiCap + ' 满）');
+    this.refresh();
+  },
+
+  maybeShowOffline: function () {
+    if (this.data.showOffline) return;      // 已经开着，别被后来的空报告覆盖
+    const report = store.consumeOfflineReport();
+    if (!report) return;
+    const hours = Math.floor(report.minutes / 60);
+    const mins = report.minutes % 60;
+    this.setData({
+      showOffline: true,
+      offline: {
+        duration: hours > 0 ? hours + ' 时 ' + mins + ' 分' : mins + ' 分',
+        qi: report.qi,
+        qiCap: report.qiCap,
+        overflow: report.overflow || 0,
+        overflowText: report.overflow > 0 ? '气海已满，散去的 ' + report.overflow + ' 点未收' : '',
+      },
+    });
+  },
+
+  closeOffline: function () {
+    this.setData({ showOffline: false, offline: null });
+    // 两个弹层排队：闭关收获在前，关掉再让开山礼上来。
+    this.maybeShowGift();
+  },
+
+  maybeShowGift: function () {
+    if (this.data.showGift || this.data.showOffline) return;
+    const report = store.consumeGiftReport();
+    if (!report) return;
+    this.setData({ showGift: true, gift: { stone: report.stone } });
+  },
+
+  closeGift: function () {
+    this.setData({ showGift: false, gift: null });
+  },
+
+  onClaimDaily: function () {
+    if (!this.data.dailyReady) return;
+    const r = store.commitCritical(function (s) { return engine.claimDaily(s); });
+    if (!r.ok) { toast(r.msg); this.refresh(); return; }
+    let msg = '份例已领：灵力 +' + r.qi;
+    if (r.lost > 0) msg += '（气海只余 ' + r.room + ' 点，余下 ' + r.lost + ' 散去）';
+    toast(msg);
+    this.refresh();
+  },
+
+  onClaimQuest: function () {
+    const r = store.commitCritical(function (s) { return engine.claimQuest(s); });
+    if (!r.ok) { toast(r.msg); this.refresh(); return; }
+    toast('今日三课全成：灵石 +' + r.stone);
+    this.refresh();
+  },
+
+  onOpenExchange: function () {
+    this.refresh();
+    this.setData({ showExchange: true });
+  },
+
+  onCloseExchange: function () { this.setData({ showExchange: false }); },
+
+  onExchange: function () {
+    const r = store.commitCritical(function (s) { return engine.exchangeQi(s, 1); });
+    if (!r.ok) { toast(r.msg); this.refresh(); return; }
+    toast('灵石 -' + r.stones + ' · 灵力 +' + r.qi);
+    this.refresh();
+  },
+
+  // 今日机缘分两步：点入口只开弹窗读叙事，点弹窗里的「前往」才落页。
+  onChance: function () { this.setData({ showChance: true }); },
+
+  onCloseChance: function () { this.setData({ showChance: false }); },
+
+  onChanceGo: function () {
+    const action = this.data.chance && this.data.chance.action;
+    if (!action || action === 'home') { this.setData({ showChance: false }); return; }
+    this.setData({ showChance: false });
+    if (action === 'skills') { wx.switchTab({ url: '/pages/skills/skills' }); return; }
+    const tile = nav.TILES.filter(function (t) { return t.key === action; })[0];
+    if (tile) nav.openTile(getApp(), tile);
   },
 
   onToggleAchievements: function () {

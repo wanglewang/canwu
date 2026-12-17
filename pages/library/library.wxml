@@ -1,0 +1,153 @@
+<view class="pg pg--imm pg--t-{{themeTone}}">
+  <view class="pg-mast">
+    <view class="pg-mast__text">
+      <text class="pg-mast__kicker">{{copy.mast.libraryKicker}}</text>
+      <text class="pg-mast__title">{{copy.mast.libraryTitle}}</text>
+    </view>
+    <view class="pg-mast__seal">{{copy.mast.librarySeal}}</view>
+  </view>
+
+  <!-- 先报身家：藏经阁只收灵石，灵力不参与交易。 -->
+  <view wx:if="{{ov}}" class="imm-panel sk-wallet">
+    <view class="imm-stats">
+      <view class="imm-stat">
+        <text class="imm-stat__label">灵 力</text>
+        <text class="imm-stat__value">{{qi}}</text>
+      </view>
+      <view class="imm-stat">
+        <text class="imm-stat__label">灵 石</text>
+        <text class="imm-stat__value">{{stone}}</text>
+      </view>
+      <view class="imm-stat">
+        <text class="imm-stat__label">未 得</text>
+        <text class="imm-stat__value">{{pendingCount}}</text>
+      </view>
+    </view>
+  </view>
+
+  <view wx:if="{{!ov}}" class="state">
+    <text class="state__glyph">◇</text>
+    <text class="state__desc">{{copy.loading}}</text>
+  </view>
+
+  <view wx:elif="{{cards.length === 0}}" class="imm-panel">
+    <text class="imm-empty">{{copy.emptySkills}}</text>
+  </view>
+
+  <view wx:else class="sk-grid">
+    <view class="sk-card pressable" hover-class="pressable--on" wx:for="{{cards}}" wx:key="id" data-id="{{item.id}}" bindtap="openDetail">
+      <view class="sk-card__head">
+        <text class="sk-name">{{item.cardName}}</text>
+        <text class="imm-chip sk-tier">{{item.tierLabel}}</text>
+      </view>
+      <text class="imm-row__sub sk-meta">{{item.metaText}}</text>
+      <!-- 这一行只回答「怎么拿到」——能换的写代价，不能换的写获取途径。 -->
+      <text wx:if="{{item.costText}}" class="imm-row__sub sk-cost">{{item.costText}}</text>
+      <button wx:if="{{item.actionText}}" class="imm-btn imm-btn--ghost imm-btn--sm sk-act" data-id="{{item.id}}" catchtap="onCardAction">{{item.actionText}}</button>
+    </view>
+  </view>
+
+  <!-- 图鉴：还没拿到的也能查全本，锁的只有开练。分节短、可展开，不再一口气堆全文。 -->
+  <view class="mask" wx:if="{{showDetail && detail}}" bindtap="closeDetail">
+    <view class="modal modal--codex" catchtap="noop">
+      <view class="row--between">
+        <text class="imm-chip">{{detail.type}}</text>
+        <text class="imm-chip {{detail.unlocked ? 'imm-chip--jade' : ''}}">{{detail.stateText}}</text>
+      </view>
+      <text class="modal__title">{{detail.name}}</text>
+      <text class="modal__sub">{{detail.methodName}} · {{detail.gameName}} · {{detail.tierLabel}}</text>
+
+      <view wx:if="{{detail.unlocked}}" class="codex-stage">
+        <view class="codex-stage__hero">
+          <text class="codex-stage__num">{{detail.cleared}}</text>
+          <text class="codex-stage__unit">/ {{detail.levelTotal}} 关</text>
+          <text class="codex-stage__rank">{{detail.rankName}}</text>
+        </view>
+        <view class="codex-stage__axis">
+          <view class="codex-axis__node {{item.on ? 'codex-axis__node--on' : ''}} {{item.now ? 'codex-axis__node--now' : ''}}" wx:for="{{detail.stageNodes}}" wx:key="name">
+            <view class="codex-axis__dot"></view>
+            <text class="codex-axis__name">{{item.name}}</text>
+          </view>
+        </view>
+        <view class="imm-bar imm-bar--thin codex-stage__bar"><view class="imm-bar__fill" style="width:{{detail.percent}}%"></view></view>
+      </view>
+
+      <text class="body codex__text">{{detail.desc}}</text>
+      <text class="quote codex__text">{{detail.flavor}}</text>
+
+      <view class="codex__block">
+        <view class="codex__head">
+          <text class="codex__title">{{copy.sections.codexPlay}}</text>
+          <text class="codex__more" bindtap="onToggleGuide">{{guideOpen ? copy.actions.collapse : copy.actions.expand}}</text>
+        </view>
+        <text class="codex__text">{{detail.previewRule}}</text>
+        <text class="codex__note">{{detail.previewInline}}</text>
+        <block wx:if="{{guideOpen && detail.guide}}">
+          <view class="codex__step" wx:for="{{detail.guide.steps}}" wx:for-item="line" wx:key="*this">
+            <text class="codex__dot">·</text>
+            <text class="grow">{{line}}</text>
+          </view>
+          <view class="codex__term" wx:for="{{detail.guide.terms}}" wx:for-item="t" wx:key="name">
+            <text class="imm-chip grow">{{t.name}}</text>
+            <text class="codex__note grow">{{t.desc}}</text>
+          </view>
+          <text class="codex__note">{{detail.guide.scoring}}</text>
+          <text class="codex__note">{{detail.guide.tip}}</text>
+        </block>
+      </view>
+
+      <view class="codex__block">
+        <text class="codex__title">{{copy.sections.codexGain}}</text>
+        <view class="codex__kv" wx:for="{{detail.gainLines}}" wx:for-item="line" wx:key="label">
+          <text class="codex__note grow">{{line.label}}</text>
+          <text class="codex__value">{{line.value}}</text>
+        </view>
+        <block wx:if="{{detail.stageRules.length > 0}}">
+          <view class="codex__kv" wx:for="{{detail.stageRules}}" wx:for-item="r" wx:key="name">
+            <text class="codex__note grow">{{r.atName}} · {{r.name}}</text>
+            <text class="codex__note">{{r.desc}}</text>
+          </view>
+        </block>
+      </view>
+
+      <view class="codex__block">
+        <text class="codex__title">{{copy.sections.codexUnlock}}</text>
+        <block wx:if="{{!detail.unlocked}}">
+          <view class="codex__kv">
+            <text class="codex__note grow">{{detail.unlock.label}}</text>
+            <text class="imm-chip">{{detail.unlock.text}}</text>
+          </view>
+          <text wx:if="{{detail.unlock.hint}}" class="codex__note">{{detail.unlock.hint}}</text>
+          <view wx:if="{{detail.unlock.percent > 0}}" class="imm-bar imm-bar--thin">
+            <view class="imm-bar__fill" style="width:{{detail.unlock.percent}}%"></view>
+          </view>
+          <!-- 门槛只挡「还没到」：已到门槛但超了收益上限的（金丹练黄阶），照样能修习，只是收益打折。
+               门槛句与超限句都是解释，收进问号；wx:if 留在文本上，断言仍钉得住门槛判定。 -->
+          <info wx:if="{{!detail.realmReady}}" title="修习门槛"><text wx:if="{{!detail.realmReady}}" class="codex__note codex__warn">需「{{detail.needRealmName}}」境界才能修炼</text></info>
+        </block>
+        <block wx:else>
+          <view class="codex__kv">
+            <text class="codex__note grow">{{detail.rankName}} · 已走通 {{detail.cleared}} / {{detail.levelTotal}} 关</text>
+            <text wx:if="{{!detail.maxed}}" class="codex__note">距「{{detail.nextName}}」还差 {{detail.nextThreshold - detail.cleared}} 关</text>
+          </view>
+          <view class="imm-bar imm-bar--thin">
+            <view class="imm-bar__fill" style="width:{{detail.percent}}%"></view>
+          </view>
+          <text wx:if="{{detail.bestText}}" class="codex__note">最佳 {{detail.bestText}}</text>
+          <!-- 已习得的门如果超出可修上限，说清「还能练，只是这一局更费气」，不要让人以为这门作废了。
+               这句是解释，收进问号，点开才铺。 -->
+          <info wx:if="{{detail.decayed}}" title="超限说明"><text class="codex__note codex__warn">{{detail.decayText}}</text></info>
+        </block>
+      </view>
+
+      <view class="modal__actions">
+        <button class="imm-btn--ghost" bindtap="closeDetail">{{copy.actions.close}}</button>
+        <button class="imm-btn" disabled="{{detail.primary.disabled}}" bindtap="onPrimary">{{detail.primary.text}}</button>
+      </view>
+    </view>
+  </view>
+
+  <view class="pg__foot">
+    <text class="text-link text-link--muted pressable" hover-class="pressable--on" bindtap="onGoHelp">本页说明 ›</text>
+  </view>
+</view>

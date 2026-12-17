@@ -1,0 +1,6 @@
+{
+  "navigationBarTitleText": "藏经阁",
+  "usingComponents": {
+    "info": "../../components/info/info"
+  }
+}

@@ -108,7 +108,9 @@
 | 战力仙榜 | 榜 | `/pages/board/board` |
 | 称号簿 | 印 | `/pages/titles/titles` |
 | 修行日志 | 录 | `/pages/log/log` |
-| 玩法说明 | 典 | `/pages/guide/guide` |
+| 藏经阁 | 经 | `/pages/library/library` |
+
+六宫格现挂在宗门 tab（`pages/index/index`）上，页面只留标题区、六宫格与吸底条；境界卡、属性、资源与日常读数已迁到主页（`pages/profile/profile`）。藏经阁是未习得功法的兑换去处，背包只收已持功法与自创功法。
 
 四条规则：
 

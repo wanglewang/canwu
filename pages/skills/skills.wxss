@@ -1,5 +1,8 @@
+/* 背包私有样式：置顶练功卡、吸顶分区页签、自创功法小节、其他物品卡。
+   功法卡片网格（.sk-grid / .sk-card）在 styles/immortal.wxss，与藏经阁共用。 */
+
 /* 置顶在练卡：一张横向主卡，报「哪门 · 哪段 · 百分比 · 这一局花多少」，底下一枚整宽主按钮。
-   与主页吸底条共用同一份推荐，目标是把「接着练」放在进入功法页后的第一眼。 */
+   与主页吸底条共用同一份推荐，目标是把「接着练」放在进入背包后的第一眼。 */
 .sk-pin {
     margin-top: var(--sp-5);
     padding: var(--sp-5) var(--sp-5) var(--sp-4);
@@ -71,153 +74,7 @@
     border-radius: var(--r-pill);
 }
 
-/* 功法卡网格：两列白纸卡，每张卡自足（正名、段位、进度、按钮），
-   扫一眼就知道哪门快成了，不必点进弹窗才知道进度。 */
-.sk-grid {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: space-between;
-    row-gap: var(--sp-4);
-    margin-top: var(--sp-5);
-}
-
-.sk-card {
-    width: calc((100% - var(--sp-4)) / 2);
-    box-sizing: border-box;
-    display: flex;
-    flex-direction: column;
-    padding: var(--sp-5) var(--sp-4) var(--sp-4);
-    border: 1rpx solid var(--c-imm-line);
-    border-radius: var(--r-lg);
-    background-color: var(--c-imm-panel);
-    background-image: linear-gradient(to bottom, var(--c-imm-panel-2), transparent 120rpx);
-    box-shadow: var(--sh-card-hi);
-    overflow: hidden;
-}
-
-.sk-card__head {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: var(--sp-2);
-    min-width: 0;
-}
-
-.sk-card .sk-name { font-size: var(--fs-body); }
-
-.sk-card .sk-tier {
-    flex: none;
-    padding: 0 8rpx;
-    font-size: 18rpx;
-}
-
-.sk-card .sk-meta {
-    white-space: normal;
-    overflow: hidden;
-    display: -webkit-box;
-    -webkit-box-orient: vertical;
-    -webkit-line-clamp: 2;
-    line-height: 1.5;
-    min-height: 58rpx;
-}
-
-.sk-card__bar { margin-top: var(--sp-3); }
-
-.sk-card .sk-act {
-    width: 100%;
-    margin-top: var(--sp-4);
-    border-radius: var(--r-pill);
-    box-sizing: border-box;
-}
-
-/* ---------- 弹窗段位轴 ---------- */
-.codex-stage {
-    margin-top: var(--sp-5);
-    padding: var(--sp-4) var(--sp-4) var(--sp-5);
-    border: 1rpx solid var(--c-imm-line-soft);
-    border-radius: var(--r-md);
-    background: var(--c-imm-bg-2);
-}
-
-.codex-stage__hero {
-    display: flex;
-    align-items: baseline;
-    gap: var(--sp-2);
-    margin-bottom: var(--sp-4);
-}
-
-.codex-stage__num {
-    color: var(--c-imm-text);
-    font-family: Georgia, 'Times New Roman', serif;
-    font-size: 56rpx;
-    font-weight: 700;
-    line-height: 1;
-}
-
-.codex-stage__unit {
-    color: var(--c-imm-text-3);
-    font-size: var(--fs-caption);
-}
-
-.codex-stage__rank {
-    margin-left: auto;
-    color: var(--c-imm-gold-text);
-    font-size: var(--fs-caption);
-    font-weight: 600;
-}
-
-.codex-stage__axis {
-    display: flex;
-    align-items: flex-start;
-    justify-content: space-between;
-    margin-bottom: var(--sp-3);
-}
-
-.codex-axis__node {
-    flex: 1;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: var(--sp-2);
-    min-width: 0;
-}
-
-.codex-axis__dot {
-    width: 18rpx;
-    height: 18rpx;
-    border-radius: 50%;
-    border: 2rpx solid var(--c-imm-line);
-    background: var(--c-imm-panel);
-    position: relative;
-    box-sizing: border-box;
-}
-
-.codex-axis__node + .codex-axis__node .codex-axis__dot {
-    box-shadow: -1px 0 0 0 var(--c-imm-line);
-}
-
-.codex-axis__node--on .codex-axis__dot {
-    background: var(--c-imm-jade);
-    border-color: var(--c-imm-jade);
-}
-
-.codex-axis__node--now .codex-axis__dot {
-    background: var(--c-imm-primary);
-    border-color: var(--c-imm-primary);
-}
-
-.codex-axis__name {
-    color: var(--c-imm-text-3);
-    font-size: 20rpx;
-    white-space: nowrap;
-}
-
-.codex-axis__node--on .codex-axis__name { color: var(--c-imm-text-2); }
-.codex-axis__node--now .codex-axis__name { color: var(--c-imm-primary); font-weight: 700; }
-
-.codex-stage__bar { margin-top: 0; }
-
-/* 分区页签常驻：滚到列表深处仍能在「已持玉简 / 藏经阁」之间切换。
+/* 分区页签常驻：滚到列表深处仍能在「功法 / 其他物品」之间切换。
    负 margin 把条铺到页面左右边缘、顶到导航栏下沿（抵掉 .pg 的 page-top），
    再用同色 padding 把第一屏的间距还回去——首屏位置不变，滚动时才盖住底下的行。 */
 .sk-tabs-bar {
@@ -229,156 +86,43 @@
     background: var(--c-bg);
 }
 
-/* 功法页：一张紧凑列表 + 一个图鉴弹窗。
-   每张卡片固定三行：正名 + 品阶 / 一行元信息 / 进度条，右侧动作按钮宽度锁死。
-   名字与元信息一律 nowrap + ellipsis：中文一旦被 flex 压到一字宽就会竖排，
-   真机上整张卡片会被撑成半屏高，这里从根上挡住。 */
-.imm-row > .imm-row__body {
-    flex: 1 1 0;
-    width: 0;
-    min-width: 0;
+/* ---------- 自创功法小节：标题行 + 新建按钮 + 我的功法列表 ---------- */
+.sk-own {
+    margin-top: var(--sp-6);
+    padding: var(--sp-4) var(--sp-5) var(--sp-5);
+    border: 1rpx solid var(--c-imm-line);
+    border-radius: var(--r-lg);
+    background-color: var(--c-imm-tile);
+    background-image: linear-gradient(to bottom, var(--c-imm-panel), transparent 120rpx);
+    box-shadow: var(--sh-card-hi);
 }
 
-.imm-row > .sk-act {
-    flex: none;
-    width: 160rpx;
-    padding: 0 var(--sp-2);
-    white-space: nowrap;
-}
-
-.sk-line {
+.sk-own__head {
     display: flex;
     align-items: center;
+    justify-content: space-between;
+    gap: var(--sp-3);
+}
+
+.sk-own__title-wrap {
+    display: flex;
+    align-items: baseline;
+    gap: var(--sp-2);
     min-width: 0;
 }
 
-.sk-name {
-    flex: 1 1 0;
-    min-width: 0;
-    display: block;
+.sk-own__title {
     color: var(--c-imm-text);
     font-size: var(--fs-h3);
     font-weight: 600;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
 }
 
-.sk-tier {
-    flex: none;
-    margin-left: var(--sp-3);
-}
-
-.sk-meta {
-    display: block;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-}
-
-/* 藏经阁分区第三行：代价或获取途径。用金色弱一档，和上面那行「玩法 · 盘面」分开读。 */
-.sk-cost {
-    display: block;
-    color: var(--c-imm-gold-dim);
-    font-size: var(--fs-caption);
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-}
-
-/* 身家条贴着标签走：上下留白比常规 panel 小一半，免得把列表挤下去。 */
-.sk-wallet {
-    padding: var(--sp-4) var(--sp-5);
-}
-
-/* 阶段只分三档，颜色全由语义令牌给：未入门弱化、大成以上旧金，常规仍是青玉。 */
-.imm-bar--dim .imm-bar__fill { background: var(--c-imm-text-3); }
-.imm-bar--gold .imm-bar__fill { background: var(--c-imm-gold); }
-
-/* ---------- 图鉴弹窗 ---------- */
-.modal--codex { padding: var(--sp-8); }
-
-.codex__text {
-    display: block;
-    font-size: var(--fs-body-sm);
-    line-height: var(--lh-body);
-    color: var(--c-imm-text-2);
-    margin-top: var(--sp-4);
-}
-
-.codex__block {
-    margin-top: var(--sp-6);
-    padding-top: var(--sp-5);
-    border-top: 1rpx solid var(--c-imm-line-soft);
-}
-
-.codex__head {
-    display: flex;
-    align-items: baseline;
-    justify-content: space-between;
-    gap: var(--sp-4);
-}
-
-.codex__title {
-    display: block;
-    color: var(--c-imm-text);
-    font-size: var(--fs-body);
-    font-weight: 600;
-}
-
-.codex__more {
-    color: var(--c-imm-gold-text);
-    font-size: var(--fs-caption);
-    padding: var(--sp-1) 0 var(--sp-1) var(--sp-4);
-}
-
-.codex__note {
-    display: block;
+.sk-own__count {
     color: var(--c-imm-text-3);
     font-size: var(--fs-caption);
-    line-height: var(--lh-body);
-    margin-top: var(--sp-2);
 }
 
-.codex__value {
-    color: var(--c-imm-gold-text);
-    font-size: var(--fs-body);
-    font-weight: 600;
-    flex: none;
-}
-
-.codex__step {
-    display: flex;
-    gap: var(--sp-2);
-    color: var(--c-imm-text-2);
-    font-size: var(--fs-caption);
-    line-height: var(--lh-body);
-    margin-top: var(--sp-2);
-}
-
-.codex__dot { color: var(--c-imm-gold-dim); flex: none; }
-
-.codex__term {
-    display: flex;
-    align-items: flex-start;
-    gap: var(--sp-3);
-    margin-top: var(--sp-2);
-}
-
-.codex__term .imm-chip { flex: none; }
-
-.codex__kv {
-    display: flex;
-    align-items: baseline;
-    justify-content: space-between;
-    gap: var(--sp-4);
-    margin-top: var(--sp-3);
-}
-
-.codex__warn { color: var(--c-danger-text); }
-
-/* ---------- 自创功法分区（番茄钟）：一行新建按钮 + 我的功法列表 ---------- */
-.sk-own-head { padding: var(--sp-5); }
+.sk-own__head .imm-btn--sm { flex: none; }
 
 .sk-own-empty {
     display: block;
@@ -387,6 +131,10 @@
     color: var(--c-imm-text-3);
     font-size: var(--fs-body-sm);
     line-height: var(--lh-body);
+}
+
+.sk-own__list {
+    margin-top: var(--sp-3);
 }
 
 .sk-own-name {
@@ -404,4 +152,92 @@
     color: var(--c-imm-text-3);
     font-size: var(--fs-h3);
     margin-left: var(--sp-4);
+}
+
+/* ---------- 其他物品：资源与收藏两组物品卡 ---------- */
+.inv-sec {
+    margin-top: var(--sp-5);
+}
+
+.inv-sec__title {
+    display: block;
+    margin-bottom: var(--sp-3);
+    color: var(--c-imm-gold-text);
+    font-size: var(--fs-caption);
+    font-weight: 700;
+    letter-spacing: 2rpx;
+}
+
+.inv-grid {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    row-gap: var(--sp-4);
+}
+
+.inv-item {
+    width: calc((100% - var(--sp-4)) / 2);
+    box-sizing: border-box;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: var(--sp-5) var(--sp-4) var(--sp-4);
+    border: 1rpx solid var(--c-imm-line);
+    border-radius: var(--r-lg);
+    background-color: var(--c-imm-panel);
+    background-image:
+        radial-gradient(circle at 50% 0%, var(--c-imm-gold-soft), transparent 62%),
+        linear-gradient(to bottom, var(--c-imm-panel-2), transparent 140rpx);
+    box-shadow: var(--sh-card-hi);
+    overflow: hidden;
+}
+
+.inv-item__icon {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 104rpx;
+    height: 104rpx;
+    border-radius: 50%;
+    background-color: var(--c-imm-tile);
+    border: 1rpx solid var(--c-imm-line-soft);
+}
+
+.inv-item__ico {
+    width: 72rpx;
+    height: 72rpx;
+}
+
+.inv-item__name {
+    margin-top: var(--sp-3);
+    color: var(--c-imm-text-2);
+    font-size: var(--fs-body-sm);
+    font-weight: 600;
+}
+
+.inv-item__value {
+    margin-top: var(--sp-1);
+    color: var(--c-imm-text);
+    font-family: Georgia, 'Times New Roman', serif;
+    font-size: 44rpx;
+    font-weight: 700;
+    line-height: 1.2;
+}
+
+.inv-item__unit {
+    margin-left: 4rpx;
+    color: var(--c-imm-text-3);
+    font-family: inherit;
+    font-size: var(--fs-caption);
+    font-weight: 400;
+}
+
+.inv-item__sub {
+    margin-top: var(--sp-2);
+    color: var(--c-imm-text-3);
+    font-size: var(--fs-caption);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: 100%;
 }

@@ -183,6 +183,14 @@ const GLYPHS = {
     seg(0.41, 0.50, 0.59, 0.50, W * 0.75),
     seg(0.41, 0.62, 0.54, 0.62, W * 0.75),
   ],
+  // 藏经阁：经卷轴与卷内两行
+  library: [
+    rect(0.35, 0.31, 0.65, 0.69, W * 0.9),
+    seg(0.28, 0.31, 0.72, 0.31, W),
+    seg(0.28, 0.69, 0.72, 0.69, W),
+    seg(0.42, 0.44, 0.58, 0.44, W * 0.7),
+    seg(0.42, 0.53, 0.58, 0.53, W * 0.7),
+  ],
   // 说明：摊开的书
   guide: [
     poly([[0.27, 0.34], [0.475, 0.30], [0.475, 0.68], [0.27, 0.72]], true, W * 0.9),
@@ -240,7 +248,7 @@ const GLYPHS = {
   ],
 };
 
-const UI_NAMES = ['qi', 'stone', 'chance', 'practice', 'daily', 'battle', 'secret', 'board', 'titles', 'log', 'guide', 'home', 'book', 'profile', 'trophy', 'bag', 'gear', 'world'];
+const UI_NAMES = ['qi', 'stone', 'chance', 'practice', 'daily', 'battle', 'secret', 'board', 'titles', 'log', 'guide', 'library', 'home', 'book', 'profile', 'trophy', 'bag', 'gear', 'world'];
 const TAB = { home: 'home', book: 'book', seal: 'profile' };
 
 // ---------- PNG 编码 ----------

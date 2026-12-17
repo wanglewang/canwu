@@ -44,7 +44,7 @@ const SECTIONS = [
             '一场切磋或秘境都要先运功，不论胜负扣 2～5 点灵力（带省气功法时少扣）；赢了才掉灵石，且当日第 n 场按 0.85 的 n-1 次方衰减（第 1 场全额、第 5 场约 52%、第 10 场约 23%）。首胜与首次走通另给 8 枚，不受衰减管——算是对走通这条路的奖励。',
             '灵石三个去处：藏经阁买功法（现只剩澄心默诵诀 1 门，70 枚）、布阵破境（筑基 60 / 金丹 120 / 元婴 240，冲关不成退一半）、洞府里换灵力（1 枚换 100 点）。灵力只有一个去处：参悟与对战的运功。灵力换不回灵石——只此一向。',
         ],
-        action: { label: copy.UI.actions.goSkills, kind: 'tabSkills', tab: 'shop' },
+        action: { label: copy.UI.actions.goLibrary, kind: 'page', url: '/pages/library/library' },
     },
     {
         title: '四 · 战力从哪来',
@@ -88,7 +88,7 @@ const SECTIONS = [
             '每门功法记一个局内最佳分数，结算会显示得分与是否破纪录。高分不额外给进度、也不省灵力。',
             '阵眼感应不限次数，但每看一眼算 2 步；入定照见每局 2 次。数格辨禁误触时扣一盏心神并让那处禁制显形（未入门与入门各三盏、小成两盏、大成与圆满各一盏），耗尽才结束；复原本局每局只许一次，用了会照实记在复盘里。',
         ],
-        action: { label: copy.UI.actions.goSkills, kind: 'tabSkills', tab: 'learned' },
+        action: { label: copy.UI.actions.goSkills, kind: 'tabSkills', tab: 'skills' },
     },
     {
         title: '七 · 切磋与战力码',
