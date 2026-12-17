@@ -99,13 +99,10 @@ Page({
     sfxLabel: '轻',
     themeLabel: '跟随系统',
     breakList: [],
-    // 首屏只摆两条硬条件（战力 / 布阵灵石）的进度；细目收进「查看突破条件」弹层。
-    breakCore: [],
     showBreak: false,
     // 仙榜名次只读一份本机缓存榜；拿不到就留空，不写假名次。
     rankText: '',
     rankGapText: '',
-    clearedTotal: 0,
     // 进度条百分比：人物页的战力 / 称号 / 成就都画成条，数字仍常驻，条只补「差多少」的直觉。
     powerPct: 0,
     titlePct: 0,
@@ -250,23 +247,6 @@ Page({
     // 三条进度都从同一批现成读数算，页面不再自己减。境界封顶时按满格画。
     const achUnlocked = achievements.filter(function (a) { return a.unlocked; }).length;
     const powerPct = bt.maxed || bt.need <= 0 ? 100 : Math.min(100, Math.round(bt.power / bt.need * 100));
-    const stonePct = bt.maxed || !bt.stoneCost ? 100 : Math.min(100, Math.round(ov.stone / bt.stoneCost * 100));
-    const breakCore = bt.maxed ? [] : [
-      {
-        key: 'power',
-        title: '战力',
-        value: ov.power + ' / ' + bt.need,
-        pct: powerPct,
-        ok: !!bt.available,
-      },
-      {
-        key: 'stone',
-        title: '布阵灵石',
-        value: ov.stone + ' / ' + bt.stoneCost,
-        pct: stonePct,
-        ok: !!bt.stoneReady,
-      },
-    ];
     const titlePct = ov.titlesTotal ? Math.min(100, Math.round(ov.titlesCount / ov.titlesTotal * 100)) : 0;
     const achPct = achievements.length ? Math.min(100, Math.round(achUnlocked / achievements.length * 100)) : 0;
     const qiPct = ov.qiMax ? Math.min(100, Math.round(ov.qi / ov.qiMax * 100)) : 0;
@@ -337,14 +317,12 @@ Page({
     }));
     this.setData({
       breakList: breakList,
-      breakCore: breakCore,
       ov: ov,
       topSkills: top,
       worlds: worlds,
       myCode: engine.battleCode(state),
       attrsLine: attrsLine,
       progressLine: progressLine,
-      clearedTotal: clearedTotal,
       statsLine: '习得 ' + ov.unlockedCount + ' / ' + ov.skillTotal + ' 门 · 共走通 ' + clearedTotal
         + ' 关 · 参悟 ' + ov.practiceCount + ' 次 · 胜 ' + ov.wins + ' 场',
       syncLabel: sync.label,
@@ -558,6 +536,7 @@ Page({
       toast('布阵灵石还差 ' + Math.max(0, bt.stoneCost - this.data.ov.stone) + ' 枚，去切磋或秘境挣');
       return;
     }
+    this.setData({ showBreak: false });
     wx.navigateTo({ url: '/pages/practice/practice?mode=breakthrough' });
   },
 

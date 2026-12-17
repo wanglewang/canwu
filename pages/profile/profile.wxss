@@ -709,65 +709,9 @@
 }
 
 /* ---------- 人物页卡片质感：圆角瓷片、金线、顶光 ---------- */
-.pg--profile .imm-list {
-    border: 2rpx solid var(--c-imm-line);
-    border-radius: 28rpx;
-    background-color: var(--c-imm-panel);
-    background-image:
-        radial-gradient(circle at 90% -6%, var(--c-imm-gold-soft), transparent 46%),
-        linear-gradient(180deg, var(--c-imm-panel-2), var(--c-imm-panel) 72%, var(--c-imm-tile));
-    box-shadow: var(--sh-card-hi), 0 8rpx 18rpx var(--c-imm-gold-soft);
-}
-
-.pg--profile .imm-row {
-    padding: var(--sp-5) var(--sp-6);
-}
-
-.pg--profile .imm-row__mark {
-    width: 84rpx;
-    height: 84rpx;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    border: 2rpx solid var(--c-imm-gold-dim);
-    border-radius: 26rpx;
-    background-color: var(--c-imm-panel-2);
-    background-image:
-        linear-gradient(155deg, var(--c-imm-paper-hi), transparent 48%),
-        linear-gradient(180deg, var(--c-imm-gold-soft), var(--c-imm-panel));
-    box-shadow:
-        inset 0 2rpx 0 var(--c-imm-paper-hi),
-        inset 0 -4rpx 0 var(--c-imm-gold-soft),
-        var(--sh-card-hi);
-    color: var(--c-imm-gold-text);
-    font-size: var(--fs-h3);
-    font-weight: 700;
-    font-family: serif;
-}
-
 .pg--profile .imm-row__name {
     font-size: var(--fs-h3);
     font-weight: 700;
-}
-
-.pg--profile .imm-row__sub {
-    color: var(--c-imm-text-2);
-}
-
-.pg--profile .imm-row__value {
-    flex: none;
-    width: 56rpx;
-    height: 56rpx;
-    line-height: 52rpx;
-    text-align: center;
-    box-sizing: border-box;
-    border: 2rpx solid var(--c-imm-gold-dim);
-    border-radius: 50%;
-    background-color: var(--c-imm-gold-soft);
-    color: var(--c-imm-gold-text);
-    font-size: var(--fs-h3);
-    font-weight: 800;
-    box-shadow: inset 0 2rpx 0 var(--c-imm-paper-hi);
 }
 
 .pg--profile .imm-panel {
@@ -875,38 +819,6 @@
     to { transform: scale(1); }
 }
 
-/* ---------- 修炼总历：三笔累计数横向排开 ---------- */
-.imm-history__grid {
-    display: flex;
-    gap: var(--sp-3);
-}
-
-.imm-history__cell {
-    flex: 1;
-    min-width: 0;
-    display: flex;
-    flex-direction: column;
-    gap: var(--sp-1);
-    padding: var(--sp-3);
-    border: 1rpx solid var(--c-imm-line-soft);
-    border-radius: var(--r-md);
-    background: var(--c-imm-bg-2);
-}
-
-.imm-history__num {
-    color: var(--c-imm-text);
-    font-family: Georgia, 'Times New Roman', serif;
-    font-size: var(--fs-h2);
-    font-weight: 700;
-    line-height: 1.1;
-    white-space: nowrap;
-}
-
-.imm-history__label {
-    color: var(--c-imm-text-3);
-    font-size: var(--fs-caption);
-}
-
 /* ---------- 仙榜名次带：横向一条，左边方印、中间名次、右边差价 ---------- */
 .imm-rank {
     display: flex;
@@ -980,57 +892,7 @@
     line-height: 1;
 }
 
-/* ---------- 境界突破：两条硬条件并排，细目进弹层 ---------- */
-.imm-break__grid {
-    display: flex;
-    gap: var(--sp-3);
-}
-
-.imm-break__cond {
-    flex: 1;
-    min-width: 0;
-    padding: var(--sp-3) var(--sp-4);
-    border: 1rpx solid var(--c-imm-line-soft);
-    border-radius: var(--r-md);
-    background-color: var(--c-imm-bg-2);
-}
-
-.imm-break__top {
-    display: flex;
-    align-items: baseline;
-    justify-content: space-between;
-    gap: var(--sp-2);
-    margin-bottom: var(--sp-2);
-}
-
-.imm-break__name {
-    flex: none;
-    color: var(--c-imm-text-3);
-    font-size: var(--fs-caption);
-}
-
-.imm-break__value {
-    color: var(--c-imm-text);
-    font-size: var(--fs-body-sm);
-    font-weight: 700;
-    white-space: nowrap;
-    text-align: right;
-}
-
-.imm-break__cond--ok .imm-break__value { color: var(--c-imm-jade); }
-
-.imm-break__maxed {
-    display: block;
-    padding: var(--sp-4) 0;
-    color: var(--c-imm-gold-text);
-    font-size: var(--fs-body-sm);
-    font-weight: 700;
-    text-align: center;
-}
-
-.imm-break__actions { margin-top: var(--sp-4); }
-
-/* ---------- 底部功能栏：五格图标一行，点开哪项就展开哪块面板 ---------- */
+/* ---------- 底部功能栏：图标一行，点开哪项就展开哪块面板 ---------- */
 .imm-rail {
     display: flex;
     gap: 4rpx;

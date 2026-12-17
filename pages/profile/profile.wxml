@@ -45,7 +45,7 @@
       <view class="imm-idcard__text">
         <view class="imm-idcard__top">
           <text class="imm-idcard__name">{{ov.roleName}}</text>
-          <text class="imm-chip imm-chip--gold">{{ov.realmName}}</text>
+          <text class="imm-chip imm-chip--gold pressable" hover-class="pressable--on" bindtap="openBreak">{{ov.realmName}} ›</text>
         </view>
         <view class="imm-idcard__power">
           <text class="imm-idcard__power-num">{{ov.power}}</text>
@@ -54,7 +54,7 @@
         <view class="imm-bar imm-idcard__power-bar"><view class="imm-bar__fill" style="width:{{powerPct}}%"></view></view>
         <text class="imm-idcard__line">{{copy.labels.progress}} · {{progressLine}}</text>
         <view class="imm-idcard__foot">
-          <text class="imm-idcard__line">称号 · {{ov.equippedTitleName}}</text>
+          <text class="imm-idcard__line pressable" hover-class="pressable--on" bindtap="onGoTitles">称号 · {{ov.equippedTitleName}} ›</text>
           <text class="imm-idcard__edit pressable" hover-class="pressable--on" bindtap="openRoleEditor">立道号 ›</text>
         </view>
       </view>
@@ -94,68 +94,8 @@
       </view>
     </view>
 
-    <!-- 修炼总历：只报三笔可核对的累计数，不加叙述。 -->
-    <view class="imm-panel imm-history">
-      <view class="imm-panel__head">
-        <text class="imm-panel__label">修炼总历</text>
-      </view>
-      <view class="imm-history__grid">
-        <view class="imm-history__cell">
-          <text class="imm-history__num">{{clearedTotal}}</text>
-          <text class="imm-history__label">已走通关</text>
-        </view>
-        <view class="imm-history__cell">
-          <text class="imm-history__num">{{ov.unlockedCount}} / {{ov.skillTotal}}</text>
-          <text class="imm-history__label">已习得功法</text>
-        </view>
-        <view class="imm-history__cell">
-          <text class="imm-history__num">{{ov.practiceCount}}</text>
-          <text class="imm-history__label">参悟次数</text>
-        </view>
-      </view>
-    </view>
-
-    <!-- 称号本来自成一页，这里只留一行入口，不重复列全表。 -->
-    <view class="imm-list">
-      <view class="imm-row pressable" hover-class="pressable--on" bindtap="onGoTitles">
-        <text class="imm-row__mark">号</text>
-        <view class="imm-row__body">
-          <text class="imm-row__name">称号簿</text>
-          <text class="imm-row__sub">已解锁 {{ov.titlesCount}} / {{ov.titlesTotal}}</text>
-          <view class="imm-bar imm-bar--thin"><view class="imm-bar__fill" style="width:{{titlePct}}%"></view></view>
-        </view>
-        <text class="imm-row__value">›</text>
-      </view>
-    </view>
-
-    <!-- 境界突破：首屏只看两条硬条件（战力 / 布阵灵石）的进度，细目收进「查看突破条件」。 -->
-    <view class="imm-panel imm-break">
-      <view class="imm-panel__head">
-        <text class="imm-panel__label">境界突破</text>
-        <text class="imm-chip">{{ov.realmName}} → {{ov.breakthrough.nextName}}</text>
-      </view>
-      <view wx:if="{{!ov.breakthrough.maxed}}" class="imm-break__grid">
-        <view class="imm-break__cond {{item.ok ? 'imm-break__cond--ok' : ''}}" wx:for="{{breakCore}}" wx:key="key">
-          <view class="imm-break__top">
-            <text class="imm-break__name">{{item.title}}</text>
-            <text class="imm-break__value">{{item.value}}</text>
-          </view>
-          <view class="imm-bar imm-bar--thin"><view class="imm-bar__fill" style="width:{{item.pct}}%"></view></view>
-        </view>
-      </view>
-      <text wx:else class="imm-break__maxed">已至大圆满</text>
-      <view class="imm-btn-row imm-break__actions">
-        <button class="imm-btn imm-btn--ghost" bindtap="openBreak">查看突破条件</button>
-        <button class="imm-btn {{ov.breakthrough.available && ov.breakthrough.stoneReady ? '' : 'imm-btn--off'}}" bindtap="onBreakthrough">突破境界</button>
-      </view>
-    </view>
-
-    <!-- 低频功能收进一条五格工具栏：常驻只占一行，点开哪项才在下方展开哪块面板。 -->
+    <!-- 低频功能收进一条工具栏：常驻只占一行，点开哪项才在下方展开哪块面板。 -->
     <view class="imm-rail">
-      <view class="imm-rail__item pressable" hover-class="pressable--on" bindtap="onGoTitles">
-        <image class="imm-rail__ico" src="/assets/ui/titles{{themeTone === 'night' ? '-night' : ''}}.png" mode="aspectFit" />
-        <text class="imm-rail__label">称号簿</text>
-      </view>
       <view class="imm-rail__item {{achOpen ? 'imm-rail__item--on' : ''}} pressable" hover-class="pressable--on" bindtap="onToggleAchBlock">
         <image class="imm-rail__ico" src="/assets/ui/trophy{{themeTone === 'night' ? '-night' : ''}}.png" mode="aspectFit" />
         <text class="imm-rail__label">成就</text>
@@ -468,10 +408,10 @@
     </view>
   </view>
 
-  <!-- 突破条件细目：唯一一份 breakList 全表，点「查看突破条件」才展开。 -->
+  <!-- 境界突破：点身份卡上的境界签展开，条件细目与突破按钮都在这一层。 -->
   <view class="mask" wx:if="{{showBreak}}" bindtap="closeBreak">
     <view class="modal" catchtap="noop">
-      <text class="modal__title">突破条件</text>
+      <text class="modal__title">境界突破</text>
       <text class="modal__sub">{{ov.realmName}} → {{ov.breakthrough.nextName}}</text>
       <view class="modal__body">
         <view class="imm-check {{item.off ? 'imm-check--off' : ''}}" wx:for="{{breakList}}" wx:key="text">
@@ -483,7 +423,8 @@
         </view>
       </view>
       <view class="modal__actions">
-        <button class="imm-btn imm-btn--block" bindtap="closeBreak">{{copy.actions.collapse}}</button>
+        <button class="imm-btn imm-btn--ghost" bindtap="closeBreak">{{copy.actions.collapse}}</button>
+        <button wx:if="{{!ov.breakthrough.maxed}}" class="imm-btn {{ov.breakthrough.available && ov.breakthrough.stoneReady ? '' : 'imm-btn--off'}}" bindtap="onBreakthrough">突破境界</button>
       </view>
     </view>
   </view>

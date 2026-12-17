@@ -2969,6 +2969,15 @@ check('主页与人物页把关卡进度、今日份例和名次摆在明处', f
   assert.ok(!/home-pill/.test(profileWxml), '旧的资源胶囊面板还在');
   assert.ok(/openQiDetail\s*:/.test(profileJs) && /openStoneDetail\s*:/.test(profileJs),
     '资源胶囊点击方法缺失');
+  // 称号收进身份卡称号行，境界突破收进境界签点开的弹层，首屏不再各占一整块。
+  assert.ok(/class="imm-chip imm-chip--gold pressable"[^>]*bindtap="openBreak"/.test(profileWxml),
+    '身份卡境界签没接上境界突破弹层');
+  assert.ok(/bindtap="onGoTitles"/.test(profileWxml), '身份卡称号行没有直达称号簿');
+  assert.ok(!/class="imm-break"/.test(profileWxml) && !/class="imm-panel imm-list"/.test(profileWxml),
+    '首屏又摆回独立的突破卡或称号簿行');
+  assert.ok(/wx:if="\{\{showBreak\}\}"/.test(profileWxml)
+    && profileWxml.slice(profileWxml.indexOf('wx:if="{{showBreak}}"')).indexOf('bindtap="onBreakthrough"') > 0,
+    '境界突破弹层里没有突破按钮');
 
   // 榜单辅助函数在 node 下没有 wx 也能加载（只用到纯数组运算）。
   global.wx = global.wx || {};
