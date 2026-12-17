@@ -1105,57 +1105,62 @@
     letter-spacing: 1rpx;
 }
 
-/* ---------- 从宗门页迁来的资源与日常 ---------- */
-.home-res .home-pills { margin-top: 0; }
-
-.home-pills {
+/* ---------- 页头资源条：两枚小图标胶囊贴在标题区下方 ----------
+   参照常见游戏把货币/体力做成顶部常驻 HUD：只留图标与数字，不带文字标签，
+   点开各自弹层看详情。 */
+.mast-res {
     display: flex;
     gap: var(--sp-3);
+    margin: calc(-1 * var(--sp-2)) 0 var(--sp-4);
 }
 
-.home-pill {
+.mast-res__chip {
     flex: 1;
     min-width: 0;
     display: flex;
     align-items: center;
     gap: var(--sp-2);
-    padding: var(--sp-3) var(--sp-4);
+    padding: 12rpx var(--sp-4);
     border: 1rpx solid var(--c-imm-line);
     border-radius: var(--r-pill);
     background: var(--c-imm-bg-2);
     box-shadow: var(--sh-card-hi);
 }
 
-.home-pill__ico {
-    width: 44rpx;
-    height: 44rpx;
+.mast-res__ico {
+    width: 40rpx;
+    height: 40rpx;
     flex: none;
 }
 
-.home-pill__label {
-    flex: none;
-    color: var(--c-imm-text-3);
-    font-size: var(--fs-caption);
-}
-
-.home-pill__value {
+.mast-res__num {
     flex: 1;
     min-width: 0;
     color: var(--c-imm-text);
     font-family: Georgia, 'Times New Roman', serif;
-    font-size: var(--fs-h3);
+    font-size: 30rpx;
     font-weight: 700;
-    text-align: right;
+    line-height: 1.2;
     white-space: nowrap;
 }
 
-.home-pill__mark {
-    flex: none;
+.mast-res__cap {
     color: var(--c-imm-text-3);
-    font-size: 20rpx;
-    padding: 0 6rpx;
-    border: 1rpx solid var(--c-imm-line);
-    border-radius: 4rpx;
+    font-size: 22rpx;
+    font-weight: 600;
+}
+
+/* 资源详情弹层：进度条与说明脚注。 */
+.res-detail__bar {
+    height: 16rpx;
+    margin-bottom: var(--sp-4);
+    border-radius: 999rpx;
+    overflow: hidden;
+}
+
+.res-detail__note {
+    display: block;
+    margin-top: var(--sp-3);
 }
 
 .pg--imm .imm-hint {
@@ -1169,10 +1174,11 @@
 
 .pg--imm .imm-hint__pin { color: var(--c-imm-text-3); }
 
-.home-res__hint {
-    padding-top: var(--sp-3);
-    margin-top: var(--sp-3);
-    border-top: 1rpx solid var(--c-imm-line-soft);
+/* 提示条面板里只放一行，去掉顶边分隔与额外留白。 */
+.pg--imm .home-res__hint {
+    margin-top: 0;
+    padding: 0;
+    border-top: 0;
 }
 
 /* 右上角「日常」入口：圆润瓷片胶囊，可领项存在时右上亮一枚朱砂点。 */

@@ -131,6 +131,10 @@ Page({
     idleShort: '',
     exchange: null,
     showExchange: false,
+    // 页头两枚资源胶囊各自点开的详情弹层，以及灵力条百分比。
+    showQiDetail: false,
+    showStoneDetail: false,
+    qiPct: 0,
     showChance: false,
     showOffline: false,
     offline: null,
@@ -265,6 +269,7 @@ Page({
     ];
     const titlePct = ov.titlesTotal ? Math.min(100, Math.round(ov.titlesCount / ov.titlesTotal * 100)) : 0;
     const achPct = achievements.length ? Math.min(100, Math.round(achUnlocked / achievements.length * 100)) : 0;
+    const qiPct = ov.qiMax ? Math.min(100, Math.round(ov.qi / ov.qiMax * 100)) : 0;
 
     // 从宗门页迁来的资源与日常：数值全部读引擎现值，页面不另算一份。
     const quote = engine.exchangeQuote(state);
@@ -362,6 +367,7 @@ Page({
       dailyClaimed: dailyClaimed,
       dailyPct: dailyPct,
       dailyDot: dailyDot,
+      qiPct: qiPct,
       exchange: quote,
     });
     this.refreshIdle();
@@ -400,9 +406,15 @@ Page({
 
   onMeditate: function () {
     const r = store.commitCritical(function (s) { return engine.meditate(s); });
-    if (!r.ok) { toast(r.msg); return; }
+    if (!r.ok) { toast(r.msg); return false; }
     toast('打坐 ' + r.minutes + ' 分：灵力 +' + r.qi + '（' + r.qiCap + ' 满）');
     this.refresh();
+    return true;
+  },
+
+  // 灵力详情弹层里点「领取」：领完顺手收起详情，回主页看新数值。
+  onMeditateDetail: function () {
+    if (this.onMeditate()) this.setData({ showQiDetail: false });
   },
 
   maybeShowOffline: function () {
@@ -455,6 +467,24 @@ Page({
     if (!r.ok) { toast(r.msg); this.refresh(); return; }
     toast('今日三课全成：灵石 +' + r.stone);
     this.refresh();
+  },
+
+  // 页头两枚资源胶囊：各开各的详情弹层，数值取 refresh 后的现值。
+  openQiDetail: function () {
+    this.refresh();
+    this.setData({ showQiDetail: true });
+  },
+  closeQiDetail: function () { this.setData({ showQiDetail: false }); },
+
+  openStoneDetail: function () {
+    this.refresh();
+    this.setData({ showStoneDetail: true });
+  },
+  closeStoneDetail: function () { this.setData({ showStoneDetail: false }); },
+
+  // 灵石详情底部的「灵石兑灵力」：收起详情，转到原有的兑换弹层。
+  openExchangeFromStone: function () {
+    this.setData({ showStoneDetail: false, showExchange: true });
   },
 
   onOpenExchange: function () {

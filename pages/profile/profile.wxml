@@ -18,6 +18,19 @@
       </view>
     </view>
 
+    <!-- 顶部资源条：灵力与灵石收成两枚小图标胶囊，贴在页头下方；
+         数值常驻、点开各自详情弹层，不在页面上铺解释。 -->
+    <view class="mast-res">
+      <view class="mast-res__chip mast-res__chip--qi pressable" hover-class="pressable--on" bindtap="openQiDetail">
+        <image class="mast-res__ico" src="/assets/ui/qi{{themeTone === 'night' ? '-night' : ''}}.png" mode="aspectFit" />
+        <text class="mast-res__num">{{ov.qi}}<text class="mast-res__cap">/{{ov.qiMax}}</text></text>
+      </view>
+      <view class="mast-res__chip mast-res__chip--stone pressable" hover-class="pressable--on" bindtap="openStoneDetail">
+        <image class="mast-res__ico" src="/assets/ui/stone{{themeTone === 'night' ? '-night' : ''}}.png" mode="aspectFit" />
+        <text class="mast-res__num">{{ov.stone}}</text>
+      </view>
+    </view>
+
     <view wx:if="{{syncTone !== 'ok'}}" class="sync-bar sync-bar--{{syncTone}} pressable" hover-class="pressable--on" bindtap="onRetrySync">
       <text class="sync-bar__dot"></text>
       <text class="sync-bar__text">{{syncLabel}}</text>
@@ -47,21 +60,8 @@
       </view>
     </view>
 
-    <!-- 资源与下一步：从宗门页迁来，灵力/灵石胶囊 + 一行提示，兑灵石入口保留在灵石上。 -->
+    <!-- 今日之课提示条：资源已经上移到页头，这里只剩一句下一步该做什么。 -->
     <view class="imm-panel home-res">
-      <view class="home-pills">
-        <view class="home-pill home-pill--qi">
-          <image class="home-pill__ico" src="/assets/ui/qi{{themeTone === 'night' ? '-night' : ''}}.png" mode="aspectFit" />
-          <text class="home-pill__label">灵力</text>
-          <text class="home-pill__value">{{ov.qi}}<text class="imm-stat__cap">/{{ov.qiMax}}</text></text>
-        </view>
-        <view class="home-pill home-pill--stone pressable" hover-class="pressable--on" bindtap="onOpenExchange">
-          <image class="home-pill__ico" src="/assets/ui/stone{{themeTone === 'night' ? '-night' : ''}}.png" mode="aspectFit" />
-          <text class="home-pill__label">灵石</text>
-          <text class="home-pill__value">{{ov.stone}}</text>
-          <text class="home-pill__mark">兑</text>
-        </view>
-      </view>
       <view class="imm-hint home-res__hint">
         <text class="imm-hint__pin">◆</text>
         <text class="grow">{{hintText}}</text>
@@ -299,6 +299,60 @@
       </view>
       <view class="modal__actions">
         <button class="imm-btn imm-btn--block" bindtap="closeGift">{{copy.gift.confirm}}</button>
+      </view>
+    </view>
+  </view>
+
+  <!-- 灵力详情：点页头灵力胶囊展开，报气海现状与打坐待收，可收时直接领取。 -->
+  <view class="mask" wx:if="{{showQiDetail}}" bindtap="closeQiDetail">
+    <view class="modal" catchtap="noop">
+      <text class="modal__title">灵力</text>
+      <text class="modal__sub">{{ov.qi}} / {{ov.qiMax}} · 气海空位 {{ov.qiFree}} 点</text>
+      <view class="modal__body">
+        <view class="imm-bar res-detail__bar"><view class="imm-bar__fill" style="width:{{qiPct}}%"></view></view>
+        <view class="res-line">
+          <text class="muted">当前灵力</text>
+          <text class="h3 jade">{{ov.qi}} / {{ov.qiMax}}</text>
+        </view>
+        <view class="res-line">
+          <text class="muted">气海空位</text>
+          <text class="h3">{{ov.qiFree}} 点</text>
+        </view>
+        <view wx:if="{{idleReady}}" class="res-line">
+          <text class="muted">闭关打坐</text>
+          <text class="h3 jade">{{idleShort}}</text>
+        </view>
+      </view>
+      <view class="modal__actions">
+        <button class="imm-btn imm-btn--ghost" bindtap="closeQiDetail">{{copy.actions.collapse}}</button>
+        <button wx:if="{{idleReady}}" class="imm-btn" bindtap="onMeditateDetail">{{copy.actions.claim}}</button>
+      </view>
+    </view>
+  </view>
+
+  <!-- 灵石详情：点页头灵石胶囊展开，报存量与兑换换算，底部转到现有的灵石兑灵力弹层。 -->
+  <view class="mask" wx:if="{{showStoneDetail}}" bindtap="closeStoneDetail">
+    <view class="modal" catchtap="noop">
+      <text class="modal__title">灵石</text>
+      <text class="modal__sub">现有 {{ov.stone}} 枚</text>
+      <view class="modal__body">
+        <view class="res-line">
+          <text class="muted">灵石</text>
+          <text class="h3 gold">{{ov.stone}} 枚</text>
+        </view>
+        <view class="res-line">
+          <text class="muted">兑换换算</text>
+          <text class="h3">1 枚 = {{exchange.rate}} 灵力</text>
+        </view>
+        <view class="res-line">
+          <text class="muted">气海空位</text>
+          <text class="h3">{{exchange.room}} 点</text>
+        </view>
+        <text class="tiny muted res-detail__note">{{exchange.hint}}</text>
+      </view>
+      <view class="modal__actions">
+        <button class="imm-btn imm-btn--ghost" bindtap="closeStoneDetail">{{copy.actions.collapse}}</button>
+        <button class="imm-btn" bindtap="openExchangeFromStone">灵石兑灵力</button>
       </view>
     </view>
   </view>

@@ -2958,6 +2958,17 @@ check('主页与人物页把关卡进度、今日份例和名次摆在明处', f
     '日常三格或三课又铺回主页首屏');
   assert.ok(/openDaily: function[\s\S]{0,160}showDaily: true/.test(profileJs),
     '日常按钮没打开弹层');
+  // 资源是顶部 HUD：两枚小图标胶囊贴在页头下方，点开各自详情弹层，不再铺在身份卡下的面板里。
+  assert.ok(/class="mast-res"/.test(profileWxml) && /bindtap="openQiDetail"/.test(profileWxml)
+    && /bindtap="openStoneDetail"/.test(profileWxml),
+    '灵力 / 灵石胶囊没挪到页头，或没接上详情弹层');
+  assert.ok(/wx:if="\{\{showQiDetail\}\}"/.test(profileWxml) && /wx:if="\{\{showStoneDetail\}\}"/.test(profileWxml),
+    '灵力 / 灵石详情弹层缺失');
+  assert.ok(profileWxml.indexOf('class="mast-res"') < profileWxml.indexOf('class="imm-idcard"'),
+    '资源条不在身份卡上方（页面头部）');
+  assert.ok(!/home-pill/.test(profileWxml), '旧的资源胶囊面板还在');
+  assert.ok(/openQiDetail\s*:/.test(profileJs) && /openStoneDetail\s*:/.test(profileJs),
+    '资源胶囊点击方法缺失');
 
   // 榜单辅助函数在 node 下没有 wx 也能加载（只用到纯数组运算）。
   global.wx = global.wx || {};
