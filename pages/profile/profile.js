@@ -13,7 +13,6 @@ const copy = require('../../data/copy.js');
 const skillsData = require('../../data/skills.js');
 const privacy = require('../../utils/privacy.js');
 const nav = require('../../data/navigation.js');
-const card = require('../../utils/card.js');
 
 const SFX_LABEL = { low: '轻', mid: '中', off: '关' };
 
@@ -73,12 +72,8 @@ Page({
   data: {
     themeTone: 'light',
     ov: null,
-    topSkills: [],
     worlds: [],
     worldOpen: false,
-    myCode: '',
-    attrsLine: '',
-    statsLine: '',
     accountLabel: '',
     guest: false,
     versionLabel: '',
@@ -108,7 +103,6 @@ Page({
     titlePct: 0,
     achPct: 0,
     achOpen: false,
-    moreOpen: false,
     settingsOpen: false,
     // 从宗门页迁来的日常与资源：灵力/灵石胶囊、今日机缘、打坐、份例与三课。
     hintText: '',
@@ -223,14 +217,9 @@ Page({
       ? String(main.name).split(skillsData.NAME_RULE.sep).pop() + ' · ' + main.stageName
         + ' · 已走通 ' + main.stageLevel + ' / ' + main.levelTotal + ' 关'
       : '暂未习得功法';
-    const clearedTotal = engine.getSkillList(state).reduce(function (sum, s) {
-      return sum + (s.stageLevel || 0);
-    }, 0);
     const worlds = worldData.WORLDS.map(function (w) {
       return { id: w.id, label: w.label, name: w.name, enabled: w.enabled, intro: w.intro, style: w.style };
     });
-    const attrsLine = ov.attrs.map(function (a) { return a.name + ' ' + a.value; }).join(' · ')
-      + ' · 灵力 ' + ov.qi + ' / ' + ov.qiMax;
     const sync = syncView(store.getSyncStatus());
     const achievements = engine.getAchievements(state).map(function (a) {
       // 徽章图标按分组取形：修行=卷册、切磋=双剑、收藏=宝匣、境界=丹炉。
@@ -318,13 +307,8 @@ Page({
     this.setData({
       breakList: breakList,
       ov: ov,
-      topSkills: top,
       worlds: worlds,
-      myCode: engine.battleCode(state),
-      attrsLine: attrsLine,
       progressLine: progressLine,
-      statsLine: '习得 ' + ov.unlockedCount + ' / ' + ov.skillTotal + ' 门 · 共走通 ' + clearedTotal
-        + ' 关 · 参悟 ' + ov.practiceCount + ' 次 · 胜 ' + ov.wins + ' 场',
       syncLabel: sync.label,
       syncTone: sync.tone,
       achievements: achievements,
@@ -505,19 +489,15 @@ Page({
   // 低频区块收在底部工具栏下：点开哪一项就只展开哪一块，再点同一项收起。
   onToggleAchBlock: function () {
     const next = !this.data.achOpen;
-    this.setData({ achOpen: next, moreOpen: false, settingsOpen: false, worldOpen: false });
-  },
-  onToggleMore: function () {
-    const next = !this.data.moreOpen;
-    this.setData({ achOpen: false, moreOpen: next, settingsOpen: false, worldOpen: false });
+    this.setData({ achOpen: next, settingsOpen: false, worldOpen: false });
   },
   onToggleSettings: function () {
     const next = !this.data.settingsOpen;
-    this.setData({ achOpen: false, moreOpen: false, settingsOpen: next, worldOpen: false });
+    this.setData({ achOpen: false, settingsOpen: next, worldOpen: false });
   },
   onToggleWorld: function () {
     const next = !this.data.worldOpen;
-    this.setData({ achOpen: false, moreOpen: false, settingsOpen: false, worldOpen: next });
+    this.setData({ achOpen: false, settingsOpen: false, worldOpen: next });
   },
 
   openBreak: function () { this.setData({ showBreak: true }); },
@@ -625,52 +605,7 @@ Page({
     });
   },
 
-  onGoBattle: function () { wx.navigateTo({ url: '/pages/battle/battle' }); },
-
   onGoTitles: function () { wx.navigateTo({ url: '/pages/titles/titles' }); },
-
-  onCopyCode: function () {
-    const self = this;
-    privacy.guard(function () {
-      wx.setClipboardData({
-        data: self.data.myCode,
-        success: function () { toast('战力码已复制'); },
-        fail: function () { toast('复制失败'); },
-      });
-    }, function () { toast('同意隐私保护指引后即可复制'); });
-  },
-
-  onCopyCardText: function () {
-    const ov = this.data.ov;
-    if (!ov) return;
-    const lines = [
-      '【参悟 · 道牒】',
-      ov.worldLabel + ' · ' + ov.worldName + ' · ' + ov.roleName,
-      ov.equippedTitleName + ' / ' + ov.realmName + ' / 战力 ' + ov.power,
-      this.data.attrsLine,
-      this.data.statsLine,
-      '代表功法：' + this.data.topSkills.map(function (s) { return s.name + '（' + s.tierLabel + '）'; }).join('、'),
-      '战力码 ' + this.data.myCode,
-      copy.BRAND.slogan,
-    ];
-    privacy.guard(function () {
-      wx.setClipboardData({
-        data: lines.join('\n'),
-        success: function () { toast('道牒文案已复制，去晒吧'); },
-        fail: function () { toast('复制失败'); },
-      });
-    }, function () { toast('同意隐私保护指引后即可复制'); });
-  },
-
-  onMakeCard: function () {
-    // 绘制与导出收在 utils/card.js，与静室页结算卡共用同一张图。
-    // 数据从 store 现算，不取 this.data 的第二份，免得两处漂移。
-    const data = card.dataOf(store.get(), engine);
-    if (!data) { toast('当前环境不支持生成图片'); return; }
-    card.makeCard('shareCanvas', data, function () {
-      toast('生成图片失败，可长按玉简截图');
-    });
-  },
 
   onExportSave: function () {
     const code = engine.exportSaveCode(store.get());

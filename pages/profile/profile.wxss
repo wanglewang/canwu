@@ -1,14 +1,6 @@
 /* 道牒页：身份卡走 .imm-idcard（墨底 + 细金线，见 styles/immortal.wxss 的语义变量），
    旧版浅底道牒卡的 .idcard 一族已随改版删掉。 */
 
-.share-canvas {
-    position: fixed;
-    top: -3000px;
-    left: 0;
-    width: 600px;
-    height: 880px;
-}
-
 .role-editor__preview {
     display: flex;
     flex-direction: row;
@@ -215,20 +207,6 @@
     font-size: var(--fs-body-sm);
     line-height: var(--lh-body);
     margin-top: var(--sp-3);
-}
-
-.imm-idcard__edit {
-    flex: none;
-    margin-top: var(--sp-3);
-    padding: 6rpx 18rpx;
-    border: 2rpx solid var(--c-imm-gold-dim);
-    border-radius: 999rpx;
-    background-color: var(--c-imm-gold-soft);
-    background-image: linear-gradient(180deg, var(--c-imm-paper-hi), transparent 58%);
-    color: var(--c-imm-gold-text);
-    font-size: var(--fs-caption);
-    font-weight: 700;
-    box-shadow: var(--sh-card-hi);
 }
 
 .imm-check {

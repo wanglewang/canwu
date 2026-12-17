@@ -186,8 +186,8 @@ check('低频信息不占首屏：日志独立成页，诸界与设置默认折�
   assert.ok(/bindtap="onToggleWorld"/.test(log) && /wx:if="\{\{worldOpen\}\}"/.test(log), '日志页诸界不能折叠');
   assert.ok(/onToggleWorld\s*:/.test(read('pages/profile/profile.js')));
   assert.ok(/onToggleWorld\s*:/.test(read('pages/log/log.js')));
-  // 人物页低频区块都有独立折叠开关，称号已独立成页，只剩成 / 背包 / 设置。
-  for (const fn of ['onToggleAchBlock', 'onToggleMore', 'onToggleSettings']) {
+  // 人物页低频区块都有独立折叠开关，称号已独立成页、战力码面板已撤，只剩成就 / 设置 / 诸界。
+  for (const fn of ['onToggleAchBlock', 'onToggleSettings']) {
     assert.ok(new RegExp(fn + '\\s*:').test(read('pages/profile/profile.js')), '人物页缺折叠方法 ' + fn);
   }
   // 称号本不再埋在人物页，而是六宫格里的独立页；人物页只留一行入口。
@@ -2950,7 +2950,14 @@ check('主页与人物页把关卡进度、今日份例和名次摆在明处', f
     '今日份例未达三次前仍是隐形行');
   assert.ok(/progressLine/.test(profileJs) && /copy\.labels\.progress/.test(profileWxml),
     '人物页没显示本门走到了哪一段第几关');
-  assert.ok(/共走通/.test(profileJs), '人物页没有跨门累计关卡数');
+  // 道号入口收进用户名本身：点名字开「立道号 · 塑道相」弹层，不再单独挂一枚按钮。
+  assert.ok(/class="imm-idcard__name pressable"[^>]*bindtap="openRoleEditor"/.test(profileWxml),
+    '身份卡的用户名没接上立道号弹层');
+  assert.ok(!/imm-idcard__edit|立道号 ›/.test(profileWxml + profileJs),
+    '身份卡还挂着独立的「立道号 ›」按钮');
+  // 工具栏只留成就 / 设置 / 诸界三格：战力码面板整块撤掉，剪贴板分享那一份不再挂在主页。
+  assert.ok(!/onToggleMore|moreOpen|背包 · 战力码|onMakeCard|onCopyCardText/.test(profileWxml + profileJs),
+    '人物页工具栏还留着「背包」格或战力码面板');
   // 日常收进右上角按钮点开的弹层：首屏不再铺日常三格与三课。
   assert.ok(/bindtap="openDaily"/.test(profileWxml) && /wx:if="\{\{showDaily\}\}"/.test(profileWxml),
     '主页没有右上角「日常」按钮或日常弹层');

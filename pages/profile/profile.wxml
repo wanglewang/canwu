@@ -44,7 +44,7 @@
       </view>
       <view class="imm-idcard__text">
         <view class="imm-idcard__top">
-          <text class="imm-idcard__name">{{ov.roleName}}</text>
+          <text class="imm-idcard__name pressable" hover-class="pressable--on" bindtap="openRoleEditor">{{ov.roleName}} ›</text>
           <text class="imm-chip imm-chip--gold pressable" hover-class="pressable--on" bindtap="openBreak">{{ov.realmName}} ›</text>
         </view>
         <view class="imm-idcard__power">
@@ -55,7 +55,6 @@
         <text class="imm-idcard__line">{{copy.labels.progress}} · {{progressLine}}</text>
         <view class="imm-idcard__foot">
           <text class="imm-idcard__line pressable" hover-class="pressable--on" bindtap="onGoTitles">称号 · {{ov.equippedTitleName}} ›</text>
-          <text class="imm-idcard__edit pressable" hover-class="pressable--on" bindtap="openRoleEditor">立道号 ›</text>
         </view>
       </view>
     </view>
@@ -101,10 +100,6 @@
         <text class="imm-rail__label">成就</text>
         <text class="imm-rail__meta">{{achievementUnlocked}} / {{achievementTotal}}</text>
       </view>
-      <view class="imm-rail__item {{moreOpen ? 'imm-rail__item--on' : ''}} pressable" hover-class="pressable--on" bindtap="onToggleMore">
-        <image class="imm-rail__ico" src="/assets/ui/bag{{themeTone === 'night' ? '-night' : ''}}.png" mode="aspectFit" />
-        <text class="imm-rail__label">背包</text>
-      </view>
       <view class="imm-rail__item {{settingsOpen ? 'imm-rail__item--on' : ''}} pressable" hover-class="pressable--on" bindtap="onToggleSettings">
         <image class="imm-rail__ico" src="/assets/ui/gear{{themeTone === 'night' ? '-night' : ''}}.png" mode="aspectFit" />
         <text class="imm-rail__label">设置</text>
@@ -132,24 +127,6 @@
         <text class="ach__progress">{{item.current}} / {{item.goal}}</text>
       </view>
       <button class="imm-btn--ghost imm-btn--block imm-btn--sm" bindtap="onToggleAchievements">{{showAllAchievements ? copy.actions.collapse : copy.actions.allAchievements}}</button>
-    </view>
-
-    <view wx:if="{{moreOpen}}" class="imm-rail__panel">
-      <view class="imm-rail__head">
-        <text class="imm-rail__title">背包 · 战力码</text>
-      </view>
-      <text class="fold-row__desc">{{statsLine}}</text>
-      <text class="fold-row__desc">{{attrsLine}}</text>
-      <text class="fold-row__desc">战力码 {{myCode}}</text>
-      <view class="btn-row btn-row--tight">
-        <button class="imm-btn--ghost imm-btn--sm" bindtap="onMakeCard">{{copy.actions.makeCard}}</button>
-        <button class="imm-btn--ghost imm-btn--sm" bindtap="onCopyCode">复制战力码</button>
-      </view>
-      <view class="link-row">
-        <text class="text-link text-link--muted" bindtap="onCopyCardText">复制文案</text>
-        <text class="text-link text-link--muted" bindtap="onGoBattle">{{copy.actions.goBattle}}</text>
-        <button class="imm-btn--ghost imm-btn--sm" open-type="share">邀道友同修</button>
-      </view>
     </view>
 
     <view wx:if="{{settingsOpen}}" class="imm-rail__panel">
@@ -428,8 +405,6 @@
       </view>
     </view>
   </view>
-
-  <canvas type="2d" id="shareCanvas" class="share-canvas"></canvas>
 
   <view class="mask" wx:if="{{showRoleEditor}}" bindtap="closeRoleEditor">
     <view class="modal" catchtap="noop">

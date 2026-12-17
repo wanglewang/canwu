@@ -95,19 +95,17 @@ privacy.guard(
 
 **没同意就不执行**，由页面决定那句话怎么说——不同动作的后果不一样（复制战力码 vs 导出存档码 vs 读剪贴板导入）。
 
-## 6. 全站七个守卫点
+## 6. 全站五个守卫点
 
 | 页面 | 位置 | 处理事项 |
 | --- | --- | --- |
-| `battle.js:77` | 复制战力码 | `setClipboardData` |
-| `battle.js:88` | 粘贴来码 | `getClipboardData` |
-| `profile.js:210` | 立道号（`type="nickname"` 输入框） | `ensure()` 单用 |
-| `profile.js:275` | 复制战力码 | `setClipboardData` |
-| `profile.js:297` | 复制文案（分享） | `setClipboardData` |
-| `profile.js:416` | 导出存档 | `setClipboardData` |
-| `profile.js:436` | 导入存档（读剪贴板） | `getClipboardData` |
+| `battle.js:96` | 复制战力码 | `setClipboardData` |
+| `battle.js:107` | 粘贴来码 | `getClipboardData` |
+| `profile.js:535` | 立道号（`type="nickname"` 输入框） | `ensure()` 单用 |
+| `profile.js:614` | 导出存档 | `setClipboardData` |
+| `profile.js:633` | 导入存档（读剪贴板） | `getClipboardData` |
 
-这里是六处剪贴板调用与七处守卫，「调用数 ≤ 守卫数」成立。
+这里是四处剪贴板调用与五处守卫，「调用数 ≤ 守卫数」成立。主页原「背包 · 战力码」面板（复制战力码 / 复制文案）已整块撤掉，战力码改在仙门切磋页复制。
 
 ### 6.1 昵称输入属于隐私接口的原因
 
@@ -117,7 +115,7 @@ privacy.guard(
 
 `type="nickname"` 会让微信提供「用微信昵称填入」的快捷入口，这属于用户信息读取，同样受隐私授权约束。
 
-`profile.js:210` 用 `ensure()` 而不是 `guard()`：这里不是在「执行一个动作」，而是要**先确认能开这个弹层**——未授权时应当给出说明而不是打开一个点了会失败的输入框。
+`profile.js:535` 用 `ensure()` 而不是 `guard()`：这里不是在「执行一个动作」，而是要**先确认能开这个弹层**——未授权时应当给出说明而不是打开一个点了会失败的输入框。
 
 ## 7. 静态守卫：按调用数核对
 
