@@ -177,19 +177,20 @@ check('今日机缘叙事按需唤起，不常驻主页；提示条是弱载体'
   assert.ok(/var\(--c-imm-text-3\)/.test(hint), '提示条没有降为注脚色');
 });
 
-check('低频信息不占首屏：日志独立成页，诸界与设置默认折叠', function () {
+check('低频信息不占首屏：日志独立成页，诸界与设置以弹层看详情', function () {
   const index = read('pages/index/index.wxml');
   const profile = read('pages/profile/profile.wxml');
   const log = read('pages/log/log.wxml');
   assert.ok(!/onToggleWorld|worlds|修行记录/.test(index), '主页还留着日志 / 诸界长区块');
-  assert.ok(/bindtap="onToggleWorld"/.test(profile) && /wx:if="\{\{worldOpen\}\}"/.test(profile), '人物页诸界不能折叠');
+  assert.ok(/bindtap="openWorld"/.test(profile) && /wx:if="\{\{showWorld\}\}"/.test(profile), '人物页诸界不能点开弹层');
   assert.ok(/bindtap="onToggleWorld"/.test(log) && /wx:if="\{\{worldOpen\}\}"/.test(log), '日志页诸界不能折叠');
-  assert.ok(/onToggleWorld\s*:/.test(read('pages/profile/profile.js')));
+  assert.ok(/openWorld\s*:/.test(read('pages/profile/profile.js')));
   assert.ok(/onToggleWorld\s*:/.test(read('pages/log/log.js')));
-  // 人物页低频区块都有独立折叠开关，称号已独立成页、战力码面板已撤，只剩成就 / 设置 / 诸界。
-  for (const fn of ['onToggleAchBlock', 'onToggleSettings']) {
-    assert.ok(new RegExp(fn + '\\s*:').test(read('pages/profile/profile.js')), '人物页缺折叠方法 ' + fn);
+  // 人物页低频区块全部改成弹层：成就 / 设置 / 诸界各有开启与关闭方法，不再在页面里展开面板。
+  for (const fn of ['openAch', 'closeAch', 'openSettings', 'closeSettings', 'openWorld', 'closeWorld']) {
+    assert.ok(new RegExp(fn + '\\s*:').test(read('pages/profile/profile.js')), '人物页缺弹层方法 ' + fn);
   }
+  assert.ok(!/imm-rail__panel/.test(profile), '工具栏仍把面板展开在页面里');
   // 称号本不再埋在人物页，而是六宫格里的独立页；人物页只留一行入口。
   assert.ok(/bindtap="onGoTitles"/.test(profile), '人物页没有通往称号簿的入口');
   assert.ok(!/titlesOpen/.test(profile), '称号仍然埋在人物页折叠区里');
@@ -1167,7 +1168,8 @@ check('信息架构：主页只做导航，说明独立成页，低频内容默�
   const battle = read('pages/battle/battle.wxml');
   assert.ok(/onToggleCode/.test(battle) && /\{\{codeOpen\}\}/.test(battle), '战力码没折叠');
   const profile = read('pages/profile/profile.wxml');
-  assert.ok(/onToggleSfx/.test(profile) && /onToggleSettings/.test(profile), '设置没独立成折叠区');
+  assert.ok(/onToggleSfx/.test(profile) && /bindtap="openSettings"/.test(profile)
+    && /wx:if="\{\{showSettings\}\}"/.test(profile), '设置没做成独立弹层');
   assert.ok(/imm-attrs/.test(profile) && /breakList/.test(profile), '人物页缺属性格或突破清单');
   const help = read('pages/help/help.wxml');
   assert.ok(/bindtap="onToggle"/.test(help) && /bindtap="onToggleTerms"/.test(help), '说明页分节不能展开');
@@ -2950,11 +2952,22 @@ check('主页与人物页把关卡进度、今日份例和名次摆在明处', f
     '今日份例未达三次前仍是隐形行');
   assert.ok(/progressLine/.test(profileJs) && /copy\.labels\.progress/.test(profileWxml),
     '人物页没显示本门走到了哪一段第几关');
-  // 道号入口收进用户名本身：点名字开「立道号 · 塑道相」弹层，不再单独挂一枚按钮。
-  assert.ok(/class="imm-idcard__name pressable"[^>]*bindtap="openRoleEditor"/.test(profileWxml),
-    '身份卡的用户名没接上立道号弹层');
+  // 道相即入口：点头像开「立道号 · 塑道相」弹层，名字只作展示，不再单独挂按钮或可点。
+  assert.ok(/class="imm-idcard__crest pressable"[^>]*bindtap="openRoleEditor"/.test(profileWxml),
+    '身份卡的头像没接上立道号弹层');
+  assert.ok(!/class="imm-idcard__name pressable"/.test(profileWxml),
+    '用户名仍可点，与头像入口重复');
   assert.ok(!/imm-idcard__edit|立道号 ›/.test(profileWxml + profileJs),
     '身份卡还挂着独立的「立道号 ›」按钮');
+  // 工具栏三格（成就 / 设置 / 诸界）各自打开弹层看详情，不在页面里展开面板。
+  assert.ok(/bindtap="openAch"/.test(profileWxml) && /wx:if="\{\{showAch\}\}"/.test(profileWxml),
+    '成就没接上弹层');
+  assert.ok(/bindtap="openSettings"/.test(profileWxml) && /wx:if="\{\{showSettings\}\}"/.test(profileWxml),
+    '设置没接上弹层');
+  assert.ok(/bindtap="openWorld"/.test(profileWxml) && /wx:if="\{\{showWorld\}\}"/.test(profileWxml),
+    '诸界没接上弹层');
+  assert.ok(!/achOpen|settingsOpen|worldOpen/.test(profileWxml + profileJs),
+    '人物页还留着旧的页面内展开状态');
   // 工具栏只留成就 / 设置 / 诸界三格：战力码面板整块撤掉，剪贴板分享那一份不再挂在主页。
   assert.ok(!/onToggleMore|moreOpen|背包 · 战力码|onMakeCard|onCopyCardText/.test(profileWxml + profileJs),
     '人物页工具栏还留着「背包」格或战力码面板');

@@ -870,7 +870,7 @@
     line-height: 1;
 }
 
-/* ---------- 底部功能栏：图标一行，点开哪项就展开哪块面板 ---------- */
+/* ---------- 底部功能栏：图标一行，点开哪项各自以弹层展示 ---------- */
 .imm-rail {
     display: flex;
     gap: 4rpx;
@@ -897,11 +897,6 @@
     border-radius: var(--r-md);
 }
 
-.imm-rail__item--on {
-    border-color: var(--c-imm-gold-dim);
-    background-color: var(--c-imm-gold-soft);
-}
-
 .imm-rail__ico {
     width: 56rpx;
     height: 56rpx;
@@ -915,34 +910,11 @@
     white-space: nowrap;
 }
 
-.imm-rail__item--on .imm-rail__label { color: var(--c-imm-gold-text); }
-
 .imm-rail__meta {
     color: var(--c-imm-text-3);
     font-size: 18rpx;
     line-height: 1.2;
     white-space: nowrap;
-}
-
-.imm-rail__panel {
-    margin-top: var(--sp-4);
-    padding: var(--sp-5) var(--sp-6) var(--sp-6);
-    border: 2rpx solid var(--c-imm-line);
-    border-radius: 28rpx;
-    background-color: var(--c-imm-panel);
-    background-image:
-        radial-gradient(circle at 92% -8%, var(--c-imm-gold-soft), transparent 46%),
-        linear-gradient(180deg, var(--c-imm-panel-2), var(--c-imm-panel) 64%, var(--c-imm-tile));
-    box-shadow: var(--sh-card-hi), 0 8rpx 18rpx var(--c-imm-gold-soft);
-}
-
-.imm-rail__head { margin-bottom: var(--sp-4); }
-
-.imm-rail__title {
-    color: var(--c-imm-text);
-    font-size: var(--fs-h3);
-    font-weight: 800;
-    letter-spacing: 1rpx;
 }
 
 /* ---------- 页头资源条：两枚小图标胶囊贴在标题区下方 ----------

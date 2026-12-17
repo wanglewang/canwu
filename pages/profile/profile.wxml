@@ -39,12 +39,13 @@
     <!-- 身份卡：道相与战力做成主视觉——数字用 display 字号，进度用凹槽条，
          称号与道号退成角标。战力仍是一个数，但一眼就能看出处在什么位置。 -->
     <view class="imm-idcard">
-      <view class="imm-idcard__crest">
+      <!-- 道相即入口：点头像打开「立道号 · 塑道相」弹层，不再单独挂按钮。 -->
+      <view class="imm-idcard__crest pressable" hover-class="pressable--on" bindtap="openRoleEditor">
         <portrait variant="{{ov.portrait}}" realm="{{ov.realmIndex}}" size="large" />
       </view>
       <view class="imm-idcard__text">
         <view class="imm-idcard__top">
-          <text class="imm-idcard__name pressable" hover-class="pressable--on" bindtap="openRoleEditor">{{ov.roleName}} ›</text>
+          <text class="imm-idcard__name">{{ov.roleName}}</text>
           <text class="imm-chip imm-chip--gold pressable" hover-class="pressable--on" bindtap="openBreak">{{ov.realmName}} ›</text>
         </view>
         <view class="imm-idcard__power">
@@ -93,89 +94,20 @@
       </view>
     </view>
 
-    <!-- 低频功能收进一条工具栏：常驻只占一行，点开哪项才在下方展开哪块面板。 -->
+    <!-- 低频功能收进一条工具栏：常驻只占一行，点开哪项都各自弹层展示。 -->
     <view class="imm-rail">
-      <view class="imm-rail__item {{achOpen ? 'imm-rail__item--on' : ''}} pressable" hover-class="pressable--on" bindtap="onToggleAchBlock">
+      <view class="imm-rail__item pressable" hover-class="pressable--on" bindtap="openAch">
         <image class="imm-rail__ico" src="/assets/ui/trophy{{themeTone === 'night' ? '-night' : ''}}.png" mode="aspectFit" />
         <text class="imm-rail__label">成就</text>
         <text class="imm-rail__meta">{{achievementUnlocked}} / {{achievementTotal}}</text>
       </view>
-      <view class="imm-rail__item {{settingsOpen ? 'imm-rail__item--on' : ''}} pressable" hover-class="pressable--on" bindtap="onToggleSettings">
+      <view class="imm-rail__item pressable" hover-class="pressable--on" bindtap="openSettings">
         <image class="imm-rail__ico" src="/assets/ui/gear{{themeTone === 'night' ? '-night' : ''}}.png" mode="aspectFit" />
         <text class="imm-rail__label">设置</text>
       </view>
-      <view class="imm-rail__item {{worldOpen ? 'imm-rail__item--on' : ''}} pressable" hover-class="pressable--on" bindtap="onToggleWorld">
+      <view class="imm-rail__item pressable" hover-class="pressable--on" bindtap="openWorld">
         <image class="imm-rail__ico" src="/assets/ui/world{{themeTone === 'night' ? '-night' : ''}}.png" mode="aspectFit" />
         <text class="imm-rail__label">诸界</text>
-      </view>
-    </view>
-
-    <view wx:if="{{achOpen}}" class="imm-rail__panel">
-      <view class="imm-rail__head">
-        <text class="imm-rail__title">成就 {{achievementUnlocked}} / {{achievementTotal}}</text>
-      </view>
-      <view class="ach-wall">
-        <view class="ach-wall__seal {{item.unlocked ? 'ach-wall__seal--on' : ''}}" wx:for="{{achievements}}" wx:key="id"><view class="sig sig--{{item.sig}}"></view></view>
-      </view>
-      <view class="imm-bar imm-bar--thin ach-wall__bar"><view class="imm-bar__fill" style="width:{{achPct}}%"></view></view>
-      <view class="fold-row" wx:for="{{achievementShown}}" wx:key="id">
-        <view class="ach__glyph {{item.unlocked ? 'ach__glyph--on' : ''}}"><view class="sig sig--{{item.sig}}"></view></view>
-        <view class="grow">
-          <text class="fold-row__name">{{item.name}}</text>
-          <text class="fold-row__desc">{{item.desc}}</text>
-        </view>
-        <text class="ach__progress">{{item.current}} / {{item.goal}}</text>
-      </view>
-      <button class="imm-btn--ghost imm-btn--block imm-btn--sm" bindtap="onToggleAchievements">{{showAllAchievements ? copy.actions.collapse : copy.actions.allAchievements}}</button>
-    </view>
-
-    <view wx:if="{{settingsOpen}}" class="imm-rail__panel">
-      <view class="imm-rail__head">
-        <text class="imm-rail__title">设置</text>
-      </view>
-      <view class="row--between">
-        <text class="imm-row__name">局内音效</text>
-        <button class="imm-btn--ghost imm-btn--sm" bindtap="onToggleSfx">音效 · {{sfxLabel}}</button>
-      </view>
-      <view class="row--between">
-        <text class="imm-row__name">皮肤</text>
-        <button class="imm-btn--ghost imm-btn--sm" bindtap="onPickTheme">皮肤 · {{themeLabel}}</button>
-      </view>
-      <view class="row--wrap mt16">
-        <term term-key="daohao" />
-        <term term-key="code" />
-        <term term-key="tier" />
-      </view>
-      <button class="imm-btn--ghost imm-btn--block imm-btn--sm mt12" bindtap="onGoGuide">修行指南 ›</button>
-      <view class="divider"></view>
-      <text class="fold-row__desc">当前账号：{{accountLabel || '读取中'}}</text>
-      <button wx:if="{{guest}}" class="imm-btn--ghost imm-btn--block imm-btn--sm mt12" bindtap="onGoLogin">{{copy.actions.goLogin}} ›</button>
-      <view class="btn-row btn-row--tight">
-        <button class="imm-btn--ghost imm-btn--sm" bindtap="onExportSave">导出存档</button>
-        <button class="imm-btn--ghost imm-btn--sm" bindtap="openImport">导入存档</button>
-      </view>
-      <!-- 不可逆的后果说明是解释，收进问号；危险按钮仍以红色分区，作可见的操作警示。 -->
-      <info title="操作后果"><text class="fold-row__desc">以下操作不可撤销，动手前建议先导出存档码</text></info>
-      <view class="btn-row btn-row--tight">
-        <button class="imm-btn--ghost imm-btn--sm imm-btn--danger" bindtap="onReset">重置存档</button>
-        <button class="imm-btn--ghost imm-btn--sm imm-btn--danger" bindtap="onSignOut">退出登录</button>
-      </view>
-      <view class="divider"></view>
-      <!-- 发布必备：客服入口与协议入口。客服消息在后台开通，这里的按钮先就位。 -->
-      <button class="imm-btn--ghost imm-btn--block imm-btn--sm" open-type="contact">{{copy.actions.contact}}</button>
-      <view class="row--wrap mt12">
-        <text class="text-link pressable" hover-class="pressable--on" bindtap="onOpenPrivacy">{{copy.actions.privacy}} ›</text>
-        <text class="fold-row__desc">{{versionLabel}}</text>
-      </view>
-    </view>
-
-    <view wx:if="{{worldOpen}}" class="imm-rail__panel">
-      <view class="imm-rail__head">
-        <text class="imm-rail__title">诸界</text>
-      </view>
-      <view class="world-row" wx:for="{{worlds}}" wx:key="id">
-        <text class="world-row__name">{{item.label}} · {{item.name}}</text>
-        <text class="world-row__state">{{item.enabled ? '进行中' : '暂未开放'}}</text>
       </view>
     </view>
   </block>
@@ -366,6 +298,94 @@
       </view>
       <view class="modal__actions">
         <button class="imm-btn imm-btn--ghost imm-btn--block" bindtap="closeDaily">{{copy.actions.close}}</button>
+      </view>
+    </view>
+  </view>
+
+  <!-- 成就：工具栏点开弹层展开细节，徽章墙与逐条进度都在这一层。 -->
+  <view class="mask" wx:if="{{showAch}}" bindtap="closeAch">
+    <view class="modal" catchtap="noop">
+      <text class="modal__title">成就</text>
+      <text class="modal__sub">已解锁 {{achievementUnlocked}} / {{achievementTotal}}</text>
+      <view class="modal__body">
+        <view class="ach-wall">
+          <view class="ach-wall__seal {{item.unlocked ? 'ach-wall__seal--on' : ''}}" wx:for="{{achievements}}" wx:key="id"><view class="sig sig--{{item.sig}}"></view></view>
+        </view>
+        <view class="imm-bar imm-bar--thin ach-wall__bar"><view class="imm-bar__fill" style="width:{{achPct}}%"></view></view>
+        <view class="fold-row" wx:for="{{achievementShown}}" wx:key="id">
+          <view class="ach__glyph {{item.unlocked ? 'ach__glyph--on' : ''}}"><view class="sig sig--{{item.sig}}"></view></view>
+          <view class="grow">
+            <text class="fold-row__name">{{item.name}}</text>
+            <text class="fold-row__desc">{{item.desc}}</text>
+          </view>
+          <text class="ach__progress">{{item.current}} / {{item.goal}}</text>
+        </view>
+        <button class="imm-btn--ghost imm-btn--block imm-btn--sm mt12" bindtap="onToggleAchievements">{{showAllAchievements ? copy.actions.collapse : copy.actions.allAchievements}}</button>
+      </view>
+      <view class="modal__actions">
+        <button class="imm-btn imm-btn--ghost imm-btn--block" bindtap="closeAch">{{copy.actions.close}}</button>
+      </view>
+    </view>
+  </view>
+
+  <!-- 设置：工具栏点开弹层，音效 / 皮肤 / 存档 / 账号 / 协议都收在这一层。 -->
+  <view class="mask" wx:if="{{showSettings}}" bindtap="closeSettings">
+    <view class="modal" catchtap="noop">
+      <text class="modal__title">设置</text>
+      <view class="modal__body">
+        <view class="row--between">
+          <text class="imm-row__name">局内音效</text>
+          <button class="imm-btn--ghost imm-btn--sm" bindtap="onToggleSfx">音效 · {{sfxLabel}}</button>
+        </view>
+        <view class="row--between">
+          <text class="imm-row__name">皮肤</text>
+          <button class="imm-btn--ghost imm-btn--sm" bindtap="onPickTheme">皮肤 · {{themeLabel}}</button>
+        </view>
+        <view class="row--wrap mt16">
+          <term term-key="daohao" />
+          <term term-key="code" />
+          <term term-key="tier" />
+        </view>
+        <button class="imm-btn--ghost imm-btn--block imm-btn--sm mt12" bindtap="onGoGuide">修行指南 ›</button>
+        <view class="divider"></view>
+        <text class="fold-row__desc">当前账号：{{accountLabel || '读取中'}}</text>
+        <button wx:if="{{guest}}" class="imm-btn--ghost imm-btn--block imm-btn--sm mt12" bindtap="onGoLogin">{{copy.actions.goLogin}} ›</button>
+        <view class="btn-row btn-row--tight">
+          <button class="imm-btn--ghost imm-btn--sm" bindtap="onExportSave">导出存档</button>
+          <button class="imm-btn--ghost imm-btn--sm" bindtap="openImport">导入存档</button>
+        </view>
+        <!-- 不可逆的后果说明是解释，收进问号；危险按钮仍以红色分区，作可见的操作警示。 -->
+        <info title="操作后果"><text class="fold-row__desc">以下操作不可撤销，动手前建议先导出存档码</text></info>
+        <view class="btn-row btn-row--tight">
+          <button class="imm-btn--ghost imm-btn--sm imm-btn--danger" bindtap="onReset">重置存档</button>
+          <button class="imm-btn--ghost imm-btn--sm imm-btn--danger" bindtap="onSignOut">退出登录</button>
+        </view>
+        <view class="divider"></view>
+        <!-- 发布必备：客服入口与协议入口。客服消息在后台开通，这里的按钮先就位。 -->
+        <button class="imm-btn--ghost imm-btn--block imm-btn--sm" open-type="contact">{{copy.actions.contact}}</button>
+        <view class="row--wrap mt12">
+          <text class="text-link pressable" hover-class="pressable--on" bindtap="onOpenPrivacy">{{copy.actions.privacy}} ›</text>
+          <text class="fold-row__desc">{{versionLabel}}</text>
+        </view>
+      </view>
+      <view class="modal__actions">
+        <button class="imm-btn imm-btn--ghost imm-btn--block" bindtap="closeSettings">{{copy.actions.close}}</button>
+      </view>
+    </view>
+  </view>
+
+  <!-- 诸界：工具栏点开弹层展开细节，进行中与暂未开放的诸界逐行列明。 -->
+  <view class="mask" wx:if="{{showWorld}}" bindtap="closeWorld">
+    <view class="modal" catchtap="noop">
+      <text class="modal__title">诸界</text>
+      <view class="modal__body">
+        <view class="world-row" wx:for="{{worlds}}" wx:key="id">
+          <text class="world-row__name">{{item.label}} · {{item.name}}</text>
+          <text class="world-row__state">{{item.enabled ? '进行中' : '暂未开放'}}</text>
+        </view>
+      </view>
+      <view class="modal__actions">
+        <button class="imm-btn imm-btn--ghost imm-btn--block" bindtap="closeWorld">{{copy.actions.close}}</button>
       </view>
     </view>
   </view>

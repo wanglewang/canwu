@@ -73,7 +73,6 @@ Page({
     themeTone: 'light',
     ov: null,
     worlds: [],
-    worldOpen: false,
     accountLabel: '',
     guest: false,
     versionLabel: '',
@@ -102,8 +101,10 @@ Page({
     powerPct: 0,
     titlePct: 0,
     achPct: 0,
-    achOpen: false,
-    settingsOpen: false,
+    // 工具栏三格各自点开的详情弹层。
+    showAch: false,
+    showSettings: false,
+    showWorld: false,
     // 从宗门页迁来的日常与资源：灵力/灵石胶囊、今日机缘、打坐、份例与三课。
     hintText: '',
     chance: null,
@@ -486,19 +487,16 @@ Page({
     this.setData({ showAllAchievements: show, achievementShown: show ? sorted : sorted.slice(0, 6) });
   },
 
-  // 低频区块收在底部工具栏下：点开哪一项就只展开哪一块，再点同一项收起。
-  onToggleAchBlock: function () {
-    const next = !this.data.achOpen;
-    this.setData({ achOpen: next, settingsOpen: false, worldOpen: false });
+  // 工具栏三格：成就 / 设置 / 诸界各自点开弹层看详情。
+  openAch: function () {
+    this.refresh();
+    this.setData({ showAch: true });
   },
-  onToggleSettings: function () {
-    const next = !this.data.settingsOpen;
-    this.setData({ achOpen: false, settingsOpen: next, worldOpen: false });
-  },
-  onToggleWorld: function () {
-    const next = !this.data.worldOpen;
-    this.setData({ achOpen: false, settingsOpen: false, worldOpen: next });
-  },
+  closeAch: function () { this.setData({ showAch: false }); },
+  openSettings: function () { this.setData({ showSettings: true }); },
+  closeSettings: function () { this.setData({ showSettings: false }); },
+  openWorld: function () { this.setData({ showWorld: true }); },
+  closeWorld: function () { this.setData({ showWorld: false }); },
 
   openBreak: function () { this.setData({ showBreak: true }); },
   closeBreak: function () { this.setData({ showBreak: false }); },
