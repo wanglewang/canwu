@@ -98,9 +98,6 @@ Page({
     showBreak: false,
     showTitles: false,
     titleItems: [],
-    // 仙榜名次只读一份本机缓存榜；拿不到就留空，不写假名次。
-    rankText: '',
-    rankGapText: '',
     // 进度条百分比：人物页的战力 / 称号 / 成就都画成条，数字仍常驻，条只补「差多少」的直觉。
     powerPct: 0,
     titlePct: 0,
@@ -153,8 +150,9 @@ Page({
     pageTheme.syncPage(this);
     tabBar.sync(this, 0);
     this.refresh();
-    this.loadRank();
     this.loadAccount();
+    // 仙榜只在宗门六宫格的「战力仙榜」子页，主页不再摆名次带或榜单弹层；
+    // 进主页仍把自己的战绩写一次榜，名字与战力才能被别人看到。
     social.publishScore(store.get());
     // 挂机吐纳要自己走：每半分钟只重算打坐那一格，不重算整页。
     const self = this;
@@ -166,25 +164,7 @@ Page({
 
   onHide: function () { this.clearTick(); },
 
-  // 人物页只报「榜上第几」一项；失败时留空，不拿网络问题假装没上榜。
-  loadRank: async function () {
-    const state = store.get();
-    if (!state) return;
-    try {
-      const result = await social.refreshBoard(state, false);
-      if (!result.board.ok) { this.setData({ rankText: '', rankGapText: '' }); return; }
-      const rows = result.board.rows;
-      const rank = social.myRankOf(rows);
-      this.setData({
-        rankText: rank > 0 ? copy.formatRank(rank) : '',
-        rankGapText: rank > 0 ? '' : copy.formatRankGap(
-          social.rankGapOf(rows, engine.computePower(state)), social.RANK_LIMIT
-        ),
-      });
-    } catch (e) {
-      this.setData({ rankText: '', rankGapText: '' });
-    }
-  },
+  // 仙榜只在宗门六宫格的「战力仙榜」子页，主页不读榜、不摆名次带。
 
   onUnload: function () {
     this.clearTick();
@@ -215,13 +195,8 @@ Page({
     const state = store.get();
     const ov = engine.getOverview(state);
     const top = engine.getTopSkills(state, 3);
-    // 人物页要报「走到了哪一段、第几关」：这一把尺子在静室里藏得太深，
-    // 玩家不进功法就完全看不到。主修用走通关数最多的那门，名字只取正名。
+    // 今日之课提示要用主修名字：取走通关数最多的那门，名字只取正名。
     const main = top[0];
-    const progressLine = main
-      ? String(main.name).split(skillsData.NAME_RULE.sep).pop() + ' · ' + main.stageName
-        + ' · 已走通 ' + main.stageLevel + ' / ' + main.levelTotal + ' 关'
-      : '暂未习得功法';
     const worlds = worldData.WORLDS.map(function (w) {
       return { id: w.id, label: w.label, name: w.name, enabled: w.enabled, intro: w.intro, style: w.style };
     });
@@ -325,7 +300,6 @@ Page({
       titleItems: titleItems,
       ov: ov,
       worlds: worlds,
-      progressLine: progressLine,
       syncLabel: sync.label,
       syncTone: sync.tone,
       achievements: achievements,
@@ -522,7 +496,6 @@ Page({
     this.setData({ showTitles: true });
   },
   closeTitles: function () { this.setData({ showTitles: false }); },
-  onGoBoard: function () { wx.navigateTo({ url: '/pages/board/board' }); },
 
   onBreakthrough: function () {
     const bt = this.data.ov && this.data.ov.breakthrough;

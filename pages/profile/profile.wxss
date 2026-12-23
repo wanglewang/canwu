@@ -160,8 +160,9 @@
     flex: none;
 }
 
-/* 境界签：金边小胶囊，与头像徽章同一套圆润语言。 */
-.imm-idcard__top .imm-chip--gold {
+/* 境界签与称号签：同一套金边小胶囊，两枚都是点开弹层的入口，圆润语言一致。 */
+.imm-idcard__top .imm-chip--gold,
+.imm-idcard__foot .imm-chip--gold {
     padding: 6rpx 20rpx;
     border: 2rpx solid var(--c-imm-gold-dim);
     border-radius: 999rpx;
@@ -223,15 +224,10 @@
     gap: var(--sp-2);
 }
 
-.imm-idcard__foot .imm-idcard__line {
+.imm-idcard__foot .imm-chip {
     margin-top: var(--sp-3);
-}
-
-.imm-idcard__line {
-    color: var(--c-imm-text-2);
-    font-size: var(--fs-body-sm);
-    line-height: var(--lh-body);
-    margin-top: var(--sp-3);
+    max-width: 100%;
+    box-sizing: border-box;
 }
 
 .imm-check {
@@ -843,79 +839,6 @@
 @keyframes sigPop {
     from { transform: scale(0.6); }
     to { transform: scale(1); }
-}
-
-/* ---------- 仙榜名次带：横向一条，左边方印、中间名次、右边差价 ---------- */
-.imm-rank {
-    display: flex;
-    align-items: center;
-    gap: var(--sp-3);
-    margin-top: var(--sp-4);
-    padding: var(--sp-3) var(--sp-4);
-    border: 2rpx solid var(--c-imm-gold-dim);
-    border-radius: 28rpx;
-    background-color: var(--c-imm-panel);
-    background-image:
-        radial-gradient(circle at 92% -20%, var(--c-imm-gold-soft), transparent 56%),
-        linear-gradient(180deg, var(--c-imm-panel-2), var(--c-imm-panel) 70%, var(--c-imm-tile));
-    box-shadow: var(--sh-card-hi), 0 8rpx 18rpx var(--c-imm-gold-soft);
-}
-
-.imm-rank__seal {
-    flex: none;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    width: 68rpx;
-    height: 68rpx;
-    box-sizing: border-box;
-    border: 1rpx solid var(--c-imm-gold-dim);
-    border-radius: 50%;
-    background-color: var(--c-imm-gold-soft);
-    background-image: radial-gradient(circle at 50% 35%, var(--c-imm-paper-hi), transparent 70%);
-}
-
-.imm-rank__ico {
-    width: 46rpx;
-    height: 46rpx;
-}
-
-.imm-rank__body {
-    flex: 1;
-    min-width: 0;
-    display: flex;
-    flex-direction: column;
-    gap: 2rpx;
-}
-
-.imm-rank__label {
-    color: var(--c-imm-text-3);
-    font-size: var(--fs-caption);
-    letter-spacing: 1rpx;
-}
-
-.imm-rank__value {
-    color: var(--c-imm-text);
-    font-size: var(--fs-body);
-    font-weight: 800;
-    line-height: 1.25;
-}
-
-.imm-rank__gap {
-    flex: none;
-    max-width: 250rpx;
-    color: var(--c-imm-text-3);
-    font-size: var(--fs-caption);
-    line-height: 1.35;
-    text-align: right;
-}
-
-.imm-rank__arrow {
-    flex: none;
-    color: var(--c-imm-gold-text);
-    font-size: var(--fs-h3);
-    font-weight: 700;
-    line-height: 1;
 }
 
 /* ---------- 底部功能栏：图标一行，点开哪项各自以弹层展示 ---------- */

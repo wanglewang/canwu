@@ -53,9 +53,9 @@
           <text class="imm-idcard__power-label">战力</text>
         </view>
         <view class="imm-bar imm-idcard__power-bar"><view class="imm-bar__fill" style="width:{{powerPct}}%"></view></view>
-        <text class="imm-idcard__line">{{copy.labels.progress}} · {{progressLine}}</text>
+        <!-- 称号与境界同一套金边胶囊：两枚都是点开弹层的入口，不把称号压成一行小字。 -->
         <view class="imm-idcard__foot">
-          <text class="imm-idcard__line pressable" hover-class="pressable--on" bindtap="openTitles">称号 · {{ov.equippedTitleName}} ›</text>
+          <text class="imm-chip imm-chip--gold pressable" hover-class="pressable--on" bindtap="openTitles">称号 · {{ov.equippedTitleName}} ›</text>
         </view>
       </view>
     </view>
@@ -66,19 +66,6 @@
         <text class="imm-hint__pin">◆</text>
         <text class="grow">{{hintText}}</text>
       </view>
-    </view>
-
-    <!-- 仙榜名次：一条横向带状入口，左边方印、右边报第几与差价，点开去仙榜。 -->
-    <view wx:if="{{rankText}}" class="imm-rank pressable" hover-class="pressable--on" bindtap="onGoBoard">
-      <view class="imm-rank__seal">
-        <image class="imm-rank__ico" src="/assets/ui/board{{themeTone === 'night' ? '-night' : ''}}.png" mode="aspectFit" />
-      </view>
-      <view class="imm-rank__body">
-        <text class="imm-rank__label">{{copy.labels.rank}}</text>
-        <text class="imm-rank__value">{{rankText}}</text>
-      </view>
-      <text wx:if="{{rankGapText}}" class="imm-rank__gap">{{rankGapText}}</text>
-      <text class="imm-rank__arrow">›</text>
     </view>
 
     <view class="imm-attrs">
