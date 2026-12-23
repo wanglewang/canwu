@@ -10,6 +10,18 @@ const copy = require('../../data/copy.js');
 const nav = require('../../data/navigation.js');
 const assetHost = require('../../utils/asset-host.js');
 
+// 六门在宗门全景插画上的落点（百分比，相对插画宽高）：
+// 演武台（插剑的石台）、秘境洞窟（蓝色旋涡）、金榜石碑、红柱印亭、卷册长廊、多层藏经阁。
+// 坐标由图上六座建筑的实位读出，改了插画必须同步重标。
+const SPOT_OF = {
+    battle: [20, 68],
+    secret: [87, 42],
+    board: [51, 52],
+    titles: [67, 39],
+    log: [71, 76],
+    library: [36, 22],
+};
+
 function toast(title) {
     wx.showToast({ title: title, icon: 'none', duration: 1800 });
 }
@@ -18,9 +30,11 @@ Page({
     data: {
         themeTone: 'light',
         viewState: 'ready',
-        art: { sect: assetHost.sect('sect-hero') },
+        art: { sect: assetHost.sect('sect-panorama') },
         ov: null,
-        tiles: nav.TILES,
+        tiles: nav.TILES.map(function (t) {
+            return { key: t.key, label: t.label, url: t.url, spot: SPOT_OF[t.key] || [50, 50] };
+        }),
         // 宗门事务：今日功课、闭关吐纳与最近事迹都由存档现算，不摆假数据。
         questText: '',
         idleText: '',
@@ -63,7 +77,7 @@ Page({
             : (ov.qiFull ? '气海已满 · 暂无可收' : '静候灵气 · 回主页打坐');
 
         const tiles = nav.TILES.map(function (t) {
-            return { key: t.key, label: t.label, url: t.url };
+            return { key: t.key, label: t.label, url: t.url, spot: SPOT_OF[t.key] || [50, 50] };
         });
         const logs = (ov.log || []).slice(0, 2).map(function (item) {
             return { text: item.text };

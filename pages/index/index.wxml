@@ -24,29 +24,27 @@
       <view class="pg-mast__seal">{{copy.mast.indexSeal}}</view>
     </view>
 
-    <!-- 宗门驻地：场景插画 + 等级 / 贡献两枚读数（宗门系统未开，先标待设定） -->
-    <view class="sect-hero">
-      <image class="sect-hero__art" src="{{art.sect}}" mode="aspectFill" />
-      <view class="sect-hero__meta">
-        <text class="sect-hero__meta-text">{{copy.sect.levelLabel}}：{{copy.sect.pending}}</text>
-        <text class="sect-hero__meta-text">{{copy.sect.contribLabel}}：{{copy.sect.pending}}</text>
-      </view>
-    </view>
-
-    <!-- 山门去处：六张独立纸牌，各进自己的页面 -->
+    <!-- 宗门驻地：整幅全景插画，六门直接落在图上各自的建筑处；点建筑进对应页 -->
     <view class="sect-sec">
       <view class="sect-sec__dia"></view>
       <text class="sect-sec__title">{{copy.sect.places}}</text>
       <view class="sect-sec__line"></view>
     </view>
-    <view class="sect-places">
-      <view class="imm-grid" data-tour="home-tiles">
-        <view class="imm-tile" wx:for="{{tiles}}" wx:key="key">
-          <view class="imm-tile__inner pressable" hover-class="pressable--on" data-key="{{item.key}}" bindtap="onTile">
-            <image class="imm-tile__icon" src="/assets/ui/{{item.key}}{{themeTone === 'night' ? '-night' : ''}}.png" mode="aspectFit" />
-            <text class="imm-tile__label">{{item.label}}</text>
+    <view class="sect-hero">
+      <view class="sect-map">
+        <image class="sect-map__art" src="{{art.sect}}" mode="widthFix" />
+        <view class="imm-grid" data-tour="home-tiles">
+          <view class="imm-tile sect-spot" wx:for="{{tiles}}" wx:key="key" style="left:{{item.spot[0]}}%;top:{{item.spot[1]}}%;">
+            <view class="imm-tile__inner pressable" hover-class="pressable--on" data-key="{{item.key}}" bindtap="onTile">
+              <image class="imm-tile__icon" src="/assets/ui/{{item.key}}{{themeTone === 'night' ? '-night' : ''}}.png" mode="aspectFit" />
+              <text class="imm-tile__label">{{item.label}}</text>
+            </view>
           </view>
         </view>
+      </view>
+      <view class="sect-hero__meta">
+        <text class="sect-hero__meta-text">{{copy.sect.levelLabel}}：{{copy.sect.pending}}</text>
+        <text class="sect-hero__meta-text">{{copy.sect.contribLabel}}：{{copy.sect.pending}}</text>
       </view>
     </view>
 
