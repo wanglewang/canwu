@@ -1,10 +1,10 @@
 {
   "pages": [
-    "pages/index/index",
+    "pages/profile/profile",
     "pages/skills/skills",
+    "pages/index/index",
     "pages/library/library",
     "pages/pick/pick",
-    "pages/profile/profile",
     "pages/battle/battle",
     "pages/secret/secret",
     "pages/board/board",

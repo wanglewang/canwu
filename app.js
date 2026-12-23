@@ -103,8 +103,8 @@ App({
     onPageNotFound(res) {
         const p = (res && res.path) || '';
         this.recordError('route', p);
-        if (p.indexOf('pages/index/index') === 0) return;
-        wx.reLaunch({ url: '/pages/index/index' });
+        if (p.indexOf('pages/profile/profile') === 0) return;
+        wx.reLaunch({ url: '/pages/profile/profile' });
     },
 
     recordError(kind, detail) {
