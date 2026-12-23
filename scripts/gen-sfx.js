@@ -1,6 +1,6 @@
 'use strict';
 
-// 零依赖合成局内音效：16kHz / 16bit / 单声道 PCM WAV。
+// 零依赖合成局内音效：8kHz / 16bit / 单声道 PCM WAV。
 // 用法：node scripts/gen-sfx.js
 // 输出：assets/sfx/*.wav（约 90KB，全部由代码合成，仓库里不留二进制来源）
 //
@@ -15,7 +15,7 @@
 const fs = require('fs');
 const path = require('path');
 
-const SR = 16000;
+const SR = 8000;
 const PEAK = 0.52;
 const OUT_DIR = path.join(__dirname, '..', 'assets', 'sfx');
 
@@ -78,7 +78,7 @@ function sweep(buf, opt) {
 // 先把高频削掉，再补软起音/软收尾；顺序固定，避免边界爆音。
 function soften(buf) {
   let lp = 0;
-  const a = 0.55; // ≈1.4kHz，基频全留，泛音基本压没
+  const a = 0.329; // 8kHz 下约 2kHz，与原来 16kHz / 0.55 同一截止，音色不变
   for (let i = 0; i < buf.length; i += 1) {
     lp += a * (buf[i] - lp);
     buf[i] = lp;

@@ -192,7 +192,7 @@
 │   │   └── tasks/                      测试与实现映射、校验链、测试职责、欠账三台账（7 篇）
 │   └── reviews/                        审查卡（逐轮 NNN + 整体 OVERVIEW）与三份覆盖度视图
 ├── assets/tab/                         6 个 tabBar 图标（home / book / seal 各两态，scripts/gen-icons.js 生成）
-├── assets/sfx/                         11 个局内音效（16kHz 单声道 wav，scripts/gen-sfx.js 合成）
+├── assets/sfx/                         局内音效（8kHz 单声道 wav，scripts/gen-sfx.js 合成）
 ├── assets/crest.png                    灵纹牌上的 26 个图案 sprite（2496×96 = 果器 8 格 + 甜点 / 海洋 / 灵兽 各 6 格；盘面四套主题从这 26 格里按六族骨架各取 6 格，scripts/gen-crest.js 全 26 格都画；运行时用的是 styles/crest.wxss 里的内联副本，不进包）
 ├── assets/emblems.png                  盘面 26 格卦象 / 器物 sprite（1664×64，源文件；styles/emblems.wxss 内联，不进包）
 ├── styles/
@@ -438,7 +438,7 @@
 
 ## 音效
 
-局内反馈全部由 `utils/sfx.js` 发声。音源是仓库里的 9 个 wav（`assets/sfx/`，16kHz 单声道，共约 92KB），由 `scripts/gen-sfx.js`（`npm run sfx`）合成——不引外部音频文件，改音色只改合成参数。
+局内反馈全部由 `utils/sfx.js` 发声。音源是仓库里的 wav（`assets/sfx/`，8kHz 单声道，共约 92KB），由 `scripts/gen-sfx.js`（`npm run sfx`）合成——不引外部音频文件，改音色只改合成参数。
 
 第一版反馈「太刺耳、脑子嗡嗡的」，第二版按四条改柔：**只用基频 + 极轻二次分音**（去掉金属泛音）、**全局一阶低通 + 14ms 软起音**（去掉「咔」的瞬态）、**每个音效只留单声部且衰减压到 0.1–0.2 秒**、**峰值 0.52 再乘播放音量 0.26–0.36**。
 
