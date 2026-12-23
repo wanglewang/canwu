@@ -292,7 +292,8 @@
 │   ├── simulate.js                     收益曲线模拟（五组策略 + 17 条检查）
 │   ├── gen-crest.js                    零依赖画灵纹牌 26 格（果器 8 格 + 三套主题 × 六族骨架）并重出 crest.wxss
 │   ├── gen-icons.js                    零依赖生成 tabBar PNG
-│   └── gen-sfx.js                      零依赖合成音效 wav（分音叠加 + 指数衰减，固定种子）
+│   ├── gen-sfx.js                      零依赖合成音效 wav（分音叠加 + 指数衰减，固定种子）
+│   └── pkg-size.js                     按 packOptions.ignore 估算主包体积（npm run size）
 │
 └── tests/                              零依赖断言，node tests/run.js 顺序跑
     ├── run.js                          入口：任一文件失败即非零退出
@@ -341,17 +342,9 @@
 
 ## 发布、包体与素材托管
 
-- **发布操作**：WorkBuddy 预览面板右上角「分享」→「更新」走托管发布，上传的是按 `project.config.json` 的 `packOptions.ignore` 打出的代码包，压缩后须不超过 2MB。
-- **发布失败怎么定位**：先在仓库根运行 `npm run check` 排除测试与编译问题；再按同一套忽略规则打一个 zip 估包体（当前约 0.99MB，口径与分布见 `docs/specs/plan/07-performance.md` §2）。托管发布的错误写在 WorkBuddy 日志 `~/.workbuddy/logs/renderer.log` 里，搜 `[miniprogram:publish]` 取最新一条 JSON 的 `errcode` 与 `errmsg`。本仓库遇到过的是 `errcode 80051, errmsg: source size ... exceed max limit 2MB`，含义就是代码包压缩后超过 2MB。
-- **怎么解决**：不要靠继续压图，先把大素材移出主包。洞天宝库的页头山水、主卡书卷、打坐像、六张书封、底栏水波与六幅道相共 16 张（约 860KB）已迁到自有云主机，主包里只留小图标；地址由 `utils/asset-host.js` 统一拼。后续加插画照此办理：大图上传云主机，本地 `assets/` 不放副本。
-
-**云主机与素材托管**
-- 主机 `43.155.155.109`（腾讯云首尔，域名 `aiteacherpro.cn`），本机 `~/.ssh/id_rsa` 可 root 免密登录：`ssh -i ~/.ssh/id_rsa root@43.155.155.109`。
-- 静态目录 `/opt/apps/canwu/`，下分 `bag/`（背包插画、书封、水波）与 `portrait/`（道相六幅）；对外地址是 `https://aiteacherpro.cn/canwu/<子目录>/<文件名>`。
-- nginx 配置在 `/etc/nginx/sites-available/ai-teacher`（`sites-enabled/ai-teacher` 是软链），`8080` 与 `8443` 两个 server 块都要有 `location ^~ /canwu/ { alias /opt/apps/canwu/; }`。这台的 443 由 xray 监听并回落到 nginx 的 8443，只改一处时 HTTPS 会落到前端 SPA 的 `index.html`，表现为 200 但 `Content-Type: text/html`、1452 字节，看着像成功其实没命中；xray 与 ai-teacher 的其它配置不要动。
-- 改配置流程：先把 `ai-teacher` 备份到 `/root/ai-teacher.nginx.bak.<日期>`，再改、再 `nginx -t`，通过后 `systemctl reload nginx`。
-- 换图或加图：把图放到 `/opt/apps/canwu/` 对应子目录（文件 644、目录 755），本地用 `curl -sI https://aiteacherpro.cn/canwu/bag/<文件名>` 核对返回 `200`、`image/png` 与字节数；主包不留副本，`远端素材` 那条布局断言会拦。
-- 素材直链直接给 `image` 组件用，不受 request 合法域名限制；若以后改用 `wx.downloadFile` 或 `wx.getImageInfo`，需要再配 downloadFile 合法域名（当前小程序为第三方托管，服务器域名由平台代管，优先保持直链）。
+- 发布入口是 WorkBuddy 预览面板右上角「分享」→「更新」；代码包按 `project.config.json` 的 `packOptions.ignore` 过滤后压缩，须不超过 2MB。当前 zip 实测约 0.99MB。
+- 发布失败的定位步骤、`errcode 80051` 的成因与处置经过、`npm run size` 的估算口径、云主机 `43.155.155.109`（`aiteacherpro.cn`）的登录方式、nginx 双 server 块配置与素材换图验证流程，统一记在 [`docs/发布与运维.md`](docs/发布与运维.md)。
+- 远端素材地址的真源是 `utils/asset-host.js`，包体口径与目录分布见 `docs/specs/plan/07-performance.md` §2。
 
 ## 存档可靠性
 
@@ -571,6 +564,8 @@ npm run audit:fidelity # 保真度：R_S 锚点正反查契约、R_T 锚点正�
 npm run lint      # ESLint 9（小程序全局对象与 CommonJS 已配置）
 npm run check     # 上面四项一次跑完，CI 用这个
 npm run icons     # 重新生成 tabBar 图标（零依赖）
+npm run sfx       # 重新合成局内音效（8kHz 单声道 wav）
+npm run size      # 按 packOptions.ignore 估算主包体积：源码 / 压缩后 / 目录分布，超 2MB 报红
 ```
 
 `.github/workflows/ci.yml` 是可移植的 CI 模板（`npm ci` → `npm run check`）。仓库双托管：`origin` 指向 Gitee（主），同时配了两条 pushurl，`git push` 一次同时推 Gitee 与 GitHub 镜像，`fetch` 只走 Gitee；GitHub 侧可直接用这份 workflow，Gitee Go 需按其配置格式另配一份，命令相同。

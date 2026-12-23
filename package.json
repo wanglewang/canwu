@@ -13,6 +13,7 @@
     "audit:fidelity": "node scripts/fidelity-check.js",
     "icons": "node scripts/gen-icons.js",
     "sfx": "node scripts/gen-sfx.js",
+    "size": "node scripts/pkg-size.js",
     "check": "npm run test && npm run sim && npm run lint && npm run audit:fidelity"
   },
   "dependencies": {
