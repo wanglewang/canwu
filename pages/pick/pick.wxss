@@ -41,7 +41,7 @@
     font-size: var(--fs-note);
 }
 
-.pk-hero__daily {
+.pk-hero__freq {
     flex: none;
     padding: 2rpx 16rpx;
     border: 1rpx solid var(--c-imm-gold-dim);
@@ -81,7 +81,7 @@
     line-height: var(--lh-body);
 }
 
-/* ---------- 通用小节卡：今日已做 / 任务池 / 表单 ---------- */
+/* ---------- 通用小节卡：今日已做 / 自创功法 ---------- */
 .pk-sec {
     margin-top: var(--sp-5);
     padding: var(--sp-5);
@@ -164,7 +164,7 @@
     font-size: var(--fs-caption);
 }
 
-/* ---------- 任务池列表 ---------- */
+/* ---------- 自创功法列表 ---------- */
 .pk-tasks {
     margin-top: var(--sp-4);
     border-top: 1rpx solid var(--c-imm-line-soft);
@@ -181,9 +181,9 @@
     border-top: 1rpx solid var(--c-imm-line-soft);
 }
 
-.pk-task--edit {
-    padding-left: var(--sp-3);
-    box-shadow: inset 4rpx 0 0 var(--c-imm-primary);
+.pk-add {
+    width: 100%;
+    margin-top: var(--sp-4);
 }
 
 .pk-task__body {
@@ -249,134 +249,11 @@
     line-height: 1;
 }
 
-.pk-task__op--on {
-    border-color: var(--c-imm-gold-dim);
-    background: var(--c-imm-gold-soft);
-    color: var(--c-imm-gold-text);
-    font-weight: 600;
-}
-
-.pk-task__op--del {
-    color: var(--c-imm-danger);
-}
-
-/* ---------- 添加 / 编辑任务表单 ---------- */
-.pk-input {
-    box-sizing: border-box;
-    width: 100%;
-    height: 76rpx;
-    margin-top: var(--sp-4);
-    padding: 0 var(--sp-4);
-    border: 1rpx solid var(--c-imm-line);
-    border-radius: var(--r-sm);
-    background: var(--c-imm-bg-2);
-    color: var(--c-imm-text);
-    font-size: var(--fs-body);
-}
-
-.pk-ph {
-    color: var(--c-placeholder);
-}
-
-.pk-field {
-    margin-top: var(--sp-4);
-}
-
-.pk-field--row {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: var(--sp-3);
-}
-
-.pk-field__label {
-    color: var(--c-imm-text-2);
-    font-size: var(--fs-note);
-}
-
-.pk-scenes {
-    display: flex;
-    gap: var(--sp-2);
-    margin-top: var(--sp-3);
-}
-
-.pk-scene {
-    flex: 1;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    height: 64rpx;
-    border: 1rpx solid var(--c-imm-line);
-    border-radius: var(--r-pill);
-    background: var(--c-imm-panel);
-    color: var(--c-imm-text-3);
-    font-size: var(--fs-body-sm);
-}
-
-.pk-scene--on {
+.pk-task__op--go {
     border-color: var(--c-imm-primary);
-    background: var(--c-imm-primary);
-    color: var(--c-imm-panel);
+    background: var(--c-imm-primary-soft);
+    color: var(--c-imm-primary);
     font-weight: 600;
-}
-
-.pk-stepper {
-    display: flex;
-    align-items: center;
-    gap: var(--sp-3);
-}
-
-.pk-step {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    width: 64rpx;
-    height: 64rpx;
-    border: 1rpx solid var(--c-imm-line);
-    border-radius: var(--r-sm);
-    background: var(--c-imm-bg-2);
-    color: var(--c-imm-text);
-    font-size: var(--fs-h3);
-    line-height: 1;
-}
-
-.pk-step__value {
-    min-width: 136rpx;
-    text-align: center;
-    color: var(--c-imm-text);
-    font-size: var(--fs-body);
-    font-weight: 600;
-}
-
-.pk-daily {
-    display: flex;
-    align-items: center;
-    height: 64rpx;
-    padding: 0 var(--sp-4);
-    border: 1rpx solid var(--c-imm-line);
-    border-radius: var(--r-pill);
-    background: var(--c-imm-bg-2);
-    color: var(--c-imm-text-3);
-    font-size: var(--fs-body-sm);
-}
-
-.pk-daily--on {
-    border-color: var(--c-imm-gold-dim);
-    background: var(--c-imm-gold-soft);
-    color: var(--c-imm-gold-text);
-    font-weight: 600;
-}
-
-.pk-form__acts {
-    display: flex;
-    gap: var(--sp-3);
-    margin-top: var(--sp-5);
-}
-
-.pk-form__btn {
-    flex: 1;
-    min-width: 0;
-    margin: 0;
 }
 
 .pick-page .pg__foot {

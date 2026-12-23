@@ -1,16 +1,24 @@
 'use strict';
 
-// 新建 / 编辑功法页（番茄钟）：名称、时长、章节与预计时长。
+// 新建 / 编辑功法页（番茄钟）：名称、时长、频率、章节与预计时长。
 // 每次字段变化都把草稿写入 canwu_plan_draft_v1，退出重进自动恢复；保存成功或开始专注后清除。
 
 const pageTheme = require('../../utils/theme.js');
 const store = require('../../utils/store.js');
 const engine = require('../../utils/game.js');
 const runtimeStore = require('../../utils/focus-runtime.js');
+const nav = require('../../data/navigation.js');
 const copy = require('../../data/copy.js');
 
 const DRAFT_KEY = 'canwu_plan_draft_v1';
 const LIMITS = engine.FOCUS_LIMITS;
+const SCHEDULE_KINDS_VIEW = [
+  { key: 'any', label: copy.UI.plan.schedAny },
+  { key: 'daily', label: copy.UI.plan.schedDaily },
+  { key: 'weekly', label: copy.UI.plan.schedWeekly },
+  { key: 'monthly', label: copy.UI.plan.schedMonthly },
+  { key: 'once', label: copy.UI.plan.schedOnce },
+];
 
 function readDraft() {
   try {
@@ -45,6 +53,43 @@ function snapFocus(v) {
   return Math.max(LIMITS.focusMin, Math.min(LIMITS.focusMax, Math.round(n / LIMITS.focusStep) * LIMITS.focusStep));
 }
 
+function pad2(n) { return n < 10 ? '0' + n : '' + n; }
+
+function hhmm(min) {
+  const m = clampInt(min, 0, 1440, 0);
+  return pad2(Math.floor(m / 60)) + ':' + pad2(m % 60);
+}
+
+function toMin(str, fallback) {
+  const m = /^(\d{1,2}):(\d{2})$/.exec(String(str || ''));
+  if (!m) return fallback;
+  const h = Number(m[1]);
+  const min = Number(m[2]);
+  if (h > 23 || min > 59) return fallback;
+  return h * 60 + min;
+}
+
+function scheduleOfDraft(d) {
+  return engine.normalizeSchedule({
+    kind: d.schedKind,
+    days: d.schedDays,
+    startMin: toMin(d.schedStart, 0),
+    endMin: d.schedEnd === '24:00' ? 1440 : toMin(d.schedEnd, 1440),
+    date: d.schedDate,
+  });
+}
+
+function scheduleToDraft(schedule) {
+  const s = engine.normalizeSchedule(schedule);
+  return {
+    schedKind: s.kind,
+    schedDays: s.days.slice(),
+    schedStart: hhmm(s.startMin),
+    schedEnd: s.endMin >= 1440 ? '24:00' : hhmm(s.endMin),
+    schedDate: s.date,
+  };
+}
+
 function defaultDraft() {
   return {
     editingId: '',
@@ -52,6 +97,11 @@ function defaultDraft() {
     focusMin: LIMITS.focusDefault,
     breakMin: LIMITS.breakDefault,
     chapters: [{ id: 'ch_new_1', title: '第 1 章', tomatoes: 1 }],
+    schedKind: 'any',
+    schedDays: [],
+    schedStart: '00:00',
+    schedEnd: '24:00',
+    schedDate: '',
   };
 }
 
@@ -69,12 +119,24 @@ function sanitizeDraft(raw, editingId) {
     });
   }
   if (!chapters.length) chapters.push({ id: 'ch_new_1', title: '第 1 章', tomatoes: 1 });
+  const sched = scheduleToDraft(engine.normalizeSchedule({
+    kind: src.schedKind,
+    days: src.schedDays,
+    startMin: toMin(src.schedStart, 0),
+    endMin: src.schedEnd === '24:00' ? 1440 : toMin(src.schedEnd, 1440),
+    date: src.schedDate,
+  }));
   return {
     editingId: editingId || '',
     name: String(src.name === undefined || src.name === null ? '' : src.name).slice(0, LIMITS.nameMax),
     focusMin: snapFocus(src.focusMin !== undefined ? src.focusMin : base.focusMin),
     breakMin: clampInt(src.breakMin, LIMITS.breakMin, LIMITS.breakMax, LIMITS.breakDefault),
     chapters: chapters,
+    schedKind: sched.schedKind,
+    schedDays: sched.schedDays,
+    schedStart: sched.schedStart,
+    schedEnd: sched.schedEnd,
+    schedDate: sched.schedDate,
   };
 }
 
@@ -82,12 +144,18 @@ function planToDraft(plan) {
   const chapters = plan.chapters.map(function (c) {
     return { id: c.id, title: c.title, tomatoes: c.tomatoes };
   });
+  const sched = scheduleToDraft(plan.schedule);
   return {
     editingId: plan.id,
     name: plan.name,
     focusMin: plan.focusMin,
     breakMin: plan.breakMin,
     chapters: chapters,
+    schedKind: sched.schedKind,
+    schedDays: sched.schedDays,
+    schedStart: sched.schedStart,
+    schedEnd: sched.schedEnd,
+    schedDate: sched.schedDate,
   };
 }
 
@@ -109,6 +177,15 @@ Page({
     chapters: [],
     summary: '',
     modeLine: '',
+    scheduleKinds: [],
+    weekDays: [],
+    monthDays: [],
+    schedKind: 'any',
+    schedDays: [],
+    schedStart: '00:00',
+    schedEnd: '24:00',
+    schedDate: '',
+    scheduleText: '',
   },
 
   onLoad: function (query) {
@@ -143,6 +220,11 @@ Page({
       name: this.draft.name,
       focusMin: this.draft.focusMin,
       breakMin: this.draft.breakMin,
+      schedKind: this.draft.schedKind,
+      schedDays: this.draft.schedDays,
+      schedStart: this.draft.schedStart,
+      schedEnd: this.draft.schedEnd,
+      schedDate: this.draft.schedDate,
     });
     this.syncView();
   },
@@ -163,6 +245,11 @@ Page({
       focusMin: this.draft.focusMin,
       breakMin: this.draft.breakMin,
       chapters: this.draft.chapters,
+      schedKind: this.draft.schedKind,
+      schedDays: this.draft.schedDays,
+      schedStart: this.draft.schedStart,
+      schedEnd: this.draft.schedEnd,
+      schedDate: this.draft.schedDate,
     });
   },
 
@@ -179,11 +266,28 @@ Page({
       };
     });
     const totalMinutes = engine.estimateMinutes(totalTomatoes, d.focusMin, d.breakMin, true);
+    const daySet = {};
+    for (let i = 0; i < d.schedDays.length; i += 1) daySet[d.schedDays[i]] = true;
     this.setData({
+      scheduleKinds: SCHEDULE_KINDS_VIEW.map(function (k) {
+        return { key: k.key, label: k.label, on: k.key === d.schedKind };
+      }),
+      weekDays: copy.UI.plan.weekLabels.map(function (label, i) {
+        return { key: i + 1, label: label, on: !!daySet[i + 1] };
+      }),
+      monthDays: Array.from({ length: 31 }, function (_, i) {
+        return { day: i + 1, on: !!daySet[i + 1] };
+      }),
       chapters: chapters,
       focusMin: d.focusMin,
       breakMin: d.breakMin,
       modeLine: d.focusMin + ' 分钟专注 + ' + d.breakMin + ' 分钟休息',
+      schedKind: d.schedKind,
+      schedDays: d.schedDays.slice(),
+      schedStart: d.schedStart,
+      schedEnd: d.schedEnd,
+      schedDate: d.schedDate,
+      scheduleText: engine.scheduleText(scheduleOfDraft(d)),
       summary: '共 ' + chapters.length + ' 章 · ' + totalTomatoes + ' 个番茄 · 预计' + engine.formatEstimate(totalMinutes),
     });
   },
@@ -283,6 +387,41 @@ Page({
     this.changed();
   },
 
+  onScheduleKind: function (event) {
+    const kind = event.currentTarget.dataset.key;
+    if (engine.SCHEDULE_KINDS.indexOf(kind) < 0) return;
+    this.draft.schedKind = kind;
+    // 换频率类型时清掉上一类的多选，免得周几与几号混在同一份里。
+    if (kind !== 'weekly' && kind !== 'monthly') this.draft.schedDays = [];
+    else if (kind === 'weekly') this.draft.schedDays = this.draft.schedDays.filter(function (d) { return d <= 7; });
+    else this.draft.schedDays = this.draft.schedDays.filter(function (d) { return d >= 1 && d <= 31; });
+    this.changed();
+  },
+
+  onSchedDay: function (event) {
+    const day = Number(event.currentTarget.dataset.day);
+    const list = this.draft.schedDays;
+    const idx = list.indexOf(day);
+    if (idx >= 0) list.splice(idx, 1);
+    else { list.push(day); list.sort(function (a, b) { return a - b; }); }
+    this.changed();
+  },
+
+  onSchedStart: function (event) {
+    this.draft.schedStart = String(event.detail.value || '00:00');
+    this.changed();
+  },
+
+  onSchedEnd: function (event) {
+    this.draft.schedEnd = String(event.detail.value || '24:00');
+    this.changed();
+  },
+
+  onSchedDate: function (event) {
+    this.draft.schedDate = String(event.detail.value || '');
+    this.changed();
+  },
+
   onSaveOnly: function () {
     this.doSave(false);
   },
@@ -304,6 +443,7 @@ Page({
           tomatoes: c.tomatoes,
         };
       }),
+      schedule: scheduleOfDraft(this.draft),
     };
     const check = engine.validatePlan(raw);
     if (!check.ok) {
@@ -323,6 +463,10 @@ Page({
     }
     if (this.editing) wx.showToast({ title: copy.UI.plan.saved, icon: 'none', duration: 800 });
     goBack();
+  },
+
+  onGoHelp: function () {
+    wx.navigateTo({ url: nav.helpUrl('plan') });
   },
 
   onDelete: function () {

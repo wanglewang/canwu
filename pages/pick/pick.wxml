@@ -5,8 +5,8 @@
       <text class="pk-hero__k">{{copy.pick.nowLabel}}</text>
       <text class="pk-hero__title">{{pick.title}}</text>
       <view class="pk-hero__meta">
+        <text class="pk-hero__tag pk-hero__freq">{{copy.pick.scheduleLabel}} · {{pick.scheduleText}}</text>
         <text class="pk-hero__tag">{{pick.metaText}}</text>
-        <text wx:if="{{pick.daily}}" class="pk-hero__daily">{{copy.pick.dailyTag}}</text>
       </view>
       <text class="pk-hero__reason">{{pick.reasonText}}</text>
       <view class="pk-hero__acts">
@@ -17,10 +17,11 @@
     <block wx:else>
       <text class="pk-hero__k">{{copy.pick.nowLabel}}</text>
       <text class="pk-hero__empty">{{copy.pick.emptyHero}}</text>
+      <button class="imm-btn pk-hero__btn" bindtap="onNewPlan">{{copy.pick.emptyAction}}</button>
     </block>
   </view>
 
-  <!-- 今日已做：只列任务推荐里完成的轮次，今天做了几件、坐了多少分钟一眼可见。 -->
+  <!-- 今日已做：只列今天完成过的自创功法轮次，做了几门、坐了多少分钟一眼可见。 -->
   <view class="pk-sec">
     <view class="pk-sec__head">
       <text class="pk-sec__title">{{copy.pick.todayTitle}}</text>
@@ -38,55 +39,28 @@
     </block>
   </view>
 
-  <!-- 任务池：配好的候选都摆在这里，点一行改，行尾切换每日必做或删掉。 -->
+  <!-- 自创功法：配置都在这门功法自己的编辑页，这里列出频率与今日状态，并可直接编辑或去练。 -->
   <view class="pk-sec">
     <view class="pk-sec__head">
       <text class="pk-sec__title">{{copy.pick.poolTitle}}</text>
-      <text class="pk-sec__count">{{copy.pick.poolCountPrefix}}{{taskCount}}{{copy.pick.poolCountMid}}{{taskMax}}{{copy.pick.poolCountSuffix}}</text>
+      <text class="pk-sec__count">{{copy.pick.poolCountPrefix}}{{planCount}}{{copy.pick.poolCountSuffix}}</text>
     </view>
-    <text wx:if="{{tasks.length === 0}}" class="pk-empty">{{copy.pick.poolEmpty}}</text>
-    <view wx:if="{{tasks.length > 0}}" class="pk-tasks">
-      <view class="pk-task {{item.id === editingId ? 'pk-task--edit' : ''}}" wx:for="{{tasks}}" wx:key="id">
-        <view class="pk-task__body pressable" hover-class="pressable--on" data-id="{{item.id}}" bindtap="onEditTask">
+    <text wx:if="{{plans.length === 0}}" class="pk-empty">{{copy.pick.poolEmpty}}</text>
+    <button class="imm-btn--ghost pk-add" bindtap="onNewPlan">{{copy.pick.planAdd}}</button>
+    <view wx:if="{{plans.length > 0}}" class="pk-tasks">
+      <view class="pk-task" wx:for="{{plans}}" wx:key="id">
+        <view class="pk-task__body">
           <view class="pk-task__line">
             <text class="pk-task__title">{{item.title}}</text>
-            <text wx:if="{{item.daily}}" class="pk-task__tag">{{copy.pick.dailyTag}}</text>
+            <text wx:if="{{item.done}}" class="pk-task__tag">{{copy.pick.planDoneTag}}</text>
           </view>
-          <text class="pk-task__meta">{{item.metaText}}</text>
+          <text class="pk-task__meta">{{item.scheduleText}} · {{item.metaText}}</text>
         </view>
         <view class="pk-task__ops">
-          <view class="pk-task__op {{item.daily ? 'pk-task__op--on' : ''}} pressable" hover-class="pressable--on" data-id="{{item.id}}" catchtap="onToggleDaily">{{copy.pick.dailyToggle}}</view>
-          <view class="pk-task__op pk-task__op--del pressable" hover-class="pressable--on" data-id="{{item.id}}" catchtap="onRemoveTask">{{copy.pick.removeTask}}</view>
+          <view class="pk-task__op pressable" hover-class="pressable--on" data-id="{{item.id}}" catchtap="onEditPlan">{{copy.pick.planEdit}}</view>
+          <view class="pk-task__op pk-task__op--go pressable" hover-class="pressable--on" data-id="{{item.id}}" catchtap="onGoPlan">{{copy.pick.planGo}}</view>
         </view>
       </view>
-    </view>
-  </view>
-
-  <!-- 添加 / 编辑一件任务：名字、场景、时长与是否每日必做。 -->
-  <view class="pk-sec pk-form">
-    <text class="pk-sec__title">{{editingId ? copy.pick.formTitleEdit : copy.pick.formTitleAdd}}</text>
-    <input class="pk-input" value="{{formTitle}}" maxlength="{{titleMax}}" bindinput="onTitleInput" placeholder="{{copy.pick.titlePlaceholder}}" placeholder-class="pk-ph" />
-    <view class="pk-field">
-      <text class="pk-field__label">{{copy.pick.sceneLabel}}</text>
-      <view class="pk-scenes">
-        <view wx:for="{{scenes}}" wx:key="key" class="pk-scene {{formScene === item.key ? 'pk-scene--on' : ''}} pressable" hover-class="pressable--on" data-key="{{item.key}}" bindtap="onFormScene">{{item.label}}</view>
-      </view>
-    </view>
-    <view class="pk-field pk-field--row">
-      <text class="pk-field__label">{{copy.pick.minLabel}}</text>
-      <view class="pk-stepper">
-        <view class="pk-step pressable" hover-class="pressable--on" bindtap="onMinDec">−</view>
-        <text class="pk-step__value">{{formMin}}{{copy.pick.minUnit}}</text>
-        <view class="pk-step pressable" hover-class="pressable--on" bindtap="onMinInc">+</view>
-      </view>
-    </view>
-    <view class="pk-field pk-field--row">
-      <text class="pk-field__label">{{copy.pick.dailyLabel}}</text>
-      <view class="pk-daily {{formDaily ? 'pk-daily--on' : ''}} pressable" hover-class="pressable--on" bindtap="onToggleDailyForm">{{formDaily ? copy.pick.dailyOn : copy.pick.dailyOff}}</view>
-    </view>
-    <view class="pk-form__acts">
-      <button wx:if="{{editingId}}" class="imm-btn--ghost pk-form__btn" bindtap="onCancelEdit">{{copy.pick.cancelEdit}}</button>
-      <button class="imm-btn pk-form__btn" bindtap="onSubmitTask">{{editingId ? copy.pick.saveTask : copy.pick.addTask}}</button>
     </view>
   </view>
 

@@ -4,9 +4,10 @@
 // 数据落在主存档的 state.focus = { plans, logs, pick }，不进静态功法表，不碰经济。
 // 运行态（进行中的那一轮）只写本机存储，见 utils/focus-runtime.js。
 //
-// pick 是内置的一门「任务推荐」：任务池由玩家配（state.focus.pick.tasks），
-// 它没有自己的 plans 记录，但和历史记录走同一套日志——planId 固定为 PICK_PLAN_ID，
-// chapterId 就是任务 id。这样番茄钟、对账、专注记录与统计一行都不用另起一套。
+// 任务推荐（pages/pick）不另设任务池：候选就是玩家自己建的自创功法，
+// 每门功法可设 schedule（每天时段 / 每周周几 / 每月几号 / 指定年月日时间），
+// 推荐按「当前时间该不该做」与「今天做过没有」排序，开始任务直接进这门功法的番茄钟。
+// 老档里曾单独配过的 state.focus.pick.tasks 会在 normalizeFocus 里一次性转成自创功法。
 
 const { todayKey } = require('./base.js');
 
@@ -27,12 +28,11 @@ const FOCUS_SCENES = [
   { key: 'write', label: '写作' },
 ];
 
-// 任务推荐：内置功法的固定 id 与任务池上限。任务名沿用章节标题的 20 字口径。
-const PICK_PLAN_ID = 'pick';
-const PICK_LIMITS = {
-  tasksMax: 30,
-  titleMax: 20,
-};
+// 自创功法的频率类型：不限、每天时段、每周周几、每月几号、指定年月日时间。
+// 星期用 1–7 表示周一到周日，与中文习惯一致；时刻按当天分钟数 0–1440 存，1440 表示 24:00。
+const SCHEDULE_KINDS = ['any', 'daily', 'weekly', 'monthly', 'once'];
+const SCHEDULE_KIND_BONUS = { any: 60, daily: 100, weekly: 120, monthly: 120, once: 140 };
+const WEEK_LABELS = ['一', '二', '三', '四', '五', '六', '日'];
 
 function sceneOf(key) {
   for (let i = 0; i < FOCUS_SCENES.length; i += 1) {
@@ -74,6 +74,95 @@ function uid(prefix, now) {
   return prefix + '_' + Math.floor(now).toString(36) + rand;
 }
 
+function pad2(n) { return n < 10 ? '0' + n : '' + n; }
+
+function hhmm(min) {
+  const m = clampInt(min, 0, 1440, 0);
+  return pad2(Math.floor(m / 60)) + ':' + pad2(m % 60);
+}
+
+// 频率归一化：未知类型退回 any；窗口起止倒挂时退回全天；
+// weekly 的 days 为 1–7（周一到周日），monthly 的 days 为 1–31，once 的 date 为 YYYY-MM-DD。
+function normalizeSchedule(raw) {
+  const src = raw && typeof raw === 'object' ? raw : {};
+  const kind = SCHEDULE_KINDS.indexOf(src.kind) >= 0 ? src.kind : 'any';
+  const days = [];
+  if (kind === 'weekly' || kind === 'monthly') {
+    const hi = kind === 'weekly' ? 7 : 31;
+    const seen = {};
+    const list = Array.isArray(src.days) ? src.days : [];
+    for (let i = 0; i < list.length; i += 1) {
+      const d = Math.floor(Number(list[i]));
+      if (isFinite(d) && d >= 1 && d <= hi && !seen[d]) { seen[d] = true; days.push(d); }
+    }
+    days.sort(function (a, b) { return a - b; });
+  }
+  let startMin = clampInt(src.startMin, 0, 1439, 0);
+  let endMin = clampInt(src.endMin, 1, 1440, 1440);
+  if (endMin <= startMin) { startMin = 0; endMin = 1440; }
+  const date = kind === 'once' && typeof src.date === 'string'
+    && /^\d{4}-\d{2}-\d{2}$/.test(src.date) ? src.date : '';
+  return { kind: kind, days: days, startMin: startMin, endMin: endMin, date: date };
+}
+
+function scheduleOf(plan) {
+  return normalizeSchedule(plan && plan.schedule);
+}
+
+function dateKeyOf(ts) {
+  return todayKey(ts);
+}
+
+function dayOfWeek1(ts) {
+  const w = new Date(ts).getDay();
+  return w === 0 ? 7 : w;
+}
+
+// 判断这一刻是否落在频率里。status 给页面与推荐理由用：
+// hit（正该做）、waiting（今天稍后到点）、passed（今天窗口已过）、
+// other-day（不是约定日）、expired（指定日期已过）、any（不限时间）。
+function scheduleMatch(schedule, now) {
+  const s = normalizeSchedule(schedule);
+  if (s.kind === 'any') return { hit: true, status: 'any', window: false, schedule: s };
+  const ts = now || Date.now();
+  const date = dateKeyOf(ts);
+  let dayHit = false;
+  let expired = false;
+  if (s.kind === 'daily') dayHit = true;
+  else if (s.kind === 'weekly') dayHit = s.days.indexOf(dayOfWeek1(ts)) >= 0;
+  else if (s.kind === 'monthly') dayHit = s.days.indexOf(new Date(ts).getDate()) >= 0;
+  else if (s.kind === 'once') {
+    if (s.date === date) dayHit = true;
+    else if (s.date && s.date < date) expired = true;
+  }
+  const hasWindow = !(s.startMin === 0 && s.endMin === 1440);
+  const min = new Date(ts).getHours() * 60 + new Date(ts).getMinutes();
+  let status = 'other-day';
+  if (expired) status = 'expired';
+  else if (!dayHit) status = 'other-day';
+  else if (!hasWindow || (min >= s.startMin && min < s.endMin)) status = 'hit';
+  else if (min < s.startMin) status = 'waiting';
+  else status = 'passed';
+  return { hit: status === 'hit', status: status, window: hasWindow, schedule: s };
+}
+
+// 频率的一句话写法，用在功法卡、任务推荐主卡与编辑页预览上。
+function scheduleText(schedule) {
+  const s = normalizeSchedule(schedule);
+  if (s.kind === 'any') return '不限时间';
+  const win = (s.startMin === 0 && s.endMin === 1440)
+    ? '' : ' ' + hhmm(s.startMin) + '–' + hhmm(s.endMin);
+  if (s.kind === 'daily') return '每天' + win;
+  if (s.kind === 'weekly') {
+    return '每周' + s.days.map(function (d) { return WEEK_LABELS[d - 1]; }).join('、') + win;
+  }
+  if (s.kind === 'monthly') return '每月' + s.days.join('、') + '号' + win;
+  if (!s.date) return '指定日期未定';
+  const p = s.date.split('-');
+  return Number(p[0]) + '年' + Number(p[1]) + '月' + Number(p[2]) + '日'
+    + (win || ' 全天');
+}
+
 function normalizeChapters(raw) {
   const out = [];
   const src = Array.isArray(raw) ? raw : [];
@@ -105,6 +194,7 @@ function createPlan(input, now) {
     focusMin: snapFocus(raw.focusMin),
     breakMin: clampInt(raw.breakMin, FOCUS_LIMITS.breakMin, FOCUS_LIMITS.breakMax, FOCUS_LIMITS.breakDefault),
     chapters: normalizeChapters(raw.chapters),
+    schedule: normalizeSchedule(raw.schedule),
     createdAt: ts,
     updatedAt: ts,
   };
@@ -117,6 +207,11 @@ function validatePlan(input) {
     return { ok: false, msg: '至少保留一章' };
   }
   if (raw.chapters.length > FOCUS_LIMITS.chaptersMax) return { ok: false, msg: '最多 30 章' };
+  const s = normalizeSchedule(raw.schedule);
+  if ((s.kind === 'weekly' || s.kind === 'monthly') && !s.days.length) {
+    return { ok: false, msg: '先选至少一个重复的日子' };
+  }
+  if (s.kind === 'once' && !s.date) return { ok: false, msg: '先选一个具体日期' };
   return { ok: true, msg: '' };
 }
 
@@ -129,26 +224,7 @@ function ensureFocus(state) {
   return state.focus;
 }
 
-// 「任务推荐」对外是一份现拼出来的功法：任务池里的每一件就是一章，
-// chapterId 即任务 id——番茄钟、对账、专注记录与统计都按这份功法读日志。
-function pickPlanOf(state) {
-  const tasks = pickTasks(state);
-  return {
-    id: PICK_PLAN_ID,
-    name: '任务推荐',
-    mode: 'pick',
-    focusMin: FOCUS_LIMITS.focusDefault,
-    breakMin: FOCUS_LIMITS.breakDefault,
-    chapters: tasks.map(function (t) {
-      return { id: t.id, title: t.title, tomatoes: 1 };
-    }),
-    createdAt: 0,
-    updatedAt: 0,
-  };
-}
-
 function focusPlanOf(state, id) {
-  if (id === PICK_PLAN_ID) return pickPlanOf(state);
   const focus = state && state.focus;
   if (!focus || !Array.isArray(focus.plans)) return null;
   for (let i = 0; i < focus.plans.length; i += 1) {
@@ -165,19 +241,19 @@ function chapterOf(plan, chapterId) {
   return null;
 }
 
-// ---------- 任务推荐：任务池（state.focus.pick.tasks） ----------
+// ---------- 老档任务池一次性转成自创功法 ----------
 
-function normalizePickTask(raw) {
+// 2026-12-23 之前任务推荐自带一张 pick.tasks；现在任务统一来自自创功法。
+// 老档在 normalizeFocus 里把每件任务转为一门功法（章节名保留原任务名），
+// 每日必做转成每天不限时段，转完清空 pick.tasks，不升版本号、不重复迁移。
+function normalizeLegacyPickTask(raw) {
   if (!raw || typeof raw !== 'object') return null;
-  const title = text(raw.title, PICK_LIMITS.titleMax);
-  if (!title) return null;
-  const id = typeof raw.id === 'string' && raw.id ? raw.id.slice(0, 32) : '';
-  if (!id) return null;
+  const title = text(raw.title, 20);
+  if (!title || typeof raw.id !== 'string' || !raw.id) return null;
   const createdAt = Number(raw.createdAt) > 0 ? Math.floor(Number(raw.createdAt)) : 0;
   return {
-    id: id,
+    id: raw.id.slice(0, 32),
     title: title,
-    scene: sceneOf(raw.scene),
     focusMin: snapFocus(raw.focusMin),
     daily: !!raw.daily,
     createdAt: createdAt,
@@ -185,96 +261,27 @@ function normalizePickTask(raw) {
   };
 }
 
-// 未知字段丢弃、脏字段夹取、重名 id 丢弃；老档没有 pick 时补成空表。
-function normalizePick(raw) {
-  const src = raw && typeof raw === 'object' ? raw : {};
-  const tasks = [];
-  const seen = {};
+function migrateLegacyPickTasks(plans, rawPick) {
+  const src = rawPick && typeof rawPick === 'object' ? rawPick : {};
   const list = Array.isArray(src.tasks) ? src.tasks : [];
-  for (let i = 0; i < list.length && tasks.length < PICK_LIMITS.tasksMax; i += 1) {
-    const task = normalizePickTask(list[i]);
-    if (!task || seen[task.id]) continue;
-    seen[task.id] = true;
-    tasks.push(task);
+  for (let i = 0; i < list.length && plans.length < FOCUS_LIMITS.planMax; i += 1) {
+    const t = normalizeLegacyPickTask(list[i]);
+    if (!t) continue;
+    const ts = t.createdAt || Date.now();
+    let id = uid('own', ts);
+    while (focusPlanOf({ focus: { plans: plans } }, id)) id = uid('own', ts);
+    plans.push({
+      id: id,
+      name: text(t.title, FOCUS_LIMITS.nameMax),
+      mode: 'pomodoro',
+      focusMin: t.focusMin,
+      breakMin: FOCUS_LIMITS.breakDefault,
+      chapters: [{ id: 'ch_' + t.id.slice(0, 24), title: t.title, tomatoes: 1 }],
+      schedule: normalizeSchedule({ kind: t.daily ? 'daily' : 'any' }),
+      createdAt: ts,
+      updatedAt: t.updatedAt || ts,
+    });
   }
-  return { tasks: tasks };
-}
-
-function pickTasks(state) {
-  const focus = state && state.focus;
-  if (!focus || !focus.pick || !Array.isArray(focus.pick.tasks)) return [];
-  return focus.pick.tasks;
-}
-
-function ensurePick(state) {
-  const focus = ensureFocus(state);
-  return focus.pick;
-}
-
-function pickTaskOf(state, id) {
-  const tasks = pickTasks(state);
-  for (let i = 0; i < tasks.length; i += 1) {
-    if (tasks[i].id === id) return tasks[i];
-  }
-  return null;
-}
-
-// 新建或修改一件任务。改的时候保 id 与 createdAt，只换内容与 updatedAt。
-function savePickTask(state, input, now) {
-  const ts = now || Date.now();
-  const raw = input || {};
-  const title = text(raw.title, PICK_LIMITS.titleMax);
-  if (!title) return { ok: false, msg: '先写下这件事的名字' };
-  const pick = ensurePick(state);
-  const scene = sceneOf(raw.scene);
-  const focusMin = snapFocus(raw.focusMin);
-  const daily = !!raw.daily;
-  const id = typeof raw.id === 'string' && raw.id ? raw.id.slice(0, 32) : '';
-  let found = -1;
-  for (let i = 0; i < pick.tasks.length; i += 1) {
-    if (pick.tasks[i].id === id) { found = i; break; }
-  }
-  if (found >= 0) {
-    const old = pick.tasks[found];
-    const next = {
-      id: old.id,
-      title: title,
-      scene: scene,
-      focusMin: focusMin,
-      daily: daily,
-      createdAt: old.createdAt || ts,
-      updatedAt: ts,
-    };
-    pick.tasks.splice(found, 1, next);
-    return { ok: true, task: next, created: false };
-  }
-  if (pick.tasks.length >= PICK_LIMITS.tasksMax) {
-    return { ok: false, msg: '任务池最多放 30 件，先删掉不用的' };
-  }
-  let newId = uid('task', ts);
-  while (pickTaskOf(state, newId)) newId = uid('task', ts);
-  const task = {
-    id: newId,
-    title: title,
-    scene: scene,
-    focusMin: focusMin,
-    daily: daily,
-    createdAt: ts,
-    updatedAt: ts,
-  };
-  pick.tasks.push(task);
-  return { ok: true, task: task, created: true };
-}
-
-function removePickTask(state, taskId) {
-  const pick = ensurePick(state);
-  for (let i = 0; i < pick.tasks.length; i += 1) {
-    if (pick.tasks[i].id === taskId) {
-      pick.tasks.splice(i, 1);
-      return { ok: true };
-    }
-  }
-  return { ok: false, msg: '这件任务已不在任务池里' };
 }
 
 function startOfDay(ts) {
@@ -287,31 +294,35 @@ function daysBetween(fromTs, toTs) {
   return Math.max(0, Math.floor((startOfDay(toTs) - startOfDay(fromTs)) / 86400000));
 }
 
-// 任务推荐的排序：每次只从任务池里挑一件。
-//   · 每日必做且今天没做的最前（拖得越久越前）；
-//   · 今天做过的沉底，只有池子里没别的可选才会再推它；
-//   · 从没做过的排在中上；其余按「多久没做了」升序，越久越靠前；
-//   · 今天已经做过同类场景的降一档，让一天里的场景不撞在一起；
+// 任务推荐的排序：候选就是玩家自己建的自创功法，每次只挑一件「现在就做」。
+//   · 当前时刻落在频率里的排最前，具体频率（指定日期 / 每周 / 每月 / 每天）压过不限时间；
+//   · 频率没到点的排其次，今天已经做过的沉底；
+//   · 同一档里，越久没做越靠前，从没做过的额外靠前；
+//   · 今天做过同类场景的降一档，让一天里的场景不撞在一起；
 //   · 同分带一点随机抖动，换推荐时用 exclude 避开这一轮已经看过的。
 function recommendPick(state, opts) {
   const o = opts || {};
-  const tasks = pickTasks(state);
-  if (!tasks.length) return { ok: false, reason: 'empty' };
+  const plans = state && state.focus && Array.isArray(state.focus.plans) ? state.focus.plans : [];
+  if (!plans.length) return { ok: false, reason: 'empty' };
   const now = o.now || Date.now();
   const today = todayKey(now);
   const logs = state && state.focus && Array.isArray(state.focus.logs) ? state.focus.logs : [];
+  const known = {};
+  for (let i = 0; i < plans.length; i += 1) known[plans[i].id] = plans[i];
   const lastDone = {};
   const doneToday = {};
+  const lastScene = {};
   const todayScenes = {};
   let todayDoneRounds = 0;
   for (let i = 0; i < logs.length; i += 1) {
     const l = logs[i];
-    if (!l || l.planId !== PICK_PLAN_ID || l.result !== 'done') continue;
+    if (!l || !known[l.planId] || l.result !== 'done') continue;
     const at = Number(l.endedAt) || Number(l.startedAt) || 0;
     const key = l.dayKey || todayKey(at);
-    if (!lastDone[l.chapterId] || at > lastDone[l.chapterId]) lastDone[l.chapterId] = at;
+    if (!lastDone[l.planId] || at > lastDone[l.planId]) lastDone[l.planId] = at;
+    lastScene[l.planId] = sceneOf(l.scene);
     if (key === today) {
-      doneToday[l.chapterId] = true;
+      doneToday[l.planId] = true;
       todayScenes[sceneOf(l.scene)] = true;
       todayDoneRounds += 1;
     }
@@ -319,73 +330,86 @@ function recommendPick(state, opts) {
   const exclude = {};
   const ex = Array.isArray(o.exclude) ? o.exclude : [];
   for (let i = 0; i < ex.length; i += 1) exclude[ex[i]] = true;
-  let pool = tasks.filter(function (t) { return !exclude[t.id]; });
-  if (!pool.length) pool = tasks.filter(function (t) { return t.id !== o.avoid; });
-  if (!pool.length) pool = tasks.slice();
+  let pool = plans.filter(function (p) { return !exclude[p.id]; });
+  if (!pool.length) pool = plans.filter(function (p) { return p.id !== o.avoid; });
+  if (!pool.length) pool = plans.slice();
   const rng = typeof o.rng === 'function' ? o.rng : Math.random;
   let best = null;
+  let bestMatch = null;
   let bestScore = -Infinity;
   let bestDays = 0;
   for (let i = 0; i < pool.length; i += 1) {
-    const t = pool[i];
-    const doneTodayFlag = !!doneToday[t.id];
-    const last = lastDone[t.id] || 0;
+    const p = pool[i];
+    const sm = scheduleMatch(p.schedule, now);
+    const doneTodayFlag = !!doneToday[p.id];
+    const last = lastDone[p.id] || 0;
     const days = last ? daysBetween(last, now) : -1;
+    const kindBonus = SCHEDULE_KIND_BONUS[sm.schedule.kind] || 0;
     let score;
-    if (t.daily && !doneTodayFlag) score = 1000 + Math.min(days < 0 ? 14 : days, 14) * 5;
-    else if (doneTodayFlag) score = days < 0 ? 0 : Math.min(days, 14);
-    else if (!last) score = 60;
-    else score = 20 + Math.min(days, 14) * 4;
-    if (!doneTodayFlag && todayScenes[t.scene]) score -= 12;
+    if (sm.hit && !doneTodayFlag) score = 1000 + kindBonus;
+    else if (!sm.hit && !doneTodayFlag) score = 200 + (sm.status === 'waiting' ? 30 : 0);
+    else if (sm.hit && doneTodayFlag) score = 100 + kindBonus;
+    else score = 0;
+    score += Math.min(days < 0 ? 14 : days, 14) * 5;
+    if (!last) score += 40;
+    if (!doneTodayFlag && sm.hit && todayScenes[lastScene[p.id]]) score -= 12;
     score += (rng() - 0.5) * 10;
     if (score > bestScore) {
       bestScore = score;
-      best = t;
+      best = p;
+      bestMatch = sm;
       bestDays = days;
     }
   }
   if (!best) return { ok: false, reason: 'empty' };
   const bestDoneToday = !!doneToday[best.id];
   let reason = 'next';
-  if (best.daily && !bestDoneToday) reason = 'daily';
+  if (!bestMatch.hit) reason = bestMatch.status === 'expired' ? 'expired' : 'later';
+  else if (bestDoneToday) reason = 'done';
+  else if (bestMatch.status !== 'any') reason = 'schedule';
   else if (!lastDone[best.id]) reason = 'never';
   else if (bestDays >= 2) reason = 'overdue';
   else if (todayDoneRounds === 0) reason = 'fresh';
   return {
     ok: true,
-    task: best,
+    plan: best,
     reason: reason,
     days: bestDays < 0 ? 0 : bestDays,
     doneToday: bestDoneToday,
+    match: bestMatch,
+    scheduleText: scheduleText(best.schedule),
   };
 }
 
-// 今日已做：只算任务推荐里完成的轮次。tasks 是今天完成过的不同任务数（同一件做两轮算一件），
+// 今日已做：只算现存自创功法里今天完成的轮次。tasks 是今天做过的不同功法数（同一门做两轮算一件），
 // minutes 是完成轮时长之和（每轮向下取整到分钟），list 供页面列出明细。
 function pickToday(state, now) {
   const ts = now || Date.now();
   const today = todayKey(ts);
+  const plans = state && state.focus && Array.isArray(state.focus.plans) ? state.focus.plans : [];
+  const known = {};
+  for (let i = 0; i < plans.length; i += 1) known[plans[i].id] = plans[i];
   const logs = state && state.focus && Array.isArray(state.focus.logs) ? state.focus.logs : [];
   const list = [];
   const done = {};
   let minutes = 0;
   for (let i = 0; i < logs.length; i += 1) {
     const l = logs[i];
-    if (!l || l.planId !== PICK_PLAN_ID || l.result !== 'done') continue;
+    if (!l || !known[l.planId] || l.result !== 'done') continue;
     const key = l.dayKey || todayKey(Number(l.startedAt) || ts);
     if (key !== today) continue;
     const min = Math.floor(Math.max(0, Number(l.focusedSec) || 0) / 60);
     minutes += min;
-    const title = text(l.chapterTitle, PICK_LIMITS.titleMax) || text(l.theme, FOCUS_LIMITS.themeMax) || '未命名任务';
+    const title = known[l.planId].name || text(l.planName, FOCUS_LIMITS.nameMax) || '未命名功法';
     list.push({
       id: l.id,
-      taskId: l.chapterId || '',
+      taskId: l.planId,
       title: title,
       minutes: min,
       at: Number(l.endedAt) || Number(l.startedAt) || ts,
       scene: sceneOf(l.scene),
     });
-    if (l.chapterId) done[l.chapterId] = true;
+    done[l.planId] = true;
   }
   list.sort(function (a, b) { return a.at - b.at; });
   return {
@@ -420,6 +444,7 @@ function savePlan(state, input, now) {
       focusMin: focusMin,
       breakMin: breakMin,
       chapters: chapters,
+      schedule: normalizeSchedule(raw.schedule),
       createdAt: old.createdAt || ts,
       updatedAt: ts,
     };
@@ -436,6 +461,7 @@ function savePlan(state, input, now) {
     focusMin: focusMin,
     breakMin: breakMin,
     chapters: chapters,
+    schedule: normalizeSchedule(raw.schedule),
     createdAt: ts,
     updatedAt: ts,
   };
@@ -506,6 +532,7 @@ function normalizePlan(raw) {
     focusMin: snapFocus(raw.focusMin),
     breakMin: clampInt(raw.breakMin, FOCUS_LIMITS.breakMin, FOCUS_LIMITS.breakMax, FOCUS_LIMITS.breakDefault),
     chapters: normalizeChapters(raw.chapters),
+    schedule: normalizeSchedule(raw.schedule),
     createdAt: now > 0 ? now : 0,
     updatedAt: Number(raw.updatedAt) > 0 ? Number(raw.updatedAt) : now,
   };
@@ -561,7 +588,9 @@ function normalizeFocus(raw) {
     }
   }
   if (logs.length > FOCUS_LIMITS.logMax) logs = logs.slice(logs.length - FOCUS_LIMITS.logMax);
-  return { plans: plans, logs: logs, pick: normalizePick(src.pick) };
+  // 老档单独配过的任务池一次性迁成自创功法，之后 pick.tasks 恒为空。
+  migrateLegacyPickTasks(plans, src.pick);
+  return { plans: plans, logs: logs, pick: { tasks: [] } };
 }
 
 function appendFocusLog(state, log) {
@@ -662,8 +691,8 @@ function computeFocusStats(state, planId, now) {
 function createFocusRuntime(plan, chapter, opts, now) {
   const ts = now || Date.now();
   const o = opts || {};
-  // 任务推荐允许按任务自己的时长开轮（opts.focusMin）；其余功法仍走 plan.focusMin。
-  const min = o.focusMin ? snapFocus(o.focusMin) : (Number(plan.focusMin) || FOCUS_LIMITS.focusDefault);
+  // 每门功法自带时长，任务推荐直接开对应功法的轮，不必另传时长。
+  const min = Number(plan.focusMin) || FOCUS_LIMITS.focusDefault;
   const plannedSec = Math.max(60, Math.floor(min * 60));
   return {
     runId: uid('run', ts),
@@ -779,20 +808,18 @@ function abandonFocusLog(rt, state, now) {
 module.exports = {
   FOCUS_LIMITS: FOCUS_LIMITS,
   FOCUS_SCENES: FOCUS_SCENES,
-  PICK_PLAN_ID: PICK_PLAN_ID,
-  PICK_LIMITS: PICK_LIMITS,
+  SCHEDULE_KINDS: SCHEDULE_KINDS,
+  normalizeSchedule: normalizeSchedule,
+  scheduleOf: scheduleOf,
+  scheduleMatch: scheduleMatch,
+  scheduleText: scheduleText,
   sceneOf: sceneOf,
   sceneLabel: sceneLabel,
   createPlan: createPlan,
   validatePlan: validatePlan,
   focusPlanOf: focusPlanOf,
-  pickPlanOf: pickPlanOf,
   savePlan: savePlan,
   removePlan: removePlan,
-  pickTasks: pickTasks,
-  pickTaskOf: pickTaskOf,
-  savePickTask: savePickTask,
-  removePickTask: removePickTask,
   recommendPick: recommendPick,
   pickToday: pickToday,
   estimateMinutes: estimateMinutes,

@@ -27,6 +27,48 @@
     </view>
   </view>
 
+  <view class="pl-card pl-sched">
+    <view class="pl-sched__head">
+      <text class="pl-label">{{copy.plan.scheduleTitle}}</text>
+      <text class="pl-sched__text">{{scheduleText}}</text>
+    </view>
+    <view class="pl-chips">
+      <view wx:for="{{scheduleKinds}}" wx:key="key"
+            class="pl-chip {{item.on ? 'pl-chip--on' : ''}} pressable"
+            hover-class="pressable--on" data-key="{{item.key}}" bindtap="onScheduleKind">{{item.label}}</view>
+    </view>
+    <block wx:if="{{schedKind !== 'any'}}">
+      <view wx:if="{{schedKind === 'weekly'}}" class="pl-chips">
+        <view wx:for="{{weekDays}}" wx:key="key"
+              class="pl-chip {{item.on ? 'pl-chip--on' : ''}} pressable"
+              hover-class="pressable--on" data-day="{{item.key}}" bindtap="onSchedDay">{{item.label}}</view>
+      </view>
+      <view wx:if="{{schedKind === 'monthly'}}" class="pl-chips pl-chips--days">
+        <view wx:for="{{monthDays}}" wx:key="day"
+              class="pl-chip pl-chip--sm {{item.on ? 'pl-chip--on' : ''}} pressable"
+              hover-class="pressable--on" data-day="{{item.day}}" bindtap="onSchedDay">{{item.day}}</view>
+      </view>
+      <view wx:if="{{schedKind === 'once'}}" class="pl-row">
+        <text class="pl-row__label">{{copy.plan.schedDate}}</text>
+        <picker class="pl-picker" mode="date" value="{{schedDate}}" bindchange="onSchedDate">
+          <text>{{schedDate || copy.plan.schedDatePlaceholder}}</text>
+        </picker>
+      </view>
+      <view class="pl-row">
+        <text class="pl-row__label">{{copy.plan.schedFrom}}</text>
+        <picker class="pl-picker" mode="time" value="{{schedStart === '24:00' ? '23:59' : schedStart}}" bindchange="onSchedStart">
+          <text>{{schedStart}}</text>
+        </picker>
+      </view>
+      <view class="pl-row">
+        <text class="pl-row__label">{{copy.plan.schedTo}}</text>
+        <picker class="pl-picker" mode="time" value="{{schedEnd === '24:00' ? '23:59' : schedEnd}}" bindchange="onSchedEnd">
+          <text>{{schedEnd}}</text>
+        </picker>
+      </view>
+    </block>
+  </view>
+
   <view class="pl-section-head">
     <text class="pl-section-title">{{copy.plan.chaptersTitle}}</text>
     <text class="pl-section-count">{{chapters.length}} / 30</text>
@@ -67,5 +109,6 @@
 
   <view class="pg__foot">
     <text class="pl-hint">{{copy.plan.draftHint}}</text>
+    <text class="pl-help text-link text-link--muted pressable" hover-class="pressable--on" bindtap="onGoHelp">本页说明 ›</text>
   </view>
 </view>

@@ -72,6 +72,7 @@ const HELP_TOPICS = {
     titles: 'titles',
     log: 'log',
     focus: 'focus',
+    plan: 'plan',
     pick: 'pick',
     focusLog: 'focus',
 };

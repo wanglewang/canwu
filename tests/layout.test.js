@@ -3455,8 +3455,8 @@ check('人物页图形化：战力主视觉、属性方章、进度条与成就�
   assert.ok(!/\{\{intro|\{\{guide|\{\{ruleText|\{\{decayTip/.test(wxml), '规则文字借图形化之名铺回人物页');
 });
 
-// 任务推荐是内置在背包装「自创功法」小节里的一门番茄钟：入口在背包，页面在 pages/pick，
-// 说明是 help 的 pick 主题。规则只讲在说明页，页面本身只摆推荐、任务池与表单。
+// 任务推荐从自创功法里取任务，频率在新建/编辑功法页设置。
+// 入口在背包，页面在 pages/pick，说明是 help 的 pick / plan 主题；规则只讲在说明页。
 check('任务推荐挂在背包自创小节，页面注册、标题与说明主题对齐', function () {
   const appCfg = require('../app.json');
   const nav = require('../data/navigation.js');
@@ -3466,46 +3466,75 @@ check('任务推荐挂在背包自创小节，页面注册、标题与说明主�
   assert.ok(appCfg.pages.indexOf('pages/pick/pick') >= 0, 'app.json 没有注册任务推荐页');
   assert.ok(nav.PAGE_TITLES.indexOf('任务推荐') >= 0, '导航标题表缺「任务推荐」');
   assert.strictEqual(nav.HELP_TOPICS.pick, 'pick', '任务推荐的说明去向没接上 pick 主题');
+  assert.strictEqual(nav.HELP_TOPICS.plan, 'plan', '新建功法的说明去向没接上 plan 主题');
   assert.ok(/pick:\s*\{\s*\n\s*title:\s*'任务推荐'[\s\S]*?key:\s*'rule'/.test(help),
     '说明页缺任务推荐的规则一节');
   assert.ok(/key:\s*'run'/.test(help.slice(help.indexOf('pick: {'))), '说明页缺「开始任务与今日已做」一节');
-  // 入口在背包功法分区的自创小节里，行首是任务推荐自己的图标，副行报池子与今日已做件数。
+  assert.ok(/plan:\s*\{\s*\n\s*title:\s*'新建与编辑功法'[\s\S]*?key:\s*'schedule'/.test(help),
+    '说明页缺频率设置一节');
+  // 入口在背包功法分区的自创小节里，行首是任务推荐自己的图标，副行报功法门数与今日已做件数。
   assert.ok(/class="imm-row sk-pick-row[\s\S]*?bindtap="onOpenPick"/.test(skillsWxml),
     '背包自创小节没有任务推荐入口');
   assert.ok(/\/assets\/ui\/pick\{\{themeTone === 'night' \? '-night' : ''\}\}\.png/.test(skillsWxml),
     '任务推荐入口图标没跟昼夜换');
   assert.ok(/\{\{pickSub\}\}/.test(skillsWxml) && /pickSub:/.test(skillsJs),
-    '入口副行没报任务池与今日已做件数');
+    '入口副行没报自创功法门数与今日已做件数');
   assert.ok(/entrySubPrefix/.test(skillsJs) && /entrySubEmpty/.test(skillsJs),
     '入口副行文案没用 copy.UI.pick 的真源');
+  assert.ok(/engine\.scheduleText\(p\.schedule\)/.test(skillsJs),
+    '背包自创功法行没显示频率');
   assert.ok(/onOpenPick:\s*function[^\n]*\/pages\/pick\/pick/.test(skillsJs),
     'onOpenPick 没跳到任务推荐页');
 });
 
-check('任务推荐页：一次只给一件，可重推、可开始，规则只在说明页', function () {
+check('自创功法编辑页能设频率：五类、周几、几号、指定日期与起止时刻', function () {
+  const js = read('pages/plan/plan.js');
+  const wxml = read('pages/plan/plan.wxml');
+  const wxss = read('pages/plan/plan.wxss');
+  assert.ok(/engine\.SCHEDULE_KINDS/.test(js), '频率类型没取引擎真源');
+  assert.ok(/engine\.scheduleText\(scheduleOfDraft\(d\)\)/.test(js), '编辑页没有频率预览');
+  assert.ok(/schedule:\s*scheduleOfDraft\(this\.draft\)/.test(js), '保存时没把频率写进功法');
+  assert.ok(/schedKind:\s*this\.draft\.schedKind[\s\S]*schedDays:\s*this\.draft\.schedDays/
+    .test(js), '草稿没存频率');
+  for (const fn of ['onScheduleKind', 'onSchedDay', 'onSchedStart', 'onSchedEnd', 'onSchedDate', 'onGoHelp']) {
+    assert.ok(new RegExp(fn + ':').test(js), '编辑页缺 ' + fn);
+  }
+  assert.ok(/mode="time"[\s\S]*?bindchange="onSchedStart"/.test(wxml)
+    && /mode="time"[\s\S]*?bindchange="onSchedEnd"/.test(wxml), '起止时刻没有时间选择器');
+  assert.ok(/mode="date"[\s\S]*?bindchange="onSchedDate"/.test(wxml), '指定日期没有日期选择器');
+  assert.ok(/bindtap="onSchedDay"/.test(wxml) && /bindtap="onScheduleKind"/.test(wxml),
+    '频率类型或重复日没有点选入口');
+  assert.ok(/\.pl-chip--on/.test(wxss) && /\.pl-picker/.test(wxss), '频率控件样式没定义');
+  assert.ok(!/#[0-9a-fA-F]{6}\b|rgba?\(/.test(wxss), '编辑页样式写了裸色值');
+  assert.strictEqual((wxml.match(/bindtap="onGoHelp"/g) || []).length, 1, '编辑页说明入口不唯一');
+});
+
+check('任务推荐页：候选取自自创功法，一次只给一件，可重推、可开始，规则只在说明页', function () {
   const js = read('pages/pick/pick.js');
   const wxml = read('pages/pick/pick.wxml');
   const wxss = read('pages/pick/pick.wxss');
-  // 引擎能力：推荐与重新推荐都走 recommendPick，排除已看过的、避开当前这件。
-  assert.ok(/engine\.recommendPick\(/.test(js), '页面没走引擎的推荐排序');
+  // 引擎能力：候选是 state.focus.plans，推荐按频率与今日状态排序，排除已看过的、避开当前这件。
+  assert.ok(/state\.focus\.plans/.test(js) && /engine\.recommendPick\(/.test(js),
+    '页面没有从自创功法取推荐');
+  assert.ok(/engine\.scheduleMatch\(/.test(js), '页面没按当前时刻校验频率');
   assert.ok(/exclude:\s*this\.shownIds/.test(js) && /avoid:\s*cur \? cur\.id : ''/.test(js),
     '重新推荐没把已看过的排除掉或没避开当前这件');
-  assert.ok(/engine\.PICK_PLAN_ID/.test(js) && /autostart=1/.test(js),
-    '开始任务没带 autostart 进番茄钟');
-  // 配置：新增、编辑、切换每日必做、删除各有入口，写操作都经 store.commit。
-  for (const fn of ['onSubmitTask', 'onEditTask', 'onToggleDaily', 'onRemoveTask', 'onCancelEdit']) {
-    assert.ok(new RegExp(fn + ':').test(js), '任务池缺 ' + fn);
+  assert.ok(/&from=pick/.test(js) && !/PICK_PLAN_ID|autostart=1/.test(js),
+    '开始任务没有直接进对应自创功法的番茄钟');
+  // 配置都在功法自己的编辑页，本页只给新建、编辑、直接去练的入口。
+  for (const fn of ['onNewPlan', 'onEditPlan', 'onGoPlan', 'onOpenLog', 'onReroll', 'onStartTask']) {
+    assert.ok(new RegExp(fn + ':').test(js), '任务推荐页缺 ' + fn);
   }
-  assert.ok(/engine\.savePickTask/.test(js) && /engine\.removePickTask/.test(js),
-    '任务池写操作没走引擎');
-  assert.ok(/wx\.showModal[\s\S]*?removeTitle/.test(js), '删任务没有二次确认');
-  // 页面结构：主卡、今日已做、任务池、表单四块齐，空态各有去处。
-  for (const cls of ['pk-hero', 'pk-today', 'pk-tasks', 'pk-form']) {
-    assert.ok(wxml.indexOf(cls.replace(/^pk-/, 'pk-')) >= 0, '页面缺区块 ' + cls);
+  assert.ok(!/savePickTask|removePickTask|onSubmitTask/.test(js), '任务推荐页还留着独立任务池');
+  // 页面结构：主卡、今日已做、自创功法清单三块齐，空态各有去处。
+  for (const cls of ['pk-hero', 'pk-today', 'pk-tasks']) {
+    assert.ok(wxml.indexOf(cls) >= 0, '页面缺区块 ' + cls);
   }
   assert.ok(/\{\{copy\.pick\.emptyHero\}\}/.test(wxml) && /\{\{copy\.pick\.poolEmpty\}\}/.test(wxml)
     && /\{\{copy\.pick\.todayEmpty\}\}/.test(wxml), '页面缺某个空态');
   assert.ok(/bindtap="onReroll"[\s\S]*?bindtap="onStartTask"/.test(wxml), '主卡两个动作没摆在一起');
+  assert.ok(/catchtap="onEditPlan"/.test(wxml) && /catchtap="onGoPlan"/.test(wxml),
+    '自创功法清单缺编辑或直接去练入口');
   assert.strictEqual((wxml.match(/bindtap="onGoHelp"/g) || []).length, 1, '任务推荐页说明入口不唯一');
   assert.ok(/class="pg__foot"[\s\S]*本页说明/.test(wxml), '页尾缺本页说明');
   // 规则不铺回页面，也不许裸色值。
@@ -3514,19 +3543,18 @@ check('任务推荐页：一次只给一件，可重推、可开始，规则只�
   assert.ok(/var\(--/.test(wxss), '任务推荐页样式没走令牌');
 });
 
-check('番茄钟为任务推荐留出入口，一轮收尾回到任务推荐', function () {
+check('番茄钟按来源回任务推荐，一轮收尾回到任务推荐领下一件', function () {
   const js = read('pages/focus/focus.js');
   const wxml = read('pages/focus/focus.wxml');
-  assert.ok(/this\.pick = this\.planId === engine\.PICK_PLAN_ID/.test(js), '番茄钟没认任务推荐这门内置功法');
-  assert.ok(/autostart === '1'/.test(js), '带 autostart 进来时没直接起表');
-  assert.ok(/engine\.pickTaskOf\(/.test(js), '番茄钟没按 task 从任务池取当前任务');
+  assert.ok(/from === 'pick'/.test(js), '番茄钟没认任务推荐来源');
+  assert.ok(!/PICK_PLAN_ID|pickTaskOf|autostart/.test(js), '番茄钟还留着旧的内置 pick 分支');
+  assert.ok(/engine\.pickToday/.test(js), '番茄钟副行没读今日已做');
   assert.ok(/finishPickRound:\s*function/.test(js), '任务推荐缺一轮收尾回跳');
   assert.ok(/finishPickRound\(\)/.test(js.slice(js.indexOf('finishPickRound: function'))),
     '一轮收尾没被调用');
-  assert.ok(/shareQuery:\s*function/.test(js) && /sharePath:\s*function/.test(js),
-    '任务推荐分享没带 task 参数');
-  assert.ok(/this\.pick \? 'pick' : 'focus'/.test(js), '任务推荐的说明入口没指向 pick 主题');
-  assert.ok(/this\.pick \? copy\.UI\.pick\.backLink/.test(js), '任务推荐里「编辑功法」没换成返回任务推荐');
+  assert.ok(/&from=pick/.test(js), '分享没带任务推荐来源');
+  assert.ok(/this\.fromPick \? 'pick' : 'focus'/.test(js), '任务推荐的说明入口没指向 pick 主题');
+  assert.ok(/this\.fromPick \? copy\.UI\.pick\.backLink/.test(js), '任务推荐里「编辑功法」没换成返回任务推荐');
   assert.ok(/\{\{skipText\}\}/.test(wxml) && /\{\{editLinkText\}\}/.test(wxml),
     '番茄钟模板没接任务推荐的可变按钮与返回链接');
 });

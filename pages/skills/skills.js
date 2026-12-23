@@ -94,7 +94,7 @@ Page({
       return {
         id: p.id,
         name: p.name,
-        metaText: chapterText + '累计 ' + st.done + ' 个番茄',
+        metaText: engine.scheduleText(p.schedule) + ' · ' + chapterText + '累计 ' + st.done + ' 个番茄',
         lastAt: lastRunAt[p.id] || 0,
         createdAt: Number(p.createdAt) || 0,
       };
@@ -103,11 +103,10 @@ Page({
       if (a.lastAt !== b.lastAt) return b.lastAt - a.lastAt;
       return b.createdAt - a.createdAt;
     });
-    // 任务推荐：内置的一门自创功法，入口固定摆在自创小节最上面，副行报池子大小与今天做了几件。
-    const pickTasks = engine.pickTasks(state);
+    // 任务推荐：入口固定摆在自创小节最上面，副行报自创功法门数与今天做过了几门。
     const pickToday = engine.pickToday(state, Date.now());
-    const pickSub = pickTasks.length > 0
-      ? copy.UI.pick.entrySubPrefix + pickTasks.length + copy.UI.pick.entrySubMid
+    const pickSub = focusPlans.length > 0
+      ? copy.UI.pick.entrySubPrefix + focusPlans.length + copy.UI.pick.entrySubMid
         + pickToday.tasks + copy.UI.pick.entrySubSuffix
       : copy.UI.pick.entrySubEmpty;
     // 置顶在练卡：认「最近真练过的那一门」。learned 已按 orderLearned 排好，

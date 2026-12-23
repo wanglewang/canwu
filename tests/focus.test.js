@@ -305,297 +305,274 @@ check('运行态本机存储：读 / 写 / 清', function () {
   }
 });
 
-// ---------- 任务推荐：任务池、推荐排序、今日已做与番茄钟接入 ----------
+// ---------- 任务推荐：任务取自自创功法，频率决定什么时候该做 ----------
 
-function pickState(tasks) {
+function planState(list, now) {
   const s = game.createNewState();
+  const ts = now || at(2026, 12, 1);
   const out = [];
-  for (let i = 0; i < tasks.length; i += 1) {
-    const r = game.savePickTask(s, tasks[i], at(2026, 12, 1) + i);
-    assert.ok(r.ok, '任务池建任务失败：' + JSON.stringify(tasks[i]));
-    out.push(r.task);
+  for (let i = 0; i < list.length; i += 1) {
+    const r = game.savePlan(s, Object.assign({
+      focusMin: 25,
+      breakMin: 5,
+      chapters: [{ id: 'ch_1', title: '第 1 章', tomatoes: 1 }],
+    }, list[i]), ts + i);
+    assert.ok(r.ok, '建自创功法失败：' + JSON.stringify(list[i]));
+    out.push(r.plan);
   }
-  return { s: s, tasks: out };
+  return { s: s, plans: out };
 }
 
-check('任务推荐任务池：增删改保 id、必填、上限 30、归一化与不占自创功法', function () {
-  const s = game.createNewState();
-  const blank = game.savePickTask(s, { title: '   ' }, 1000);
-  assert.strictEqual(blank.ok, false);
-  const a = game.savePickTask(s, { title: '  读二十页书  ', scene: 'read', focusMin: 30, daily: true }, 1000);
-  assert.ok(a.ok && a.created);
-  assert.strictEqual(a.task.title, '读二十页书');
-  assert.strictEqual(a.task.scene, 'read');
-  assert.strictEqual(a.task.focusMin, 30);
-  assert.strictEqual(a.task.daily, true);
-  assert.strictEqual(a.task.createdAt, 1000);
-  assert.strictEqual('extra' in a.task, false);
+function dayKeyOf(ts) {
+  const d = new Date(ts);
+  const p = function (n) { return n < 10 ? '0' + n : '' + n; };
+  return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate());
+}
 
-  const up = game.savePickTask(s, { id: a.task.id, title: '读四十页书', scene: 'weird', focusMin: 999 }, 2000);
-  assert.ok(up.ok && !up.created);
-  assert.strictEqual(up.task.id, a.task.id);
-  assert.strictEqual(up.task.createdAt, 1000);
-  assert.strictEqual(up.task.updatedAt, 2000);
-  assert.strictEqual(up.task.scene, 'study');
-  assert.strictEqual(up.task.focusMin, 90);
-  assert.strictEqual(up.task.daily, false);
-  assert.strictEqual(s.focus.pick.tasks.length, 1);
+function mkLog(plan, ts, sec, result, scene) {
+  return {
+    id: 'run_' + plan.id + '_' + ts,
+    planId: plan.id, planName: plan.name,
+    chapterId: plan.chapters[0].id, chapterTitle: plan.chapters[0].title,
+    scene: scene || 'study', theme: plan.chapters[0].title, note: '',
+    startedAt: ts, endedAt: ts + sec * 1000,
+    plannedSec: sec, focusedSec: sec,
+    result: result || 'done', dayKey: dayKeyOf(ts),
+  };
+}
 
-  // 不占自创功法：任务池不写进 plans，removePlan 也删不到它。
-  assert.strictEqual(s.focus.plans.length, 0);
-  const rmPlan = game.removePlan(s, 'pick');
-  assert.strictEqual(rmPlan.ok, false);
-  assert.strictEqual(s.focus.pick.tasks.length, 1);
+check('频率归一化与匹配：每天时段、每周周几、每月几号、指定年月日与不限', function () {
+  const norm = game.normalizeSchedule({
+    kind: 'weekly', days: [7, 3, 3, 9, 0], startMin: 540, endMin: 660, junk: 1,
+  });
+  assert.deepStrictEqual(norm, { kind: 'weekly', days: [3, 7], startMin: 540, endMin: 660, date: '' });
+  assert.strictEqual('junk' in norm, false);
+  assert.strictEqual(game.scheduleText(norm), '每周三、日 09:00–11:00');
+  assert.strictEqual(game.scheduleText({ kind: 'any' }), '不限时间');
+  assert.strictEqual(game.scheduleText({ kind: 'daily', startMin: 0, endMin: 1440 }), '每天');
+  assert.strictEqual(game.scheduleText({ kind: 'monthly', days: [1, 15] }), '每月1、15号');
+  assert.strictEqual(game.scheduleText({ kind: 'once', date: '2026-12-25' }), '2026年12月25日 全天');
+  // 起止倒挂退回全天，未知类型退回 any。
+  assert.deepStrictEqual(game.normalizeSchedule({ kind: 'daily', startMin: 660, endMin: 540 }),
+    { kind: 'daily', days: [], startMin: 0, endMin: 1440, date: '' });
+  assert.strictEqual(game.normalizeSchedule({ kind: 'nope' }).kind, 'any');
 
-  // 上限 30 件：到顶再存报错，删掉一件后才能继续。
-  for (let i = s.focus.pick.tasks.length; i < game.PICK_LIMITS.tasksMax; i += 1) {
-    assert.ok(game.savePickTask(s, { title: '任务' + i, focusMin: 15 }, 3000 + i).ok);
-  }
-  assert.strictEqual(s.focus.pick.tasks.length, 30);
-  const full = game.savePickTask(s, { title: '第三十一件' }, 4000);
-  assert.strictEqual(full.ok, false);
-  assert.ok(/30/.test(full.msg));
-  assert.ok(game.removePickTask(s, a.task.id).ok);
-  assert.strictEqual(game.removePickTask(s, a.task.id).ok, false);
-  assert.ok(game.savePickTask(s, { title: '第三十一件' }, 5000).ok);
+  // 2026-12-23 是周三 10:00。
+  const wed10 = at(2026, 12, 23, 10, 0);
+  const wed11 = at(2026, 12, 23, 11, 30);
+  const thu10 = at(2026, 12, 24, 10, 0);
+  const daily = { kind: 'daily', startMin: 540, endMin: 660 };
+  assert.strictEqual(game.scheduleMatch(daily, wed10).status, 'hit');
+  assert.strictEqual(game.scheduleMatch(daily, wed11).status, 'passed');
+  assert.strictEqual(game.scheduleMatch(daily, wed11).hit, false);
+  assert.strictEqual(game.scheduleMatch({ kind: 'daily', startMin: 630, endMin: 660 }, wed10).status, 'waiting');
+  assert.strictEqual(game.scheduleMatch({ kind: 'daily', startMin: 630, endMin: 660 }, wed10).hit, false);
+  assert.strictEqual(game.scheduleMatch({ kind: 'daily', startMin: 630, endMin: 660 }, at(2026, 12, 23, 10, 30)).status, 'hit');
 
-  // 归一化：未知字段丢弃、脏任务丢弃、重 id 只留第一条、缺省补默认。
-  const norm = game.normalizeState({
+  const weekly = { kind: 'weekly', days: [3], startMin: 540, endMin: 660 };
+  assert.strictEqual(game.scheduleMatch(weekly, wed10).status, 'hit');
+  assert.strictEqual(game.scheduleMatch(weekly, thu10).status, 'other-day');
+  const monthly = { kind: 'monthly', days: [23] };
+  assert.strictEqual(game.scheduleMatch(monthly, wed10).status, 'hit');
+  assert.strictEqual(game.scheduleMatch(monthly, thu10).status, 'other-day');
+  const once = { kind: 'once', date: '2026-12-23', startMin: 540, endMin: 660 };
+  assert.strictEqual(game.scheduleMatch(once, wed10).status, 'hit');
+  assert.strictEqual(game.scheduleMatch({ kind: 'once', date: '2026-12-24' }, wed10).status, 'other-day');
+  assert.strictEqual(game.scheduleMatch({ kind: 'once', date: '2026-12-22' }, wed10).status, 'expired');
+  assert.strictEqual(game.scheduleMatch({ kind: 'any' }, wed10).status, 'any');
+  assert.strictEqual(game.scheduleMatch({ kind: 'any' }, wed10).hit, true);
+});
+
+check('自创功法频率落存档与校验：老档补 any、指定重复日与日期必填', function () {
+  const ts = at(2026, 12, 23, 9, 0);
+  const o = planState([
+    { name: '晨读', schedule: { kind: 'daily', startMin: 540, endMin: 660 } },
+    { name: '无频率' },
+  ], ts);
+  assert.deepStrictEqual(o.plans[0].schedule,
+    { kind: 'daily', days: [], startMin: 540, endMin: 660, date: '' });
+  assert.deepStrictEqual(o.plans[1].schedule,
+    { kind: 'any', days: [], startMin: 0, endMin: 1440, date: '' });
+
+  const base = { name: '周报', chapters: [{ id: 'ch_1', title: '第 1 章', tomatoes: 1 }] };
+  assert.strictEqual(game.validatePlan(Object.assign({}, base, {
+    schedule: { kind: 'weekly', days: [] },
+  })).ok, false);
+  assert.strictEqual(game.validatePlan(Object.assign({}, base, {
+    schedule: { kind: 'monthly', days: [] },
+  })).ok, false);
+  assert.strictEqual(game.validatePlan(Object.assign({}, base, {
+    schedule: { kind: 'once', date: '' },
+  })).ok, false);
+  assert.strictEqual(game.validatePlan(Object.assign({}, base, {
+    schedule: { kind: 'once', date: '2026-12-25', startMin: 540, endMin: 600 },
+  })).ok, true);
+
+  const saved = game.savePlan(o.s, Object.assign({}, base, {
+    schedule: { kind: 'once', date: '2026-12-25', startMin: 540, endMin: 600 },
+  }), ts + 1000);
+  assert.ok(saved.ok);
+  assert.strictEqual(game.focusPlanOf(o.s, saved.plan.id).schedule.date, '2026-12-25');
+
+  // 老档单独配过的任务池一次性迁成自创功法，pick.tasks 清空后不会重复迁移。
+  const legacy = game.normalizeState({
     version: game.SAVE_VERSION, skills: {},
     focus: {
       plans: [], logs: [],
       pick: {
         tasks: [
-          { id: 't1', title: '  读书  ', scene: 'nope', focusMin: 999, daily: 1, junk: 1 },
-          { id: 't1', title: '重复', focusMin: 25 },
-          { id: 't2', title: '   ' },
-          { id: 't3', title: '写周报', created: 9 },
+          { id: 'task_a', title: '  读二十页书  ', focusMin: 30, daily: true, createdAt: 1000 },
+          { id: 'task_b', title: '写周报', focusMin: 25, daily: false, createdAt: 2000 },
+          { id: 'task_c', title: '   ' },
         ],
       },
     },
   });
-  assert.strictEqual(norm.focus.pick.tasks.length, 2);
-  const t1 = norm.focus.pick.tasks[0];
-  assert.strictEqual(t1.title, '读书');
-  assert.strictEqual(t1.scene, 'study');
-  assert.strictEqual(t1.focusMin, 90);
-  assert.strictEqual(t1.daily, true);
-  assert.strictEqual('junk' in t1, false);
-  assert.strictEqual(norm.focus.pick.tasks[1].focusMin, 25);
-  assert.strictEqual(norm.focus.pick.tasks[1].daily, false);
+  assert.strictEqual(legacy.focus.plans.length, 2);
+  assert.strictEqual(legacy.focus.plans[0].name, '读二十页书');
+  assert.strictEqual(legacy.focus.plans[0].focusMin, 30);
+  assert.strictEqual(legacy.focus.plans[0].schedule.kind, 'daily');
+  assert.strictEqual(legacy.focus.plans[0].chapters[0].title, '读二十页书');
+  assert.strictEqual(legacy.focus.plans[1].schedule.kind, 'any');
+  assert.deepStrictEqual(legacy.focus.pick, { tasks: [] });
+  const again = game.normalizeState(legacy);
+  assert.strictEqual(again.focus.plans.length, 2, '迁移被重复执行了');
 });
 
-check('任务推荐接进番茄钟：现拼功法、按任务时长起轮、删任务后对账丢弃', function () {
-  const o = pickState([{ title: '读二十页书', scene: 'read', focusMin: 15, daily: true }]);
-  const s = o.s;
-  const task = o.tasks[0];
-  const plan = game.focusPlanOf(s, 'pick');
-  assert.ok(plan && plan.id === 'pick' && plan.name === '任务推荐');
-  assert.strictEqual(plan.chapters.length, 1);
-  assert.strictEqual(plan.chapters[0].id, task.id);
-  assert.strictEqual(plan.chapters[0].title, task.title);
-
-  const t0 = at(2026, 12, 2, 9, 0);
-  const rt = game.createFocusRuntime(plan, { id: task.id, title: task.title }, {
-    scene: 'read', theme: task.title, focusMin: task.focusMin,
-  }, t0);
-  assert.strictEqual(rt.plannedSec, 900, '任务时长没有传到运行态');
-  assert.strictEqual(rt.planId, 'pick');
-  assert.strictEqual(rt.chapterId, task.id);
-
-  const r = game.reconcileFocus(rt, s, t0 + 900 * 1000);
-  assert.strictEqual(r.kind, 'complete');
-  assert.strictEqual(r.log.planId, 'pick');
-  assert.strictEqual(r.log.chapterId, task.id);
-  assert.strictEqual(r.log.focusedSec, 900);
-  assert.strictEqual(r.log.chapterTitle, task.title);
-  assert.ok(game.appendFocusLog(s, r.log).ok);
-  assert.strictEqual(s.focus.logs.length, 1);
-  const stats = game.computeFocusStats(s, 'pick', t0 + 900 * 1000);
-  assert.strictEqual(stats.done, 1);
-  assert.strictEqual(stats.todayMin, 15);
-
-  // 中途把任务删了：这份现拼功法的章节没了，对账按丢弃处理，不留半截记录。
-  const rt2 = game.createFocusRuntime(plan, { id: task.id, title: task.title }, {
-    scene: 'read', theme: task.title, focusMin: task.focusMin,
-  }, t0 + 2000 * 1000);
-  assert.ok(game.removePickTask(s, task.id).ok);
-  assert.strictEqual(game.focusPlanOf(s, 'pick').chapters.length, 0);
-  assert.strictEqual(game.reconcileFocus(rt2, s, t0 + 3000 * 1000).kind, 'discard');
-});
-
-check('任务推荐排序：每日必做优先、没做过靠前、久未做靠前、今天做完沉底', function () {
+check('任务推荐排序：频率命中优先、今天做过沉底、没做过靠前', function () {
   const fixed = function () { return 0.5; };
-  const o = pickState([
-    { title: '每日必做', scene: 'study', focusMin: 25, daily: true },
-    { title: '工作', scene: 'work', focusMin: 25 },
-    { title: '阅读', scene: 'read', focusMin: 25 },
-  ]);
+  // 2026-12-23 周三 10:00：A 每天 09:00–11:00、B 每周三、C 不限时间。
+  const o = planState([
+    { name: '晨读', schedule: { kind: 'daily', startMin: 540, endMin: 660 } },
+    { name: '周报', schedule: { kind: 'weekly', days: [3], startMin: 540, endMin: 660 } },
+    { name: '随手整理' },
+  ], at(2026, 12, 20, 9, 0));
   const s = o.s;
-  const A = o.tasks[0];
-  const B = o.tasks[1];
-  const C = o.tasks[2];
-  const day = at(2026, 12, 10, 9, 0);
-  const dayKeyOf = function (ts) {
-    const d = new Date(ts);
-    const p = function (n) { return n < 10 ? '0' + n : '' + n; };
-    return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate());
-  };
-  const mk = function (task, ts, scene, min, result) {
-    return {
-      id: 'run_' + task.id + '_' + ts,
-      planId: 'pick', planName: '任务推荐',
-      chapterId: task.id, chapterTitle: task.title,
-      scene: scene || task.scene, theme: task.title, note: '',
-      startedAt: ts, endedAt: ts + min * 60000,
-      plannedSec: min * 60, focusedSec: min * 60,
-      result: result || 'done', dayKey: dayKeyOf(ts),
-    };
-  };
+  const A = o.plans[0];
+  const B = o.plans[1];
+  const C = o.plans[2];
+  const day = at(2026, 12, 23, 10, 0);
 
-  // 什么都没做过：每日必做最前，理由是 daily。
+  // 具体频率比不限时间更优先（同为命中且都没做过时，每周三压过每天）。
   let r = game.recommendPick(s, { now: day, rng: fixed });
   assert.strictEqual(r.ok, true);
-  assert.strictEqual(r.task.id, A.id);
-  assert.strictEqual(r.reason, 'daily');
+  assert.strictEqual(r.plan.id, B.id);
+  assert.strictEqual(r.reason, 'schedule');
+  assert.strictEqual(r.scheduleText, '每周三 09:00–11:00');
 
-  // 今日的每日必做做完：轮到从没做过的（同分按池子顺序，取工作）。
-  game.appendFocusLog(s, mk(A, day, 'study', 25));
+  // 做完 B：晨读仍在窗口内，压过不限时间的 C。
+  game.appendFocusLog(s, mkLog(B, day, 25 * 60, 'done', 'work'));
   const t1 = day + 30 * 60000;
   r = game.recommendPick(s, { now: t1, rng: fixed });
-  assert.strictEqual(r.task.id, B.id, '每日必做完成后没轮到从没做过的任务');
-  assert.strictEqual(r.reason, 'never');
+  assert.strictEqual(r.plan.id, A.id, '每天时段命中时没压过不限时间');
+  assert.strictEqual(r.reason, 'schedule');
 
-  // 工作也做完：今天已完成两类，阅读从没做过，仍然靠前。
-  game.appendFocusLog(s, mk(B, t1, 'work', 25));
-  const t2 = t1 + 30 * 60000;
+  // 窗口过了（11:30）：A、B 频率都不命中，轮到不限时间的 C。
+  const t2 = at(2026, 12, 23, 11, 30);
   r = game.recommendPick(s, { now: t2, rng: fixed });
-  assert.strictEqual(r.task.id, C.id);
+  assert.strictEqual(r.plan.id, C.id, '频率过了还没切到不限时间的功法');
   assert.strictEqual(r.reason, 'never');
 
-  // 三件今天都做完：只剩沉底的任务可选，推荐仍能给出东西（池子不空）。
-  game.appendFocusLog(s, mk(C, t2, 'read', 25));
+  // 三件今天都做完：仍能给出东西，并标明 todayDone。
+  game.appendFocusLog(s, mkLog(A, day, 25 * 60, 'done', 'read'));
+  game.appendFocusLog(s, mkLog(C, t2, 25 * 60, 'done', 'study'));
   const t3 = t2 + 30 * 60000;
   r = game.recommendPick(s, { now: t3, rng: fixed });
   assert.strictEqual(r.ok, true);
-  assert.strictEqual(r.doneToday, true, '池子全做完时没有退回已做完的任务');
+  assert.strictEqual(r.doneToday, true, '全做完时没有退回已做完的功法');
+  assert.strictEqual(r.reason, 'done');
 });
 
-check('任务推荐排序：久未做靠前、同类场景降档、换推荐避开已看过的', function () {
+check('任务推荐排序：久未做靠前、换推荐避开已看过的、空池返回 empty', function () {
   const fixed = function () { return 0.5; };
-  const o = pickState([
-    { title: '五天前做过', scene: 'study', focusMin: 25 },
-    { title: '昨天做过', scene: 'work', focusMin: 25 },
-  ]);
+  const o = planState([
+    { name: '五天前做过' },
+    { name: '昨天做过' },
+  ], at(2026, 12, 1, 9, 0));
   const s = o.s;
-  const A = o.tasks[0];
-  const B = o.tasks[1];
+  const A = o.plans[0];
+  const B = o.plans[1];
   const now = at(2026, 12, 12, 10, 0);
-  const dayKeyOf = function (ts) {
-    const d = new Date(ts);
-    const p = function (n) { return n < 10 ? '0' + n : '' + n; };
-    return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate());
-  };
-  const addDone = function (task, ts, scene) {
-    game.appendFocusLog(s, {
-      id: 'run_' + task.id + '_' + ts, planId: 'pick', planName: '任务推荐',
-      chapterId: task.id, chapterTitle: task.title, scene: scene, theme: task.title, note: '',
-      startedAt: ts, endedAt: ts + 25 * 60000, plannedSec: 1500, focusedSec: 1500,
-      result: 'done', dayKey: dayKeyOf(ts),
-    });
-  };
-  addDone(A, at(2026, 12, 7, 9, 0), 'study');
-  addDone(B, at(2026, 12, 11, 9, 0), 'work');
+  game.appendFocusLog(s, mkLog(A, at(2026, 12, 7, 9, 0), 1500, 'done', 'study'));
+  game.appendFocusLog(s, mkLog(B, at(2026, 12, 11, 9, 0), 1500, 'done', 'work'));
 
   let r = game.recommendPick(s, { now: now, rng: fixed });
-  assert.strictEqual(r.task.id, A.id, '五天没做的没排在昨天做过的前面');
+  assert.strictEqual(r.plan.id, A.id, '五天没做的没排在昨天做过的前面');
   assert.strictEqual(r.reason, 'overdue');
   assert.strictEqual(r.days, 5);
 
   // 换推荐：把 A 排除掉 → 落到 B；再换（A、B 都看过）→ 回到 A，不会卡死。
   r = game.recommendPick(s, { now: now, rng: fixed, exclude: [A.id] });
-  assert.strictEqual(r.task.id, B.id);
+  assert.strictEqual(r.plan.id, B.id);
   r = game.recommendPick(s, { now: now, rng: fixed, exclude: [A.id, B.id], avoid: B.id });
-  assert.strictEqual(r.task.id, A.id);
+  assert.strictEqual(r.plan.id, A.id);
 
-  // 只有一件任务：排除后仍然给出它，页面以「没别的可换」提示。
-  const one = pickState([{ title: '唯一一件', focusMin: 25 }]);
-  const only = one.tasks[0];
+  // 只有一门功法：排除后仍然给出它，页面以「没别的可换」提示。
+  const one = planState([{ name: '唯一一件' }], at(2026, 12, 1, 9, 0));
+  const only = one.plans[0];
   r = game.recommendPick(one.s, { now: now, rng: fixed, exclude: [only.id], avoid: only.id });
   assert.strictEqual(r.ok, true);
-  assert.strictEqual(r.task.id, only.id);
+  assert.strictEqual(r.plan.id, only.id);
 
-  // 同类场景降档：今天做过 work，同为 work 的 V 比没碰过的 read 场景 U 低一档。
-  const d = pickState([
-    { title: '工作甲', scene: 'work', focusMin: 25 },
-    { title: '工作乙', scene: 'work', focusMin: 25 },
-    { title: '阅读', scene: 'read', focusMin: 25 },
-  ]);
-  const ds = d.s;
-  const W = d.tasks[0];
-  const V = d.tasks[1];
-  const U = d.tasks[2];
-  game.appendFocusLog(ds, {
-    id: 'run_w_today', planId: 'pick', planName: '任务推荐',
-    chapterId: W.id, chapterTitle: W.title, scene: 'work', theme: W.title, note: '',
-    startedAt: now, endedAt: now + 25 * 60000, plannedSec: 1500, focusedSec: 1500,
-    result: 'done', dayKey: dayKeyOf(now),
-  });
-  r = game.recommendPick(ds, { now: now + 60 * 60000, rng: fixed });
-  assert.strictEqual(r.task.id, U.id, '今天做过 work 后没有把同场景的 work 任务降档');
-  assert.ok(r.task.id !== V.id);
+  // 同场景降档：今天做过 work，同为 work 的 V 比今天没碰过场景的 U 低一档。
+  const d = planState([
+    { name: '工作甲' }, { name: '工作乙' }, { name: '阅读' },
+  ], at(2026, 12, 1, 9, 0));
+  const W = d.plans[0];
+  const V = d.plans[1];
+  const U = d.plans[2];
+  // V 上次也是 work，U 上次是 read；今天做过 work 后，V 应比 U 低一档。
+  game.appendFocusLog(d.s, mkLog(U, at(2026, 12, 11, 9, 0), 1500, 'done', 'read'));
+  game.appendFocusLog(d.s, mkLog(V, at(2026, 12, 11, 9, 0), 1500, 'done', 'work'));
+  game.appendFocusLog(d.s, mkLog(W, now, 1500, 'done', 'work'));
+  r = game.recommendPick(d.s, { now: now + 60 * 60000, rng: fixed });
+  assert.strictEqual(r.plan.id, U.id, '今天做过 work 后没有把同场景的 work 功法降档');
+  assert.ok(r.plan.id !== V.id);
 
-  // 空任务池：明确返回 empty，不抛错。
+  // 空功法列表：明确返回 empty，不抛错。
   assert.deepStrictEqual(game.recommendPick(game.createNewState(), { now: now }), { ok: false, reason: 'empty' });
 });
 
-check('任务推荐今日已做：只算完成轮、同一件多轮算一件、分钟按轮向下取整', function () {
-  const o = pickState([
-    { title: '读二十页书', scene: 'read', focusMin: 25 },
-    { title: '写周报', scene: 'work', focusMin: 25 },
-  ]);
+check('任务推荐今日已做：只算现存功法的完成轮、同一门多轮算一件、分钟按轮向下取整', function () {
+  const o = planState([
+    { name: '读二十页书' },
+    { name: '写周报' },
+  ], at(2026, 12, 1, 9, 0));
   const s = o.s;
-  const A = o.tasks[0];
-  const B = o.tasks[1];
+  const A = o.plans[0];
+  const B = o.plans[1];
   const today = at(2026, 12, 15, 9, 0);
   const yest = at(2026, 12, 14, 9, 0);
-  const pad = function (n) { return n < 10 ? '0' + n : '' + n; };
-  const keyOf = function (ts) {
-    const d = new Date(ts);
-    return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
-  };
-  const mk = function (id, task, ts, sec, result, scene) {
-    return {
-      id: id, planId: 'pick', planName: '任务推荐',
-      chapterId: task.id, chapterTitle: task.title, scene: scene || task.scene, theme: task.title, note: '',
-      startedAt: ts, endedAt: ts + sec * 1000, plannedSec: sec, focusedSec: sec,
-      result: result, dayKey: keyOf(ts),
-    };
+  const mk = function (id, plan, ts, sec, result, scene) {
+    const l = mkLog(plan, ts, sec, result, scene);
+    l.id = id;
+    return l;
   };
   game.appendFocusLog(s, mk('run_a1', A, today, 1500, 'done'));
   game.appendFocusLog(s, mk('run_a2', A, today + 3600000, 899, 'done'));   // 14.98 分 → 14
   game.appendFocusLog(s, mk('run_b1', B, today + 7200000, 600, 'done'));
   game.appendFocusLog(s, mk('run_a3', A, today + 9000000, 900, 'abandoned')); // 放弃不计入今日已做
   game.appendFocusLog(s, mk('run_old', A, yest, 1500, 'done'));
-  // 别的自创功法的完成轮不算任务推荐。
+  // 已删除功法（不在 plans 里）的完成轮不算今日已做。
   game.appendFocusLog(s, {
     id: 'run_own', planId: 'own_x', planName: '某门', chapterId: 'ch_1', chapterTitle: '第一章',
     scene: 'study', theme: '第一章', note: '', startedAt: today + 600000, endedAt: today + 2100000,
-    plannedSec: 1500, focusedSec: 1500, result: 'done', dayKey: keyOf(today),
+    plannedSec: 1500, focusedSec: 1500, result: 'done', dayKey: dayKeyOf(today),
   });
 
   const todayView = game.pickToday(s, today + 10000000);
-  assert.strictEqual(todayView.rounds, 3, '今日已做的轮数不对（放弃轮与其他功法不该算）');
-  assert.strictEqual(todayView.tasks, 2, '同一件任务两轮只算一件');
+  assert.strictEqual(todayView.rounds, 3, '今日已做的轮数不对（放弃轮与已删功法不该算）');
+  assert.strictEqual(todayView.tasks, 2, '同一门功法两轮只算一件');
   assert.strictEqual(todayView.minutes, 25 + 14 + 10, '分钟应按轮向下取整后相加');
   assert.strictEqual(todayView.list.length, 3);
   assert.strictEqual(todayView.list[0].id, 'run_a1');
   assert.strictEqual(todayView.list[2].id, 'run_b1');
+  assert.strictEqual(todayView.list[0].title, '读二十页书', '今日已做该显示功法名而非章节名');
 
-  // 今天两件都做完了：推荐仍给出其中一件（沉底但池子不空），且标明今天已做过。
+  // 今天两门都做完了：推荐仍给出其中一门，且标明今天已做过。
   const r = game.recommendPick(s, { now: today + 10000000, rng: function () { return 0.5; } });
   assert.strictEqual(r.ok, true);
-  assert.ok(r.task.id === A.id || r.task.id === B.id);
+  assert.ok(r.plan.id === A.id || r.plan.id === B.id);
   assert.strictEqual(r.doneToday, true);
 });
 
