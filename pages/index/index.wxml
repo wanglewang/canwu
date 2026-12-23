@@ -24,43 +24,16 @@
       <view class="pg-mast__seal">{{copy.mast.indexSeal}}</view>
     </view>
 
-    <!-- 宗门驻地：山门剪影 + 身份读数 + 三项宗门底气 -->
+    <!-- 宗门驻地：场景插画 + 等级 / 贡献两枚读数（宗门系统未开，先标待设定） -->
     <view class="sect-hero">
-      <view class="sect-hero__scene">
-        <view class="sect-hero__sun"></view>
-        <view class="sect-hero__ridge sect-hero__ridge--far"></view>
-        <view class="sect-hero__ridge sect-hero__ridge--mid"></view>
-        <view class="sect-hero__ridge sect-hero__ridge--near"></view>
-        <view class="sect-hero__mist"></view>
-      </view>
-      <view class="sect-hero__body">
-        <text class="sect-hero__kicker">{{copy.sect.place}} · {{ov.worldName}}</text>
-        <view class="sect-hero__id">
-          <text class="sect-hero__role">{{ov.roleName}}</text>
-          <text class="sect-hero__sep">·</text>
-          <text class="sect-hero__realm">{{ov.realmName}}</text>
-          <text class="sect-hero__sep">·</text>
-          <text class="sect-hero__power">战力 {{ov.power}}</text>
-        </view>
-        <text class="sect-hero__intro">{{ov.worldIntro}}</text>
-        <view class="sect-hero__stats">
-          <view class="sect-hero__stat">
-            <text class="sect-hero__num">{{ov.unlockedCount}}<text class="sect-hero__cap"> / {{ov.skillTotal}}</text></text>
-            <text class="sect-hero__label">习得功法</text>
-          </view>
-          <view class="sect-hero__stat">
-            <text class="sect-hero__num">{{ov.titlesCount}}<text class="sect-hero__cap"> / {{ov.titlesTotal}}</text></text>
-            <text class="sect-hero__label">所得称号</text>
-          </view>
-          <view class="sect-hero__stat">
-            <text class="sect-hero__num">{{ov.wins}}</text>
-            <text class="sect-hero__label">切磋胜场</text>
-          </view>
-        </view>
+      <image class="sect-hero__art" src="{{art.sect}}" mode="aspectFill" />
+      <view class="sect-hero__meta">
+        <text class="sect-hero__meta-text">{{copy.sect.levelLabel}}：{{copy.sect.pending}}</text>
+        <text class="sect-hero__meta-text">{{copy.sect.contribLabel}}：{{copy.sect.pending}}</text>
       </view>
     </view>
 
-    <!-- 山门去处：六格各进自己的页面，并各报一条现算读数 -->
+    <!-- 山门去处：六张独立纸牌，各进自己的页面 -->
     <view class="sect-sec">
       <view class="sect-sec__dia"></view>
       <text class="sect-sec__title">{{copy.sect.places}}</text>
@@ -70,11 +43,8 @@
       <view class="imm-grid" data-tour="home-tiles">
         <view class="imm-tile" wx:for="{{tiles}}" wx:key="key">
           <view class="imm-tile__inner pressable" hover-class="pressable--on" data-key="{{item.key}}" bindtap="onTile">
-            <view class="imm-tile__seal">
-              <image class="imm-tile__icon" src="/assets/ui/{{item.key}}{{themeTone === 'night' ? '-night' : ''}}.png" mode="aspectFit" />
-            </view>
+            <image class="imm-tile__icon" src="/assets/ui/{{item.key}}{{themeTone === 'night' ? '-night' : ''}}.png" mode="aspectFit" />
             <text class="imm-tile__label">{{item.label}}</text>
-            <text class="imm-tile__meta">{{item.meta}}</text>
           </view>
         </view>
       </view>

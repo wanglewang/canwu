@@ -15,8 +15,14 @@ function portrait(index) {
   return ASSET_HOST + '/portrait/p' + index + '.png';
 }
 
+// 宗门驻地场景图：宽幅插画，jpeg 更省流量
+function sect(name) {
+  return ASSET_HOST + '/sect/' + name + '.jpg';
+}
+
 module.exports = {
   ASSET_HOST: ASSET_HOST,
   bag: bag,
   portrait: portrait,
+  sect: sect,
 };

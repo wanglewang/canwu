@@ -73,9 +73,11 @@ const UI = {
 
     // 宗门页：驻地场景卡与宗门事务。名字与栏目名收在这里，页面不再散写。
     sect: {
-        place: '宗门驻地',
         places: '山门去处',
         affairs: '宗门事务',
+        levelLabel: '宗门等级',
+        contribLabel: '宗门贡献',
+        pending: '待设定',
         quest: '今日功课',
         meditate: '闭关吐纳',
         logs: '最近事迹',

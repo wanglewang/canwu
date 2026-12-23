@@ -8,6 +8,7 @@ const engine = require('../../utils/game.js');
 const share = require('../../utils/share.js');
 const copy = require('../../data/copy.js');
 const nav = require('../../data/navigation.js');
+const assetHost = require('../../utils/asset-host.js');
 
 function toast(title) {
     wx.showToast({ title: title, icon: 'none', duration: 1800 });
@@ -17,6 +18,7 @@ Page({
     data: {
         themeTone: 'light',
         viewState: 'ready',
+        art: { sect: assetHost.sect('sect-hero') },
         ov: null,
         tiles: nav.TILES,
         // 宗门事务：今日功课、闭关吐纳与最近事迹都由存档现算，不摆假数据。
@@ -60,24 +62,8 @@ Page({
             ? '已坐 ' + pending.minutes + ' 分 · 可收 +' + pending.qi + ' 灵力'
             : (ov.qiFull ? '气海已满 · 暂无可收' : '静候灵气 · 回主页打坐');
 
-        // 六格各报一条真实读数：入口不只是功能名，也顺手说明这里现在有什么。
-        const logCount = (state.log || []).length;
-        const metaOf = {
-            battle: '已胜 ' + ov.wins + ' 场',
-            secret: '寻灵探宝',
-            board: '战力 ' + ov.power,
-            titles: '已得 ' + ov.titlesCount + ' / ' + ov.titlesTotal,
-            log: '共 ' + logCount + ' 条',
-            library: '未得 ' + Math.max(0, ov.skillTotal - ov.unlockedCount) + ' 门',
-        };
         const tiles = nav.TILES.map(function (t) {
-            return {
-                key: t.key,
-                label: t.label,
-                glyph: t.glyph,
-                url: t.url,
-                meta: metaOf[t.key] || '',
-            };
+            return { key: t.key, label: t.label, url: t.url };
         });
         const logs = (ov.log || []).slice(0, 2).map(function (item) {
             return { text: item.text };
