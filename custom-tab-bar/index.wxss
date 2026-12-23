@@ -1,6 +1,7 @@
-/* 自绘底栏：固定底部，三格等分；当前格图标托一枚浅朱砂胶囊、文字压深一档。
-   颜色与 theme.json / styles/tokens.wxss 的 --c-nav / --c-tab 同值（底栏是脱离 .pg
-   根节点的组件，取不到页面上的 --c-imm-* 令牌，所以在这里各留一份字面量）。 */
+/* 自绘底栏：暗青水波山影 + 描金徽章。
+   未选中是米白线稿图标压在暗底上；当前格把图标托进一枚鎏金圆徽（凸出底栏上沿），
+   文字换成暖金。底栏脱离 .pg 根节点，取不到页面令牌，颜色在这里保留一份字面量；
+   山水底栏本身固定深色，夜档只把文字提亮一档。 */
 .tb {
     position: fixed;
     left: 0;
@@ -9,80 +10,117 @@
     /* 压在吸底条（--z-sticky 40）之上、页面遮罩（--z-mask 90）之下：弹层弹出时底栏一起被蒙住。 */
     z-index: 70;
     box-sizing: border-box;
+    height: calc(134rpx + env(safe-area-inset-bottom));
+    padding-bottom: env(safe-area-inset-bottom);
     display: flex;
-    align-items: center;
-    height: calc(112rpx + env(safe-area-inset-bottom));
-    padding: 8rpx 36rpx env(safe-area-inset-bottom);
-    border-top: 1rpx solid #eadfc9;
-    background-color: #fffcf2;
-    box-shadow: 0 -10rpx 24rpx rgba(51, 41, 31, 0.06);
+    align-items: flex-end;
+    justify-content: space-around;
+    background-color: #16242e;
+    box-shadow: 0 -10rpx 26rpx rgba(8, 18, 26, 0.30);
 }
 
-.tb--night {
-    border-top-color: #223a4d;
-    background-color: #0f2030;
-    box-shadow: 0 -10rpx 24rpx rgba(0, 0, 0, 0.36);
+.tb__wave {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    width: 750rpx;
+    height: calc(232rpx + env(safe-area-inset-bottom));
+    pointer-events: none;
+}
+
+/* 选中格上方的暖光，画在 CSS 里，不往底图里烤（PNG 透明底上径向渐变会出接缝） */
+.tb::after {
+    content: "";
+    position: absolute;
+    left: 50%;
+    bottom: 70rpx;
+    width: 520rpx;
+    height: 300rpx;
+    transform: translateX(-50%);
+    background-image: radial-gradient(ellipse at 50% 55%, rgba(255, 218, 146, 0.26) 0%, rgba(255, 200, 110, 0.08) 46%, rgba(255, 200, 110, 0) 72%);
+    pointer-events: none;
 }
 
 .tb__item {
+    position: relative;
+    z-index: 1;
     flex: 1;
     min-width: 0;
+    height: 100%;
+    box-sizing: border-box;
+    padding-bottom: 18rpx;
     display: flex;
     flex-direction: column;
     align-items: center;
-    justify-content: center;
-    gap: 2rpx;
+    justify-content: flex-end;
 }
 
-.tb__pill {
+.tb__badge {
+    position: relative;
+    width: 84rpx;
+    height: 76rpx;
+    margin-bottom: 4rpx;
     display: flex;
     align-items: center;
     justify-content: center;
-    width: 84rpx;
-    height: 56rpx;
-    border-radius: 999rpx;
-    transition: transform 180ms cubic-bezier(0.2, 0.8, 0.2, 1), background-color 180ms ease;
-}
-
-.tb__item--on .tb__pill {
-    background-color: #f8e8e2;
-    transform: translateY(-2rpx);
-}
-
-.tb--night .tb__item--on .tb__pill {
-    background-color: rgba(221, 146, 124, 0.16);
-}
-
-.tb__item--hover .tb__pill {
-    transform: scale(0.94);
+    transition: transform 200ms cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 
 .tb__icon {
-    width: 46rpx;
-    height: 46rpx;
-    transition: transform 180ms cubic-bezier(0.2, 0.8, 0.2, 1);
-}
-
-.tb__item--on .tb__icon {
-    transform: scale(1.08);
+    width: 64rpx;
+    height: 64rpx;
+    opacity: 0.86;
 }
 
 .tb__label {
-    color: #786850;
-    font-size: 20rpx;
+    color: #ebdfc6;
+    font-size: 26rpx;
     line-height: 1.2;
-    letter-spacing: 1rpx;
+    letter-spacing: 2rpx;
+    text-shadow: 0 2rpx 4rpx rgba(0, 0, 0, 0.42);
 }
 
-.tb--night .tb__label {
-    color: #9fc3d4;
+.tb__item--on .tb__badge {
+    box-sizing: border-box;
+    width: 132rpx;
+    height: 132rpx;
+    margin-bottom: -2rpx;
+    border: 5rpx solid #f6dc9c;
+    border-radius: 50%;
+    background-color: #b9742d;
+    background-image: radial-gradient(circle at 38% 30%, #fff1c0 0%, #e9b65a 32%, #b9742d 68%, #7f4519 100%);
+    box-shadow:
+        0 0 0 4rpx rgba(210, 160, 80, 0.36),
+        0 0 38rpx rgba(255, 216, 134, 0.55),
+        0 8rpx 18rpx rgba(0, 0, 0, 0.45),
+        inset 0 2rpx 0 rgba(255, 246, 214, 0.8);
+    transform: translateY(-44rpx);
+}
+
+.tb__item--on .tb__icon {
+    width: 70rpx;
+    height: 70rpx;
+    opacity: 1;
 }
 
 .tb__item--on .tb__label {
-    color: #b1503a;
+    color: #ffe7b0;
     font-weight: 700;
 }
 
+.tb__item--hover .tb__badge {
+    transform: scale(0.94);
+}
+
+.tb__item--on.tb__item--hover .tb__badge {
+    transform: translateY(-44rpx) scale(0.96);
+}
+
+.tb--night .tb__label {
+    color: #f1e8d2;
+}
+
 .tb--night .tb__item--on .tb__label {
-    color: #dd927c;
+    color: #ffe7b0;
 }

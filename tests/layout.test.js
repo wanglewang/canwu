@@ -939,18 +939,25 @@ check('加载 / 空 / 错误状态统一用 .state 占位，不再白屏', funct
   }
 });
 
-check('背包分区页签吸顶：滚到深处仍能换「功法 / 其他物品」', function () {
+check('洞天宝库：山水页头、正在参悟主卡、功法典藏与筛选都在本页收口', function () {
   const wxml = read('pages/skills/skills.wxml');
   const wxss = read('pages/skills/skills.wxss');
-  assert.ok(/class="sk-tabs-bar"[\s\S]{0,600}class="imm-tabs"/.test(wxml),
-    '分区页签没包吸顶条，滚动后就找不到切换入口');
-  const bar = /\.sk-tabs-bar\s*\{[\s\S]{0,320}?\}/.exec(wxss);
-  assert.ok(bar && /position:\s*sticky/.test(bar[0]) && /top:\s*0/.test(bar[0]),
-    '页签条没有 sticky 到顶部');
-  assert.ok(bar && /background:\s*var\(--c-bg\)/.test(bar[0]),
-    '吸顶条没铺底色：滚过的卡片会从页签上方透出来');
-  assert.ok(bar && /var\(--page-top\)/.test(bar[0]) && /var\(--page-x\)/.test(bar[0]),
-    '吸顶条没抵掉 .pg 的留白：首屏位置会变，或两侧留一条缝');
+  const js = read('pages/skills/skills.js');
+  assert.ok(/assets\/bag\/landscape\.png/.test(wxml) && /assets\/bag\/hero-book\.png/.test(wxml),
+    '页头山水或正在参悟主卡的插画没接上');
+  assert.ok(/assets\/bag\/cover-\{\{item\.cover\}\}\.png/.test(wxml),
+    '功法典藏书封没按书封字段取图');
+  assert.ok(/class="bag-pin[\s\S]{0,600}bindtap="openDetail"/.test(wxml),
+    '正在参悟主卡不可点进静室');
+  assert.ok(/class="bag-all[\s\S]{0,300}bindtap="onToggleAll"/.test(wxml)
+    && /bindtap="onOpenFilter"/.test(wxml), '功法典藏的「全部」折叠或「筛选」入口丢了');
+  assert.ok(!/sk-tabs-bar|imm-tabs/.test(wxml) && !/bindtap="onTab"/.test(wxml + js),
+    '又回到旧的「功法 / 其他物品」分区页签');
+  assert.ok(/\.bag-pin\s*\{[\s\S]*?border-radius:\s*26rpx/.test(wxss)
+    && /\.bag-card\s*\{[\s\S]*?width:\s*348rpx/.test(wxss), '主卡或双列书卡的版式没落地');
+  // 书封只做外衣：同一门功法的书封与色调由固定映射给出，不随最近练习顺序漂移。
+  assert.ok(/const COVER_OF = \{/.test(js) && /const COVER_CYCLE = \[/.test(js),
+    '书封映射不是固定表，排序一变书就换皮');
 });
 
 check('可点 view 统一按压反馈，反馈样式落在全局基础层', function () {
@@ -1159,10 +1166,12 @@ check('信息架构：主页只做导航，说明独立成页，低频内容默�
   assert.ok(index.indexOf('近况') < 0 && index.indexOf('就差一点') < 0, '主页仍有含糊区块标题');
   assert.ok(!/class="card card--ink rec-card"/.test(index), '主页还留着整张「今日之课」长卡');
   const skills = read('pages/skills/skills.wxml');
-  assert.ok(/bindtap="onTab"/.test(skills) && /\{\{tab ===/.test(skills), '背包没有两个分区');
-  // 背包只分「功法 / 其他物品」；藏经阁已移到宗门六宫格，是独立子页。
-  assert.ok(/copy\.skillsTabs\.skills/.test(skills) && /copy\.skillsTabs\.items/.test(skills),
-    '背包的两个分区不是「功法 / 其他物品」');
+  assert.ok(/bindtap="openDetail"/.test(skills) && /bindtap="onToggleAll"/.test(skills),
+    '洞天宝库：整张功法卡可点、典藏可展开');
+  // 背包已改为单页「洞天宝库」：功法、自创功法与快捷功能都在一屏，不再分两个分区。
+  assert.ok(!/copy\.skillsTabs/.test(skills) && !/bindtap="onTab"/.test(skills),
+    '背包还留着旧的「功法 / 其他物品」分区页签');
+  assert.ok(/copy\.bagPage\.sectionTomes/.test(skills), '功法典藏标题没走文案真源');
   assert.ok(appJson.pages.indexOf('pages/library/library') >= 0, '藏经阁没有注册为独立子页');
   assert.ok(nav.TILES.some(function (t) { return t.url === '/pages/library/library'; }),
     '宗门宫格里没有藏经阁那一格');
@@ -1855,8 +1864,8 @@ check('功法卡片网格：名字不竖排、双列卡片、阶段色走令牌'
   // 两个分区各写一行：已持讲「练到哪了」，藏经阁讲「这一门怎么玩」。
   // 已持那行只留「段位 进度」，不写玩法名（小屏会先截掉），也不再写「再练到某段：战力 +N」
   // ——那行把卡面塞满，玩家看卡片只想认「哪门、练到哪」，收益明细留在图鉴与结算里。
-  assert.ok(/s\.rankName \+ ' ' \+ s\.percent \+ '%'/.test(js) && /metaText: metaText/.test(js),
-    '已持卡片的元信息没写成「段位 进度」一行');
+  assert.ok(/s\.rankName \+ ' · ' \+ s\.percent \+ '%'/.test(js) && /metaText: metaText/.test(js),
+    '已持卡片的元信息没写成「段位 · 进度」一行');
   assert.ok(!/再练到/.test(js + wxml), '已持卡片又把「再练到某段：战力 +N」塞回列表了');
   // 整张卡可点：点哪门进哪门静室，不再给每张卡单挂一枚参悟按钮。
   assert.ok(!/sk-act/.test(wxml) && !/actionText/.test(js), '已持卡片又挂了参悟按钮：整张卡可点就够了');
@@ -1871,19 +1880,29 @@ check('功法卡片网格：名字不竖排、双列卡片、阶段色走令牌'
   assert.ok(!/copy\.hints\./.test(wxml), '背包又把提示长句印回列表');
 });
 
-check('背包两个分区叫「功法 / 其他物品」，藏经阁移到宗门六宫格', function () {
+check('洞天宝库：读数卡现算、筛选按已持品阶生成、典藏可展开', function () {
   const copy = require('../data/copy.js');
   const nav = require('../data/navigation.js');
   const wxml = read('pages/skills/skills.wxml');
-  assert.strictEqual(copy.UI.skillsTabs.skills, '功法');
-  assert.strictEqual(copy.UI.skillsTabs.items, '其他物品');
-  assert.ok(/copy\.skillsTabs\.skills/.test(wxml) && /copy\.skillsTabs\.items/.test(wxml),
-    '两个分区的文案没走真源');
+  const js = read('pages/skills/skills.js');
+  assert.strictEqual(copy.UI.bagPage.title, '洞天宝库');
+  assert.ok(/copy\.bagPage\.title/.test(wxml) && /copy\.bagPage\.subtitle/.test(wxml),
+    '页头标题与副题没走文案真源');
+  assert.ok(/copy\.bagPage\.statOwned/.test(wxml) && /copy\.bagPage\.statOwn/.test(wxml)
+    && /\{\{learnedCount\}\}/.test(wxml) && /\{\{ownCount\}\}/.test(wxml),
+    '两张读数卡没有走真源或没有绑现算数量');
+  // 品阶筛选只列已持功法里出现过的品阶；计数与「全部 N」都从当前列表现算。
+  assert.ok(/TIER_ORDER/.test(js) && /filterOptions/.test(js) && /counts\[c\.tierKey\]/.test(js),
+    '筛选没有按已持功法的品阶现算');
+  assert.ok(/PAGE_SIZE = 6/.test(js) && /showAll/.test(js) && /syncCards/.test(js),
+    '功法典藏没有「先展示六张、全部 N 展开」的裁剪');
+  assert.ok(/cards\.length === 0/.test(wxml) && /copy\.emptySkills/.test(wxml),
+    '一门都没持时没有空态兜底');
+  assert.ok(/bindtap="onToggleAll"/.test(wxml) && /bindtap="onOpenFilter"/.test(wxml)
+    && /bindtap="onPickFilter"/.test(wxml), '展开、筛选入口或缺');
   assert.ok(!/可解锁|未习得/.test(wxml), '背包 tab 还写着「可解锁 / 未习得」');
   assert.ok(nav.TILES.some(function (t) { return t.key === 'library' && t.url === '/pages/library/library'; }),
     '宗门宫格缺少藏经阁');
-  assert.ok(/tab === 'items'/.test(wxml) && /resItems/.test(wxml) && /colItems/.test(wxml),
-    '其他物品分区没有物品卡');
 });
 
 check('藏经阁装全部未习得，不是只装能换的那几门', function () {
@@ -3472,19 +3491,21 @@ check('任务推荐挂在背包自创小节，页面注册、标题与说明主�
   assert.ok(/key:\s*'run'/.test(help.slice(help.indexOf('pick: {'))), '说明页缺「开始任务与今日已做」一节');
   assert.ok(/plan:\s*\{\s*\n\s*title:\s*'新建与编辑功法'[\s\S]*?key:\s*'schedule'/.test(help),
     '说明页缺频率设置一节');
-  // 入口在背包功法分区的自创小节里，行首是任务推荐自己的图标，副行报功法门数与今日已做件数。
-  assert.ok(/class="imm-row sk-pick-row[\s\S]*?bindtap="onOpenPick"/.test(skillsWxml),
-    '背包自创小节没有任务推荐入口');
-  assert.ok(/\/assets\/ui\/pick\{\{themeTone === 'night' \? '-night' : ''\}\}\.png/.test(skillsWxml),
-    '任务推荐入口图标没跟昼夜换');
-  assert.ok(/\{\{pickSub\}\}/.test(skillsWxml) && /pickSub:/.test(skillsJs),
-    '入口副行没报自创功法门数与今日已做件数');
-  assert.ok(/entrySubPrefix/.test(skillsJs) && /entrySubEmpty/.test(skillsJs),
-    '入口副行文案没用 copy.UI.pick 的真源');
+  // 入口挂在洞天宝库的「快捷功能」三格里，图标走 assets/bag，红点表示已有可做的自创功法。
+  assert.ok(/class="bag-quick__item[\s\S]{0,500}?bindtap="onOpenQuick"/.test(skillsWxml),
+    '洞天宝库的快捷功能没有挂任务推荐入口');
+  assert.ok(/src="\/assets\/bag\/\{\{item\.icon\}\}\.png"/.test(skillsWxml),
+    '快捷功能入口图标没走本地资源');
+  assert.ok(/\{\{item\.sub\}\}/.test(skillsWxml) && /quickItems:/.test(skillsJs) && /quickItems/.test(skillsWxml),
+    '快捷功能卡片没有副行，或列表没由页面拼出');
+  assert.ok(/copy\.UI\.pick\.name/.test(skillsJs) && /copy\.UI\.bagPage\.quickPickSub/.test(skillsJs),
+    '任务推荐入口的文案没用 copy.UI 真源');
+  assert.ok(/dot: focusPlans\.length > 0/.test(skillsJs),
+    '任务推荐入口的红点没按「有没有建过自创功法」点亮');
   assert.ok(/engine\.scheduleText\(p\.schedule\)/.test(skillsJs),
     '背包自创功法行没显示频率');
-  assert.ok(/onOpenPick:\s*function[^\n]*\/pages\/pick\/pick/.test(skillsJs),
-    'onOpenPick 没跳到任务推荐页');
+  assert.ok(/onOpenQuick:\s*function[\s\S]{0,400}\/pages\/pick\/pick/.test(skillsJs),
+    'onOpenQuick 没跳到任务推荐页');
 });
 
 check('自创功法编辑页能设频率：五类、周几、几号、指定日期与起止时刻', function () {

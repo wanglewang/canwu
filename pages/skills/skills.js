@@ -10,20 +10,58 @@ const skillsData = require('../../data/skills.js');
 const share = require('../../utils/share.js');
 const navParams = require('../../utils/nav-params.js');
 
+// 本页是「洞天宝库」：顶栏山水、功法收藏与自创传承两张读数卡、正在参悟主卡、
+// 功法典藏双列卡、自创功法横幅与快捷功能。已持功法整张卡可点，点哪门进哪门静室。
+//
+// 书封只是视觉外衣，不是数据：同一门功法的书封与色调按 id 固定映射，
+// 不随最近练过的顺序漂移（排序只动位置，不动这本书长什么样）。
+const COVER_OF = {
+  sanxiu: 'jade',
+  shudu: 'blue',
+  zeda: 'goldstar',
+  leifu: 'goldseal',
+  jingxin: 'violet',
+  tuisuo: 'bamboo',
+  rongdao: 'blue',
+  shumu: 'goldstar',
+  lingqi: 'jade',
+  heyuan: 'goldseal',
+  tuna: 'jade',
+  taixu: 'violet',
+  zhen: 'goldseal',
+};
+const COVER_CYCLE = ['jade', 'bamboo', 'blue', 'goldstar', 'goldseal', 'violet'];
+const TONE_OF_COVER = {
+  jade: 'green',
+  bamboo: 'green',
+  blue: 'blue',
+  goldstar: 'gold',
+  goldseal: 'gold',
+  violet: 'violet',
+};
+const TIER_ORDER = ['huang', 'xuan', 'di', 'tian'];
+const PAGE_SIZE = 6;
+
+function coverOf(skill, index) {
+  const cover = COVER_OF[skill.id] || COVER_CYCLE[index % COVER_CYCLE.length];
+  return { cover: cover, tone: TONE_OF_COVER[cover] || 'green' };
+}
+
 Page({
   data: {
     themeTone: 'light',
     ov: null,
-    tab: 'skills',
     cards: [],
     pinned: null,
     learnedCount: 0,
     ownCount: 0,
     ownPlans: [],
-    pickSub: '',
-    resItems: [],
-    colItems: [],
-    itemCount: 0,
+    allLabel: '',
+    showAll: false,
+    filterTier: 'all',
+    showFilter: false,
+    filterOptions: [],
+    quickItems: [],
     copy: copy.UI,
   },
 
@@ -35,46 +73,51 @@ Page({
     this.refresh();
   },
 
-  // 别处（指南页）想让玩家落在哪个分区，切过来前经 navParams.setSkillsTab 写一次。
-  // tab 页不能带 query，这是 switchTab 唯一的传参办法；读完即清，免得下次再进还停在那儿。
+  // 指南页「去背包」可能带着旧的分区标记切过来；本页已不分分区，读完即清即可。
   onShow: function () {
     pageTheme.syncPage(this);
     tabBar.sync(this, 1);
-    const want = navParams.takeSkillsTab();
-    if (want) {
-      this.setData({ tab: want }, this.refresh.bind(this));
-      return;
-    }
+    navParams.takeSkillsTab();
     this.refresh();
   },
 
   onUnload: function () { store.unsubscribe(this.listener); },
 
-  // 背包两个分区：功法（已持 + 自创）/ 其他物品（资源 + 收藏）。
-  // 藏经阁已经移到宗门六宫格，这里不再列未习得的功法。
   refresh: function () {
     const state = store.get();
     const ov = engine.getOverview(state);
     const list = engine.getSkillList(state);
     const learned = list.filter(function (s) { return s.unlocked; });
-    // 排序：**最近练过的在前**（三级顺序见 engine.orderLearned）。
-    // 列表的职责是「我手上有什么」，顺序就该按「我刚碰过谁」。
+    // 排序：最近练过的在前（三级顺序见 engine.orderLearned）。
     learned.sort(engine.orderLearned);
-    const cards = learned.map(function (s) {
-      // 已持：只写「档位 + 进度」。整张卡可点，点哪门进哪门静室，不再单挂动作按钮；
-      // 下一段的战力加成也不铺在列表里，战力明细与段位收益留在图鉴与结算里。
-      const metaText = s.rankName + ' ' + s.percent + '%';
+    const allCards = learned.map(function (s, i) {
+      const book = coverOf(s, i);
+      const metaText = s.rankName + ' · ' + s.percent + '%';
       return {
         id: s.id,
-        // 列表只留正名（四到六字），不再重复一遍「心法 ·」。
         cardName: s.name.split(skillsData.NAME_RULE.sep)[1] || s.name,
         tierLabel: s.tierLabel,
+        tierKey: s.tier,
         metaText: metaText,
         percent: s.percent,
-        // 档位只分三档、颜色全走 tokens：未入门弱化 / 常规青玉 / 大成以上旧金。
-        barTone: s.rankIndex === 0 ? 'imm-bar--dim' : (s.rankIndex >= 3 ? 'imm-bar--gold' : ''),
+        cover: book.cover,
+        tone: book.tone,
+        barTone: book.tone,
       };
     });
+
+    // 品阶筛选项：只列本门已持里出现过的品阶，数量现算，不写死。
+    const counts = {};
+    const labels = {};
+    allCards.forEach(function (c) {
+      counts[c.tierKey] = (counts[c.tierKey] || 0) + 1;
+      labels[c.tierKey] = c.tierLabel;
+    });
+    const filterOptions = [{ key: 'all', label: copy.UI.bagPage.filterAll, count: allCards.length }];
+    TIER_ORDER.forEach(function (k) {
+      if (counts[k]) filterOptions.push({ key: k, label: labels[k], count: counts[k] });
+    });
+
     // 自创功法（番茄钟）：最近练过的在前，没练过的按创建时间倒序。
     const focus = state.focus || { plans: [], logs: [] };
     const focusPlans = Array.isArray(focus.plans) ? focus.plans : [];
@@ -103,15 +146,10 @@ Page({
       if (a.lastAt !== b.lastAt) return b.lastAt - a.lastAt;
       return b.createdAt - a.createdAt;
     });
-    // 任务推荐：入口固定摆在自创小节最上面，副行报自创功法门数与今天做过了几门。
-    const pickToday = engine.pickToday(state, Date.now());
-    const pickSub = focusPlans.length > 0
-      ? copy.UI.pick.entrySubPrefix + focusPlans.length + copy.UI.pick.entrySubMid
-        + pickToday.tasks + copy.UI.pick.entrySubSuffix
-      : copy.UI.pick.entrySubEmpty;
+
     // 置顶在练卡：认「最近真练过的那一门」。learned 已按 orderLearned 排好，
     // 首位带时间戳的就是刚碰过的那门；只有从没练过任何一门（lastAt 全 0）时才退回
-    // engine.recommend 给个起手推荐。否则练了别的功法，卡片仍停在「离下一段最近」那门上。
+    // engine.recommend 给个起手推荐。
     const rec = learned.length > 0 && learned[0].lastAt > 0 ? learned[0] : engine.recommend(state);
     let pinned = null;
     if (rec.id) {
@@ -120,56 +158,81 @@ Page({
         id: rec.id,
         name: rec.name,
         tierLabel: rs ? rs.tierLabel : '',
+        tierKey: rs ? rs.tier : 'huang',
         stageName: rec.rankName || '',
         percent: rec.percent || 0,
         qiCost: engine.practiceCostOf(state, rec.id),
       };
     }
-    // 其他物品：资源两件（灵石 / 灵力）与收藏两件（称号 / 成就），都取存档里的真数。
-    // 文案键必须写全路径 copy.UI.bag.xxx：死键校验只认字面路径，取别名会被判成没人读。
-    const achievements = engine.getAchievements(state);
-    const achUnlocked = achievements.filter(function (a) { return a.unlocked; }).length;
-    const resItems = [
+
+    // 快捷功能三格：任务推荐有可做功法时亮红点；另两格直达专注记录与修行日志。
+    const quickItems = [
       {
-        key: 'stone', icon: 'stone', name: copy.UI.bag.stoneName,
-        value: state.resources.stone, unit: '枚', sub: copy.UI.bag.stoneSub, action: 'exchange',
+        key: 'pick', icon: 'icon-quest', name: copy.UI.pick.name,
+        sub: copy.UI.bagPage.quickPickSub, dot: focusPlans.length > 0,
       },
       {
-        key: 'qi', icon: 'qi', name: copy.UI.bag.qiName,
-        value: state.resources.qi, unit: '/ ' + ov.qiMax, sub: copy.UI.bag.qiSub, action: '',
-      },
-    ];
-    const colItems = [
-      {
-        key: 'titles', icon: 'titles', name: copy.UI.bag.titlesName,
-        value: ov.titlesCount + ' / ' + ov.titlesTotal, unit: '',
-        sub: ov.equippedTitleName || copy.UI.bag.titlesSub, action: 'titles',
+        key: 'focusLog', icon: 'icon-focus', name: copy.UI.bagPage.quickFocusLog,
+        sub: copy.UI.bagPage.quickFocusLogSub, dot: false,
       },
       {
-        key: 'ach', icon: 'trophy', name: copy.UI.bag.achName,
-        value: achUnlocked + ' / ' + achievements.length, unit: '',
-        sub: copy.UI.bag.achSub, action: '',
+        key: 'log', icon: 'icon-log', name: copy.UI.bagPage.quickLog,
+        sub: copy.UI.bagPage.quickLogSub, dot: false,
       },
     ];
+
+    this._allCards = allCards;
+    let tier = this.data.filterTier;
+    if (!filterOptions.some(function (o) { return o.key === tier; })) tier = 'all';
     this.setData({
       ov: ov,
-      cards: cards,
       pinned: pinned,
       ownPlans: ownPlans,
-      pickSub: pickSub,
       learnedCount: learned.length,
       ownCount: ownPlans.length,
-      resItems: resItems,
-      colItems: colItems,
-      itemCount: resItems.length + colItems.length,
+      filterOptions: filterOptions,
+      filterTier: tier,
+      quickItems: quickItems,
     });
+    this.syncCards();
   },
 
-  onTab: function (event) {
-    this.setData({ tab: event.currentTarget.dataset.tab }, this.refresh.bind(this));
+  // 按当前品阶与展开状态，从全量卡里裁出可见卡片与「全部 N」字样。
+  syncCards: function () {
+    const all = this._allCards || [];
+    const tier = this.data.filterTier;
+    const filtered = tier === 'all'
+      ? all
+      : all.filter(function (c) { return c.tierKey === tier; });
+    const cards = this.data.showAll ? filtered : filtered.slice(0, PAGE_SIZE);
+    const opt = (this.data.filterOptions || []).filter(function (o) { return o.key === tier; })[0];
+    const allLabel = tier === 'all'
+      ? copy.UI.bagPage.allPrefix + all.length
+      : (opt ? opt.label + ' ' + opt.count : '');
+    this.setData({ cards: cards, allLabel: allLabel });
   },
 
-  // 已持卡片的点击：直接进这一门的参悟页（静室：印、品阶、这一门、难度与规则都在那一屏）。
+  onStat: function (event) {
+    const target = event.currentTarget.dataset.target === 'own' ? '#bag-own' : '#bag-tomes';
+    if (wx.pageScrollTo) {
+      wx.pageScrollTo({ selector: target, duration: 220, fail: function () {} });
+    }
+  },
+
+  onToggleAll: function () {
+    if (!this._allCards || this._allCards.length === 0) return;
+    this.setData({ showAll: !this.data.showAll }, this.syncCards.bind(this));
+  },
+
+  onOpenFilter: function () { this.setData({ showFilter: true }); },
+  onCloseFilter: function () { this.setData({ showFilter: false }); },
+  onPickFilter: function (event) {
+    const key = event.currentTarget.dataset.key;
+    this.setData({ filterTier: key, showFilter: false, showAll: false }, this.syncCards.bind(this));
+  },
+  noop: function () {},
+
+  // 已持卡片与置顶在练卡：直接进这一门的参悟页。
   openDetail: function (event) {
     this.goPractice(event.currentTarget.dataset.id);
   },
@@ -183,21 +246,20 @@ Page({
     this.goPractice(event.currentTarget.dataset.id);
   },
 
-  // 其他物品：灵石可去主页兑换，称号可去称号簿，其余只展示数字。
-  onItem: function (event) {
-    const action = event.currentTarget.dataset.action;
-    if (action === 'exchange') { wx.switchTab({ url: '/pages/profile/profile' }); return; }
-    if (action === 'titles') { wx.navigateTo({ url: '/pages/titles/titles' }); return; }
-  },
-
   onGoHelp: function () { wx.navigateTo({ url: nav.helpUrl('skills') }); },
 
-  // 功法分区里的自创功法：新建进编辑页，点一行进这门功法的番茄钟。
+  // 自创功法横幅：新建进编辑页，点一行进这门功法的番茄钟。
   onNewPlan: function () { wx.navigateTo({ url: '/pages/plan/plan' }); },
-  onOpenPick: function () { wx.navigateTo({ url: '/pages/pick/pick' }); },
   onOpenPlan: function (event) {
     const id = event.currentTarget.dataset.id;
     if (id) wx.navigateTo({ url: '/pages/focus/focus?id=' + encodeURIComponent(id) });
+  },
+
+  onOpenQuick: function (event) {
+    const key = event.currentTarget.dataset.key;
+    if (key === 'pick') { wx.navigateTo({ url: '/pages/pick/pick' }); return; }
+    if (key === 'focusLog') { wx.navigateTo({ url: '/pages/focus-log/focus-log' }); return; }
+    if (key === 'log') { wx.navigateTo({ url: '/pages/log/log' }); }
   },
 
   // 分享落在背包页本身：接住的人第一眼看到的就是自己手上有哪些功法。

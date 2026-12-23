@@ -64,9 +64,6 @@ const UI = {
         indexKicker: '修行概览',
         indexTitle: '宗门',
         indexSeal: '悟',
-        skillsKicker: '囊中所有',
-        skillsTitle: '背包',
-        skillsSeal: '法',
         libraryKicker: '灵石换法',
         libraryTitle: '藏经阁',
         librarySeal: '经',
@@ -151,32 +148,33 @@ const UI = {
         skipTeach: '跳过指引',
     },
 
-    // 背包两个分区：功法 = 已持的功法与自创功法；其他物品 = 资源与收藏。
-    // 藏经阁已移到宗门六宫格，未习得的功法不在这两个分区里。
-    skillsTabs: {
-        skills: '功法',
-        items: '其他物品',
-    },
-
-    // 背包「其他物品」分区：资源与收藏按物品卡排开，名称与副题走这份真源。
-    bag: {
-        resTitle: '资源',
-        colTitle: '收藏',
-        stoneName: '灵石',
-        stoneSub: '可兑灵力',
-        qiName: '灵力',
-        qiSub: '气海',
-        titlesName: '称号',
-        titlesSub: '称号簿',
-        achName: '成就',
-        achSub: '已解锁',
+    // 洞天宝库（背包）：功法收藏、正在参悟、功法典藏、自创功法与快捷功能。
+    // 已持功法与自创功法都在这一屏；「其他物品」分区已撤，资源与称号在主页与宗门子页各归其位。
+    bagPage: {
+        title: '洞天宝库',
+        subtitle: '功法收藏 · 修行记录 · 自创传承',
+        bagPill: '背包',
+        statOwned: '功法收藏',
+        statOwn: '自创传承',
+        heroTag: '正在参悟',
+        heroCostPrefix: '预计消耗灵力 ',
+        sectionTomes: '功法典藏',
+        allPrefix: '全部 ',
+        filter: '筛选',
+        filterAll: '全部品阶',
+        ownSub: '你的独门传承与修行任务',
+        create: '创造',
+        quickTitle: '快捷功能',
+        quickPickSub: '自创功法',
+        quickFocusLog: '专注记录',
+        quickFocusLogSub: '回看专注',
+        quickLog: '修行日志',
+        quickLogSub: '每日修行',
     },
 
     // 自创功法（番茄钟）：用现代白话，不套修仙口吻。规则只讲一遍在说明页，页面只留数字与按钮。
     own: {
         title: '自创功法',
-        newPlan: '新建功法',
-        empty: '还没有自创功法。新建一门，学什么都可以。',
     },
 
     // 新建 / 编辑功法页。
@@ -279,10 +277,6 @@ const UI = {
     // 同样用现代白话，不套修仙口吻；口吻与番茄钟一致（任务、开始任务、今日已做）。
     pick: {
         name: '任务推荐',
-        entrySubEmpty: '还没建自创功法，先建一门',
-        entrySubPrefix: '自创功法 ',
-        entrySubMid: ' 门 · 今日已做 ',
-        entrySubSuffix: ' 门',
         nowLabel: '现在就做',
         emptyHero: '还没有自创功法。先建一门，之后每次来这里都会替你挑现在该做的那一件。',
         emptyAction: '去新建功法',
@@ -379,7 +373,6 @@ const UI = {
         times: '次',
         // 主页机缘行的短信号：只说这里有件事可做，叙事留给点开的弹窗。
         chanceHint: '今天有一件小事可做',
-        currentPractice: '当前在练',
     },
 
     // 功法图鉴：未习得也能查全本功法。状态与按钮只说明「现在能不能做什么」，不写黑话。

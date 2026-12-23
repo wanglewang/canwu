@@ -335,6 +335,57 @@ page {
     --ease:              cubic-bezier(0.2, 0.8, 0.2, 1);
 
     /* ---------- 安全区 ---------- */
+    /* ---------- 注入：洞天宝库（背包）页 · 暖纸、鎏金、青墨主卡 ----------
+       这一页是独立的仙侠手游式板面：暖纸底 + 鎏金描边 + 青墨山水主卡。
+       颜色只在这里定义；页面 wxss 一律走 --c-bag-*，夜档在 .pg--t-night 整块换值。 */
+    --c-bag-bg:             #f5ebd7;
+    --c-bag-bg-2:           #fbf4e5;
+    --c-bag-card:           #fdf7ea;
+    --c-bag-card-2:         #f6ecd9;
+    --c-bag-tile:           #faf1df;
+    --c-bag-line:           #d9b982;
+    --c-bag-line-soft:      #ebd8b4;
+    --c-bag-gold:           #c49a55;
+    --c-bag-gold-hi:        #f1d9a3;
+    --c-bag-gold-deep:      #8f6430;
+    --c-bag-gold-soft:      rgba(196, 154, 85, 0.18);
+    --c-bag-ink:            #3a2917;
+    --c-bag-ink-2:          #76614a;
+    --c-bag-ink-3:          #94816a;
+    --c-bag-jade:           #4f9a79;
+    --c-bag-jade-soft:      #e2efe2;
+    --c-bag-hero-bg:        #294052;
+    --c-bag-hero-bg-2:      #416176;
+    --c-bag-hero-ink:       #f9f0dd;
+    --c-bag-hero-ink-2:     #cdd9d9;
+    --c-bag-hero-glow:      rgba(178, 212, 222, 0.32);
+    --c-bag-hero-line:      #dcb972;
+    --c-bag-hero-inset:     rgba(255, 241, 204, 0.36);
+    --c-bag-track:          rgba(255, 250, 235, 0.28);
+    --c-bag-track-ink:      rgba(0, 0, 0, 0.28);
+    --c-bag-orange:         #e06a38;
+    --c-bag-orange-mid:     #c94f25;
+    --c-bag-orange-deep:    #a53a18;
+    --c-bag-orange-hi:      #ffd3a1;
+    --c-bag-orange-shadow:  rgba(110, 40, 12, 0.42);
+    --c-bag-shadow:         rgba(110, 82, 44, 0.14);
+    --c-bag-shadow-deep:    rgba(60, 44, 22, 0.28);
+    --c-bag-white:          #fffdf6;
+    --c-bag-tone-green:     #e6f2e3;
+    --c-bag-tone-green-2:   #dcebdc;
+    --c-bag-tone-blue:      #e3eff5;
+    --c-bag-tone-blue-2:    #d6e6ee;
+    --c-bag-tone-gold:      #faefd4;
+    --c-bag-tone-gold-2:    #f2e0bd;
+    --c-bag-tone-violet:    #ece4f6;
+    --c-bag-tone-violet-2:  #e2d8f0;
+    --c-bag-tag-green:      #4c9476;
+    --c-bag-tag-blue:       #4b88a6;
+    --c-bag-tag-gold:       #b98536;
+    --c-bag-tag-violet:     #7b63b0;
+    --c-bag-tag-gray:       #8f8170;
+    --c-bag-dot:            #d04b35;
+
     --safe-bottom:       env(safe-area-inset-bottom);
 }
 
@@ -442,4 +493,53 @@ page {
         --sh-card:           0 4rpx 14rpx rgba(0, 0, 0, 0.36);
         --sh-bar:            0 -6rpx 20rpx rgba(0, 0, 0, 0.42);
         --sh-modal:          0 18rpx 48rpx rgba(0, 0, 0, 0.52);
+
+        /* 洞天宝库（背包）· 夜档：同一块板换成墨玉底，描边与主操作换成夜里的金与朱砂。 */
+        --c-bag-bg:             var(--night-bg);
+        --c-bag-bg-2:           var(--night-bg-2);
+        --c-bag-card:           #122638;
+        --c-bag-card-2:         #0f2030;
+        --c-bag-tile:           #102434;
+        --c-bag-line:           rgba(220, 192, 106, 0.30);
+        --c-bag-line-soft:      rgba(220, 192, 106, 0.16);
+        --c-bag-gold:           var(--night-gold);
+        --c-bag-gold-hi:        var(--night-gold-bright);
+        --c-bag-gold-deep:      #c9ab5c;
+        --c-bag-gold-soft:      var(--night-gold-soft);
+        --c-bag-ink:            var(--night-text);
+        --c-bag-ink-2:          var(--night-text-2);
+        --c-bag-ink-3:          var(--night-text-3);
+        --c-bag-jade:           var(--night-jade);
+        --c-bag-jade-soft:      var(--night-jade-soft);
+        --c-bag-hero-bg:        #12283a;
+        --c-bag-hero-bg-2:      #1c3a4f;
+        --c-bag-hero-ink:       #f1e9d7;
+        --c-bag-hero-ink-2:     #a9c3cc;
+        --c-bag-hero-glow:      rgba(141, 183, 224, 0.18);
+        --c-bag-hero-line:      var(--night-gold);
+        --c-bag-hero-inset:     rgba(220, 192, 106, 0.20);
+        --c-bag-track:          rgba(227, 241, 248, 0.18);
+        --c-bag-track-ink:      rgba(0, 0, 0, 0.45);
+        --c-bag-orange:         var(--night-primary);
+        --c-bag-orange-mid:     var(--night-primary-deep);
+        --c-bag-orange-deep:    #9b563f;
+        --c-bag-orange-hi:      var(--night-primary-hi);
+        --c-bag-orange-shadow:  rgba(0, 0, 0, 0.45);
+        --c-bag-shadow:         rgba(0, 0, 0, 0.35);
+        --c-bag-shadow-deep:    rgba(0, 0, 0, 0.50);
+        --c-bag-white:          #e3f1f8;
+        --c-bag-tone-green:     #12291f;
+        --c-bag-tone-green-2:   #0f231c;
+        --c-bag-tone-blue:      #11283a;
+        --c-bag-tone-blue-2:    #0e2233;
+        --c-bag-tone-gold:      #2a2416;
+        --c-bag-tone-gold-2:    #241f12;
+        --c-bag-tone-violet:    #201a33;
+        --c-bag-tone-violet-2:  #1b152c;
+        --c-bag-tag-green:      #95bda9;
+        --c-bag-tag-blue:       #8db7e0;
+        --c-bag-tag-gold:       #dcc06a;
+        --c-bag-tag-violet:     #ac98d6;
+        --c-bag-tag-gray:       #8fa6b5;
+        --c-bag-dot:            #e0928a;
 }

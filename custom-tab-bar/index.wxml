@@ -1,4 +1,5 @@
 <view class="tb tb--{{themeTone}}">
+  <image class="tb__wave" src="/assets/bag/tab-wave.png" mode="scaleToFill" />
   <view
     class="tb__item {{selected === index ? 'tb__item--on' : ''}}"
     wx:for="{{list}}"
@@ -8,12 +9,8 @@
     hover-class="tb__item--hover"
     hover-stay-time="80"
   >
-    <view class="tb__pill">
-      <image
-        class="tb__icon"
-        src="/assets/tab/{{item.icon}}{{themeTone === 'night' ? '-night' : ''}}{{selected === index ? '-on' : ''}}.png"
-        mode="aspectFit"
-      />
+    <view class="tb__badge">
+      <image class="tb__icon" src="/assets/bag/{{item.icon}}.png" mode="aspectFit" />
     </view>
     <text class="tb__label">{{item.text}}</text>
   </view>
