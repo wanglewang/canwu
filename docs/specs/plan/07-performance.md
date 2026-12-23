@@ -16,7 +16,9 @@
 
 ## 2. 包体
 
-### 2.1 五类目录被排除
+### 2.1 目录被排除
+
+> 下列为关键项节选，完整清单以 `project.config.json` 的 `packOptions.ignore` 为准；2026-12 起另排除编辑器目录 `.obsidian`、`.idea`、`.trash`、`.vscode`。
 
 ```json
 "packOptions": { "ignore": [
@@ -40,27 +42,29 @@
 
 | 文件 | 原始 PNG | 内联后 wxss |
 | --- | --- | --- |
-| `assets/crest.png` | 27.9 KB | `styles/crest.wxss` 39.3 KB |
-| `assets/emblems.png` | 35.7 KB | `styles/emblems.wxss` 51.5 KB |
+| `assets/crest.png` | 126.0 KB | `styles/crest.wxss` 171.0 KB |
+| `assets/emblems.png` | 34.9 KB | `styles/emblems.wxss` 50.3 KB |
 
 base64 膨胀约 33%。但这两张 PNG 同时被 `ignore` 掉，所以**不会重复打包**。
 
 **为什么不直接引用图片路径**：项目的做法是「wxss 里不引用包内图片」，全部走 base64。代价是 wxss 变大 33%，收益是切图位置与样式在同一条声明里，且不需要处理路径拼接。
 
-### 2.3 体积分布（粗测）
+### 2.3 体积分布（2026-12-23 按 `packOptions.ignore` 统计）
 
-| 目录 | 大致体积 |
+| 目录 | 大小（未压缩源码） |
 | --- | --- |
-| `pages/` | 372 KB |
-| `minigames/` | 296 KB |
-| `data/` | 212 KB |
-| `utils/` | 152 KB |
-| `styles/` | 144 KB |
-| `components/` | 53 KB |
-| `assets/`（音频 + tab 图标） | 242 KB |
-| **合计** | **约 1.47 MB** |
+| `pages/` | 623 KB |
+| `minigames/` | 358 KB |
+| `styles/` | 326 KB |
+| `data/` | 304 KB |
+| `utils/` | 233 KB |
+| `assets/`（小图标、音效、tab 图标） | 198 KB |
+| `components/` | 45 KB |
+| 根目录（`app.*`、`project.config.json`、`theme.json` 等） | 28 KB |
+| `custom-tab-bar/` | 5 KB |
+| **合计** | **约 2.07 MB（2119 KB）** |
 
-主包上限 2 MB，还有约 530 KB 余量。
+按同一忽略规则打成 zip 实测 1040457 字节（约 0.99 MB，2026-12-23），主包上限 2 MB，余量约一半。大素材（洞天宝库插画、书封、底栏水波与六幅道相）已迁到云主机 `/opt/apps/canwu/`，地址真源是 `utils/asset-host.js`；发布排错与服务器操作见 README「发布、包体与素材托管」。
 
 ## 3. 渲染预算
 
@@ -260,6 +264,6 @@ onShow() {
 - **画布粒子层的机型分档只在静态与 Node 里验过**（3.4）：真机上低端安卓一帧 24 粒、高档一帧 120 粒的实际帧率**没量过**；`benchmarkLevel` 的 15 / 35 两道线是按经验划的，要在低端机上试出来。DOM 回退路（画布建不起来）**没有在极旧基础库上真机触发过**。
 - 画布从「挂上节点」到「量好几何」中间隔一次异步测量：那一拍特效层按「上下文与几何都在」判定，仍走 DOM 粒子，量好后下一帧才切画布（残留的 DOM 节点由 `canvasOn` 守卫摘掉）。这条过渡**没在真机上看过**：教学盘「进来就点」最容易撞上，要看的是有没有一帧粒子画两遍或一帧什么都没有。
 - 滑块让路的 40 次抽样 + BFS 在**低端机首次进入**的耗时未实测。圆满段 `maxOpt = 12` 是最坏情况。
-- 包体 1.47 MB 是粗测（含源码未压缩），分层音效加入后音频从 112 KB 涨到 232 KB；实际发布包会因 `minified: true` 更小，但**没有量过真实发布包体积**，也没有在低端机上量过 18 路 InnerAudioContext 常驻的内存。
+- 包体按打包忽略规则打 zip 实测约 0.99 MB（2026-12-23；未压缩源码 2.07 MB），托管上传后的平台侧计费体积没有单独核对；也没有在低端机上量过 18 路 InnerAudioContext 常驻的内存。
 - base64 内联让 `styles/emblems.wxss` 变成 51.5 KB——这个文件在每个用到的页面都要被解析。**样式解析成本未评估**。
 - 参悟页 `setData` 整份 vm：在 9×9 的盘上 `cells` 有 81 个对象，探禁圆满 11×13 竖盘则有 143 个，每手都全量传一次。目前没出问题，但这是最可能的天花板。
