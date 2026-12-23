@@ -82,7 +82,7 @@
     background-color: var(--c-imm-line-soft);
 }
 
-/* ---------- 图上的六门匾额：按百分比落位，都是可点的 ---------------------------------- */
+/* ---------- 图上的六座建筑就是入口：完全透明的命中区，按下才浮起一片金光 ---------- */
 .sect-map .imm-grid {
     position: absolute;
     left: 0;
@@ -102,8 +102,8 @@
 .sect-map .imm-grid .sect-spot {
     position: absolute;
     width: auto;
+    height: auto;
     border: 0;
-    transform: translate(-50%, -50%);
 }
 
 .sect-map .imm-grid .imm-tile:nth-child(3n) { border-right: 0; }
@@ -111,29 +111,20 @@
 
 .sect-map .imm-grid .imm-tile__inner {
     box-sizing: border-box;
-    min-width: 108rpx;
-    height: auto;
-    padding: 10rpx 10rpx 8rpx;
-    border: 1rpx solid var(--c-imm-gold-dim);
-    border-radius: 14rpx;
-    background-color: var(--c-imm-panel);
-    background-image: linear-gradient(180deg, var(--c-imm-panel-2) 0%, var(--c-imm-panel) 100%);
-    box-shadow: var(--sh-card);
+    display: block;
+    width: 100%;
+    height: 100%;
+    padding: 0;
+    border: 0;
+    border-radius: 20rpx;
+    background: none;
+    box-shadow: none;
+    transition: background-color var(--dur-fast) var(--ease), box-shadow var(--dur-fast) var(--ease);
 }
 
-.sect-map .imm-grid .imm-tile__icon {
-    width: 44rpx;
-    height: 44rpx;
-}
-
-.sect-map .imm-grid .imm-tile__label {
-    margin-top: 2rpx;
-    color: var(--c-imm-text);
-    font-size: 22rpx;
-    font-weight: 700;
-    line-height: 1.2;
-    letter-spacing: 0;
-    white-space: nowrap;
+.sect-map .imm-grid .imm-tile__inner.sect-spot__hit--on {
+    background-image: radial-gradient(circle at 50% 55%, var(--c-imm-gold-soft), transparent 74%);
+    box-shadow: inset 0 0 0 2rpx var(--c-imm-gold-dim);
 }
 
 /* ---------- 宗门事务 ---------- */

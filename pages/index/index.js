@@ -10,17 +10,22 @@ const copy = require('../../data/copy.js');
 const nav = require('../../data/navigation.js');
 const assetHost = require('../../utils/asset-host.js');
 
-// 六门在宗门竖幅全景插画上的落点（百分比，相对插画宽高）：
+// 六门在宗门竖幅全景插画上的命中区（百分比矩形：左、上、宽、高，相对插画宽高）：
 // 演武台（插剑的石台）、秘境洞窟（蓝色旋涡）、金榜石碑、红柱印亭、卷册长廊、多层藏经阁。
-// 坐标由图上六座建筑的实位读出，改了插画必须同步重标。
+// 点击区就是建筑本身，图上不叠任何牌子；改了插画必须同步重标。
 const SPOT_OF = {
-    battle: [27, 90],
-    secret: [86, 65],
-    board: [31.5, 63.5],
-    titles: [64, 67],
-    log: [68, 89],
-    library: [61, 32.5],
+    battle: [12, 66, 34, 31],
+    secret: [78, 40, 18, 27],
+    board: [25, 42, 13, 20],
+    titles: [52, 44, 26, 23],
+    log: [53, 68, 30, 24],
+    library: [49, 3, 25, 32],
 };
+
+function spotOf(key) {
+    const r = SPOT_OF[key] || [30, 30, 40, 40];
+    return { left: r[0], top: r[1], width: r[2], height: r[3] };
+}
 
 function toast(title) {
     wx.showToast({ title: title, icon: 'none', duration: 1800 });
@@ -33,7 +38,7 @@ Page({
         art: { sect: assetHost.sect('sect-scroll') },
         ov: null,
         tiles: nav.TILES.map(function (t) {
-            return { key: t.key, label: t.label, url: t.url, spot: SPOT_OF[t.key] || [50, 50] };
+            return { key: t.key, label: t.label, url: t.url, spot: spotOf(t.key) };
         }),
         // 宗门事务：今日功课、闭关吐纳与最近事迹都由存档现算，不摆假数据。
         questText: '',
@@ -77,7 +82,7 @@ Page({
             : (ov.qiFull ? '气海已满 · 暂无可收' : '静候灵气 · 回主页打坐');
 
         const tiles = nav.TILES.map(function (t) {
-            return { key: t.key, label: t.label, url: t.url, spot: SPOT_OF[t.key] || [50, 50] };
+            return { key: t.key, label: t.label, url: t.url, spot: spotOf(t.key) };
         });
         const logs = (ov.log || []).slice(0, 2).map(function (item) {
             return { text: item.text };

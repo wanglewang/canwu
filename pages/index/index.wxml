@@ -24,7 +24,7 @@
       <view class="pg-mast__seal">{{copy.mast.indexSeal}}</view>
     </view>
 
-    <!-- 宗门驻地：整幅全景插画，六门直接落在图上各自的建筑处；点建筑进对应页 -->
+    <!-- 宗门驻地：整幅全景插画，六门就是图上六座建筑，点建筑进对应页，不叠牌子 -->
     <view class="sect-sec">
       <view class="sect-sec__dia"></view>
       <text class="sect-sec__title">{{copy.sect.places}}</text>
@@ -34,11 +34,8 @@
       <view class="sect-map">
         <image class="sect-map__art" src="{{art.sect}}" mode="widthFix" />
         <view class="imm-grid" data-tour="home-tiles">
-          <view class="imm-tile sect-spot" wx:for="{{tiles}}" wx:key="key" style="left:{{item.spot[0]}}%;top:{{item.spot[1]}}%;">
-            <view class="imm-tile__inner pressable" hover-class="pressable--on" data-key="{{item.key}}" bindtap="onTile">
-              <image class="imm-tile__icon" src="/assets/ui/{{item.key}}{{themeTone === 'night' ? '-night' : ''}}.png" mode="aspectFit" />
-              <text class="imm-tile__label">{{item.label}}</text>
-            </view>
+          <view class="imm-tile sect-spot" wx:for="{{tiles}}" wx:key="key" style="left:{{item.spot.left}}%;top:{{item.spot.top}}%;width:{{item.spot.width}}%;height:{{item.spot.height}}%;">
+            <view class="imm-tile__inner pressable" hover-class="sect-spot__hit--on" hover-stay-time="80" data-key="{{item.key}}" bindtap="onTile" aria-role="button" aria-label="{{item.label}}"></view>
           </view>
         </view>
       </view>
