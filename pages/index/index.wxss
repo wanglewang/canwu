@@ -127,6 +127,22 @@
     box-shadow: inset 0 0 0 2rpx var(--c-imm-gold-dim);
 }
 
+/* 建筑脚下的门名：无底无框的落款字，奶白字身 + 深蓝描边，压在画面上也读得清 */
+.sect-map .sect-spot__label {
+    position: absolute;
+    left: 50%;
+    bottom: 12rpx;
+    transform: translateX(-50%);
+    color: var(--c-bag-hero-ink);
+    font-size: 26rpx;
+    font-weight: 700;
+    line-height: 1.2;
+    letter-spacing: 1rpx;
+    white-space: nowrap;
+    text-shadow: 0 2rpx 6rpx var(--c-bag-hero-bg), 0 0 2rpx var(--c-bag-hero-bg), 0 0 10rpx var(--c-bag-hero-bg);
+    pointer-events: none;
+}
+
 /* ---------- 宗门事务 ---------- */
 .sect-tasks {
     margin-top: 14rpx;

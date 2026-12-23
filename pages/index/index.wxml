@@ -35,7 +35,9 @@
         <image class="sect-map__art" src="{{art.sect}}" mode="widthFix" />
         <view class="imm-grid" data-tour="home-tiles">
           <view class="imm-tile sect-spot" wx:for="{{tiles}}" wx:key="key" style="left:{{item.spot.left}}%;top:{{item.spot.top}}%;width:{{item.spot.width}}%;height:{{item.spot.height}}%;">
-            <view class="imm-tile__inner pressable" hover-class="sect-spot__hit--on" hover-stay-time="80" data-key="{{item.key}}" bindtap="onTile" aria-role="button" aria-label="{{item.label}}"></view>
+            <view class="imm-tile__inner pressable" hover-class="sect-spot__hit--on" hover-stay-time="80" data-key="{{item.key}}" bindtap="onTile" aria-role="button" aria-label="{{item.label}}">
+              <text class="sect-spot__label">{{item.label}}</text>
+            </view>
           </view>
         </view>
       </view>
