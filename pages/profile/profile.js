@@ -107,7 +107,7 @@ Page({
     showSettings: false,
     showWorld: false,
     // 从宗门页迁来的日常与资源：灵力/灵石胶囊、今日机缘、打坐、份例与三课。
-    hintText: '',
+    goal: null,
     chance: null,
     dailyReady: false,
     dailyGain: '',
@@ -234,17 +234,53 @@ Page({
 
     // 从宗门页迁来的资源与日常：数值全部读引擎现值，页面不另算一份。
     const quote = engine.exchangeQuote(state);
-    let hintText = '今日之课：' + (main ? main.name : '去背包择一门');
+    const shortName = function (name) { return String(name || '').split(skillsData.NAME_RULE.sep).pop(); };
     const near = engine.getSkillList(state).filter(function (s) { return s.unlocked && !s.maxed && s.percent >= 75; });
     near.sort(function (a, b) { return b.percent - a.percent; });
-    if (near.length > 0) hintText = near[0].name + ' 即将升段。';
-    else if (bt.available) hintText = '境界已足，可突破 · 突破后战力 +' + (bt.powerGain || 0);
-    else if (!bt.maxed && bt.need > 0) {
-      hintText = '距「' + bt.nextName + '」还差 ' + Math.max(0, bt.need - bt.power) + ' 战力';
-      if (bt.fastest && bt.fastest.gain > 0) {
-        hintText += ' · ' + String(bt.fastest.name).split(skillsData.NAME_RULE.sep).pop()
-          + '到' + bt.fastest.nextName + ' +' + bt.fastest.gain;
-      }
+    // 修行动态：优先报当下最该动的那一步，只给一条，不做任务列表。
+    let goal = null;
+    if (ov.qiFull) {
+      goal = {
+        kind: 'skill',
+        kicker: copy.UI.goal.kicker,
+        title: '灵力已满 ' + ov.qi + ' / ' + ov.qiMax,
+        sub: '去参一局，气海才存得下更多',
+        action: copy.UI.goal.goPractice,
+      };
+    } else if (near.length > 0) {
+      goal = {
+        kind: 'skill',
+        kicker: copy.UI.goal.kicker,
+        title: near[0].name + ' 即将升段',
+        sub: '当前 ' + near[0].percent + '% · 再走通几关入「' + near[0].nextName + '」',
+        action: copy.UI.goal.goPractice,
+      };
+    } else if (bt.available) {
+      goal = {
+        kind: 'break',
+        kicker: copy.UI.goal.kicker,
+        title: '境界已足，可突破',
+        sub: '突破后战力 +' + (bt.powerGain || 0),
+        action: copy.UI.goal.goBreak,
+      };
+    } else if (!bt.maxed && bt.need > 0) {
+      goal = {
+        kind: 'skill',
+        kicker: copy.UI.goal.kicker,
+        title: '距「' + bt.nextName + '」还差 ' + Math.max(0, bt.need - bt.power) + ' 战力',
+        sub: bt.fastest && bt.fastest.gain > 0
+          ? '练「' + shortName(bt.fastest.name) + '」到' + bt.fastest.nextName + ' 可 +' + bt.fastest.gain + ' 战力'
+          : '回背包挑一门继续参悟',
+        action: copy.UI.goal.goPractice,
+      };
+    } else {
+      goal = {
+        kind: 'skill',
+        kicker: copy.UI.goal.kicker,
+        title: '今日之课：' + (main ? main.name : '择一门参悟'),
+        sub: '从背包挑一门继续参悟',
+        action: copy.UI.goal.goBag,
+      };
     }
     const dailyReady = !ov.daily.claimed && ov.daily.count >= ov.daily.target;
     const dailyWill = Math.min(ov.daily.qi, ov.qiFree);
@@ -309,7 +345,7 @@ Page({
       powerPct: powerPct,
       titlePct: titlePct,
       achPct: achPct,
-      hintText: hintText,
+      goal: goal,
       chance: engine.dailyChance(),
       dailyReady: dailyReady,
       quest: questViewData,
@@ -329,6 +365,17 @@ Page({
     this.maybeShowGift();
   },
 
+  // 修行动态入口：突破类点开条件弹层，其余直接去背包。
+  onGoalTap: function () {
+    const goal = this.data.goal;
+    if (!goal) return;
+    if (goal.kind === 'break') {
+      this.openBreak();
+      return;
+    }
+    wx.switchTab({ url: '/pages/skills/skills' });
+  },
+
   // 打坐能收多少：只算不写，结算在引擎里（与冷启动那次闭关同一套算法）。
   refreshIdle: function () {
     const state = store.get();
@@ -336,7 +383,7 @@ Page({
     const pending = engine.idlePending(state);
     // 一分钟只有 0.5 点，取整后可能还是 0：那一行写着「灵力 +0」比不出现更糟。
     // 闭关只有灵力这一条产出（不推进度），满池就没有可收的东西——不摆一个收不到的入口，
-    // 满池这件事由上面那行 hintText 去说。
+    // 满池这件事由修行动态的「灵力已满」去说。
     const ready = pending.minutes >= 1 && pending.qi >= 1;
     const text = ready
       ? '已坐 ' + pending.minutes + ' 分 · 灵力 +' + pending.qi + ' / 上限 ' + pending.qiCap

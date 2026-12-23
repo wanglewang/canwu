@@ -1,4 +1,4 @@
-<view class="pg pg--imm pg--tab pg--t-{{themeTone}}">
+<view class="pg pg--imm pg--tab pg--index pg--t-{{themeTone}}">
   <!-- 只在同步出问题时出现，正常状态不占任何文字。 -->
   <view wx:if="{{syncTone !== 'ok'}}" class="alert-bar alert-bar--{{syncTone}} pressable" hover-class="pressable--on" bindtap="onRetrySync">
     <text class="alert-bar__text">{{syncLabel}}</text>
@@ -24,12 +24,94 @@
       <view class="pg-mast__seal">{{copy.mast.indexSeal}}</view>
     </view>
 
-    <view class="imm-grid" data-tour="home-tiles">
-      <view class="imm-tile" wx:for="{{tiles}}" wx:key="key">
-        <view class="imm-tile__inner pressable" hover-class="pressable--on" data-key="{{item.key}}" bindtap="onTile">
-          <image class="imm-tile__icon" src="/assets/ui/{{item.key}}{{themeTone === 'night' ? '-night' : ''}}.png" mode="aspectFit" />
-          <text class="imm-tile__label">{{item.label}}</text>
+    <!-- 宗门驻地：山门剪影 + 身份读数 + 三项宗门底气 -->
+    <view class="sect-hero">
+      <view class="sect-hero__scene">
+        <view class="sect-hero__sun"></view>
+        <view class="sect-hero__ridge sect-hero__ridge--far"></view>
+        <view class="sect-hero__ridge sect-hero__ridge--mid"></view>
+        <view class="sect-hero__ridge sect-hero__ridge--near"></view>
+        <view class="sect-hero__mist"></view>
+      </view>
+      <view class="sect-hero__body">
+        <text class="sect-hero__kicker">{{copy.sect.place}} · {{ov.worldName}}</text>
+        <view class="sect-hero__id">
+          <text class="sect-hero__role">{{ov.roleName}}</text>
+          <text class="sect-hero__sep">·</text>
+          <text class="sect-hero__realm">{{ov.realmName}}</text>
+          <text class="sect-hero__sep">·</text>
+          <text class="sect-hero__power">战力 {{ov.power}}</text>
         </view>
+        <text class="sect-hero__intro">{{ov.worldIntro}}</text>
+        <view class="sect-hero__stats">
+          <view class="sect-hero__stat">
+            <text class="sect-hero__num">{{ov.unlockedCount}}<text class="sect-hero__cap"> / {{ov.skillTotal}}</text></text>
+            <text class="sect-hero__label">习得功法</text>
+          </view>
+          <view class="sect-hero__stat">
+            <text class="sect-hero__num">{{ov.titlesCount}}<text class="sect-hero__cap"> / {{ov.titlesTotal}}</text></text>
+            <text class="sect-hero__label">所得称号</text>
+          </view>
+          <view class="sect-hero__stat">
+            <text class="sect-hero__num">{{ov.wins}}</text>
+            <text class="sect-hero__label">切磋胜场</text>
+          </view>
+        </view>
+      </view>
+    </view>
+
+    <!-- 山门去处：六格各进自己的页面，并各报一条现算读数 -->
+    <view class="sect-sec">
+      <view class="sect-sec__dia"></view>
+      <text class="sect-sec__title">{{copy.sect.places}}</text>
+      <view class="sect-sec__line"></view>
+    </view>
+    <view class="sect-places">
+      <view class="imm-grid" data-tour="home-tiles">
+        <view class="imm-tile" wx:for="{{tiles}}" wx:key="key">
+          <view class="imm-tile__inner pressable" hover-class="pressable--on" data-key="{{item.key}}" bindtap="onTile">
+            <view class="imm-tile__seal">
+              <image class="imm-tile__icon" src="/assets/ui/{{item.key}}{{themeTone === 'night' ? '-night' : ''}}.png" mode="aspectFit" />
+            </view>
+            <text class="imm-tile__label">{{item.label}}</text>
+            <text class="imm-tile__meta">{{item.meta}}</text>
+          </view>
+        </view>
+      </view>
+    </view>
+
+    <!-- 宗门事务：今日功课、闭关吐纳可直达主页领取；最近事迹只读存档里的真记录 -->
+    <view class="sect-sec">
+      <view class="sect-sec__dia"></view>
+      <text class="sect-sec__title">{{copy.sect.affairs}}</text>
+      <view class="sect-sec__line"></view>
+    </view>
+    <view class="imm-list sect-tasks">
+      <view class="imm-row sect-task pressable" hover-class="pressable--on" bindtap="onGoDaily">
+        <view class="sect-task__mark"><text>课</text></view>
+        <view class="imm-row__body">
+          <text class="imm-row__name">{{copy.sect.quest}}</text>
+          <text class="imm-row__sub">{{questText}}</text>
+        </view>
+        <text class="sect-task__arrow">›</text>
+      </view>
+      <view class="imm-row sect-task pressable" hover-class="pressable--on" bindtap="onGoDaily">
+        <view class="sect-task__mark"><text>息</text></view>
+        <view class="imm-row__body">
+          <text class="imm-row__name">{{copy.sect.meditate}}</text>
+          <text class="imm-row__sub">{{idleText}}</text>
+        </view>
+        <text class="sect-task__arrow">›</text>
+      </view>
+      <view class="sect-news">
+        <text class="sect-news__label">{{copy.sect.logs}}</text>
+        <view wx:if="{{logs.length}}" class="sect-news__list">
+          <view wx:for="{{logs}}" wx:key="index" class="sect-news__item">
+            <text class="sect-news__dot">◆</text>
+            <text class="sect-news__text">{{item.text}}</text>
+          </view>
+        </view>
+        <text wx:else class="sect-news__empty">{{copy.sect.emptyLog}}</text>
       </view>
     </view>
   </block>

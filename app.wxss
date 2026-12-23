@@ -302,7 +302,7 @@ button::after {
 /* 三个 tab 页使用自绘底栏：底栏脱离原生 tabBar 槽位、固定压在窗口底部，
    所以页面自己留出 --tabbar-h；主页吸底条再叠一层，抬到底栏正上方。 */
 .pg.pg--tab {
-    padding-bottom: calc(var(--tabbar-h) + var(--page-bottom) + env(safe-area-inset-bottom));
+    padding-bottom: calc(var(--tabbar-clear) + var(--page-bottom) + env(safe-area-inset-bottom));
 }
 
 .pg.pg--tab.pg--with-bar {

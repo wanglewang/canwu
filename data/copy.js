@@ -61,14 +61,33 @@ const UI = {
     // 首屏标题区：三页各一组楷体大标题 + 朱砂方印，同一套版式。标题只报「这一页是什么」，
     // 不写规则或介绍句；页头仍由原生导航栏留白，这里只是内容区的第一块。
     mast: {
-        indexKicker: '修行概览',
-        indexTitle: '宗门',
-        indexSeal: '悟',
+        indexKicker: '修仙宗门',
+        indexTitle: '青云仙宗',
+        indexSeal: '宗',
         libraryKicker: '灵石换法',
         libraryTitle: '藏经阁',
         librarySeal: '经',
         profileKicker: '人物道牒',
         profileTitle: '主页',
+    },
+
+    // 宗门页：驻地场景卡与宗门事务。名字与栏目名收在这里，页面不再散写。
+    sect: {
+        place: '宗门驻地',
+        places: '山门去处',
+        affairs: '宗门事务',
+        quest: '今日功课',
+        meditate: '闭关吐纳',
+        logs: '最近事迹',
+        emptyLog: '山门清静，暂无新事。',
+    },
+
+    // 主页修行动态：一句当前目标 + 去处，不做任务列表。
+    goal: {
+        kicker: '修行动态',
+        goPractice: '去参悟',
+        goBreak: '去突破',
+        goBag: '去背包',
     },
 
     // 主页右上角「日常」入口与点开的弹层：四行都在这儿，首屏不再铺日常三格与三课。
@@ -158,13 +177,14 @@ const UI = {
         statOwn: '自创传承',
         heroTag: '正在参悟',
         heroCostPrefix: '预计消耗灵力 ',
+        practicing: '参悟中',
         sectionTomes: '功法典藏',
         allPrefix: '全部 ',
         filter: '筛选',
         filterAll: '全部品阶',
         ownSub: '你的独门传承与修行任务',
         create: '创造',
-        quickTitle: '快捷功能',
+        dailyTitle: '日常修行',
         quickPickSub: '自创功法',
         quickFocusLog: '专注记录',
         quickFocusLogSub: '回看专注',

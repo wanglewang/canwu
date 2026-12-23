@@ -16,36 +16,37 @@ const assetHost = require('../../utils/asset-host.js');
 //
 // 书封只是视觉外衣，不是数据：同一门功法的书封与色调按 id 固定映射，
 // 不随最近练过的顺序漂移（排序只动位置，不动这本书长什么样）。
+// 品阶是书封与色彩的唯一规则：黄阶土金、玄阶青蓝、地阶翡翠、天阶紫金。
+// 同一品阶内的两副书封（如黄阶的两本金色）按 id 固定取用，排序变动不会换皮。
 const COVER_OF = {
-  sanxiu: 'jade',
-  shudu: 'blue',
-  zeda: 'goldstar',
-  leifu: 'goldseal',
-  jingxin: 'violet',
-  tuisuo: 'bamboo',
-  rongdao: 'blue',
-  shumu: 'goldstar',
-  lingqi: 'jade',
-  heyuan: 'goldseal',
-  tuna: 'jade',
-  taixu: 'violet',
-  zhen: 'goldseal',
+  huang: ['goldstar', 'goldseal'],
+  xuan: ['blue'],
+  di: ['jade', 'bamboo'],
+  tian: ['violet'],
 };
-const COVER_CYCLE = ['jade', 'bamboo', 'blue', 'goldstar', 'goldseal', 'violet'];
+const COVER_CYCLE = ['goldstar', 'blue', 'jade', 'violet'];
 const TONE_OF_COVER = {
-  jade: 'green',
-  bamboo: 'green',
-  blue: 'blue',
   goldstar: 'gold',
   goldseal: 'gold',
+  blue: 'blue',
+  jade: 'green',
+  bamboo: 'green',
   violet: 'violet',
 };
+const TIER_TONE = { huang: 'gold', xuan: 'blue', di: 'green', tian: 'violet' };
 const TIER_ORDER = ['huang', 'xuan', 'di', 'tian'];
 const PAGE_SIZE = 6;
 
 function coverOf(skill, index) {
-  const cover = COVER_OF[skill.id] || COVER_CYCLE[index % COVER_CYCLE.length];
-  return { cover: cover, tone: TONE_OF_COVER[cover] || 'green' };
+  const pool = COVER_OF[skill.tierKey] || COVER_CYCLE;
+  const id = String(skill.id || '');
+  let hash = 0;
+  for (let i = 0; i < id.length; i += 1) hash = (hash * 31 + id.charCodeAt(i)) % 9973;
+  const cover = pool[hash % pool.length] || COVER_CYCLE[index % COVER_CYCLE.length];
+  return {
+    cover: cover,
+    tone: TIER_TONE[skill.tierKey] || TONE_OF_COVER[cover] || 'green',
+  };
 }
 
 Page({
@@ -104,13 +105,15 @@ Page({
         id: s.id,
         cardName: s.name.split(skillsData.NAME_RULE.sep)[1] || s.name,
         tierLabel: s.tierLabel,
-        tierKey: s.tier,
+        tierKey: s.tierKey,
         metaText: metaText,
         percent: s.percent,
         cover: book.cover,
         coverUrl: assetHost.bag('cover-' + book.cover),
         tone: book.tone,
-        barTone: book.tone,
+        // 进度条颜色也按品阶走，不随书封的色调另起一套。
+        barTone: s.tierKey,
+        current: false,
       };
     });
 
@@ -166,11 +169,13 @@ Page({
         id: rec.id,
         name: rec.name,
         tierLabel: rs ? rs.tierLabel : '',
-        tierKey: rs ? rs.tier : 'huang',
+        tierKey: rs ? rs.tierKey : 'huang',
         stageName: rec.rankName || '',
         percent: rec.percent || 0,
         qiCost: engine.practiceCostOf(state, rec.id),
       };
+      // 典藏里的同一门不隐藏，补一个「参悟中」标记：收藏保持完整，玩家也能看出这是同一本。
+      allCards.forEach(function (c) { c.current = c.id === pinned.id; });
     }
 
     // 快捷功能三格：任务推荐有可做功法时亮红点；另两格直达专注记录与修行日志。

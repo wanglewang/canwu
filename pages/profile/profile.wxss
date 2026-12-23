@@ -964,6 +964,96 @@
     border-top: 0;
 }
 
+/* 修行动态：一句当前目标 + 一个去处，替代原先弱化成注脚色的提示条。 */
+.home-goal {
+    display: flex;
+    align-items: center;
+    gap: var(--sp-4);
+    margin-top: var(--sp-5);
+    padding: 20rpx 22rpx 20rpx 18rpx;
+    border: 1rpx solid var(--c-imm-gold-dim);
+    border-radius: var(--r-lg);
+    background-color: var(--c-imm-panel);
+    background-image: linear-gradient(105deg, var(--c-imm-gold-soft), transparent 64%);
+    box-shadow: var(--sh-card-hi);
+}
+
+.home-goal__seal {
+    flex: none;
+    width: 72rpx;
+    height: 72rpx;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-sizing: border-box;
+    border: 2rpx solid var(--c-imm-primary);
+    border-radius: 18rpx;
+    background-color: var(--c-imm-primary-soft);
+    background-image: linear-gradient(155deg, var(--c-imm-paper-hi), transparent 55%);
+    box-shadow: inset 0 2rpx 0 var(--c-imm-paper-hi), 0 4rpx 10rpx var(--c-imm-primary-soft);
+    color: var(--c-imm-primary);
+    font-family: "Songti SC", "STSong", "SimSun", serif;
+    font-size: 32rpx;
+    font-weight: 800;
+    line-height: 1;
+    transform: rotate(-3deg);
+}
+
+.home-goal__body {
+    flex: 1;
+    min-width: 0;
+}
+
+.home-goal__kicker {
+    display: block;
+    color: var(--c-imm-gold-text);
+    font-size: 20rpx;
+    font-weight: 700;
+    letter-spacing: 4rpx;
+    line-height: 1.2;
+}
+
+.home-goal__title {
+    display: block;
+    margin-top: 6rpx;
+    color: var(--c-imm-text);
+    font-size: var(--fs-h3);
+    font-weight: 700;
+    line-height: 1.3;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.home-goal__sub {
+    display: block;
+    margin-top: 4rpx;
+    color: var(--c-imm-text-3);
+    font-size: var(--fs-caption);
+    line-height: 1.35;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.home-goal__cta {
+    flex: none;
+    display: flex;
+    align-items: center;
+    gap: 2rpx;
+    padding-left: var(--sp-2);
+    color: var(--c-imm-primary);
+    font-size: var(--fs-body-sm);
+    font-weight: 700;
+    white-space: nowrap;
+}
+
+.home-goal__arrow {
+    font-family: Georgia, serif;
+    font-size: 30rpx;
+    line-height: 1;
+}
+
 /* 右上角「日常」入口：圆润瓷片胶囊，可领项存在时右上亮一枚朱砂点。 */
 .pg-mast__daily {
     position: relative;

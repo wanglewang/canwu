@@ -1,4 +1,5 @@
-/* 宗门：只留六宫格与说明入口。身份、资源、日常与参悟入口都不在本页。 */
+/* 宗门：驻地场景卡 + 六格山门去处 + 宗门事务。
+   全部走 --c-imm-* 令牌，昼夜随 .pg--t-night 切换，不写裸色值。 */
 
 .pg--imm .alert-bar {
     border: 1rpx solid var(--c-imm-gold-dim);
@@ -8,3 +9,334 @@
 
 .pg--imm .alert-bar__text { color: var(--c-imm-text); }
 .pg--imm .alert-bar__action { color: var(--c-imm-gold-text); }
+
+/* ---------- 宗门驻地场景卡 ---------- */
+.sect-hero {
+    position: relative;
+    overflow: hidden;
+    border: 1rpx solid var(--c-imm-line);
+    border-radius: var(--r-lg);
+    background-color: var(--c-imm-panel);
+    background-image: linear-gradient(180deg, var(--c-imm-panel-2) 0%, var(--c-imm-bg-2) 100%);
+    box-shadow: var(--sh-card-hi);
+}
+
+.sect-hero__scene {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 0;
+    bottom: 0;
+    z-index: 0;
+    overflow: hidden;
+    pointer-events: none;
+}
+
+.sect-hero__sun {
+    position: absolute;
+    right: 64rpx;
+    top: 40rpx;
+    width: 112rpx;
+    height: 112rpx;
+    border-radius: 50%;
+    background-image: radial-gradient(circle at 38% 34%, var(--c-imm-panel) 0%, var(--c-imm-gold) 62%, var(--c-imm-gold-soft) 100%);
+    opacity: 0.55;
+}
+
+.sect-hero__ridge {
+    position: absolute;
+    left: -6%;
+    right: -6%;
+    bottom: 0;
+}
+
+.sect-hero__ridge--far {
+    height: 304rpx;
+    background-image: linear-gradient(to bottom, var(--c-imm-azure), var(--c-imm-azure-soft));
+    opacity: 0.24;
+    -webkit-clip-path: polygon(0 74%, 9% 52%, 17% 64%, 27% 38%, 37% 58%, 47% 30%, 57% 56%, 68% 44%, 78% 60%, 88% 36%, 100% 58%, 100% 100%, 0 100%);
+    clip-path: polygon(0 74%, 9% 52%, 17% 64%, 27% 38%, 37% 58%, 47% 30%, 57% 56%, 68% 44%, 78% 60%, 88% 36%, 100% 58%, 100% 100%, 0 100%);
+}
+
+.sect-hero__ridge--mid {
+    height: 240rpx;
+    background-image: linear-gradient(to bottom, var(--c-imm-azure), var(--c-imm-azure-soft));
+    opacity: 0.36;
+    -webkit-clip-path: polygon(0 88%, 10% 64%, 20% 76%, 32% 50%, 44% 72%, 55% 56%, 64% 74%, 74% 58%, 84% 78%, 94% 62%, 100% 76%, 100% 100%, 0 100%);
+    clip-path: polygon(0 88%, 10% 64%, 20% 76%, 32% 50%, 44% 72%, 55% 56%, 64% 74%, 74% 58%, 84% 78%, 94% 62%, 100% 76%, 100% 100%, 0 100%);
+}
+
+.sect-hero__ridge--near {
+    height: 156rpx;
+    background-image: linear-gradient(to bottom, var(--c-imm-azure), var(--c-imm-azure));
+    opacity: 0.52;
+    -webkit-clip-path: polygon(0 92%, 12% 72%, 24% 86%, 38% 68%, 52% 84%, 66% 70%, 78% 88%, 90% 72%, 100% 86%, 100% 100%, 0 100%);
+    clip-path: polygon(0 92%, 12% 72%, 24% 86%, 38% 68%, 52% 84%, 66% 70%, 78% 88%, 90% 72%, 100% 86%, 100% 100%, 0 100%);
+}
+
+.sect-hero__mist {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 84rpx;
+    height: 44rpx;
+    background-image: linear-gradient(to bottom, transparent, var(--c-imm-panel));
+    opacity: 0.60;
+}
+
+.sect-hero__body {
+    position: relative;
+    z-index: 1;
+    padding: 26rpx 24rpx 22rpx;
+}
+
+.sect-hero__kicker {
+    display: block;
+    color: var(--c-imm-gold-text);
+    font-size: var(--fs-caption);
+    font-weight: 700;
+    letter-spacing: 4rpx;
+    line-height: 1.2;
+}
+
+.sect-hero__id {
+    display: flex;
+    align-items: baseline;
+    flex-wrap: wrap;
+    gap: 10rpx;
+    margin-top: 14rpx;
+}
+
+.sect-hero__role {
+    color: var(--c-imm-text);
+    font-family: "Songti SC", "STSong", "SimSun", serif;
+    font-size: 44rpx;
+    font-weight: 800;
+    line-height: 1.1;
+}
+
+.sect-hero__sep {
+    color: var(--c-imm-text-3);
+    font-size: 24rpx;
+}
+
+.sect-hero__realm,
+.sect-hero__power {
+    color: var(--c-imm-text-2);
+    font-size: var(--fs-body-sm);
+    font-weight: 600;
+}
+
+.sect-hero__intro {
+    display: block;
+    max-width: 520rpx;
+    margin-top: 10rpx;
+    color: var(--c-imm-text-3);
+    font-size: var(--fs-caption);
+    line-height: 1.5;
+}
+
+.sect-hero__stats {
+    display: flex;
+    margin-top: 22rpx;
+    padding: 14rpx 10rpx;
+    border: 1rpx solid var(--c-imm-line);
+    border-radius: var(--r-md);
+    background-color: var(--c-imm-panel);
+    background-image: linear-gradient(180deg, var(--c-imm-panel-2), transparent 100%);
+    box-shadow: var(--sh-card-hi);
+}
+
+.sect-hero__stat {
+    flex: 1;
+    min-width: 0;
+    padding: 0 12rpx;
+}
+
+.sect-hero__stat + .sect-hero__stat {
+    border-left: 1rpx solid var(--c-imm-line-soft);
+}
+
+.sect-hero__num {
+    display: block;
+    color: var(--c-imm-text);
+    font-family: Georgia, "Times New Roman", serif;
+    font-size: 36rpx;
+    font-weight: 700;
+    line-height: 1.15;
+}
+
+.sect-hero__cap {
+    color: var(--c-imm-text-3);
+    font-size: 22rpx;
+    font-weight: 500;
+}
+
+.sect-hero__label {
+    display: block;
+    margin-top: 4rpx;
+    color: var(--c-imm-text-3);
+    font-size: 20rpx;
+    line-height: 1.2;
+}
+
+/* ---------- 小节标题 ---------- */
+.sect-sec {
+    display: flex;
+    align-items: center;
+    gap: 12rpx;
+    margin: 30rpx 0 0;
+}
+
+.sect-sec__dia {
+    flex: none;
+    width: 16rpx;
+    height: 16rpx;
+    border-radius: 3rpx;
+    background-color: var(--c-imm-primary);
+    box-shadow: 0 0 0 4rpx var(--c-imm-primary-soft);
+    transform: rotate(45deg);
+}
+
+.sect-sec__title {
+    flex: none;
+    color: var(--c-imm-text);
+    font-size: var(--fs-h2);
+    font-weight: 700;
+    letter-spacing: 2rpx;
+    line-height: 1.2;
+}
+
+.sect-sec__line {
+    flex: 1;
+    height: 1rpx;
+    background-color: var(--c-imm-line-soft);
+}
+
+/* ---------- 六格：图标收进圆徽，格下多一行现算读数 ---------- */
+.sect-places {
+    margin-top: 14rpx;
+}
+
+.sect-places .imm-grid {
+    margin-top: 0;
+}
+
+.sect-places .imm-tile__inner {
+    height: 206rpx;
+    padding: 14rpx 6rpx 12rpx;
+    box-sizing: border-box;
+}
+
+.sect-places .imm-tile__seal {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 92rpx;
+    height: 92rpx;
+    border: 1rpx solid var(--c-imm-gold-dim);
+    border-radius: 50%;
+    background-image: radial-gradient(circle at 50% 42%, var(--c-imm-gold-soft), transparent 68%);
+}
+
+.sect-places .imm-tile__icon {
+    width: 66rpx;
+    height: 66rpx;
+}
+
+.sect-places .imm-tile__label {
+    margin-top: 8rpx;
+    color: var(--c-imm-text);
+    font-size: 26rpx;
+    font-weight: 600;
+    line-height: 1.25;
+}
+
+.sect-places .imm-tile__meta {
+    max-width: 100%;
+    margin-top: 2rpx;
+    color: var(--c-imm-text-3);
+    font-size: 20rpx;
+    line-height: 1.25;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+/* ---------- 宗门事务 ---------- */
+.sect-tasks {
+    margin-top: 14rpx;
+}
+
+.sect-task__mark {
+    flex: none;
+    width: 72rpx;
+    height: 72rpx;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border: 1rpx solid var(--c-imm-gold-dim);
+    border-radius: var(--r-sm);
+    background-image: radial-gradient(circle at 50% 42%, var(--c-imm-gold-soft), transparent 62%);
+    color: var(--c-imm-text-2);
+    font-family: "Songti SC", "STSong", "SimSun", serif;
+    font-size: 30rpx;
+    font-weight: 700;
+    line-height: 1;
+}
+
+.sect-task__arrow {
+    flex: none;
+    color: var(--c-imm-text-3);
+    font-family: Georgia, serif;
+    font-size: 34rpx;
+    line-height: 1;
+}
+
+.sect-news {
+    padding: 20rpx var(--sp-6) 22rpx;
+    border-top: 1rpx solid var(--c-imm-line-soft);
+}
+
+.sect-news__label {
+    display: block;
+    margin-bottom: 10rpx;
+    color: var(--c-imm-text-3);
+    font-size: var(--fs-caption);
+    letter-spacing: 3rpx;
+}
+
+.sect-news__list {
+    display: block;
+}
+
+.sect-news__item {
+    display: flex;
+    align-items: flex-start;
+    gap: 10rpx;
+}
+
+.sect-news__item + .sect-news__item {
+    margin-top: 8rpx;
+}
+
+.sect-news__dot {
+    flex: none;
+    color: var(--c-imm-gold);
+    font-size: 14rpx;
+    line-height: 2.2;
+}
+
+.sect-news__text {
+    flex: 1;
+    color: var(--c-imm-text-2);
+    font-size: var(--fs-caption);
+    line-height: 1.5;
+}
+
+.sect-news__empty {
+    display: block;
+    color: var(--c-imm-text-3);
+    font-size: var(--fs-caption);
+    line-height: 1.5;
+}

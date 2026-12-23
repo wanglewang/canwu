@@ -55,11 +55,11 @@
           <view class="bag-pin__tag">{{copy.bagPage.heroTag}}</view>
           <view class="bag-pin__row">
             <text class="bag-pin__name">{{pinned.name}}</text>
-            <text class="bag-pin__tier">{{pinned.tierLabel}}</text>
+            <text class="bag-pin__tier bag-pin__tier--{{pinned.tierKey}}">{{pinned.tierLabel}}</text>
           </view>
           <text class="bag-pin__meta">{{pinned.stageName}} · {{pinned.percent}}%</text>
           <view class="bag-pin__bar">
-            <view class="bag-pin__fill" style="width:{{pinned.percent}}%"></view>
+            <view class="bag-pin__fill bag-pin__fill--{{pinned.tierKey}}" style="width:{{pinned.percent}}%"></view>
           </view>
           <view class="bag-pin__cost">
             <image class="bag-pin__cost-ico" src="/assets/bag/icon-qi.png" mode="aspectFit" />
@@ -92,10 +92,11 @@
       <text class="imm-empty">{{copy.emptySkills}}</text>
     </view>
     <view wx:else class="bag-grid">
-      <view class="bag-card bag-card--{{item.tone}} pressable" hover-class="pressable--on" wx:for="{{cards}}" wx:key="id" data-id="{{item.id}}" bindtap="openDetail">
+      <view class="bag-card bag-card--{{item.tone}} {{item.current ? 'bag-card--current' : ''}} pressable" hover-class="pressable--on" wx:for="{{cards}}" wx:key="id" data-id="{{item.id}}" bindtap="openDetail">
         <view class="bag-card__art">
           <image class="bag-card__cover" src="{{item.coverUrl}}" mode="aspectFit" />
           <text class="bag-tag bag-tag--{{item.tierKey}}">{{item.tierLabel}}</text>
+          <text wx:if="{{item.current}}" class="bag-now">{{copy.bagPage.practicing}}</text>
         </view>
         <view class="bag-card__body">
           <text class="bag-card__name">{{item.cardName}}</text>
@@ -105,6 +106,14 @@
           </view>
         </view>
         <text class="bag-card__chev">›</text>
+      </view>
+    </view>
+
+    <!-- 日常修行：自创功法横幅、已建功法与快捷入口收在同一节里 -->
+    <view class="bag-sec bag-sec--daily">
+      <view class="bag-sec__title">
+        <view class="bag-sec__dia"></view>
+        <text>{{copy.bagPage.dailyTitle}}</text>
       </view>
     </view>
 
@@ -134,12 +143,6 @@
     </view>
 
     <!-- 快捷功能三格 -->
-    <view class="bag-sec bag-sec--quick">
-      <view class="bag-sec__title">
-        <view class="bag-sec__dia"></view>
-        <text>{{copy.bagPage.quickTitle}}</text>
-      </view>
-    </view>
     <view class="bag-quick">
       <view class="bag-quick__item pressable" hover-class="pressable--on" wx:for="{{quickItems}}" wx:key="key" data-key="{{item.key}}" bindtap="onOpenQuick">
         <view class="bag-quick__ico">

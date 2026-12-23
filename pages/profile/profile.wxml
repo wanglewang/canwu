@@ -60,11 +60,17 @@
       </view>
     </view>
 
-    <!-- 今日之课提示条：资源已经上移到页头，这里只剩一句下一步该做什么。 -->
-    <view class="imm-panel home-res">
-      <view class="imm-hint home-res__hint">
-        <text class="imm-hint__pin">◆</text>
-        <text class="grow">{{hintText}}</text>
+    <!-- 修行动态：一句当前目标带按钮，点了就去对应的下一步；不做成任务列表。 -->
+    <view wx:if="{{goal}}" class="home-goal pressable" hover-class="pressable--on" bindtap="onGoalTap">
+      <view class="home-goal__seal"><text class="home-goal__glyph">行</text></view>
+      <view class="home-goal__body">
+        <text class="home-goal__kicker">{{goal.kicker}}</text>
+        <text class="home-goal__title">{{goal.title}}</text>
+        <text class="home-goal__sub">{{goal.sub}}</text>
+      </view>
+      <view class="home-goal__cta">
+        <text>{{goal.action}}</text>
+        <text class="home-goal__arrow">›</text>
       </view>
     </view>
 
