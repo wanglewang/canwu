@@ -52,6 +52,7 @@ const PAGE_TITLES = [
     '战力仙榜',
     '称号簿',
     '藏经阁',
+    '任务推荐',
     '新建功法',
     '编辑功法',
     '番茄钟',
@@ -71,6 +72,8 @@ const HELP_TOPICS = {
     titles: 'titles',
     log: 'log',
     focus: 'focus',
+    pick: 'pick',
+    focusLog: 'focus',
 };
 
 function helpUrl(pageKey) {

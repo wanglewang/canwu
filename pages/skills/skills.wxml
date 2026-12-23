@@ -63,6 +63,15 @@
         </view>
         <button class="imm-btn imm-btn--ghost imm-btn--sm" bindtap="onNewPlan">{{copy.own.newPlan}}</button>
       </view>
+      <!-- 任务推荐：内置的一门自创功法，入口摆在自创小节最上面。 -->
+      <view class="imm-row sk-pick-row pressable" hover-class="pressable--on" bindtap="onOpenPick">
+        <image class="imm-row__ico" src="/assets/ui/pick{{themeTone === 'night' ? '-night' : ''}}.png" mode="aspectFit" />
+        <view class="imm-row__body">
+          <text class="imm-row__name sk-own-name">{{copy.pick.name}}</text>
+          <text class="imm-row__sub">{{pickSub}}</text>
+        </view>
+        <text class="sk-own-arrow">›</text>
+      </view>
       <text wx:if="{{ownPlans.length === 0}}" class="sk-own-empty">{{copy.own.empty}}</text>
       <view wx:if="{{ownPlans.length > 0}}" class="imm-list sk-own__list">
         <view class="imm-row pressable" hover-class="pressable--on" wx:for="{{ownPlans}}" wx:key="id" data-id="{{item.id}}" bindtap="onOpenPlan">

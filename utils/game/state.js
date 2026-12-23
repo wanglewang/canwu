@@ -57,8 +57,9 @@ function createNewState() {
     titles: [],
     log: [],
     // 自创功法（番茄钟）：plans 与 logs 都由玩家运行时生成，不进静态功法表、不接经济。
+    // pick 是内置的「任务推荐」任务池（tasks），与 logs 共用一套记录（planId = pick）。
     // 老存档没有这个键时 normalizeState 补成空表，不升 SAVE_VERSION。
-    focus: { plans: [], logs: [] },
+    focus: { plans: [], logs: [], pick: { tasks: [] } },
     lastSeen: Date.now(),
   };
 }

@@ -82,12 +82,18 @@ Page({
     themeText: '',
     settleMeta: '',
     breakButtonText: '',
+    editLinkText: '',
+    skipText: '',
     note: '',
   },
 
   onLoad: function (query) {
     pageTheme.syncPage(this);
     this.planId = query && query.id ? decodeURIComponent(query.id) : '';
+    // 任务推荐复用同一只番茄钟：id 固定为 pick，task 指明这一轮做哪一件。
+    this.pick = this.planId === engine.PICK_PLAN_ID;
+    this.taskId = query && query.task ? decodeURIComponent(query.task) : '';
+    this.pickTask = null;
     this.mode = 'ready';
     this.runtime = null;
     this.settleLog = null;
@@ -95,26 +101,28 @@ Page({
     this.lastCommittedNote = '';
     this.timer = null;
     if (!this.planId || !this.loadPlan()) {
-      toast(copy.UI.focus.deleted);
+      toast(this.pick ? copy.UI.pick.taskGone : copy.UI.focus.deleted);
       goBack();
       return;
     }
     const st = store.get();
     const stats = engine.computeFocusStats(st, this.planId, Date.now());
     this.setData({
-      planName: this.plan.name,
-      scene: stats.lastScene || 'study',
-      themeText: stats.overtime ? copy.UI.focus.chapterOvertime : (stats.chapterTitle || ''),
+      planName: this.basePlanName(),
+      scene: this.pick ? this.pickTask.scene : (stats.lastScene || 'study'),
+      themeText: this.baseTheme(stats),
     });
     this.syncFromRuntime(true);
     this.applyView();
+    // 从任务推荐的「开始任务」进来时直接起表，不用再点一次「开始专注」。
+    if (query && query.autostart === '1' && this.mode === 'ready') this.onStart();
   },
 
   onShow: function () {
     pageTheme.syncPage(this);
     if (!this.planId) return;
     if (!this.loadPlan()) {
-      toast(copy.UI.focus.deleted);
+      toast(this.pick ? copy.UI.pick.taskGone : copy.UI.focus.deleted);
       goBack();
       return;
     }
@@ -138,10 +146,40 @@ Page({
     const st = store.get();
     const plan = engine.focusPlanOf(st, this.planId);
     if (!plan) return false;
+    if (this.pick) {
+      // 任务被删掉了就当作这门功法已删除：提示并退回，不落空轮。
+      const task = engine.pickTaskOf(st, this.taskId);
+      if (!task) return false;
+      this.pickTask = task;
+    }
     this.state = st;
     this.plan = plan;
     wx.setNavigationBarTitle({ title: plan.name });
     return true;
+  },
+
+  basePlanName: function () {
+    return this.pick && this.pickTask ? this.pickTask.title : (this.plan ? this.plan.name : '');
+  },
+
+  baseTheme: function (stats) {
+    if (this.pick && this.pickTask) return this.pickTask.title;
+    return stats.overtime ? copy.UI.focus.chapterOvertime : (stats.chapterTitle || '');
+  },
+
+  // 任务推荐的一轮收尾：完成或休息结束后回到任务推荐页，那里会给出下一件。
+  finishPickRound: function () {
+    this.commitNote();
+    this.stopTimer();
+    runtimeStore.clear();
+    setKeepScreen(false);
+    this.runtime = null;
+    this.settleLog = null;
+    this.pendingLogId = '';
+    this.lastCommittedNote = '';
+    wx.navigateBack({
+      fail: function () { wx.redirectTo({ url: '/pages/pick/pick' }); },
+    });
   },
 
   startTimer: function () {
@@ -167,7 +205,7 @@ Page({
     const stats = engine.computeFocusStats(st, this.planId, Date.now());
     const data = {
       note: '',
-      themeText: stats.overtime ? copy.UI.focus.chapterOvertime : (stats.chapterTitle || ''),
+      themeText: this.baseTheme(stats),
     };
     if (!keepScene || !this.data.scene) data.scene = stats.lastScene || 'study';
     this.setData(data);
@@ -225,12 +263,14 @@ Page({
       return;
     }
     if (r.kind === 'break-over') {
-      runtimeStore.clear();
-      this.stopTimer();
-      setKeepScreen(false);
       toast(copy.UI.focus.breakOver);
       beep();
       vibrate();
+      // 任务推荐的休息只为这一轮服务：休息结束直接回任务推荐领下一件。
+      if (this.pick) { this.finishPickRound(); return; }
+      runtimeStore.clear();
+      this.stopTimer();
+      setKeepScreen(false);
       this.enterReady(false);
     }
   },
@@ -244,7 +284,8 @@ Page({
     const now = Date.now();
     const mode = this.mode;
     const stats = engine.computeFocusStats(st, this.planId, now);
-    let totalMs = plan.focusMin * 60 * 1000;
+    const sessionMin = this.pick && this.pickTask ? this.pickTask.focusMin : plan.focusMin;
+    let totalMs = sessionMin * 60 * 1000;
     let remainingMs = totalMs;
     let breaking = false;
     if ((mode === 'focusing' || mode === 'paused' || mode === 'breaking') && this.runtime) {
@@ -261,7 +302,7 @@ Page({
       ? 0
       : Math.max(0, Math.min(100, Math.round((1 - remainingMs / totalMs) * 100)));
     const data = {
-      planName: plan.name,
+      planName: this.basePlanName(),
       mode: mode,
       clock: mmss(remainSec),
       ringStyle: ringStyleOf(percent, breaking),
@@ -280,7 +321,19 @@ Page({
         ? (Math.round(this.settleLog.plannedSec / 60) + copy.UI.focus.settleMinute + this.settleLog.chapterTitle)
         : '',
       breakButtonText: copy.UI.focus.startBreakPrefix + mmss(plan.breakMin * 60) + copy.UI.focus.startBreakSuffix,
+      editLinkText: this.pick ? copy.UI.pick.backLink : copy.UI.focus.editLink,
+      skipText: mode === 'settle' && this.pick ? copy.UI.pick.settleNext : copy.UI.focus.skipBreak,
     };
+    if (this.pick && this.pickTask) {
+      // 任务推荐：行头写场景与这一件的时长，副行报今天完成了池子里的几件。
+      const taskTotal = engine.pickTasks(st).length;
+      const today = engine.pickToday(st, now);
+      data.chapterLabel = engine.sceneLabel(this.pickTask.scene)
+        + ' · ' + this.pickTask.focusMin + copy.UI.pick.minUnit;
+      data.progressText = copy.UI.pick.focusTodayPrefix + today.tasks
+        + copy.UI.pick.focusTodayMid + taskTotal + copy.UI.pick.focusTodaySuffix;
+      data.chapterPercent = taskTotal > 0 ? Math.min(100, Math.round((today.tasks / taskTotal) * 100)) : 0;
+    }
     if (mode === 'settle' && this.settleLog) data.themeText = this.settleLog.theme || '';
     else if (mode !== 'ready' && this.runtime) data.themeText = this.runtime.theme || '';
     this.setData(data);
@@ -325,12 +378,13 @@ Page({
   },
 
   finishBreak: function () {
-    this.stopTimer();
-    runtimeStore.clear();
-    this.runtime = null;
     toast(copy.UI.focus.breakOver);
     beep();
     vibrate();
+    if (this.pick) { this.finishPickRound(); return; }
+    this.stopTimer();
+    runtimeStore.clear();
+    this.runtime = null;
     this.enterReady(false);
     this.applyView();
   },
@@ -356,13 +410,31 @@ Page({
       goBack();
       return;
     }
-    const cur = engine.currentChapter(plan, st.focus.logs);
-    if (!cur) return;
-    const chapter = cur.chapter;
-    const theme = String(this.data.themeText || '').trim() || (cur.overtime ? copy.UI.focus.chapterOvertime : chapter.title);
+    let chapter = null;
+    let focusMin = 0;
+    let overtime = false;
+    if (this.pick) {
+      const task = engine.pickTaskOf(st, this.taskId);
+      if (!task) {
+        toast(copy.UI.pick.taskGone);
+        goBack();
+        return;
+      }
+      this.pickTask = task;
+      chapter = { id: task.id, title: task.title, tomatoes: 1 };
+      focusMin = task.focusMin;
+    } else {
+      const cur = engine.currentChapter(plan, st.focus.logs);
+      if (!cur) return;
+      chapter = cur.chapter;
+      overtime = cur.overtime;
+    }
+    const theme = String(this.data.themeText || '').trim()
+      || (overtime ? copy.UI.focus.chapterOvertime : chapter.title);
     const rt = engine.createFocusRuntime(plan, chapter, {
       scene: this.data.scene,
       theme: theme,
+      focusMin: focusMin,
     }, Date.now());
     runtimeStore.write(rt);
     this.runtime = rt;
@@ -452,6 +524,7 @@ Page({
 
   onSkipBreak: function () {
     if (this.mode === 'settle') {
+      if (this.pick) { this.finishPickRound(); return; }
       this.commitNote();
       this.stopTimer();
       runtimeStore.clear();
@@ -460,6 +533,7 @@ Page({
       return;
     }
     if (this.mode !== 'breaking') return;
+    if (this.pick) { this.finishPickRound(); return; }
     this.stopTimer();
     runtimeStore.clear();
     this.enterReady(false);
@@ -484,20 +558,37 @@ Page({
   },
 
   onEdit: function () {
+    // 任务推荐没有编辑页：这一栏是「返回任务推荐」，回到任务池去改。
+    if (this.pick) {
+      wx.navigateBack({
+        fail: function () { wx.redirectTo({ url: '/pages/pick/pick' }); },
+      });
+      return;
+    }
     wx.navigateTo({ url: '/pages/plan/plan?id=' + encodeURIComponent(this.planId) });
   },
 
   onGoHelp: function () {
-    wx.navigateTo({ url: nav.helpUrl('focus') });
+    wx.navigateTo({ url: nav.helpUrl(this.pick ? 'pick' : 'focus') });
   },
 
   noop: function () { },
 
   onShareAppMessage: function () {
-    return share.page(copy.SHARE.focus, '/pages/focus/focus?id=' + encodeURIComponent(this.planId));
+    return share.page(copy.SHARE.focus, this.sharePath());
   },
 
   onShareTimeline: function () {
-    return share.pageTimeline(copy.SHARE.focus, 'id=' + encodeURIComponent(this.planId));
+    return share.pageTimeline(copy.SHARE.focus, this.shareQuery());
+  },
+
+  shareQuery: function () {
+    return this.pick
+      ? 'id=' + encodeURIComponent(engine.PICK_PLAN_ID) + '&task=' + encodeURIComponent(this.taskId)
+      : 'id=' + encodeURIComponent(this.planId);
+  },
+
+  sharePath: function () {
+    return '/pages/focus/focus?' + this.shareQuery();
   },
 });

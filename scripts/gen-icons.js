@@ -246,9 +246,15 @@ const GLYPHS = {
     poly([[0.50, 0.26], [0.40, 0.36], [0.39, 0.50], [0.40, 0.64], [0.50, 0.74]], false, W * 0.7),
     poly([[0.50, 0.26], [0.60, 0.36], [0.61, 0.50], [0.60, 0.64], [0.50, 0.74]], false, W * 0.7),
   ],
+  // 任务推荐：罗盘指针（圆环里一枚斜置的菱形针）
+  pick: [
+    circle([0.50, 0.50], 0.25, W * 0.9),
+    poly([[0.50, 0.29], [0.585, 0.50], [0.50, 0.71], [0.415, 0.50]], true, W * 0.85),
+    seg(0.50, 0.29, 0.50, 0.71, W * 0.55),
+  ],
 };
 
-const UI_NAMES = ['qi', 'stone', 'chance', 'practice', 'daily', 'battle', 'secret', 'board', 'titles', 'log', 'guide', 'library', 'home', 'book', 'profile', 'trophy', 'bag', 'gear', 'world'];
+const UI_NAMES = ['qi', 'stone', 'chance', 'practice', 'daily', 'battle', 'secret', 'board', 'titles', 'log', 'guide', 'library', 'pick', 'home', 'book', 'profile', 'trophy', 'bag', 'gear', 'world'];
 const TAB = { home: 'home', book: 'book', seal: 'profile' };
 
 // ---------- PNG 编码 ----------

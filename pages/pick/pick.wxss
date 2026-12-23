@@ -1,0 +1,384 @@
+/* 任务推荐页：与新建功法页同一套现代工具式表单语言（浅底卡片 + 圆角步进器），颜色全走令牌。 */
+.pick-page {
+    padding-bottom: calc(var(--page-bottom) + var(--safe-bottom));
+}
+
+/* ---------- 此刻做什么：一张主卡，一个标题，两枚按钮 ---------- */
+.pk-hero {
+    padding: var(--sp-5);
+    border: 1rpx solid var(--c-imm-line);
+    border-radius: var(--r-lg);
+    background-color: var(--c-imm-panel);
+    background-image: linear-gradient(180deg, var(--c-imm-panel-2), var(--c-imm-panel) 62%);
+    box-shadow: var(--sh-card-hi);
+}
+
+.pk-hero__k {
+    display: block;
+    color: var(--c-imm-text-3);
+    font-size: var(--fs-caption);
+    letter-spacing: 2rpx;
+}
+
+.pk-hero__title {
+    display: block;
+    margin-top: var(--sp-3);
+    color: var(--c-imm-text);
+    font-size: var(--fs-lead);
+    font-weight: 700;
+    line-height: 1.3;
+}
+
+.pk-hero__meta {
+    display: flex;
+    align-items: center;
+    gap: var(--sp-3);
+    margin-top: var(--sp-3);
+}
+
+.pk-hero__tag {
+    color: var(--c-imm-text-2);
+    font-size: var(--fs-note);
+}
+
+.pk-hero__daily {
+    flex: none;
+    padding: 2rpx 16rpx;
+    border: 1rpx solid var(--c-imm-gold-dim);
+    border-radius: var(--r-pill);
+    background: var(--c-imm-gold-soft);
+    color: var(--c-imm-gold-text);
+    font-size: var(--fs-caption);
+    font-weight: 600;
+    line-height: 1.6;
+}
+
+.pk-hero__reason {
+    display: block;
+    margin-top: var(--sp-3);
+    color: var(--c-imm-text-2);
+    font-size: var(--fs-body-sm);
+    line-height: var(--lh-body);
+}
+
+.pk-hero__acts {
+    display: flex;
+    gap: var(--sp-3);
+    margin-top: var(--sp-5);
+}
+
+.pk-hero__btn {
+    flex: 1;
+    min-width: 0;
+    margin: 0;
+}
+
+.pk-hero__empty {
+    display: block;
+    margin-top: var(--sp-3);
+    color: var(--c-imm-text-2);
+    font-size: var(--fs-body);
+    line-height: var(--lh-body);
+}
+
+/* ---------- 通用小节卡：今日已做 / 任务池 / 表单 ---------- */
+.pk-sec {
+    margin-top: var(--sp-5);
+    padding: var(--sp-5);
+    border: 1rpx solid var(--c-imm-line);
+    border-radius: var(--r-lg);
+    background: var(--c-imm-panel);
+    box-shadow: var(--sh-card-hi);
+}
+
+.pk-sec__head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: var(--sp-3);
+}
+
+.pk-sec__title {
+    color: var(--c-imm-text);
+    font-size: var(--fs-body);
+    font-weight: 600;
+}
+
+.pk-sec__count {
+    color: var(--c-imm-text-3);
+    font-size: var(--fs-caption);
+}
+
+.pk-sec__link {
+    color: var(--c-imm-gold-text);
+    font-size: var(--fs-note);
+}
+
+.pk-empty {
+    display: block;
+    margin-top: var(--sp-3);
+    color: var(--c-imm-text-3);
+    font-size: var(--fs-body-sm);
+    line-height: var(--lh-body);
+}
+
+/* ---------- 今日已做 ---------- */
+.pk-today__sum {
+    display: block;
+    margin-top: var(--sp-3);
+    color: var(--c-imm-text);
+    font-size: var(--fs-body);
+    font-weight: 600;
+}
+
+.pk-today__list {
+    margin-top: var(--sp-3);
+    border-top: 1rpx solid var(--c-imm-line-soft);
+}
+
+.pk-today__item {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: var(--sp-3);
+    padding: var(--sp-3) 0;
+}
+
+.pk-today__item + .pk-today__item {
+    border-top: 1rpx solid var(--c-imm-line-soft);
+}
+
+.pk-today__name {
+    flex: 1;
+    min-width: 0;
+    color: var(--c-imm-text);
+    font-size: var(--fs-body);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.pk-today__meta {
+    flex: none;
+    color: var(--c-imm-text-3);
+    font-size: var(--fs-caption);
+}
+
+/* ---------- 任务池列表 ---------- */
+.pk-tasks {
+    margin-top: var(--sp-4);
+    border-top: 1rpx solid var(--c-imm-line-soft);
+}
+
+.pk-task {
+    display: flex;
+    align-items: center;
+    gap: var(--sp-3);
+    padding: var(--sp-4) 0;
+}
+
+.pk-task + .pk-task {
+    border-top: 1rpx solid var(--c-imm-line-soft);
+}
+
+.pk-task--edit {
+    padding-left: var(--sp-3);
+    box-shadow: inset 4rpx 0 0 var(--c-imm-primary);
+}
+
+.pk-task__body {
+    flex: 1;
+    min-width: 0;
+}
+
+.pk-task__line {
+    display: flex;
+    align-items: center;
+    gap: var(--sp-2);
+    min-width: 0;
+}
+
+.pk-task__title {
+    flex: 0 1 auto;
+    min-width: 0;
+    color: var(--c-imm-text);
+    font-size: var(--fs-body);
+    font-weight: 600;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.pk-task__tag {
+    flex: none;
+    padding: 0 12rpx;
+    border: 1rpx solid var(--c-imm-gold-dim);
+    border-radius: var(--r-pill);
+    background: var(--c-imm-gold-soft);
+    color: var(--c-imm-gold-text);
+    font-size: var(--fs-caption);
+    line-height: 1.6;
+}
+
+.pk-task__meta {
+    display: block;
+    margin-top: 4rpx;
+    color: var(--c-imm-text-3);
+    font-size: var(--fs-caption);
+}
+
+.pk-task__ops {
+    flex: none;
+    display: flex;
+    align-items: center;
+    gap: var(--sp-2);
+}
+
+.pk-task__op {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 72rpx;
+    height: 56rpx;
+    padding: 0 var(--sp-3);
+    border: 1rpx solid var(--c-imm-line);
+    border-radius: var(--r-sm);
+    background: var(--c-imm-bg-2);
+    color: var(--c-imm-text-2);
+    font-size: var(--fs-caption);
+    line-height: 1;
+}
+
+.pk-task__op--on {
+    border-color: var(--c-imm-gold-dim);
+    background: var(--c-imm-gold-soft);
+    color: var(--c-imm-gold-text);
+    font-weight: 600;
+}
+
+.pk-task__op--del {
+    color: var(--c-imm-danger);
+}
+
+/* ---------- 添加 / 编辑任务表单 ---------- */
+.pk-input {
+    box-sizing: border-box;
+    width: 100%;
+    height: 76rpx;
+    margin-top: var(--sp-4);
+    padding: 0 var(--sp-4);
+    border: 1rpx solid var(--c-imm-line);
+    border-radius: var(--r-sm);
+    background: var(--c-imm-bg-2);
+    color: var(--c-imm-text);
+    font-size: var(--fs-body);
+}
+
+.pk-ph {
+    color: var(--c-placeholder);
+}
+
+.pk-field {
+    margin-top: var(--sp-4);
+}
+
+.pk-field--row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--sp-3);
+}
+
+.pk-field__label {
+    color: var(--c-imm-text-2);
+    font-size: var(--fs-note);
+}
+
+.pk-scenes {
+    display: flex;
+    gap: var(--sp-2);
+    margin-top: var(--sp-3);
+}
+
+.pk-scene {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    height: 64rpx;
+    border: 1rpx solid var(--c-imm-line);
+    border-radius: var(--r-pill);
+    background: var(--c-imm-panel);
+    color: var(--c-imm-text-3);
+    font-size: var(--fs-body-sm);
+}
+
+.pk-scene--on {
+    border-color: var(--c-imm-primary);
+    background: var(--c-imm-primary);
+    color: var(--c-imm-panel);
+    font-weight: 600;
+}
+
+.pk-stepper {
+    display: flex;
+    align-items: center;
+    gap: var(--sp-3);
+}
+
+.pk-step {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 64rpx;
+    height: 64rpx;
+    border: 1rpx solid var(--c-imm-line);
+    border-radius: var(--r-sm);
+    background: var(--c-imm-bg-2);
+    color: var(--c-imm-text);
+    font-size: var(--fs-h3);
+    line-height: 1;
+}
+
+.pk-step__value {
+    min-width: 136rpx;
+    text-align: center;
+    color: var(--c-imm-text);
+    font-size: var(--fs-body);
+    font-weight: 600;
+}
+
+.pk-daily {
+    display: flex;
+    align-items: center;
+    height: 64rpx;
+    padding: 0 var(--sp-4);
+    border: 1rpx solid var(--c-imm-line);
+    border-radius: var(--r-pill);
+    background: var(--c-imm-bg-2);
+    color: var(--c-imm-text-3);
+    font-size: var(--fs-body-sm);
+}
+
+.pk-daily--on {
+    border-color: var(--c-imm-gold-dim);
+    background: var(--c-imm-gold-soft);
+    color: var(--c-imm-gold-text);
+    font-weight: 600;
+}
+
+.pk-form__acts {
+    display: flex;
+    gap: var(--sp-3);
+    margin-top: var(--sp-5);
+}
+
+.pk-form__btn {
+    flex: 1;
+    min-width: 0;
+    margin: 0;
+}
+
+.pick-page .pg__foot {
+    margin-top: var(--sp-5);
+}

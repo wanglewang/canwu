@@ -145,6 +145,14 @@
     margin-top: var(--sp-3);
 }
 
+/* 任务推荐入口：自创小节最上面的一行，和我的功法列表用同一套行高与分隔线。 */
+.sk-pick-row {
+    margin-top: var(--sp-3);
+    padding: var(--sp-4) 0;
+    border-top: 1rpx solid var(--c-imm-line-soft);
+    border-bottom: 1rpx solid var(--c-imm-line-soft);
+}
+
 .sk-own-name {
     display: block;
     color: var(--c-imm-text);

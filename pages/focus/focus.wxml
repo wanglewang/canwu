@@ -57,14 +57,14 @@
       <text class="fc-danger pressable" hover-class="pressable--on" bindtap="onAbandon">{{copy.focus.abandon}}</text>
     </block>
     <block wx:else>
-      <button class="imm-btn--ghost imm-btn--block fc-sub" bindtap="onSkipBreak">{{copy.focus.skipBreak}}</button>
+      <button class="imm-btn--ghost imm-btn--block fc-sub" bindtap="onSkipBreak">{{skipText}}</button>
     </block>
   </view>
 
   <view class="fc-links">
     <text class="text-link text-link--muted pressable" hover-class="pressable--on" bindtap="onOpenLog">{{copy.focus.logLink}}</text>
     <text class="fc-links__sep">·</text>
-    <text class="text-link text-link--muted pressable" hover-class="pressable--on" bindtap="onEdit">{{copy.focus.editLink}}</text>
+    <text class="text-link text-link--muted pressable" hover-class="pressable--on" bindtap="onEdit">{{editLinkText}}</text>
   </view>
 
   <view class="pg__foot">
@@ -78,7 +78,7 @@
       <text class="fc-settle__meta">{{settleMeta}}</text>
       <textarea class="fc-settle__note" value="{{note}}" maxlength="500" bindinput="onNoteInput" placeholder="{{copy.focus.notePlaceholder}}" placeholder-class="fc-ph"></textarea>
       <button class="imm-btn imm-btn--block" bindtap="onStartBreak">{{breakButtonText}}</button>
-      <button class="imm-btn--ghost imm-btn--block fc-settle__skip" bindtap="onSkipBreak">{{copy.focus.skipBreak}}</button>
+      <button class="imm-btn--ghost imm-btn--block fc-settle__skip" bindtap="onSkipBreak">{{skipText}}</button>
     </view>
   </view>
 </view>

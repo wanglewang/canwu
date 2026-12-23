@@ -20,6 +20,7 @@ Page({
     learnedCount: 0,
     ownCount: 0,
     ownPlans: [],
+    pickSub: '',
     resItems: [],
     colItems: [],
     itemCount: 0,
@@ -102,6 +103,13 @@ Page({
       if (a.lastAt !== b.lastAt) return b.lastAt - a.lastAt;
       return b.createdAt - a.createdAt;
     });
+    // 任务推荐：内置的一门自创功法，入口固定摆在自创小节最上面，副行报池子大小与今天做了几件。
+    const pickTasks = engine.pickTasks(state);
+    const pickToday = engine.pickToday(state, Date.now());
+    const pickSub = pickTasks.length > 0
+      ? copy.UI.pick.entrySubPrefix + pickTasks.length + copy.UI.pick.entrySubMid
+        + pickToday.tasks + copy.UI.pick.entrySubSuffix
+      : copy.UI.pick.entrySubEmpty;
     // 置顶在练卡：认「最近真练过的那一门」。learned 已按 orderLearned 排好，
     // 首位带时间戳的就是刚碰过的那门；只有从没练过任何一门（lastAt 全 0）时才退回
     // engine.recommend 给个起手推荐。否则练了别的功法，卡片仍停在「离下一段最近」那门上。
@@ -149,6 +157,7 @@ Page({
       cards: cards,
       pinned: pinned,
       ownPlans: ownPlans,
+      pickSub: pickSub,
       learnedCount: learned.length,
       ownCount: ownPlans.length,
       resItems: resItems,
@@ -186,6 +195,7 @@ Page({
 
   // 功法分区里的自创功法：新建进编辑页，点一行进这门功法的番茄钟。
   onNewPlan: function () { wx.navigateTo({ url: '/pages/plan/plan' }); },
+  onOpenPick: function () { wx.navigateTo({ url: '/pages/pick/pick' }); },
   onOpenPlan: function (event) {
     const id = event.currentTarget.dataset.id;
     if (id) wx.navigateTo({ url: '/pages/focus/focus?id=' + encodeURIComponent(id) });

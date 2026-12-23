@@ -3,6 +3,7 @@
     "pages/index/index",
     "pages/skills/skills",
     "pages/library/library",
+    "pages/pick/pick",
     "pages/profile/profile",
     "pages/battle/battle",
     "pages/secret/secret",

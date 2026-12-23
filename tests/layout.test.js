@@ -996,6 +996,7 @@ check('全局基础层与常规页样式不写裸色值，尺寸走令牌', func
     'pages/skills/skills.wxss', 'pages/library/library.wxss', 'pages/battle/battle.wxss',
     'pages/profile/profile.wxss', 'pages/guide/guide.wxss',
     'pages/help/help.wxss', 'pages/log/log.wxss', 'pages/login/login.wxss',
+    'pages/pick/pick.wxss',
   ];
   const raw = /#[0-9a-fA-F]{6}\b|rgba?\(\s*\d+\s*,\s*\d+\s*,\s*\d+/g;
   for (const f of files) {
@@ -1074,7 +1075,6 @@ check('文案真源：跨页复用文案只在 data/copy.js 写一次', function
     copy.UI.sections.today, copy.UI.sections.battleCode,
     copy.UI.labels.boardSpec, copy.UI.labels.boardChange,
     copy.UI.labels.dailyLeft, copy.UI.labels.times,
-    copy.UI.labels.progress, copy.UI.labels.rank,
   ];
   for (const text of shared) {
     assert.ok(all.indexOf('>' + text + '<') < 0, '页面又硬编码了共享文案：' + text);
@@ -2944,17 +2944,18 @@ check('局内与结算的盘面规格取自同一份 stageDetail', function () {
   assert.ok(/k: copy\.UI\.labels\.boardChange/.test(js), '结算没列本关变化');
 });
 
-check('主页与人物页把关卡进度、今日份例和名次摆在明处', function () {
+check('主页把今日份例摆在明处，称号与境界签同样用金框胶囊，仙榜留在宗门', function () {
   const copy = require('../data/copy.js');
   const profileJs = read('pages/profile/profile.js');
   const profileWxml = read('pages/profile/profile.wxml');
-  assert.ok(/social\.refreshBoard/.test(profileJs) && /social\.myRankOf/.test(profileJs),
-    '主页没有读名次，仙榜仍只在子页可见');
-  assert.ok(/copy\.labels\.rank/.test(profileWxml), '主页境界卡没写仙榜那一行');
+  // 仙榜归宗门六宫格，主页不再读榜、不摆名次带或榜单弹层。
+  assert.ok(!/refreshBoard|myRankOf|loadRank|openRank|showRank|imm-rank/.test(profileWxml + profileJs),
+    '主页还在读仙榜或摆名次带');
+  // 身份卡不再摆「功法进度」长句：走到哪一段在功法页与静室里看。
+  assert.ok(!/progressLine|copy\.labels\.progress/.test(profileWxml + profileJs),
+    '主页还留着功法进度那一行');
   assert.ok(/dailyCount/.test(profileWxml) && /dailyLeft/.test(profileWxml),
     '今日份例未达三次前仍是隐形行');
-  assert.ok(/progressLine/.test(profileJs) && /copy\.labels\.progress/.test(profileWxml),
-    '人物页没显示本门走到了哪一段第几关');
   // 头像与名字各管各的：点头像换道相，点名字立道号，两件事拆成两个弹层。
   assert.ok(/class="imm-idcard__crest pressable"[^>]*bindtap="openPortraitEditor"/.test(profileWxml),
     '身份卡的头像没接上换道相弹层');
@@ -2996,11 +2997,15 @@ check('主页与人物页把关卡进度、今日份例和名次摆在明处', f
   assert.ok(!/home-pill/.test(profileWxml), '旧的资源胶囊面板还在');
   assert.ok(/openQiDetail\s*:/.test(profileJs) && /openStoneDetail\s*:/.test(profileJs),
     '资源胶囊点击方法缺失');
-  // 称号收进身份卡称号行，境界突破收进境界签点开的弹层，首屏不再各占一整块。
+  // 称号收进身份卡称号签，境界突破收进境界签点开的弹层，首屏不再各占一整块。
   assert.ok(/class="imm-chip imm-chip--gold pressable"[^>]*bindtap="openBreak"/.test(profileWxml),
     '身份卡境界签没接上境界突破弹层');
+  assert.ok(/class="imm-chip imm-chip--gold pressable"[^>]*bindtap="openTitles"/.test(profileWxml),
+    '称号签没做成与境界签同样的金框胶囊');
+  assert.ok(/\.imm-idcard__foot \.imm-chip--gold/.test(read('pages/profile/profile.wxss')),
+    '称号签的金框样式没和境界签共用一套');
   assert.ok(/bindtap="openTitles"/.test(profileWxml) && /wx:if="\{\{showTitles\}\}"/.test(profileWxml),
-    '身份卡称号行没有打开称号簿弹层');
+    '身份卡称号签没有打开称号簿弹层');
   assert.ok(/bindtap="onEquipTitle"/.test(profileWxml), '称号簿弹层里没有佩戴/卸下按钮');
   assert.ok(!/class="imm-break"/.test(profileWxml) && !/class="imm-panel imm-list"/.test(profileWxml),
     '首屏又摆回独立的突破卡或称号簿行');
@@ -3448,6 +3453,82 @@ check('人物页图形化：战力主视觉、属性方章、进度条与成就�
     '动效用了 opacity:0 起跳，安卓会先闪一下空白');
   // 图形化不能变成规则文字回潮：新加的文案一个都不许是解释句。
   assert.ok(!/\{\{intro|\{\{guide|\{\{ruleText|\{\{decayTip/.test(wxml), '规则文字借图形化之名铺回人物页');
+});
+
+// 任务推荐是内置在背包装「自创功法」小节里的一门番茄钟：入口在背包，页面在 pages/pick，
+// 说明是 help 的 pick 主题。规则只讲在说明页，页面本身只摆推荐、任务池与表单。
+check('任务推荐挂在背包自创小节，页面注册、标题与说明主题对齐', function () {
+  const appCfg = require('../app.json');
+  const nav = require('../data/navigation.js');
+  const skillsWxml = read('pages/skills/skills.wxml');
+  const skillsJs = read('pages/skills/skills.js');
+  const help = read('data/help.js');
+  assert.ok(appCfg.pages.indexOf('pages/pick/pick') >= 0, 'app.json 没有注册任务推荐页');
+  assert.ok(nav.PAGE_TITLES.indexOf('任务推荐') >= 0, '导航标题表缺「任务推荐」');
+  assert.strictEqual(nav.HELP_TOPICS.pick, 'pick', '任务推荐的说明去向没接上 pick 主题');
+  assert.ok(/pick:\s*\{\s*\n\s*title:\s*'任务推荐'[\s\S]*?key:\s*'rule'/.test(help),
+    '说明页缺任务推荐的规则一节');
+  assert.ok(/key:\s*'run'/.test(help.slice(help.indexOf('pick: {'))), '说明页缺「开始任务与今日已做」一节');
+  // 入口在背包功法分区的自创小节里，行首是任务推荐自己的图标，副行报池子与今日已做件数。
+  assert.ok(/class="imm-row sk-pick-row[\s\S]*?bindtap="onOpenPick"/.test(skillsWxml),
+    '背包自创小节没有任务推荐入口');
+  assert.ok(/\/assets\/ui\/pick\{\{themeTone === 'night' \? '-night' : ''\}\}\.png/.test(skillsWxml),
+    '任务推荐入口图标没跟昼夜换');
+  assert.ok(/\{\{pickSub\}\}/.test(skillsWxml) && /pickSub:/.test(skillsJs),
+    '入口副行没报任务池与今日已做件数');
+  assert.ok(/entrySubPrefix/.test(skillsJs) && /entrySubEmpty/.test(skillsJs),
+    '入口副行文案没用 copy.UI.pick 的真源');
+  assert.ok(/onOpenPick:\s*function[^\n]*\/pages\/pick\/pick/.test(skillsJs),
+    'onOpenPick 没跳到任务推荐页');
+});
+
+check('任务推荐页：一次只给一件，可重推、可开始，规则只在说明页', function () {
+  const js = read('pages/pick/pick.js');
+  const wxml = read('pages/pick/pick.wxml');
+  const wxss = read('pages/pick/pick.wxss');
+  // 引擎能力：推荐与重新推荐都走 recommendPick，排除已看过的、避开当前这件。
+  assert.ok(/engine\.recommendPick\(/.test(js), '页面没走引擎的推荐排序');
+  assert.ok(/exclude:\s*this\.shownIds/.test(js) && /avoid:\s*cur \? cur\.id : ''/.test(js),
+    '重新推荐没把已看过的排除掉或没避开当前这件');
+  assert.ok(/engine\.PICK_PLAN_ID/.test(js) && /autostart=1/.test(js),
+    '开始任务没带 autostart 进番茄钟');
+  // 配置：新增、编辑、切换每日必做、删除各有入口，写操作都经 store.commit。
+  for (const fn of ['onSubmitTask', 'onEditTask', 'onToggleDaily', 'onRemoveTask', 'onCancelEdit']) {
+    assert.ok(new RegExp(fn + ':').test(js), '任务池缺 ' + fn);
+  }
+  assert.ok(/engine\.savePickTask/.test(js) && /engine\.removePickTask/.test(js),
+    '任务池写操作没走引擎');
+  assert.ok(/wx\.showModal[\s\S]*?removeTitle/.test(js), '删任务没有二次确认');
+  // 页面结构：主卡、今日已做、任务池、表单四块齐，空态各有去处。
+  for (const cls of ['pk-hero', 'pk-today', 'pk-tasks', 'pk-form']) {
+    assert.ok(wxml.indexOf(cls.replace(/^pk-/, 'pk-')) >= 0, '页面缺区块 ' + cls);
+  }
+  assert.ok(/\{\{copy\.pick\.emptyHero\}\}/.test(wxml) && /\{\{copy\.pick\.poolEmpty\}\}/.test(wxml)
+    && /\{\{copy\.pick\.todayEmpty\}\}/.test(wxml), '页面缺某个空态');
+  assert.ok(/bindtap="onReroll"[\s\S]*?bindtap="onStartTask"/.test(wxml), '主卡两个动作没摆在一起');
+  assert.strictEqual((wxml.match(/bindtap="onGoHelp"/g) || []).length, 1, '任务推荐页说明入口不唯一');
+  assert.ok(/class="pg__foot"[\s\S]*本页说明/.test(wxml), '页尾缺本页说明');
+  // 规则不铺回页面，也不许裸色值。
+  assert.ok(!/ruleText|decayTip|goalText|intro|guideText/.test(js + wxml), '规则文字又铺回任务推荐页');
+  assert.ok(!/#[0-9a-fA-F]{6}\b|rgba?\(/.test(wxss), '任务推荐页样式写了裸色值');
+  assert.ok(/var\(--/.test(wxss), '任务推荐页样式没走令牌');
+});
+
+check('番茄钟为任务推荐留出入口，一轮收尾回到任务推荐', function () {
+  const js = read('pages/focus/focus.js');
+  const wxml = read('pages/focus/focus.wxml');
+  assert.ok(/this\.pick = this\.planId === engine\.PICK_PLAN_ID/.test(js), '番茄钟没认任务推荐这门内置功法');
+  assert.ok(/autostart === '1'/.test(js), '带 autostart 进来时没直接起表');
+  assert.ok(/engine\.pickTaskOf\(/.test(js), '番茄钟没按 task 从任务池取当前任务');
+  assert.ok(/finishPickRound:\s*function/.test(js), '任务推荐缺一轮收尾回跳');
+  assert.ok(/finishPickRound\(\)/.test(js.slice(js.indexOf('finishPickRound: function'))),
+    '一轮收尾没被调用');
+  assert.ok(/shareQuery:\s*function/.test(js) && /sharePath:\s*function/.test(js),
+    '任务推荐分享没带 task 参数');
+  assert.ok(/this\.pick \? 'pick' : 'focus'/.test(js), '任务推荐的说明入口没指向 pick 主题');
+  assert.ok(/this\.pick \? copy\.UI\.pick\.backLink/.test(js), '任务推荐里「编辑功法」没换成返回任务推荐');
+  assert.ok(/\{\{skipText\}\}/.test(wxml) && /\{\{editLinkText\}\}/.test(wxml),
+    '番茄钟模板没接任务推荐的可变按钮与返回链接');
 });
 
 // README 里抄了本文件的项数，抄错不红就等于文档可以随便漂移。
