@@ -48,7 +48,7 @@
 | --- | --- |
 | 属性 | `variant`（0–5，编号取模）/ `realm`（0–3，决定光环层数）/ `size`（small / normal / large） |
 | 数据来源 | 存档的 `portrait` 与 `realmIndex`，随云端同步 |
-| 图源 | `assets/portrait/p0.png`–`p5.png`，六幅透明底半身像圆徽章（青竹 / 沧海 / 赤焰 / 青木 / 紫电 / 金风），圆形画幅内置宣纸底、色晕与淡墨山影 |
+| 图源 | 六幅透明底半身像圆徽章（青竹 / 沧海 / 赤焰 / 青木 / 紫电 / 金风），圆形画幅内置宣纸底、色晕与淡墨山影；图不在主包，组件按编号经 `utils/asset-host.js` 拼远端地址（`https://aiteacherpro.cn/canwu/portrait/p0..p5.png`） |
 | 叠层 | 组件只叠加奶白圆框、外圈投影与境界光环，图本身不随皮肤重绘；`large` / `normal` / `small` 分别 24 / 16 / 9rpx 的 12em 方框 |
 | 光环 | `realm` 层同心圆（`realm = 0` 不画），`scale = 1 + k×0.09`、`opacity = 0.8 − k×0.18`，颜色随人物取 `PALETTES[i].aura` |
 

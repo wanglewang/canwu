@@ -943,9 +943,10 @@ check('洞天宝库：山水页头、正在参悟主卡、功法典藏与筛选�
   const wxml = read('pages/skills/skills.wxml');
   const wxss = read('pages/skills/skills.wxss');
   const js = read('pages/skills/skills.js');
-  assert.ok(/assets\/bag\/landscape\.png/.test(wxml) && /assets\/bag\/hero-book\.png/.test(wxml),
+  assert.ok(/src="\{\{art\.landscape\}\}"/.test(wxml) && /src="\{\{art\.heroBook\}\}"/.test(wxml),
     '页头山水或正在参悟主卡的插画没接上');
-  assert.ok(/assets\/bag\/cover-\{\{item\.cover\}\}\.png/.test(wxml),
+  assert.ok(/src="\{\{item\.coverUrl\}\}"/.test(wxml)
+    && /assetHost\.bag\('cover-' \+ book\.cover\)/.test(js),
     '功法典藏书封没按书封字段取图');
   assert.ok(/class="bag-pin[\s\S]{0,600}bindtap="openDetail"/.test(wxml),
     '正在参悟主卡不可点进静室');
@@ -958,6 +959,28 @@ check('洞天宝库：山水页头、正在参悟主卡、功法典藏与筛选�
   // 书封只做外衣：同一门功法的书封与色调由固定映射给出，不随最近练习顺序漂移。
   assert.ok(/const COVER_OF = \{/.test(js) && /const COVER_CYCLE = \[/.test(js),
     '书封映射不是固定表，排序一变书就换皮');
+});
+
+check('远端素材：插画与道相走 asset-host 的 https 直链，主包不再带大图', function () {
+  const host = require('../utils/asset-host.js');
+  assert.strictEqual(host.ASSET_HOST, 'https://aiteacherpro.cn/canwu', '远端素材域名真源丢了');
+  assert.strictEqual(host.bag('landscape'), 'https://aiteacherpro.cn/canwu/bag/landscape.png',
+    '洞天宝库插画地址拼法变了');
+  assert.strictEqual(host.portrait(2), 'https://aiteacherpro.cn/canwu/portrait/p2.png',
+    '道相地址拼法变了');
+  const js = read('pages/skills/skills.js');
+  assert.ok(/assetHost\.bag\('landscape'\)/.test(js) && /assetHost\.bag\('hero-book'\)/.test(js)
+    && /assetHost\.bag\('meditate'\)/.test(js), '背包页三张插画没从 asset-host 取地址');
+  assert.ok(/assetHost\.bag\('tab-wave'\)/.test(read('custom-tab-bar/index.js')),
+    '底栏水波没从 asset-host 取地址');
+  const portrait = read('components/portrait/portrait.js');
+  assert.ok(/assetHost\.portrait\(0\)/.test(portrait) && /assetHost\.portrait\(i\)/.test(portrait),
+    '道相组件还在用主包本地图片');
+  // 大图已被迁到云主机（/opt/apps/canwu/），主包只留小图标；本地不留副本，防止又把包体顶回 2MB。
+  ['assets/bag/landscape.png', 'assets/bag/hero-book.png', 'assets/bag/meditate.png',
+    'assets/bag/tab-wave.png', 'assets/bag/cover-jade.png', 'assets/portrait/p0.png'].forEach(function (rel) {
+    assert.ok(!fs.existsSync(path.join(ROOT, rel)), rel + ' 又回到主包了，会把包体顶回 2MB 上限');
+  });
 });
 
 check('可点 view 统一按压反馈，反馈样式落在全局基础层', function () {

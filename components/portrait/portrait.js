@@ -1,8 +1,11 @@
 'use strict';
 
-// 道相：半身像圆徽章，图源在 assets/portrait/p0..p5.png（透明底、由组件裁圆并描奶白圈），
+// 道相：半身像圆徽章，图源是六幅透明底半身像（p0..p5），由组件裁圆并描奶白圈。
+// 图片不走主包，六幅统一放在云端素材目录，由 asset-host 拼 https 直链（换图只改资产目录）。
 // 参数（variant / realm）都是存档数据，随云端同步。换一尊道相只是换编号；
 // 外圈光晕与境界光环由 CSS 叠在徽章后面。
+
+const assetHost = require('../../utils/asset-host.js');
 
 const PALETTES = [
     { aura: '#8fcf9b', glow: 'rgba(79, 159, 109, 0.34)' },
@@ -22,7 +25,7 @@ Component({
 
     data: {
         p: PALETTES[0],
-        src: '/assets/portrait/p0.png',
+        src: assetHost.portrait(0),
         rings: [],
     },
 
@@ -41,7 +44,7 @@ Component({
             }
             this.setData({
                 p: PALETTES[i],
-                src: '/assets/portrait/p' + i + '.png',
+                src: assetHost.portrait(i),
                 rings: rings,
             });
         },

@@ -1,0 +1,22 @@
+'use strict';
+
+// 远端素材真源：主包只留小图标与样式，洞天宝库的插画、书封、底栏水波与六幅道相
+// 寄存在自己的云主机（aiteacherpro.cn 的 nginx 静态目录 /opt/apps/canwu/）。
+// 页面与组件统一从这里拼 https 直链；换主机、改目录或替换图片只改这一处。
+const ASSET_HOST = 'https://aiteacherpro.cn/canwu';
+
+// 洞天宝库目录下的插画按名字取：landscape / hero-book / meditate / tab-wave / cover-*
+function bag(name) {
+  return ASSET_HOST + '/bag/' + name + '.png';
+}
+
+// 道相六幅按编号取：p0..p5
+function portrait(index) {
+  return ASSET_HOST + '/portrait/p' + index + '.png';
+}
+
+module.exports = {
+  ASSET_HOST: ASSET_HOST,
+  bag: bag,
+  portrait: portrait,
+};

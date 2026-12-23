@@ -1,5 +1,5 @@
 <view class="tb tb--{{themeTone}}">
-  <image class="tb__wave" src="/assets/bag/tab-wave.png" mode="scaleToFill" />
+  <image class="tb__wave" src="{{waveUrl}}" mode="scaleToFill" />
   <view
     class="tb__item {{selected === index ? 'tb__item--on' : ''}}"
     wx:for="{{list}}"

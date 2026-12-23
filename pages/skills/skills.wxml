@@ -7,7 +7,7 @@
   <block wx:else>
     <!-- 顶栏：山水画底 + 标题「洞天宝库」 + 背包徽章 + 两格读数卡 + 正在参悟主卡 -->
     <view class="bag-top">
-      <image class="bag-top__bg" src="/assets/bag/landscape.png" mode="aspectFill" />
+      <image class="bag-top__bg" src="{{art.landscape}}" mode="aspectFill" />
 
       <view class="bag-head">
         <view class="bag-head__left">
@@ -50,7 +50,7 @@
       </view>
 
       <view wx:if="{{pinned}}" class="bag-pin pressable" hover-class="pressable--on" data-id="{{pinned.id}}" bindtap="openDetail">
-        <image class="bag-pin__art" src="/assets/bag/hero-book.png" mode="aspectFit" />
+        <image class="bag-pin__art" src="{{art.heroBook}}" mode="aspectFit" />
         <view class="bag-pin__body">
           <view class="bag-pin__tag">{{copy.bagPage.heroTag}}</view>
           <view class="bag-pin__row">
@@ -94,7 +94,7 @@
     <view wx:else class="bag-grid">
       <view class="bag-card bag-card--{{item.tone}} pressable" hover-class="pressable--on" wx:for="{{cards}}" wx:key="id" data-id="{{item.id}}" bindtap="openDetail">
         <view class="bag-card__art">
-          <image class="bag-card__cover" src="/assets/bag/cover-{{item.cover}}.png" mode="aspectFit" />
+          <image class="bag-card__cover" src="{{item.coverUrl}}" mode="aspectFit" />
           <text class="bag-tag bag-tag--{{item.tierKey}}">{{item.tierLabel}}</text>
         </view>
         <view class="bag-card__body">
@@ -110,7 +110,7 @@
 
     <!-- 自创功法横幅：打坐金像 + 新建入口 -->
     <view class="bag-own" id="bag-own">
-      <image class="bag-own__art" src="/assets/bag/meditate.png" mode="aspectFit" />
+      <image class="bag-own__art" src="{{art.meditate}}" mode="aspectFit" />
       <view class="bag-own__body">
         <text class="bag-own__title">{{copy.own.title}}</text>
         <text class="bag-own__sub">{{copy.bagPage.ownSub}}</text>

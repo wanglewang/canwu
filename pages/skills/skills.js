@@ -9,6 +9,7 @@ const nav = require('../../data/navigation.js');
 const skillsData = require('../../data/skills.js');
 const share = require('../../utils/share.js');
 const navParams = require('../../utils/nav-params.js');
+const assetHost = require('../../utils/asset-host.js');
 
 // 本页是「洞天宝库」：顶栏山水、功法收藏与自创传承两张读数卡、正在参悟主卡、
 // 功法典藏双列卡、自创功法横幅与快捷功能。已持功法整张卡可点，点哪门进哪门静室。
@@ -50,6 +51,12 @@ function coverOf(skill, index) {
 Page({
   data: {
     themeTone: 'light',
+    // 页头山水、主卡书卷、自创横幅打坐像走云端素材，地址由 asset-host 统一拼。
+    art: {
+      landscape: assetHost.bag('landscape'),
+      heroBook: assetHost.bag('hero-book'),
+      meditate: assetHost.bag('meditate'),
+    },
     ov: null,
     cards: [],
     pinned: null,
@@ -101,6 +108,7 @@ Page({
         metaText: metaText,
         percent: s.percent,
         cover: book.cover,
+        coverUrl: assetHost.bag('cover-' + book.cover),
         tone: book.tone,
         barTone: book.tone,
       };
