@@ -51,14 +51,14 @@ onPageNotFound(res)            { this.recordError('route', p); ... }
 onPageNotFound(res) {
   const p = (res && res.path) || '';
   this.recordError('route', p);
-  if (p.indexOf('pages/index/index') === 0) return;   // index 自身不重开
-  wx.reLaunch({ url: '/pages/index/index' });
+  if (p.indexOf('pages/profile/profile') === 0) return;   // 主页自身不重开
+  wx.reLaunch({ url: '/pages/profile/profile' });
 }
 ```
 
 触发的场景是旧版分享卡与改名后的手滑链接。
 
-**`index` 自身不重开**是必需的——否则会形成 `reLaunch` 死循环。
+**主页自身不重开**是必需的——否则会形成 `reLaunch` 死循环。兜底落点是主页（`pages/profile/profile`），不是宗门页。
 
 ## 3. 环形日志
 

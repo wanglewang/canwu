@@ -74,7 +74,7 @@
 
 ```js
 if (result.status === 'ok' || result.status === 'offline' || result.status === 'conflict') {
-    wx.switchTab({ url: '/pages/index/index' });
+    wx.switchTab({ url: '/pages/profile/profile' });
 }
 ```
 
