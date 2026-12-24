@@ -5,6 +5,11 @@
   </view>
 
   <block wx:if="{{ov}}">
+    <!-- 整页画屏按 750×1450 的设计坐标排版，再整体缩放、居中落到当前机型的可用高度里：
+         原生导航栏和自绘底栏会吃掉上下两截，不缩放的话功能栏与属性格下部会被底栏压住。 -->
+    <view class="home-view" style="height:{{homeViewH}}rpx">
+      <image class="home-view__back" src="{{art.back}}" mode="scaleToFill" />
+      <view class="home-stage" style="height:{{homeStageH}}rpx;transform:scale({{homeScale}})">
     <!-- 整页山水底图：只此一张，走云主机；各卡片与文字压在它上面。 -->
     <image class="home-bg" src="{{art.bg}}" mode="scaleToFill" />
 
@@ -97,6 +102,13 @@
       <view class="imm-rail__item imm-rail__item--world pressable" hover-class="pressable--on" bindtap="openWorld">
         <image class="imm-rail__ico" src="/assets/ui/world{{themeTone === 'night' ? '-night' : ''}}.png" mode="aspectFit" />
         <text class="imm-rail__label">诸界</text>
+      </view>
+    </view>
+
+    <!-- 说明入口留在页尾，压得很轻，不抢画面；它随画屏一起缩放，落在底栏水波之上。 -->
+    <view class="pg__foot">
+      <text class="text-link text-link--muted pressable" hover-class="pressable--on" bindtap="onGoHelp">本页说明 ›</text>
+    </view>
       </view>
     </view>
   </block>
@@ -502,7 +514,4 @@
     </view>
   </view>
 
-  <view class="pg__foot">
-    <text class="text-link text-link--muted pressable" hover-class="pressable--on" bindtap="onGoHelp">本页说明 ›</text>
-  </view>
 </view>

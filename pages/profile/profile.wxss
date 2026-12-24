@@ -1261,15 +1261,47 @@
    属性四格与功能栏共用同一张山水画；卡片与横幅的美术图取自设计稿并擦去活文字，
    页面只负责把存档里的名字、境界、战力、灵力与属性值按原位画上去。 */
 
-.pg--profile {
+/* 根容器不再钉死 1668rpx：高度交给 .home-view 按窗口实测算，底栏是吸底的，页面不再多出一截空白；
+   .pg.pg--tab 的 padding-bottom 是给流式排版的普通 tab 页留的，这里画屏自己留了缩放后的底栏位。 */
+.pg.pg--profile {
     --fs-display: 96rpx;
     position: relative;
     width: 750rpx;
-    height: 1668rpx;
-    min-height: 1668rpx;
+    height: auto;
+    min-height: 0;
     padding: 0;
     overflow: hidden;
     background-color: var(--c-imm-bg);
+}
+
+/* 可用高度（窗口减去底栏占高）装不下 750×1450 的画屏时，整幅按比例缩到中间：
+   不用改任何 card 的绝对坐标，缩放只吃 transform，避免逐块重排。 */
+.home-view {
+    position: relative;
+    width: 750rpx;
+    overflow: hidden;
+    background-color: var(--c-imm-bg);
+}
+
+/* 画屏缩到中间后两侧会露出 50 多 rpx 的边，用同一张底图重度模糊后铺在底下衬色，
+   画面颜色往两边延伸，不像贴了一张缩小的海报。 */
+.home-view__back {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 750rpx;
+    height: 100%;
+    z-index: 0;
+}
+
+.home-stage {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 750rpx;
+    overflow: hidden;
+    z-index: 1;
+    transform-origin: 50% 0;
 }
 
 .home-bg {

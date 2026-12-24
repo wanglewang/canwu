@@ -21,6 +21,41 @@ const SFX_LABEL = { low: '轻', mid: '中', off: '关' };
 // 值对应 wxss 里的 sig--* 类，都是 CSS 画的形状，不接图片、不用彩色 emoji。
 const ACH_SIG = { '修行': 'scroll', '切磋': 'sword', '收藏': 'casket', '境界': 'cauldron' };
 
+// 主页画屏是一整幅 750×1450 的设计稿（底图与描金卡片按绝对坐标叠放），
+// 但真机上原生导航栏和自绘底栏各占去一截，可用高度小于设计高度时整幅等比缩下来，
+// 首屏才能完整露出属性格下部与功能栏。
+// 底栏占高按水波图整高 190rpx 再往上留出一截（HOME_WAVE_UNDER）：
+// 水波顶部几十 rpx 是半透明天际线，选中格金徽还要凸出约 70rpx，画屏底边得让到金徽之上；
+// 画屏盒子仍取底图整高 1668rpx，多出的雾化下缘压进底栏下面，浪尖透明处透出来的是山水而不是页面底色。
+const HOME_STAGE_CONTENT = 1450;
+const HOME_STAGE_H = 1668;
+const HOME_WAVE_UNDER = 215;
+const HOME_BLEED = 120;
+
+function homeFit() {
+    try {
+        const info = wx.getWindowInfo ? wx.getWindowInfo() : wx.getSystemInfoSync();
+        const w = (info && info.windowWidth) || 375;
+        const h = (info && info.windowHeight) || 667;
+        const k = 750 / w;
+        const screenH = (info && info.screenHeight) || h;
+        const safeBottom = info && info.safeArea
+            ? Math.max(0, screenH - info.safeArea.bottom)
+            : 0;
+        const windowRpx = h * k;
+        const avail = windowRpx - safeBottom * k - HOME_WAVE_UNDER;
+        const scale = Math.max(0.5, Math.min(1, Math.floor((avail / HOME_STAGE_CONTENT) * 1000) / 1000));
+        return {
+            homeScale: scale,
+            homeStageH: HOME_STAGE_H,
+            // 画屏盒子比可用高度再往下多垫 HOME_BLEED，盖住水波还没变实的那几十 rpx。
+            homeViewH: Math.min(Math.round(windowRpx), Math.round(avail) + HOME_BLEED),
+        };
+    } catch (e) {
+        return { homeScale: 1, homeViewH: HOME_STAGE_CONTENT + HOME_BLEED, homeStageH: HOME_STAGE_H };
+    }
+}
+
 function toast(title) {
   wx.showToast({ title: title, icon: 'none', duration: 1800 });
 }
@@ -134,9 +169,14 @@ Page({
     offline: null,
     showGift: false,
     gift: null,
+    // 画屏缩放由 homeFit() 按窗口算，初值取铺满设计尺寸，真机进入 onLoad 即换成实测值。
+    homeScale: 1,
+    homeViewH: HOME_STAGE_H,
+    homeStageH: HOME_STAGE_H,
     copy: copy.UI,
     // 主页美术全部寄存在云主机（utils/asset-host.js 的 home 目录），主包不带大图。
     art: {
+      back: assetHost.home('back'),
       bg: assetHost.home('bg'),
       head: assetHost.home('head'),
       daily: assetHost.home('daily'),
@@ -157,7 +197,7 @@ Page({
     tabBar.sync(this, 0);
     this.listener = this.refresh.bind(this);
     store.subscribe(this.listener);
-    this.setData({ sfxLabel: SFX_LABEL[sfx.level()] || '轻', versionLabel: appVersion() });
+    this.setData(Object.assign({ sfxLabel: SFX_LABEL[sfx.level()] || '轻', versionLabel: appVersion() }, homeFit()));
     this.refresh();
     this.loadAccount();
   },
