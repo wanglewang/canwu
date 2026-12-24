@@ -626,11 +626,13 @@ check('修行推荐：顺序只推当前章、独立一章一件、换一个避�
   const first = rr.primary.unitId;
   rr = game.recommendPractice(o2.s, { now: t, rng: fixed, exclude: [first] });
   assert.notStrictEqual(rr.primary.unitId, first, '换一个没有避开已经看过的那件');
+  assert.strictEqual(rr.others.length, 2, '换一个之后还可以尝试仍列出其余候选');
   const second = rr.primary.unitId;
   rr = game.recommendPractice(o2.s, { now: t, rng: fixed, exclude: [first, second] });
   assert.ok(rr.primary.unitId !== first && rr.primary.unitId !== second);
   rr = game.recommendPractice(o2.s, { now: t, rng: fixed, exclude: [A.id, B.id, C.id] });
   assert.strictEqual(rr.ok, true, '全部看过之后应从头轮而不是卡死');
+  assert.strictEqual(rr.others.length, 2, '全部看过之后还可以尝试仍列出其余候选，不会整段消失');
   const one = planState([{ name: '唯一' }], at(2026, 12, 1, 9, 0));
   rr = game.recommendPractice(one.s, { now: t, rng: fixed, exclude: [one.plans[0].id], avoid: one.plans[0].id });
   assert.strictEqual(rr.ok, true);

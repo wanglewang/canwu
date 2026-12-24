@@ -150,7 +150,8 @@ Page({
     };
   },
 
-  // 自创功法清单按功法成组：一门功法一行；独立执行多章的功法合成一张卡，章节列在卡内。
+  // 自创功法清单按功法成组：一门功法一行，独立执行多章的功法在行下把章节列成子列表，
+  // 点章节才去记录或计时；章节设置仍到编辑页里改。
   buildPlanView: function (plan, prog) {
     const us = engine.scheduleUnits(plan);
     const self = this;
@@ -170,7 +171,6 @@ Page({
       metaText: copy.UI.plan.execIndependent + ' · '
         + copy.UI.pick.groupCountPrefix + us.length + copy.UI.pick.groupCountSuffix,
       chapters: children,
-      done: children.every(function (c) { return c.done; }),
     };
   },
 

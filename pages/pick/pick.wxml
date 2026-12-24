@@ -101,7 +101,6 @@
               <view class="pk-task__line">
                 <text class="pk-task__title">{{item.title}}</text>
                 <text wx:if="{{item.paused}}" class="pk-task__tag">{{copy.pick.pausedTag}}</text>
-                <text wx:elif="{{item.done}}" class="pk-task__tag">{{copy.pick.planDoneTag}}</text>
               </view>
               <text class="pk-task__meta">{{item.metaText}}</text>
             </view>

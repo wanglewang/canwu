@@ -398,6 +398,8 @@ const UI = {
         poolCountSuffix: ' 门',
         groupCountPrefix: '共 ',
         groupCountSuffix: ' 个事项',
+        groupEdit: '编辑功法',
+        sheetCancel: '取消',
         poolEmpty: '还没有自创功法。新建一门，它就会进到这里。',
         planAdd: '新建功法',
         planEdit: '编辑',

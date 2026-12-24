@@ -66,6 +66,7 @@ Page({
     learnedCount: 0,
     ownCount: 0,
     ownPlans: [],
+    chapterSheet: null,
     allLabel: '',
     showAll: false,
     filterTier: 'all',
@@ -197,11 +198,12 @@ Page({
         ownViews.push(v);
         continue;
       }
-      // 独立执行多章：功法一行，章节在行内展开成子项，点章节才去记录或计时。
-      const children = us.map(unitView);
+      // 独立执行多章：背包里只显示功法卡本身，和其他功法同款，章节不铺进列表；
+      // 点卡弹出章节目录，章节明细与列表在今日修行页的自创功法清单里看。
       let lastAt = lastRunAt[p.id] || 0;
-      for (let j = 0; j < children.length; j += 1) {
-        if (children[j].lastAt > lastAt) lastAt = children[j].lastAt;
+      for (let j = 0; j < us.length; j += 1) {
+        const at = lastUnitAt[us[j].unitId] || 0;
+        if (at > lastAt) lastAt = at;
       }
       ownViews.push({
         id: p.id,
@@ -213,7 +215,6 @@ Page({
         metaText: (p.paused ? copy.UI.pick.pausedTag + ' · ' : '')
           + copy.UI.plan.execIndependent + ' · '
           + copy.UI.pick.groupCountPrefix + us.length + copy.UI.pick.groupCountSuffix,
-        chapters: children,
         lastAt: lastAt,
         createdAt: createdAt,
       });
@@ -373,11 +374,8 @@ Page({
     this.refresh();
   },
 
-  onOpenPlan: function (event) {
-    const ds = event.currentTarget.dataset;
-    const planId = ds.planId || ds.id;
-    const chapterId = ds.chapterId || '';
-    if (!planId) return;
+  // 点某一件去记录或计时：打卡单元直接记一笔，番茄单元进倒计时页。
+  openUnit: function (planId, chapterId) {
     const plan = engine.focusPlanOf(store.get(), planId);
     const u = plan ? engine.unitOf(plan, chapterId || '') : null;
     if (u && u.mode === 'checkin') {
@@ -387,6 +385,78 @@ Page({
     let url = '/pages/focus/focus?id=' + encodeURIComponent(planId);
     if (chapterId) url += '&chapterId=' + encodeURIComponent(chapterId);
     wx.navigateTo({ url: url });
+  },
+
+  // 独立执行多章的功法没有唯一的一件可做：在页内弹出底部面板列出各章，
+  // 点一章直接去记录或计时，末项留给编辑功法，不直接跳编辑页。
+  onPickChapter: function (planId) {
+    const state = store.get();
+    const plan = engine.focusPlanOf(state, planId);
+    if (!plan) return;
+    const us = engine.scheduleUnits(plan);
+    if (!us.length) return;
+    const logs = state && state.focus && Array.isArray(state.focus.logs) ? state.focus.logs : [];
+    const now = Date.now();
+    const items = us.map(function (u) {
+      const isCheckin = u.mode === 'checkin';
+      let meta = '';
+      if (isCheckin) {
+        const measure = engine.normalizeMeasure(u.measure);
+        const prog = engine.measureProgress(measure, logs, now, plan.id,
+          u.strictChapter ? u.chapterId : undefined);
+        meta = engine.measureProgressText(prog);
+      } else {
+        meta = plan.focusMin + copy.UI.pick.minUnit;
+      }
+      return {
+        id: u.unitId,
+        chapterId: u.chapterId || '',
+        name: u.chapter ? u.chapter.title : u.label,
+        metaText: (u.paused ? copy.UI.pick.pausedTag + ' · ' : '')
+          + engine.scheduleText(u.schedule) + ' · ' + meta,
+      };
+    });
+    this.setData({
+      chapterSheet: {
+        planId: plan.id,
+        name: plan.name,
+        metaText: copy.UI.plan.execIndependent + ' · '
+          + copy.UI.pick.groupCountPrefix + us.length + copy.UI.pick.groupCountSuffix,
+        items: items,
+      },
+    });
+  },
+
+  onCloseChapterSheet: function () {
+    if (!this.data.chapterSheet) return;
+    this.setData({ chapterSheet: null });
+  },
+
+  onSheetPick: function (event) {
+    const sheet = this.data.chapterSheet;
+    if (!sheet) return;
+    const chapterId = event.currentTarget.dataset.id || '';
+    this.setData({ chapterSheet: null });
+    this.openUnit(sheet.planId, chapterId);
+  },
+
+  onSheetEdit: function () {
+    const sheet = this.data.chapterSheet;
+    if (!sheet) return;
+    this.setData({ chapterSheet: null });
+    wx.navigateTo({ url: '/pages/plan/plan?id=' + encodeURIComponent(sheet.planId) });
+  },
+
+  onOpenPlan: function (event) {
+    const ds = event.currentTarget.dataset;
+    const planId = ds.planId || ds.id;
+    const chapterId = ds.chapterId || '';
+    if (!planId) return;
+    if (ds.group) {
+      this.onPickChapter(planId);
+      return;
+    }
+    this.openUnit(planId, chapterId);
   },
 
   onOpenQuick: function (event) {

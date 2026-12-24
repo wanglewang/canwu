@@ -915,7 +915,7 @@ function recommendPractice(state, opts) {
   function addDiverse(mode) {
     for (let i = 0; i < rest.length && chosen.length < 3; i += 1) {
       const c = rest[i];
-      if (exclude[c.unitId] || chosen.indexOf(c) >= 0) continue;
+      if (chosen.indexOf(c) >= 0) continue;
       if (mode === 1) {
         if (c.planId === primary.planId || c.typeKey === primary.typeKey) continue;
         let dup = false;
