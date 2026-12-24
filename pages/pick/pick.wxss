@@ -392,6 +392,41 @@
     font-weight: 600;
 }
 
+/* 独立执行多章的功法合成一行，章节在行内列出 */
+.pk-task--group {
+    flex-direction: column;
+    align-items: stretch;
+    gap: var(--sp-2);
+}
+
+.pk-task__head {
+    display: flex;
+    align-items: center;
+    gap: var(--sp-3);
+}
+
+.pk-task__subs {
+    margin-left: var(--sp-4);
+    padding-left: var(--sp-3);
+    border-left: 1rpx solid var(--c-imm-line-soft);
+}
+
+.pk-task__sub {
+    display: flex;
+    align-items: center;
+    gap: var(--sp-3);
+    padding: var(--sp-2) 0;
+}
+
+.pk-task__sub + .pk-task__sub {
+    border-top: 1rpx solid var(--c-imm-line-soft);
+}
+
+.pk-task__title--sub {
+    font-size: var(--fs-caption);
+    font-weight: 600;
+}
+
 .pick-page .pg__foot {
     margin-top: var(--sp-5);
 }

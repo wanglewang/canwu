@@ -396,6 +396,8 @@ const UI = {
         poolTitle: '自创功法',
         poolCountPrefix: '已建 ',
         poolCountSuffix: ' 门',
+        groupCountPrefix: '共 ',
+        groupCountSuffix: ' 个事项',
         poolEmpty: '还没有自创功法。新建一门，它就会进到这里。',
         planAdd: '新建功法',
         planEdit: '编辑',

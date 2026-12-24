@@ -130,16 +130,36 @@
       </button>
     </view>
 
-    <!-- 已建的自创功法：有才出现，没建时不占位 -->
+    <!-- 已建的自创功法：有才出现，没建时不占位；独立执行多章的功法合成一张卡，章节列在卡内 -->
     <view wx:if="{{ownPlans.length}}" class="bag-plans">
-      <view class="bag-plan pressable" hover-class="pressable--on" wx:for="{{ownPlans}}" wx:key="id" data-id="{{item.id}}" data-plan-id="{{item.planId}}" data-chapter-id="{{item.chapterId}}" bindtap="onOpenPlan">
-        <image class="bag-plan__ico" src="/assets/bag/icon-focus.png" mode="aspectFit" />
-        <view class="bag-plan__body">
-          <text class="bag-plan__name">{{item.name}}</text>
-          <text class="bag-plan__meta">{{item.metaText}}</text>
+      <block wx:for="{{ownPlans}}" wx:key="id">
+        <view wx:if="{{!item.group}}" class="bag-plan pressable" hover-class="pressable--on" data-id="{{item.id}}" data-plan-id="{{item.planId}}" data-chapter-id="{{item.chapterId}}" bindtap="onOpenPlan">
+          <image class="bag-plan__ico" src="/assets/bag/icon-focus.png" mode="aspectFit" />
+          <view class="bag-plan__body">
+            <text class="bag-plan__name">{{item.name}}</text>
+            <text class="bag-plan__meta">{{item.metaText}}</text>
+          </view>
+          <text class="bag-plan__chev">›</text>
         </view>
-        <text class="bag-plan__chev">›</text>
-      </view>
+        <view wx:else class="bag-plan bag-plan--group">
+          <view class="bag-plan__head">
+            <image class="bag-plan__ico" src="/assets/bag/icon-focus.png" mode="aspectFit" />
+            <view class="bag-plan__body">
+              <text class="bag-plan__name">{{item.name}}</text>
+              <text class="bag-plan__meta">{{item.metaText}}</text>
+            </view>
+          </view>
+          <view class="bag-plan__chapters">
+            <view class="bag-plan__chapter pressable" hover-class="pressable--on" wx:for="{{item.chapters}}" wx:for-item="ch" wx:key="id" data-id="{{ch.id}}" data-plan-id="{{ch.planId}}" data-chapter-id="{{ch.chapterId}}" bindtap="onOpenPlan">
+              <view class="bag-plan__chapter-body">
+                <text class="bag-plan__chapter-name">{{ch.name}}</text>
+                <text class="bag-plan__chapter-meta">{{ch.metaText}}</text>
+              </view>
+              <text class="bag-plan__chev">›</text>
+            </view>
+          </view>
+        </view>
+      </block>
     </view>
 
     <!-- 快捷功能三格 -->

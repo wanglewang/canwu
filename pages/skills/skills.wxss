@@ -893,6 +893,62 @@
     line-height: 1;
 }
 
+/* 独立执行多章的功法合成一张通栏卡，章节在卡内分行列出 */
+.bag-plan--group {
+    width: 100%;
+    flex-direction: column;
+    align-items: stretch;
+    height: auto;
+    padding: 10rpx 12rpx 6rpx;
+}
+
+.bag-plan__head {
+    display: flex;
+    align-items: center;
+}
+
+.bag-plan__chapters {
+    margin-top: 8rpx;
+    border-top: 1rpx solid var(--c-bag-line-soft);
+}
+
+.bag-plan__chapter {
+    display: flex;
+    align-items: center;
+    padding: 8rpx 4rpx 8rpx 48rpx;
+}
+
+.bag-plan__chapter + .bag-plan__chapter {
+    border-top: 1rpx solid var(--c-bag-line-soft);
+}
+
+.bag-plan__chapter-body {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+}
+
+.bag-plan__chapter-name {
+    color: var(--c-bag-ink);
+    font-size: 22rpx;
+    font-weight: 600;
+    line-height: 1.2;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.bag-plan__chapter-meta {
+    margin-top: 2rpx;
+    color: var(--c-bag-ink-3);
+    font-size: 18rpx;
+    line-height: 1.2;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
 /* ---------- 快捷功能三格 ---------- */
 .bag-quick {
     display: flex;

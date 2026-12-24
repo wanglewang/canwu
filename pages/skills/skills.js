@@ -153,12 +153,9 @@ Page({
       const at = Number(l.endedAt) || Number(l.startedAt) || 0;
       if (!lastUnitAt[u.unitId] || at > lastUnitAt[u.unitId]) lastUnitAt[u.unitId] = at;
     }
-    const ownPlans = [];
-    for (let i = 0; i < focusPlans.length; i += 1) {
-      const us = engine.scheduleUnits(focusPlans[i]);
-      for (let j = 0; j < us.length; j += 1) ownPlans.push(us[j]);
-    }
-    const ownViews = ownPlans.map(function (u) {
+    // 列表按功法成组：一门功法一行，独立执行的章节收在功法行里当子项，
+    // 不再把同一门功法的章节拆成互不相干的平级卡片。
+    function unitView(u) {
       const p = u.plan;
       const isCheckin = u.mode === 'checkin';
       const st = engine.computeFocusStats(state, p.id, now);
@@ -181,13 +178,46 @@ Page({
         id: u.unitId,
         planId: p.id,
         chapterId: u.chapterId,
-        name: u.label,
+        name: u.chapter ? u.chapter.title : u.label,
         metaText: (u.paused ? copy.UI.pick.pausedTag + ' · ' : '') + engine.scheduleText(u.schedule) + ' · ' + meta,
         paused: !!u.paused,
         lastAt: lastUnitAt[u.unitId] || lastRunAt[p.id] || 0,
-        createdAt: Number(p.createdAt) || 0,
       };
-    });
+    }
+    const ownViews = [];
+    for (let i = 0; i < focusPlans.length; i += 1) {
+      const p = focusPlans[i];
+      const us = engine.scheduleUnits(p);
+      if (!us.length) continue;
+      const createdAt = Number(p.createdAt) || 0;
+      if (us.length === 1) {
+        const v = unitView(us[0]);
+        v.name = us[0].label;
+        v.createdAt = createdAt;
+        ownViews.push(v);
+        continue;
+      }
+      // 独立执行多章：功法一行，章节在行内展开成子项，点章节才去记录或计时。
+      const children = us.map(unitView);
+      let lastAt = lastRunAt[p.id] || 0;
+      for (let j = 0; j < children.length; j += 1) {
+        if (children[j].lastAt > lastAt) lastAt = children[j].lastAt;
+      }
+      ownViews.push({
+        id: p.id,
+        planId: p.id,
+        chapterId: '',
+        group: true,
+        name: p.name,
+        paused: !!p.paused,
+        metaText: (p.paused ? copy.UI.pick.pausedTag + ' · ' : '')
+          + copy.UI.plan.execIndependent + ' · '
+          + copy.UI.pick.groupCountPrefix + us.length + copy.UI.pick.groupCountSuffix,
+        chapters: children,
+        lastAt: lastAt,
+        createdAt: createdAt,
+      });
+    }
     ownViews.sort(function (a, b) {
       if (a.lastAt !== b.lastAt) return b.lastAt - a.lastAt;
       return b.createdAt - a.createdAt;

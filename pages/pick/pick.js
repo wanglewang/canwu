@@ -150,6 +150,30 @@ Page({
     };
   },
 
+  // 自创功法清单按功法成组：一门功法一行；独立执行多章的功法合成一张卡，章节列在卡内。
+  buildPlanView: function (plan, prog) {
+    const us = engine.scheduleUnits(plan);
+    const self = this;
+    if (us.length === 1) return self.buildUnitView(us[0], prog);
+    const children = us.map(function (u) {
+      const v = self.buildUnitView(u, prog);
+      v.title = u.chapter ? u.chapter.title : u.label;
+      return v;
+    });
+    return {
+      id: plan.id,
+      planId: plan.id,
+      chapterId: '',
+      group: true,
+      title: plan.name,
+      paused: !!plan.paused,
+      metaText: copy.UI.plan.execIndependent + ' · '
+        + copy.UI.pick.groupCountPrefix + us.length + copy.UI.pick.groupCountSuffix,
+      chapters: children,
+      done: children.every(function (c) { return c.done; }),
+    };
+  },
+
   // 把引擎返回的推荐项收成页面视图：只带要显示的字，不把整份进度塞进 setData。
   toRecView: function (item) {
     const tierText = item.tier === 'continue'
@@ -211,7 +235,7 @@ Page({
       todayText += copy.UI.pick.todayCheckinPrefix + today.checkins + copy.UI.pick.todayCheckinSuffix;
     }
     this.setData({
-      plans: units.map(function (u) { return self.buildUnitView(u, prog); }),
+      plans: rawPlans.map(function (p) { return self.buildPlanView(p, prog); }),
       planCount: rawPlans.length,
       pick: pick,
       others: others,

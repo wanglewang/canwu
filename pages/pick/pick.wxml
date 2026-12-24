@@ -79,21 +79,54 @@
     <text wx:if="{{plans.length === 0}}" class="pk-empty">{{copy.pick.poolEmpty}}</text>
     <button class="imm-btn--ghost pk-add" bindtap="onNewPlan">{{copy.pick.planAdd}}</button>
     <view wx:if="{{plans.length > 0}}" class="pk-tasks">
-      <view class="pk-task" wx:for="{{plans}}" wx:key="id">
-        <view class="pk-task__body">
-          <view class="pk-task__line">
-            <text class="pk-task__title">{{item.title}}</text>
-            <text wx:if="{{item.paused}}" class="pk-task__tag">{{copy.pick.pausedTag}}</text>
-            <text wx:elif="{{item.done && item.isCheckin}}" class="pk-task__tag">{{copy.pick.checkinDoneTag}}</text>
-            <text wx:elif="{{item.done}}" class="pk-task__tag">{{copy.pick.planDoneTag}}</text>
+      <block wx:for="{{plans}}" wx:key="id">
+        <view wx:if="{{!item.group}}" class="pk-task">
+          <view class="pk-task__body">
+            <view class="pk-task__line">
+              <text class="pk-task__title">{{item.title}}</text>
+              <text wx:if="{{item.paused}}" class="pk-task__tag">{{copy.pick.pausedTag}}</text>
+              <text wx:elif="{{item.done && item.isCheckin}}" class="pk-task__tag">{{copy.pick.checkinDoneTag}}</text>
+              <text wx:elif="{{item.done}}" class="pk-task__tag">{{copy.pick.planDoneTag}}</text>
+            </view>
+            <text class="pk-task__meta">{{item.scheduleText}} · {{item.metaText}}</text>
           </view>
-          <text class="pk-task__meta">{{item.scheduleText}} · {{item.metaText}}</text>
+          <view class="pk-task__ops">
+            <view class="pk-task__op pressable" hover-class="pressable--on" data-plan-id="{{item.planId}}" catchtap="onEditPlan">{{copy.pick.planEdit}}</view>
+            <view class="pk-task__op pk-task__op--go pressable" hover-class="pressable--on" data-id="{{item.id}}" data-plan-id="{{item.planId}}" data-chapter-id="{{item.chapterId}}" catchtap="onGoPlan">{{item.isCheckin ? copy.pick.planCheckin : copy.pick.planGo}}</view>
+          </view>
         </view>
-        <view class="pk-task__ops">
-          <view class="pk-task__op pressable" hover-class="pressable--on" data-plan-id="{{item.planId}}" catchtap="onEditPlan">{{copy.pick.planEdit}}</view>
-          <view class="pk-task__op pk-task__op--go pressable" hover-class="pressable--on" data-id="{{item.id}}" data-plan-id="{{item.planId}}" data-chapter-id="{{item.chapterId}}" catchtap="onGoPlan">{{item.isCheckin ? copy.pick.planCheckin : copy.pick.planGo}}</view>
+        <view wx:else class="pk-task pk-task--group">
+          <view class="pk-task__head">
+            <view class="pk-task__body">
+              <view class="pk-task__line">
+                <text class="pk-task__title">{{item.title}}</text>
+                <text wx:if="{{item.paused}}" class="pk-task__tag">{{copy.pick.pausedTag}}</text>
+                <text wx:elif="{{item.done}}" class="pk-task__tag">{{copy.pick.planDoneTag}}</text>
+              </view>
+              <text class="pk-task__meta">{{item.metaText}}</text>
+            </view>
+            <view class="pk-task__ops">
+              <view class="pk-task__op pressable" hover-class="pressable--on" data-plan-id="{{item.planId}}" catchtap="onEditPlan">{{copy.pick.planEdit}}</view>
+            </view>
+          </view>
+          <view class="pk-task__subs">
+            <view class="pk-task__sub" wx:for="{{item.chapters}}" wx:for-item="ch" wx:key="id">
+              <view class="pk-task__body">
+                <view class="pk-task__line">
+                  <text class="pk-task__title pk-task__title--sub">{{ch.title}}</text>
+                  <text wx:if="{{ch.paused}}" class="pk-task__tag">{{copy.pick.pausedTag}}</text>
+                  <text wx:elif="{{ch.done && ch.isCheckin}}" class="pk-task__tag">{{copy.pick.checkinDoneTag}}</text>
+                  <text wx:elif="{{ch.done}}" class="pk-task__tag">{{copy.pick.planDoneTag}}</text>
+                </view>
+                <text class="pk-task__meta">{{ch.scheduleText}} · {{ch.metaText}}</text>
+              </view>
+              <view class="pk-task__ops">
+                <view class="pk-task__op pk-task__op--go pressable" hover-class="pressable--on" data-id="{{ch.id}}" data-plan-id="{{ch.planId}}" data-chapter-id="{{ch.chapterId}}" catchtap="onGoPlan">{{ch.isCheckin ? copy.pick.planCheckin : copy.pick.planGo}}</view>
+              </view>
+            </view>
+          </view>
         </view>
-      </view>
+      </block>
     </view>
   </view>
 

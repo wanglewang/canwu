@@ -3597,6 +3597,14 @@ check('今日修行页：候选取自自创功法，分三档给一件主推荐�
     && /bindtap="onStartTask"/.test(wxml), '主卡两个动作没摆在一起');
   assert.ok(/catchtap="onEditPlan"/.test(wxml) && /catchtap="onGoPlan"/.test(wxml),
     '自创功法清单缺编辑或直接去练入口');
+  // 自创功法清单按功法成组：独立执行多章合成一张卡，章节收在卡内，不平铺成平级条目。
+  assert.ok(/buildPlanView:\s*function/.test(js) && /group:\s*true/.test(js)
+    && /wx:else class="pk-task pk-task--group"/.test(wxml)
+    && /wx:for="\{\{item\.chapters\}\}"/.test(wxml), '今日修行页没把独立执行的章节收进功法卡');
+  const bagWxml = read('pages/skills/skills.wxml');
+  const bagJs = read('pages/skills/skills.js');
+  assert.ok(/group:\s*true/.test(bagJs) && /bag-plan--group/.test(bagWxml)
+    && /wx:for="\{\{item\.chapters\}\}"/.test(bagWxml), '背包没把独立执行的章节收进功法卡');
   assert.ok(/copy\.pick\.pausedTag/.test(wxml), '自创功法清单没标出已停用');
   assert.strictEqual((wxml.match(/bindtap="onGoHelp"/g) || []).length, 1, '今日修行页说明入口不唯一');
   assert.ok(/class="pg__foot"[\s\S]*本页说明/.test(wxml), '页尾缺本页说明');
