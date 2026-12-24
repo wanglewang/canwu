@@ -6,6 +6,17 @@
 
   <view class="pl-card">
     <view class="pl-mode">
+      <text class="pl-mode__title">{{copy.plan.modeLabel}}</text>
+      <view class="pl-chips">
+        <view wx:for="{{modes}}" wx:key="key"
+              class="pl-chip {{item.on ? 'pl-chip--on' : ''}} pressable"
+              hover-class="pressable--on" data-key="{{item.key}}" bindtap="onMode">{{item.label}}</view>
+      </view>
+    </view>
+  </view>
+
+  <view wx:if="{{!isCheckin}}" class="pl-card">
+    <view class="pl-mode">
       <text class="pl-mode__title">{{copy.plan.modeTitle}}</text>
       <text class="pl-mode__sub">{{modeLine}}</text>
     </view>
@@ -23,6 +34,21 @@
         <view class="pl-step pressable" hover-class="pressable--on" bindtap="onBreakDec">−</view>
         <text class="pl-step__value">{{breakMin}} 分钟</text>
         <view class="pl-step pressable" hover-class="pressable--on" bindtap="onBreakInc">+</view>
+      </view>
+    </view>
+  </view>
+
+  <view wx:else class="pl-card">
+    <view class="pl-mode">
+      <text class="pl-mode__title">{{copy.plan.modeCheckin}}</text>
+      <text class="pl-mode__sub">{{timeChips.length ? copy.plan.timeCountPrefix + timeChips.length + copy.plan.timeCountSuffix : copy.plan.everyDayPrefix + target + copy.plan.targetUnit}}</text>
+    </view>
+    <view wx:if="{{timeChips.length === 0}}" class="pl-row">
+      <text class="pl-row__label">{{copy.plan.targetLabel}}</text>
+      <view class="pl-stepper">
+        <view class="pl-step pressable" hover-class="pressable--on" bindtap="onTargetDec">−</view>
+        <text class="pl-step__value">{{target}}{{copy.plan.targetUnit}}</text>
+        <view class="pl-step pressable" hover-class="pressable--on" bindtap="onTargetInc">+</view>
       </view>
     </view>
   </view>
@@ -54,18 +80,34 @@
           <text>{{schedDate || copy.plan.schedDatePlaceholder}}</text>
         </picker>
       </view>
-      <view class="pl-row">
-        <text class="pl-row__label">{{copy.plan.schedFrom}}</text>
-        <picker class="pl-picker" mode="time" value="{{schedStart === '24:00' ? '23:59' : schedStart}}" bindchange="onSchedStart">
-          <text>{{schedStart}}</text>
-        </picker>
+      <view class="pl-times">
+        <view class="pl-times__head">
+          <text class="pl-row__label">{{copy.plan.timesLabel}}</text>
+          <picker class="pl-picker" mode="time" value="{{timePick}}" bindchange="onAddTime">
+            <text>{{copy.plan.addTime}}</text>
+          </picker>
+        </view>
+        <view wx:if="{{timeChips.length}}" class="pl-chips">
+          <view wx:for="{{timeChips}}" wx:key="min"
+                class="pl-chip pl-chip--time pressable"
+                hover-class="pressable--on" data-min="{{item.min}}" bindtap="onRemoveTime">{{item.label}} ×</view>
+        </view>
+        <view wx:if="{{isCheckin}}" class="pl-even pressable" hover-class="pressable--on" bindtap="onEvenTimes">{{copy.plan.evenTimes}}</view>
       </view>
-      <view class="pl-row">
-        <text class="pl-row__label">{{copy.plan.schedTo}}</text>
-        <picker class="pl-picker" mode="time" value="{{schedEnd === '24:00' ? '23:59' : schedEnd}}" bindchange="onSchedEnd">
-          <text>{{schedEnd}}</text>
-        </picker>
-      </view>
+      <block wx:if="{{timeChips.length === 0}}">
+        <view class="pl-row">
+          <text class="pl-row__label">{{copy.plan.schedFrom}}</text>
+          <picker class="pl-picker" mode="time" value="{{schedStart === '24:00' ? '23:59' : schedStart}}" bindchange="onSchedStart">
+            <text>{{schedStart}}</text>
+          </picker>
+        </view>
+        <view class="pl-row">
+          <text class="pl-row__label">{{copy.plan.schedTo}}</text>
+          <picker class="pl-picker" mode="time" value="{{schedEnd === '24:00' ? '23:59' : schedEnd}}" bindchange="onSchedEnd">
+            <text>{{schedEnd}}</text>
+          </picker>
+        </view>
+      </block>
     </block>
   </view>
 
@@ -75,23 +117,84 @@
   </view>
 
   <view class="pl-chapters">
-    <view class="pl-chapter" wx:for="{{chapters}}" wx:key="id">
+    <view class="pl-chapter" wx:for="{{chapters}}" wx:for-item="ch" wx:for-index="ci" wx:key="id">
       <view class="pl-chapter__top">
-        <text class="pl-chapter__no">{{index + 1}}</text>
-        <input class="pl-chapter__title" value="{{item.title}}" maxlength="20" data-idx="{{index}}" bindinput="onChapterTitleInput" placeholder="{{copy.plan.chapterPlaceholder}}" placeholder-class="pl-ph" />
+        <text class="pl-chapter__no">{{ci + 1}}</text>
+        <input class="pl-chapter__title" value="{{ch.title}}" maxlength="20" data-idx="{{ci}}" bindinput="onChapterTitleInput" placeholder="{{copy.plan.chapterPlaceholder}}" placeholder-class="pl-ph" />
         <view class="pl-chapter__ops">
-          <view class="pl-op pressable {{index === 0 ? 'pl-op--off' : ''}}" hover-class="pressable--on" data-idx="{{index}}" data-dir="-1" bindtap="onMoveChapter">↑</view>
-          <view class="pl-op pressable {{index === chapters.length - 1 ? 'pl-op--off' : ''}}" hover-class="pressable--on" data-idx="{{index}}" data-dir="1" bindtap="onMoveChapter">↓</view>
-          <view class="pl-op pl-op--del pressable {{chapters.length <= 1 ? 'pl-op--off' : ''}}" hover-class="pressable--on" data-idx="{{index}}" bindtap="onRemoveChapter">删</view>
+          <view class="pl-op pressable {{ci === 0 ? 'pl-op--off' : ''}}" hover-class="pressable--on" data-idx="{{ci}}" data-dir="-1" bindtap="onMoveChapter">↑</view>
+          <view class="pl-op pressable {{ci === chapters.length - 1 ? 'pl-op--off' : ''}}" hover-class="pressable--on" data-idx="{{ci}}" data-dir="1" bindtap="onMoveChapter">↓</view>
+          <view class="pl-op pl-op--del pressable {{chapters.length <= 1 ? 'pl-op--off' : ''}}" hover-class="pressable--on" data-idx="{{ci}}" bindtap="onRemoveChapter">删</view>
         </view>
       </view>
-      <view class="pl-chapter__bottom">
+      <view wx:if="{{!isCheckin}}" class="pl-chapter__bottom">
         <view class="pl-stepper">
-          <view class="pl-step pressable" hover-class="pressable--on" data-idx="{{index}}" bindtap="onTomatoDec">−</view>
-          <text class="pl-step__value">{{item.tomatoes}} 个番茄</text>
-          <view class="pl-step pressable" hover-class="pressable--on" data-idx="{{index}}" bindtap="onTomatoInc">+</view>
+          <view class="pl-step pressable" hover-class="pressable--on" data-idx="{{ci}}" bindtap="onTomatoDec">−</view>
+          <text class="pl-step__value">{{ch.tomatoes}} 个番茄</text>
+          <view class="pl-step pressable" hover-class="pressable--on" data-idx="{{ci}}" bindtap="onTomatoInc">+</view>
         </view>
-        <text class="pl-chapter__est">{{item.estText}}</text>
+        <text class="pl-chapter__est">{{ch.estText}}</text>
+      </view>
+
+      <view class="pl-csched">
+        <view class="pl-csched__head">
+          <text class="pl-csched__label">{{copy.plan.chapterSchedule}}</text>
+          <text class="pl-csched__text">{{ch.schedText}}</text>
+          <view class="pl-csched__toggle pressable" hover-class="pressable--on" data-idx="{{ci}}" bindtap="onChapterSchedToggle">{{ch.ownSched ? copy.plan.chapterSchedFollow : copy.plan.chapterSchedOwn}}</view>
+        </view>
+        <block wx:if="{{ch.ownSched}}">
+          <view class="pl-chips">
+            <view wx:for="{{ch.schedKinds}}" wx:key="key"
+                  class="pl-chip {{item.on ? 'pl-chip--on' : ''}} pressable"
+                  hover-class="pressable--on" data-idx="{{ci}}" data-key="{{item.key}}" bindtap="onChapterSchedKind">{{item.label}}</view>
+          </view>
+          <block wx:if="{{ch.schedKind !== 'any'}}">
+            <view wx:if="{{ch.schedKind === 'weekly'}}" class="pl-chips">
+              <view wx:for="{{ch.weekDays}}" wx:key="key"
+                    class="pl-chip {{item.on ? 'pl-chip--on' : ''}} pressable"
+                    hover-class="pressable--on" data-idx="{{ci}}" data-day="{{item.key}}" bindtap="onChapterSchedDay">{{item.label}}</view>
+            </view>
+            <view wx:if="{{ch.schedKind === 'monthly'}}" class="pl-chips pl-chips--days">
+              <view wx:for="{{ch.monthDays}}" wx:key="day"
+                    class="pl-chip pl-chip--sm {{item.on ? 'pl-chip--on' : ''}} pressable"
+                    hover-class="pressable--on" data-idx="{{ci}}" data-day="{{item.day}}" bindtap="onChapterSchedDay">{{item.day}}</view>
+            </view>
+            <view wx:if="{{ch.schedKind === 'once'}}" class="pl-row">
+              <text class="pl-row__label">{{copy.plan.schedDate}}</text>
+              <picker class="pl-picker" mode="date" value="{{ch.schedDate}}" data-idx="{{ci}}" bindchange="onChapterSchedDate">
+                <text>{{ch.schedDate || copy.plan.schedDatePlaceholder}}</text>
+              </picker>
+            </view>
+            <view class="pl-times">
+              <view class="pl-times__head">
+                <text class="pl-row__label">{{copy.plan.timesLabel}}</text>
+                <picker class="pl-picker" mode="time" value="{{ch.timePick}}" data-idx="{{ci}}" bindchange="onChapterAddTime">
+                  <text>{{copy.plan.addTime}}</text>
+                </picker>
+              </view>
+              <view wx:if="{{ch.timeChips.length}}" class="pl-chips">
+                <view wx:for="{{ch.timeChips}}" wx:key="min"
+                      class="pl-chip pl-chip--time pressable"
+                      hover-class="pressable--on" data-idx="{{ci}}" data-min="{{item.min}}" bindtap="onChapterRemoveTime">{{item.label}} ×</view>
+              </view>
+              <view wx:if="{{isCheckin || ch.timeChips.length}}" class="pl-even pressable" hover-class="pressable--on" data-idx="{{ci}}" bindtap="onChapterEvenTimes">{{copy.plan.chapterEvenTimes}}</view>
+            </view>
+            <block wx:if="{{ch.timeChips.length === 0}}">
+              <view class="pl-row">
+                <text class="pl-row__label">{{copy.plan.schedFrom}}</text>
+                <picker class="pl-picker" mode="time" value="{{ch.schedStart === '24:00' ? '23:59' : ch.schedStart}}" data-idx="{{ci}}" bindchange="onChapterSchedStart">
+                  <text>{{ch.schedStart}}</text>
+                </picker>
+              </view>
+              <view class="pl-row">
+                <text class="pl-row__label">{{copy.plan.schedTo}}</text>
+                <picker class="pl-picker" mode="time" value="{{ch.schedEnd === '24:00' ? '23:59' : ch.schedEnd}}" data-idx="{{ci}}" bindchange="onChapterSchedEnd">
+                  <text>{{ch.schedEnd}}</text>
+                </picker>
+              </view>
+            </block>
+          </block>
+        </block>
       </view>
     </view>
   </view>
@@ -101,8 +204,9 @@
   <view class="pl-summary">{{summary}}</view>
 
   <view class="pl-actions">
-    <button wx:if="{{!editing}}" class="imm-btn imm-btn--block" bindtap="onSaveAndStart">{{copy.plan.createAndStart}}</button>
-    <button wx:else class="imm-btn imm-btn--block" bindtap="onSaveOnly">{{copy.plan.saveAndBack}}</button>
+    <button wx:if="{{!editing && !isCheckin}}" class="imm-btn imm-btn--block" bindtap="onSaveAndStart">{{copy.plan.createAndStart}}</button>
+    <button wx:if="{{!editing && isCheckin}}" class="imm-btn imm-btn--block" bindtap="onSaveOnly">{{copy.plan.createAndSave}}</button>
+    <button wx:if="{{editing}}" class="imm-btn imm-btn--block" bindtap="onSaveOnly">{{copy.plan.saveAndBack}}</button>
     <button wx:if="{{!editing}}" class="imm-btn--ghost imm-btn--block pl-sub-btn" bindtap="onSaveOnly">{{copy.plan.saveOnly}}</button>
     <button wx:if="{{editing}}" class="imm-btn imm-btn--danger imm-btn--block pl-sub-btn" bindtap="onDelete">{{copy.plan.deletePlan}}</button>
   </view>

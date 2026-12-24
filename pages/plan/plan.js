@@ -1,6 +1,7 @@
 'use strict';
 
-// 新建 / 编辑功法页（番茄钟）：名称、时长、频率、章节与预计时长。
+// 新建 / 编辑功法页：番茄钟配时长与章节，打卡配每天次数；两者共用名称与频率，
+// 频率里还能选一天里的多个具体时刻（如喝水 08:00、10:00 等 8 次）。
 // 每次字段变化都把草稿写入 canwu_plan_draft_v1，退出重进自动恢复；保存成功或开始专注后清除。
 
 const pageTheme = require('../../utils/theme.js');
@@ -12,6 +13,10 @@ const copy = require('../../data/copy.js');
 
 const DRAFT_KEY = 'canwu_plan_draft_v1';
 const LIMITS = engine.FOCUS_LIMITS;
+const MODES_VIEW = [
+  { key: 'pomodoro', label: copy.UI.plan.modePomodoro },
+  { key: 'checkin', label: copy.UI.plan.modeCheckin },
+];
 const SCHEDULE_KINDS_VIEW = [
   { key: 'any', label: copy.UI.plan.schedAny },
   { key: 'daily', label: copy.UI.plan.schedDaily },
@@ -43,6 +48,7 @@ function clearDraft() {
 }
 
 function clampInt(v, lo, hi, fallback) {
+  if (v === null || v === undefined || v === '') return fallback;
   const n = Math.floor(Number(v));
   if (!isFinite(n)) return fallback;
   return Math.max(lo, Math.min(hi, n));
@@ -69,6 +75,11 @@ function toMin(str, fallback) {
   return h * 60 + min;
 }
 
+function timeToMin(v) {
+  if (typeof v === 'number' && isFinite(v) && v >= 0 && v <= 1439) return Math.floor(v);
+  return toMin(v, -1);
+}
+
 function scheduleOfDraft(d) {
   return engine.normalizeSchedule({
     kind: d.schedKind,
@@ -76,6 +87,7 @@ function scheduleOfDraft(d) {
     startMin: toMin(d.schedStart, 0),
     endMin: d.schedEnd === '24:00' ? 1440 : toMin(d.schedEnd, 1440),
     date: d.schedDate,
+    times: (d.schedTimes || []).map(timeToMin).filter(function (t) { return t >= 0; }),
   });
 }
 
@@ -87,21 +99,36 @@ function scheduleToDraft(schedule) {
     schedStart: hhmm(s.startMin),
     schedEnd: s.endMin >= 1440 ? '24:00' : hhmm(s.endMin),
     schedDate: s.date,
+    schedTimes: s.times.map(hhmm),
   };
+}
+
+function sanitizeChapterSched(raw) {
+  return scheduleToDraft(engine.normalizeSchedule({
+    kind: raw.schedKind,
+    days: raw.schedDays,
+    startMin: toMin(raw.schedStart, 0),
+    endMin: raw.schedEnd === '24:00' ? 1440 : toMin(raw.schedEnd, 1440),
+    date: raw.schedDate,
+    times: (Array.isArray(raw.schedTimes) ? raw.schedTimes : []).map(timeToMin),
+  }));
 }
 
 function defaultDraft() {
   return {
     editingId: '',
     name: '',
+    mode: 'pomodoro',
+    target: LIMITS.targetDefault,
     focusMin: LIMITS.focusDefault,
     breakMin: LIMITS.breakDefault,
-    chapters: [{ id: 'ch_new_1', title: '第 1 章', tomatoes: 1 }],
+    chapters: [{ id: 'ch_new_1', title: '第 1 章', tomatoes: 1, sched: null }],
     schedKind: 'any',
     schedDays: [],
     schedStart: '00:00',
     schedEnd: '24:00',
     schedDate: '',
+    schedTimes: [],
   };
 }
 
@@ -116,19 +143,23 @@ function sanitizeDraft(raw, editingId) {
       id: typeof c.id === 'string' && c.id ? c.id.slice(0, 32) : 'ch_new_' + (i + 1),
       title: String(c.title === undefined || c.title === null ? '' : c.title).slice(0, LIMITS.chapterTitleMax),
       tomatoes: clampInt(c.tomatoes, LIMITS.tomatoesMin, LIMITS.tomatoesMax, 1),
+      sched: c.sched && typeof c.sched === 'object' ? sanitizeChapterSched(c.sched) : null,
     });
   }
-  if (!chapters.length) chapters.push({ id: 'ch_new_1', title: '第 1 章', tomatoes: 1 });
+  if (!chapters.length) chapters.push({ id: 'ch_new_1', title: '第 1 章', tomatoes: 1, sched: null });
   const sched = scheduleToDraft(engine.normalizeSchedule({
     kind: src.schedKind,
     days: src.schedDays,
     startMin: toMin(src.schedStart, 0),
     endMin: src.schedEnd === '24:00' ? 1440 : toMin(src.schedEnd, 1440),
     date: src.schedDate,
+    times: (Array.isArray(src.schedTimes) ? src.schedTimes : []).map(timeToMin),
   }));
   return {
     editingId: editingId || '',
     name: String(src.name === undefined || src.name === null ? '' : src.name).slice(0, LIMITS.nameMax),
+    mode: engine.PLAN_MODES.indexOf(src.mode) >= 0 ? src.mode : base.mode,
+    target: clampInt(src.target, LIMITS.targetMin, LIMITS.targetMax, base.target),
     focusMin: snapFocus(src.focusMin !== undefined ? src.focusMin : base.focusMin),
     breakMin: clampInt(src.breakMin, LIMITS.breakMin, LIMITS.breakMax, LIMITS.breakDefault),
     chapters: chapters,
@@ -137,17 +168,25 @@ function sanitizeDraft(raw, editingId) {
     schedStart: sched.schedStart,
     schedEnd: sched.schedEnd,
     schedDate: sched.schedDate,
+    schedTimes: sched.schedTimes,
   };
 }
 
 function planToDraft(plan) {
   const chapters = plan.chapters.map(function (c) {
-    return { id: c.id, title: c.title, tomatoes: c.tomatoes };
+    return {
+      id: c.id,
+      title: c.title,
+      tomatoes: c.tomatoes,
+      sched: c.schedule ? scheduleToDraft(c.schedule) : null,
+    };
   });
   const sched = scheduleToDraft(plan.schedule);
   return {
     editingId: plan.id,
     name: plan.name,
+    mode: plan.mode,
+    target: plan.target,
     focusMin: plan.focusMin,
     breakMin: plan.breakMin,
     chapters: chapters,
@@ -156,6 +195,7 @@ function planToDraft(plan) {
     schedStart: sched.schedStart,
     schedEnd: sched.schedEnd,
     schedDate: sched.schedDate,
+    schedTimes: sched.schedTimes,
   };
 }
 
@@ -172,6 +212,10 @@ Page({
     editing: false,
     planId: '',
     name: '',
+    mode: 'pomodoro',
+    isCheckin: false,
+    modes: [],
+    target: LIMITS.targetDefault,
     focusMin: LIMITS.focusDefault,
     breakMin: LIMITS.breakDefault,
     chapters: [],
@@ -185,6 +229,9 @@ Page({
     schedStart: '00:00',
     schedEnd: '24:00',
     schedDate: '',
+    schedTimes: [],
+    timePick: '09:00',
+    timeChips: [],
     scheduleText: '',
   },
 
@@ -218,6 +265,8 @@ Page({
       editing: this.editing,
       planId: this.planId,
       name: this.draft.name,
+      mode: this.draft.mode,
+      target: this.draft.target,
       focusMin: this.draft.focusMin,
       breakMin: this.draft.breakMin,
       schedKind: this.draft.schedKind,
@@ -225,6 +274,7 @@ Page({
       schedStart: this.draft.schedStart,
       schedEnd: this.draft.schedEnd,
       schedDate: this.draft.schedDate,
+      schedTimes: this.draft.schedTimes,
     });
     this.syncView();
   },
@@ -242,6 +292,8 @@ Page({
     writeDraft({
       editingId: this.editing ? this.planId : '',
       name: this.draft.name,
+      mode: this.draft.mode,
+      target: this.draft.target,
       focusMin: this.draft.focusMin,
       breakMin: this.draft.breakMin,
       chapters: this.draft.chapters,
@@ -250,45 +302,93 @@ Page({
       schedStart: this.draft.schedStart,
       schedEnd: this.draft.schedEnd,
       schedDate: this.draft.schedDate,
+      schedTimes: this.draft.schedTimes,
     });
   },
 
   syncView: function () {
     const d = this.draft;
+    const self = this;
+    const kindView = function (cur) {
+      return SCHEDULE_KINDS_VIEW.map(function (k) {
+        return { key: k.key, label: k.label, on: k.key === cur };
+      });
+    };
+    const daySetOf = function (days) {
+      const set = {};
+      for (let i = 0; i < days.length; i += 1) set[days[i]] = true;
+      return set;
+    };
+    const weekView = function (days) {
+      const set = daySetOf(days);
+      return copy.UI.plan.weekLabels.map(function (label, i) {
+        return { key: i + 1, label: label, on: !!set[i + 1] };
+      });
+    };
+    const monthView = function (days) {
+      const set = daySetOf(days);
+      return Array.from({ length: 31 }, function (_, i) {
+        return { day: i + 1, on: !!set[i + 1] };
+      });
+    };
+    const normSched = scheduleOfDraft(d);
     let totalTomatoes = 0;
     const chapters = d.chapters.map(function (c, i) {
       totalTomatoes += c.tomatoes;
+      const cs = c.sched ? sanitizeChapterSched(c.sched) : null;
+      const norm = cs ? scheduleOfDraft(cs) : normSched;
+      const prev = self.data.chapters && self.data.chapters[i];
       return {
         id: c.id,
         title: c.title,
         tomatoes: c.tomatoes,
         estText: engine.formatEstimate(c.tomatoes * d.focusMin),
+        ownSched: !!cs,
+        schedText: engine.scheduleText(norm),
+        schedKind: cs ? cs.schedKind : d.schedKind,
+        schedKinds: kindView(cs ? cs.schedKind : d.schedKind),
+        weekDays: weekView(cs ? cs.schedDays : d.schedDays),
+        monthDays: monthView(cs ? cs.schedDays : d.schedDays),
+        schedStart: cs ? cs.schedStart : d.schedStart,
+        schedEnd: cs ? cs.schedEnd : d.schedEnd,
+        schedDate: cs ? cs.schedDate : d.schedDate,
+        timeChips: norm.times.map(function (t) { return { min: t, label: hhmm(t) }; }),
+        timePick: prev && prev.timePick ? prev.timePick : '09:00',
       };
     });
     const totalMinutes = engine.estimateMinutes(totalTomatoes, d.focusMin, d.breakMin, true);
-    const daySet = {};
-    for (let i = 0; i < d.schedDays.length; i += 1) daySet[d.schedDays[i]] = true;
+    const isCheckin = d.mode === 'checkin';
+    const scheduleText = engine.scheduleText(normSched);
+    const timeChips = normSched.times.map(function (t) {
+      return { min: t, label: hhmm(t) };
+    });
     this.setData({
-      scheduleKinds: SCHEDULE_KINDS_VIEW.map(function (k) {
-        return { key: k.key, label: k.label, on: k.key === d.schedKind };
+      modes: MODES_VIEW.map(function (m) {
+        return { key: m.key, label: m.label, on: m.key === d.mode };
       }),
-      weekDays: copy.UI.plan.weekLabels.map(function (label, i) {
-        return { key: i + 1, label: label, on: !!daySet[i + 1] };
-      }),
-      monthDays: Array.from({ length: 31 }, function (_, i) {
-        return { day: i + 1, on: !!daySet[i + 1] };
-      }),
+      isCheckin: isCheckin,
+      mode: d.mode,
+      target: d.target,
+      scheduleKinds: kindView(d.schedKind),
+      weekDays: weekView(d.schedDays),
+      monthDays: monthView(d.schedDays),
       chapters: chapters,
       focusMin: d.focusMin,
       breakMin: d.breakMin,
-      modeLine: d.focusMin + ' 分钟专注 + ' + d.breakMin + ' 分钟休息',
+      modeLine: d.focusMin + ' 分钟专注 + '
+        + (d.breakMin === 0 ? copy.UI.plan.noBreak : d.breakMin + ' 分钟休息'),
       schedKind: d.schedKind,
       schedDays: d.schedDays.slice(),
       schedStart: d.schedStart,
       schedEnd: d.schedEnd,
       schedDate: d.schedDate,
-      scheduleText: engine.scheduleText(scheduleOfDraft(d)),
-      summary: '共 ' + chapters.length + ' 章 · ' + totalTomatoes + ' 个番茄 · 预计' + engine.formatEstimate(totalMinutes),
+      schedTimes: d.schedTimes.slice(),
+      timeChips: timeChips,
+      timePick: this.data.timePick || '09:00',
+      scheduleText: scheduleText,
+      summary: isCheckin
+        ? '每天 ' + (normSched.times.length || d.target) + ' 次 · ' + scheduleText
+        : '共 ' + chapters.length + ' 章 · ' + totalTomatoes + ' 个番茄 · 预计' + engine.formatEstimate(totalMinutes),
     });
   },
 
@@ -302,23 +402,52 @@ Page({
     this.changed();
   },
 
+  onMode: function (event) {
+    const mode = event.currentTarget.dataset.key;
+    if (engine.PLAN_MODES.indexOf(mode) < 0 || mode === this.draft.mode) return;
+    this.draft.mode = mode;
+    this.changed();
+  },
+
+  onTargetDec: function () {
+    if (this.draft.target <= LIMITS.targetMin) {
+      wx.showToast({ title: copy.UI.plan.tooFewTargets, icon: 'none' });
+      return;
+    }
+    this.draft.target -= LIMITS.targetStep;
+    this.changed();
+  },
+
+  onTargetInc: function () {
+    if (this.draft.target >= LIMITS.targetMax) {
+      wx.showToast({ title: copy.UI.plan.tooManyTargets, icon: 'none' });
+      return;
+    }
+    this.draft.target += LIMITS.targetStep;
+    this.changed();
+  },
+
   onFocusDec: function () {
-    this.draft.focusMin = Math.max(LIMITS.focusMin, this.draft.focusMin - LIMITS.focusStep);
+    this.draft.focusMin = clampInt(
+      this.draft.focusMin - LIMITS.focusStep, LIMITS.focusMin, LIMITS.focusMax, LIMITS.focusDefault);
     this.changed();
   },
 
   onFocusInc: function () {
-    this.draft.focusMin = Math.min(LIMITS.focusMax, this.draft.focusMin + LIMITS.focusStep);
+    this.draft.focusMin = clampInt(
+      this.draft.focusMin + LIMITS.focusStep, LIMITS.focusMin, LIMITS.focusMax, LIMITS.focusDefault);
     this.changed();
   },
 
   onBreakDec: function () {
-    this.draft.breakMin = Math.max(LIMITS.breakMin, this.draft.breakMin - LIMITS.breakStep);
+    this.draft.breakMin = clampInt(
+      this.draft.breakMin - LIMITS.breakStep, LIMITS.breakMin, LIMITS.breakMax, LIMITS.breakDefault);
     this.changed();
   },
 
   onBreakInc: function () {
-    this.draft.breakMin = Math.min(LIMITS.breakMax, this.draft.breakMin + LIMITS.breakStep);
+    this.draft.breakMin = clampInt(
+      this.draft.breakMin + LIMITS.breakStep, LIMITS.breakMin, LIMITS.breakMax, LIMITS.breakDefault);
     this.changed();
   },
 
@@ -364,6 +493,7 @@ Page({
       id: 'ch_new_' + Date.now().toString(36) + this.nextChapterNo,
       title: '第 ' + (this.draft.chapters.length + 1) + ' 章',
       tomatoes: 1,
+      sched: null,
     });
     this.changed();
   },
@@ -392,6 +522,7 @@ Page({
     if (engine.SCHEDULE_KINDS.indexOf(kind) < 0) return;
     this.draft.schedKind = kind;
     // 换频率类型时清掉上一类的多选，免得周几与几号混在同一份里。
+    if (kind === 'any') this.draft.schedTimes = [];
     if (kind !== 'weekly' && kind !== 'monthly') this.draft.schedDays = [];
     else if (kind === 'weekly') this.draft.schedDays = this.draft.schedDays.filter(function (d) { return d <= 7; });
     else this.draft.schedDays = this.draft.schedDays.filter(function (d) { return d >= 1 && d <= 31; });
@@ -422,6 +553,143 @@ Page({
     this.changed();
   },
 
+  // 选一个时刻即加进当天时刻表，按先后排好，重复时刻不重复加。
+  onAddTime: function (event) {
+    const min = toMin(event.detail.value, -1);
+    if (min < 0) return;
+    const list = scheduleOfDraft(this.draft).times.slice();
+    if (list.indexOf(min) >= 0) {
+      wx.showToast({ title: copy.UI.plan.timeDup, icon: 'none' });
+      return;
+    }
+    if (list.length >= LIMITS.timesMax) {
+      wx.showToast({ title: copy.UI.plan.timeMax, icon: 'none' });
+      return;
+    }
+    list.push(min);
+    list.sort(function (a, b) { return a - b; });
+    this.draft.schedTimes = list.map(hhmm);
+    this.setData({ timePick: hhmm(min) });
+    this.changed();
+  },
+
+  onRemoveTime: function (event) {
+    const min = Number(event.currentTarget.dataset.min);
+    this.draft.schedTimes = this.draft.schedTimes.filter(function (t) { return timeToMin(t) !== min; });
+    this.changed();
+  },
+
+  // 按每天次数把窗口均分成时刻点；窗口覆盖全天时按 08:00–22:00 排，免得排到半夜。
+  // 已经排过时刻点时按当前时刻个数重排，不必回到「每天次数」步进器。
+  onEvenTimes: function () {
+    const s = scheduleOfDraft(this.draft);
+    const fullDay = s.startMin === 0 && s.endMin === 1440;
+    const a = fullDay ? 480 : s.startMin;
+    const b = fullDay ? 1320 : s.endMin;
+    const count = s.times.length || this.draft.target;
+    this.draft.schedTimes = engine.evenTimes(count, a, b).map(hhmm);
+    this.changed();
+  },
+
+  // 章节独立频率：设了频率的章节各自成为一条可推荐的事项，没设的跟随功法频率。
+  ensureChapterSched: function (idx) {
+    const c = this.draft.chapters[idx];
+    if (!c) return null;
+    if (!c.sched) c.sched = scheduleToDraft(scheduleOfDraft(this.draft));
+    return c.sched;
+  },
+
+  onChapterSchedToggle: function (event) {
+    const idx = Number(event.currentTarget.dataset.idx);
+    const c = this.draft.chapters[idx];
+    if (!c) return;
+    c.sched = c.sched ? null : scheduleToDraft(scheduleOfDraft(this.draft));
+    this.changed();
+  },
+
+  onChapterSchedKind: function (event) {
+    const idx = Number(event.currentTarget.dataset.idx);
+    const s = this.ensureChapterSched(idx);
+    if (!s) return;
+    const kind = event.currentTarget.dataset.key;
+    if (engine.SCHEDULE_KINDS.indexOf(kind) < 0) return;
+    s.schedKind = kind;
+    if (kind === 'any') s.schedTimes = [];
+    if (kind !== 'weekly' && kind !== 'monthly') s.schedDays = [];
+    else if (kind === 'weekly') s.schedDays = s.schedDays.filter(function (d) { return d <= 7; });
+    else s.schedDays = s.schedDays.filter(function (d) { return d >= 1 && d <= 31; });
+    this.changed();
+  },
+
+  onChapterSchedDay: function (event) {
+    const idx = Number(event.currentTarget.dataset.idx);
+    const s = this.ensureChapterSched(idx);
+    if (!s) return;
+    const day = Number(event.currentTarget.dataset.day);
+    const pos = s.schedDays.indexOf(day);
+    if (pos >= 0) s.schedDays.splice(pos, 1);
+    else { s.schedDays.push(day); s.schedDays.sort(function (a, b) { return a - b; }); }
+    this.changed();
+  },
+
+  onChapterSchedStart: function (event) {
+    const s = this.ensureChapterSched(Number(event.currentTarget.dataset.idx));
+    if (s) { s.schedStart = String(event.detail.value || '00:00'); this.changed(); }
+  },
+
+  onChapterSchedEnd: function (event) {
+    const s = this.ensureChapterSched(Number(event.currentTarget.dataset.idx));
+    if (s) { s.schedEnd = String(event.detail.value || '24:00'); this.changed(); }
+  },
+
+  onChapterSchedDate: function (event) {
+    const s = this.ensureChapterSched(Number(event.currentTarget.dataset.idx));
+    if (s) { s.schedDate = String(event.detail.value || ''); this.changed(); }
+  },
+
+  onChapterAddTime: function (event) {
+    const idx = Number(event.currentTarget.dataset.idx);
+    const s = this.ensureChapterSched(idx);
+    if (!s) return;
+    const min = toMin(event.detail.value, -1);
+    if (min < 0) return;
+    const list = scheduleOfDraft(s).times.slice();
+    if (list.indexOf(min) >= 0) {
+      wx.showToast({ title: copy.UI.plan.timeDup, icon: 'none' });
+      return;
+    }
+    if (list.length >= LIMITS.timesMax) {
+      wx.showToast({ title: copy.UI.plan.timeMax, icon: 'none' });
+      return;
+    }
+    list.push(min);
+    list.sort(function (a, b) { return a - b; });
+    s.schedTimes = list.map(hhmm);
+    const view = this.data.chapters.slice();
+    if (view[idx]) { view[idx].timePick = hhmm(min); this.setData({ chapters: view }); }
+    this.changed();
+  },
+
+  onChapterRemoveTime: function (event) {
+    const s = this.ensureChapterSched(Number(event.currentTarget.dataset.idx));
+    if (!s) return;
+    const min = Number(event.currentTarget.dataset.min);
+    s.schedTimes = s.schedTimes.filter(function (t) { return timeToMin(t) !== min; });
+    this.changed();
+  },
+
+  onChapterEvenTimes: function (event) {
+    const s = this.ensureChapterSched(Number(event.currentTarget.dataset.idx));
+    if (!s) return;
+    const ns = scheduleOfDraft(s);
+    const fullDay = ns.startMin === 0 && ns.endMin === 1440;
+    const a = fullDay ? 480 : ns.startMin;
+    const b = fullDay ? 1320 : ns.endMin;
+    const count = ns.times.length || this.draft.target;
+    s.schedTimes = engine.evenTimes(count, a, b).map(hhmm);
+    this.changed();
+  },
+
   onSaveOnly: function () {
     this.doSave(false);
   },
@@ -434,6 +702,8 @@ Page({
     const raw = {
       id: this.planId,
       name: String(this.draft.name || '').trim(),
+      mode: this.draft.mode,
+      target: this.draft.target,
       focusMin: this.draft.focusMin,
       breakMin: this.draft.breakMin,
       chapters: this.draft.chapters.map(function (c, i) {
@@ -441,6 +711,7 @@ Page({
           id: c.id,
           title: String(c.title || '').trim() || ('第 ' + (i + 1) + ' 章'),
           tomatoes: c.tomatoes,
+          schedule: c.sched ? scheduleOfDraft(c.sched) : null,
         };
       }),
       schedule: scheduleOfDraft(this.draft),
@@ -457,7 +728,7 @@ Page({
     }
     this.saved = true;
     clearDraft();
-    if (!this.editing && andStart) {
+    if (!this.editing && andStart && res.plan.mode !== 'checkin') {
       wx.redirectTo({ url: '/pages/focus/focus?id=' + encodeURIComponent(res.plan.id) });
       return;
     }

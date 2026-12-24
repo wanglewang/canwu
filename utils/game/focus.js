@@ -14,12 +14,17 @@ const { todayKey } = require('./base.js');
 const FOCUS_LIMITS = {
   nameMax: 16,
   focusMin: 5, focusMax: 90, focusStep: 5, focusDefault: 25,
-  breakMin: 1, breakMax: 30, breakDefault: 5,
+  breakMin: 0, breakMax: 30, breakStep: 1, breakDefault: 5,
   chaptersMin: 1, chaptersMax: 30,
   chapterTitleMax: 20, tomatoesMin: 1, tomatoesMax: 20,
+  targetMin: 1, targetMax: 20, targetStep: 1, targetDefault: 1,
+  timesMax: 20,
   themeMax: 40, noteMax: 500,
   logMax: 300, planMax: 50,
 };
+
+// 自创功法两种模式：pomodoro 按番茄钟计时，checkin 按次数打卡（喝水、洗澡、理发这类）。
+const PLAN_MODES = ['pomodoro', 'checkin'];
 
 const FOCUS_SCENES = [
   { key: 'study', label: '学习' },
@@ -58,6 +63,7 @@ function text(v, max) {
 }
 
 function clampInt(v, lo, hi, fallback) {
+  if (v === null || v === undefined || v === '') return fallback;
   const n = Math.floor(Number(v));
   if (!isFinite(n)) return fallback;
   return Math.max(lo, Math.min(hi, n));
@@ -83,6 +89,8 @@ function hhmm(min) {
 
 // 频率归一化：未知类型退回 any；窗口起止倒挂时退回全天；
 // weekly 的 days 为 1–7（周一到周日），monthly 的 days 为 1–31，once 的 date 为 YYYY-MM-DD。
+// times 是一天里的多个具体时刻（当天分钟数 0–1439、升序去重，最多 20 个），
+// 只在不限以外的频率里生效；设了 times 就按时刻点逐次安排，不再按起止窗口判一段。
 function normalizeSchedule(raw) {
   const src = raw && typeof raw === 'object' ? raw : {};
   const kind = SCHEDULE_KINDS.indexOf(src.kind) >= 0 ? src.kind : 'any';
@@ -102,7 +110,18 @@ function normalizeSchedule(raw) {
   if (endMin <= startMin) { startMin = 0; endMin = 1440; }
   const date = kind === 'once' && typeof src.date === 'string'
     && /^\d{4}-\d{2}-\d{2}$/.test(src.date) ? src.date : '';
-  return { kind: kind, days: days, startMin: startMin, endMin: endMin, date: date };
+  const times = [];
+  if (kind !== 'any') {
+    const seenT = {};
+    const list = Array.isArray(src.times) ? src.times : [];
+    for (let i = 0; i < list.length; i += 1) {
+      const t = Math.floor(Number(list[i]));
+      if (isFinite(t) && t >= 0 && t <= 1439 && !seenT[t]) { seenT[t] = true; times.push(t); }
+    }
+    times.sort(function (a, b) { return a - b; });
+    if (times.length > FOCUS_LIMITS.timesMax) times.length = FOCUS_LIMITS.timesMax;
+  }
+  return { kind: kind, days: days, startMin: startMin, endMin: endMin, date: date, times: times };
 }
 
 function scheduleOf(plan) {
@@ -137,30 +156,122 @@ function scheduleMatch(schedule, now) {
   }
   const hasWindow = !(s.startMin === 0 && s.endMin === 1440);
   const min = new Date(ts).getHours() * 60 + new Date(ts).getMinutes();
+  let passed = 0;
+  for (let i = 0; i < s.times.length; i += 1) if (s.times[i] <= min) passed += 1;
   let status = 'other-day';
   if (expired) status = 'expired';
   else if (!dayHit) status = 'other-day';
+  else if (s.times.length) status = passed > 0 ? 'hit' : 'waiting';
   else if (!hasWindow || (min >= s.startMin && min < s.endMin)) status = 'hit';
   else if (min < s.startMin) status = 'waiting';
   else status = 'passed';
-  return { hit: status === 'hit', status: status, window: hasWindow, schedule: s };
+  return {
+    hit: status === 'hit', status: status, window: hasWindow,
+    times: s.times, minute: min, schedule: s,
+  };
 }
 
 // 频率的一句话写法，用在功法卡、任务推荐主卡与编辑页预览上。
 function scheduleText(schedule) {
   const s = normalizeSchedule(schedule);
   if (s.kind === 'any') return '不限时间';
+  let prefix;
+  if (s.kind === 'daily') prefix = '每天';
+  else if (s.kind === 'weekly') {
+    prefix = '每周' + s.days.map(function (d) { return WEEK_LABELS[d - 1]; }).join('、');
+  } else if (s.kind === 'monthly') {
+    prefix = '每月' + s.days.join('、') + '号';
+  } else {
+    if (!s.date) return '指定日期未定';
+    const p = s.date.split('-');
+    prefix = Number(p[0]) + '年' + Number(p[1]) + '月' + Number(p[2]) + '日';
+  }
+  if (s.times.length) {
+    const head = s.times.slice(0, 3).map(hhmm).join('、');
+    return prefix + ' ' + head + (s.times.length > 3 ? ' 等 ' + s.times.length + ' 个时刻' : '');
+  }
   const win = (s.startMin === 0 && s.endMin === 1440)
     ? '' : ' ' + hhmm(s.startMin) + '–' + hhmm(s.endMin);
-  if (s.kind === 'daily') return '每天' + win;
-  if (s.kind === 'weekly') {
-    return '每周' + s.days.map(function (d) { return WEEK_LABELS[d - 1]; }).join('、') + win;
+  if (s.kind === 'once') return prefix + (win || ' 全天');
+  return prefix + win;
+}
+
+// 按次数把一段窗口均分成多个时刻点，供「每天 8 次」一键排时间用。
+function evenTimes(count, startMin, endMin) {
+  const n = clampInt(count, 1, FOCUS_LIMITS.timesMax, 1);
+  let a = clampInt(startMin, 0, 1439, 480);
+  let b = clampInt(endMin, 1, 1439, 1320);
+  if (b <= a) { a = 480; b = 1320; }
+  if (n === 1) return [Math.round((a + b) / 2)];
+  const out = [];
+  for (let i = 0; i < n; i += 1) out.push(Math.round(a + (b - a) * i / (n - 1)));
+  return out;
+}
+
+// 时刻点槽位对账：把今天的完成记录按时刻认领给「不晚于它的最后一个未做时刻」，
+// 更早没做的时刻随之作废（不补旧账），这样刚记过一次不会立刻又推上一次。
+// 未认领且时刻已到的槽位会一直待办，直到被记下或被下一次记录顶过。
+function scheduleSlots(schedule, logs, now, planId, chapterId, independentIds) {
+  const s = normalizeSchedule(schedule);
+  if (!s.times.length) return null;
+  const ts = now || Date.now();
+  const today = todayKey(ts);
+  const min = new Date(ts).getHours() * 60 + new Date(ts).getMinutes();
+  const slots = s.times.map(function () { return ''; });
+  const list = Array.isArray(logs) ? logs : [];
+  const recs = [];
+  for (let i = 0; i < list.length; i += 1) {
+    const l = list[i];
+    if (!l || l.result !== 'done') continue;
+    if (planId && l.planId !== planId) continue;
+    // chapterId 不传时沿用整门功法口径；传空串只算跟随章节的记录，传章节号只算该章节。
+    if (chapterId !== undefined) {
+      const cid = l.chapterId || '';
+      if (chapterId === '') {
+        if (independentIds && independentIds[cid]) continue;
+      } else if (cid !== chapterId) continue;
+    }
+    const key = l.dayKey || todayKey(Number(l.startedAt) || ts);
+    if (key !== today) continue;
+    recs.push(l);
   }
-  if (s.kind === 'monthly') return '每月' + s.days.join('、') + '号' + win;
-  if (!s.date) return '指定日期未定';
-  const p = s.date.split('-');
-  return Number(p[0]) + '年' + Number(p[1]) + '月' + Number(p[2]) + '日'
-    + (win || ' 全天');
+  recs.sort(function (a, b) { return (Number(a.startedAt) || 0) - (Number(b.startedAt) || 0); });
+  for (let i = 0; i < recs.length; i += 1) {
+    const at = Number(recs[i].startedAt) || ts;
+    const d = new Date(at);
+    const t = d.getHours() * 60 + d.getMinutes();
+    let pick = -1;
+    for (let j = s.times.length - 1; j >= 0; j -= 1) {
+      if (s.times[j] <= t && slots[j] === '') { pick = j; break; }
+    }
+    if (pick >= 0) {
+      for (let j = 0; j < pick; j += 1) if (slots[j] === '') slots[j] = 'skipped';
+      slots[pick] = 'done';
+    }
+  }
+  let doneCount = 0;
+  let skippedCount = 0;
+  let dueIndex = -1;
+  let futureIndex = -1;
+  for (let i = 0; i < s.times.length; i += 1) {
+    if (slots[i] === 'done') doneCount += 1;
+    else if (slots[i] === 'skipped') skippedCount += 1;
+    else if (s.times[i] <= min) dueIndex = i;
+    else if (futureIndex < 0) futureIndex = i;
+  }
+  const nextIndex = dueIndex >= 0 ? dueIndex : futureIndex;
+  return {
+    times: s.times.slice(),
+    slots: slots,
+    doneCount: doneCount,
+    skippedCount: skippedCount,
+    target: s.times.length,
+    complete: nextIndex < 0,
+    nextIndex: nextIndex,
+    nextTime: nextIndex >= 0 ? s.times[nextIndex] : -1,
+    due: dueIndex >= 0,
+    minute: min,
+  };
 }
 
 function normalizeChapters(raw) {
@@ -176,6 +287,8 @@ function normalizeChapters(raw) {
       id: id,
       title: text(c.title, FOCUS_LIMITS.chapterTitleMax) || ('第 ' + (out.length + 1) + ' 章'),
       tomatoes: clampInt(c.tomatoes, FOCUS_LIMITS.tomatoesMin, FOCUS_LIMITS.tomatoesMax, 1),
+      // 章节可单独设频率；null 表示跟随功法频率并参与顺序推进。
+      schedule: c.schedule && typeof c.schedule === 'object' ? normalizeSchedule(c.schedule) : null,
     });
   }
   if (!out.length) {
@@ -184,13 +297,80 @@ function normalizeChapters(raw) {
   return out;
 }
 
+function modeOf(raw) {
+  return raw && PLAN_MODES.indexOf(raw.mode) >= 0 ? raw.mode : 'pomodoro';
+}
+
+function targetOf(raw) {
+  return clampInt(raw && raw.target, FOCUS_LIMITS.targetMin, FOCUS_LIMITS.targetMax, FOCUS_LIMITS.targetDefault);
+}
+
+// 调度单元：任务推荐与打卡计时真正面向的最小单位。
+// 设了独立频率的章节各自成为一个单元；没设独立频率的章节仍跟随功法，
+// 由功法自身这个单元按功法频率与章节顺序推进。
+// 当一门功法里既有独立章节又有跟随章节时，功法自身单元只统计未归章节的记录，
+// 免得把某一章的打卡算到另一章头上。
+function scheduleUnits(plan) {
+  if (!plan || !Array.isArray(plan.chapters)) return [];
+  const units = [];
+  const independentIds = {};
+  let ownCount = 0;
+  for (let i = 0; i < plan.chapters.length; i += 1) {
+    const c = plan.chapters[i];
+    if (c && c.schedule) {
+      independentIds[c.id] = true;
+      units.push({
+        unitId: plan.id + ':' + c.id,
+        plan: plan,
+        chapter: c,
+        chapterId: c.id,
+        label: plan.name + ' · ' + c.title,
+        schedule: c.schedule,
+        mode: modeOf(plan),
+        target: targetOf(plan),
+        strictChapter: true,
+      });
+    } else ownCount += 1;
+  }
+  if (ownCount > 0) {
+    units.push({
+      unitId: plan.id,
+      plan: plan,
+      chapter: null,
+      chapterId: '',
+      label: plan.name,
+      schedule: scheduleOf(plan),
+      mode: modeOf(plan),
+      target: targetOf(plan),
+      strictChapter: units.length > 0,
+      independentIds: independentIds,
+    });
+  }
+  return units;
+}
+
+function unitOf(plan, chapterId) {
+  const units = scheduleUnits(plan);
+  if (chapterId) {
+    for (let i = 0; i < units.length; i += 1) {
+      if (units[i].chapterId === chapterId) return units[i];
+    }
+  }
+  // 没单独设频率的章节跟随功法，它的记录归到功法自身这个单元。
+  for (let i = 0; i < units.length; i += 1) {
+    if (!units[i].chapterId) return units[i];
+  }
+  return null;
+}
+
 function createPlan(input, now) {
   const ts = now || Date.now();
   const raw = input || {};
   return {
     id: uid('own', ts),
     name: text(raw.name, FOCUS_LIMITS.nameMax) || '未命名功法',
-    mode: 'pomodoro',
+    mode: modeOf(raw),
+    target: targetOf(raw),
     focusMin: snapFocus(raw.focusMin),
     breakMin: clampInt(raw.breakMin, FOCUS_LIMITS.breakMin, FOCUS_LIMITS.breakMax, FOCUS_LIMITS.breakDefault),
     chapters: normalizeChapters(raw.chapters),
@@ -203,15 +383,30 @@ function createPlan(input, now) {
 function validatePlan(input) {
   const raw = input || {};
   if (!text(raw.name, FOCUS_LIMITS.nameMax)) return { ok: false, msg: '先给功法起个名字' };
-  if (!Array.isArray(raw.chapters) || raw.chapters.length < FOCUS_LIMITS.chaptersMin) {
-    return { ok: false, msg: '至少保留一章' };
+  const mode = modeOf(raw);
+  if (mode === 'pomodoro') {
+    if (!Array.isArray(raw.chapters) || raw.chapters.length < FOCUS_LIMITS.chaptersMin) {
+      return { ok: false, msg: '至少保留一章' };
+    }
+    if (raw.chapters.length > FOCUS_LIMITS.chaptersMax) return { ok: false, msg: '最多 30 章' };
   }
-  if (raw.chapters.length > FOCUS_LIMITS.chaptersMax) return { ok: false, msg: '最多 30 章' };
   const s = normalizeSchedule(raw.schedule);
   if ((s.kind === 'weekly' || s.kind === 'monthly') && !s.days.length) {
     return { ok: false, msg: '先选至少一个重复的日子' };
   }
   if (s.kind === 'once' && !s.date) return { ok: false, msg: '先选一个具体日期' };
+  const chapters = Array.isArray(raw.chapters) ? raw.chapters : [];
+  for (let i = 0; i < chapters.length; i += 1) {
+    const c = chapters[i];
+    if (!c || !c.schedule || typeof c.schedule !== 'object') continue;
+    const cs = normalizeSchedule(c.schedule);
+    if ((cs.kind === 'weekly' || cs.kind === 'monthly') && !cs.days.length) {
+      return { ok: false, msg: '第 ' + (i + 1) + ' 章先选至少一个重复的日子' };
+    }
+    if (cs.kind === 'once' && !cs.date) {
+      return { ok: false, msg: '第 ' + (i + 1) + ' 章先选一个具体日期' };
+    }
+  }
   return { ok: true, msg: '' };
 }
 
@@ -274,6 +469,7 @@ function migrateLegacyPickTasks(plans, rawPick) {
       id: id,
       name: text(t.title, FOCUS_LIMITS.nameMax),
       mode: 'pomodoro',
+      target: FOCUS_LIMITS.targetDefault,
       focusMin: t.focusMin,
       breakMin: FOCUS_LIMITS.breakDefault,
       chapters: [{ id: 'ch_' + t.id.slice(0, 24), title: t.title, tomatoes: 1 }],
@@ -310,9 +506,11 @@ function recommendPick(state, opts) {
   const known = {};
   for (let i = 0; i < plans.length; i += 1) known[plans[i].id] = plans[i];
   const lastDone = {};
-  const doneToday = {};
   const lastScene = {};
   const todayScenes = {};
+  const unitDone = {};
+  const unitLast = {};
+  const unitCount = {};
   let todayDoneRounds = 0;
   for (let i = 0; i < logs.length; i += 1) {
     const l = logs[i];
@@ -321,8 +519,15 @@ function recommendPick(state, opts) {
     const key = l.dayKey || todayKey(at);
     if (!lastDone[l.planId] || at > lastDone[l.planId]) lastDone[l.planId] = at;
     lastScene[l.planId] = sceneOf(l.scene);
+    const u = unitOf(known[l.planId], l.chapterId || '');
+    if (u) {
+      if (!unitLast[u.unitId] || at > unitLast[u.unitId]) unitLast[u.unitId] = at;
+      if (key === today) {
+        unitDone[u.unitId] = true;
+        if (l.kind === 'checkin') unitCount[u.unitId] = (unitCount[u.unitId] || 0) + 1;
+      }
+    }
     if (key === today) {
-      doneToday[l.planId] = true;
       todayScenes[sceneOf(l.scene)] = true;
       todayDoneRounds += 1;
     }
@@ -330,54 +535,104 @@ function recommendPick(state, opts) {
   const exclude = {};
   const ex = Array.isArray(o.exclude) ? o.exclude : [];
   for (let i = 0; i < ex.length; i += 1) exclude[ex[i]] = true;
-  let pool = plans.filter(function (p) { return !exclude[p.id]; });
-  if (!pool.length) pool = plans.filter(function (p) { return p.id !== o.avoid; });
-  if (!pool.length) pool = plans.slice();
+  function expandUnits(list, skipUnit) {
+    const out = [];
+    for (let i = 0; i < list.length; i += 1) {
+      const us = scheduleUnits(list[i]);
+      for (let j = 0; j < us.length; j += 1) {
+        if (!skipUnit || us[j].unitId !== skipUnit) out.push(us[j]);
+      }
+    }
+    return out;
+  }
+  let units = expandUnits(plans.filter(function (p) { return !exclude[p.id]; }))
+    .filter(function (u) { return !exclude[u.unitId]; });
+  if (!units.length) units = expandUnits(plans.filter(function (p) { return p.id !== o.avoid; }), o.avoid);
+  if (!units.length) units = expandUnits(plans);
   const rng = typeof o.rng === 'function' ? o.rng : Math.random;
   let best = null;
+  let bestUnit = null;
   let bestMatch = null;
+  let bestSlots = null;
+  let bestHit = false;
+  let bestComplete = false;
+  let bestCount = 0;
+  let bestTarget = 1;
+  let bestLast = 0;
   let bestScore = -Infinity;
   let bestDays = 0;
-  for (let i = 0; i < pool.length; i += 1) {
-    const p = pool[i];
-    const sm = scheduleMatch(p.schedule, now);
-    const doneTodayFlag = !!doneToday[p.id];
-    const last = lastDone[p.id] || 0;
+  for (let i = 0; i < units.length; i += 1) {
+    const u = units[i];
+    const p = u.plan;
+    const sm = scheduleMatch(u.schedule, now);
+    const slotFilter = u.strictChapter ? u.chapterId : undefined;
+    const slots = scheduleSlots(u.schedule, logs, now, p.id, slotFilter, u.independentIds);
+    const isCheckin = u.mode === 'checkin';
+    const count = slots ? slots.doneCount
+      : (isCheckin ? (unitCount[u.unitId] || 0) : (unitDone[u.unitId] ? 1 : 0));
+    const target = slots ? slots.target : u.target;
+    const complete = slots ? slots.complete : (isCheckin ? count >= target : !!unitDone[u.unitId]);
+    const hit = slots ? (slots.due || slots.complete) : sm.hit;
+    const last = u.strictChapter ? (unitLast[u.unitId] || 0) : (lastDone[p.id] || 0);
     const days = last ? daysBetween(last, now) : -1;
     const kindBonus = SCHEDULE_KIND_BONUS[sm.schedule.kind] || 0;
     let score;
-    if (sm.hit && !doneTodayFlag) score = 1000 + kindBonus;
-    else if (!sm.hit && !doneTodayFlag) score = 200 + (sm.status === 'waiting' ? 30 : 0);
-    else if (sm.hit && doneTodayFlag) score = 100 + kindBonus;
+    if (hit && !complete) score = 1000 + kindBonus + (slots && slots.due ? 20 : 0);
+    else if (!hit && !complete) score = 200 + (sm.status === 'waiting' ? 30 : 0);
+    else if (hit && complete) score = 100 + kindBonus;
     else score = 0;
+    // 打卡功法今天记过但还没凑够次数时，按完成比例降一点权，别把别的功法全压住。
+    if (isCheckin && !complete && count > 0) {
+      score -= Math.min(300, Math.round(count / target * 300));
+    }
     score += Math.min(days < 0 ? 14 : days, 14) * 5;
     if (!last) score += 40;
-    if (!doneTodayFlag && sm.hit && todayScenes[lastScene[p.id]]) score -= 12;
+    if (!isCheckin && !complete && sm.hit && todayScenes[lastScene[p.id]]) score -= 12;
     score += (rng() - 0.5) * 10;
     if (score > bestScore) {
       bestScore = score;
       best = p;
+      bestUnit = u;
       bestMatch = sm;
+      bestSlots = slots;
+      bestHit = hit;
+      bestComplete = complete;
+      bestCount = count;
+      bestTarget = target;
+      bestLast = last;
       bestDays = days;
     }
   }
   if (!best) return { ok: false, reason: 'empty' };
-  const bestDoneToday = !!doneToday[best.id];
+  const bestMode = bestUnit.mode;
+  const bestDoneToday = bestComplete;
   let reason = 'next';
-  if (!bestMatch.hit) reason = bestMatch.status === 'expired' ? 'expired' : 'later';
+  if (!bestHit) reason = bestMatch.status === 'expired' ? 'expired' : (bestSlots ? 'laterTime' : 'later');
   else if (bestDoneToday) reason = 'done';
+  else if (bestSlots && bestSlots.due) reason = 'dueTime';
+  else if (bestMode === 'checkin' && bestCount > 0) reason = 'progress';
   else if (bestMatch.status !== 'any') reason = 'schedule';
-  else if (!lastDone[best.id]) reason = 'never';
+  else if (!bestLast) reason = 'never';
   else if (bestDays >= 2) reason = 'overdue';
   else if (todayDoneRounds === 0) reason = 'fresh';
   return {
     ok: true,
     plan: best,
+    chapter: bestUnit.chapter,
+    chapterId: bestUnit.chapterId,
+    unitId: bestUnit.unitId,
+    label: bestUnit.label,
     reason: reason,
     days: bestDays < 0 ? 0 : bestDays,
     doneToday: bestDoneToday,
+    mode: bestMode,
+    todayCount: bestCount,
+    target: bestTarget,
+    slots: bestSlots,
+    slotTime: bestSlots && bestSlots.nextTime >= 0 ? hhmm(bestSlots.nextTime) : '',
     match: bestMatch,
-    scheduleText: scheduleText(best.schedule),
+    scheduleText: scheduleText(bestUnit.schedule),
+    schedule: bestUnit.schedule,
   };
 }
 
@@ -392,30 +647,43 @@ function pickToday(state, now) {
   const logs = state && state.focus && Array.isArray(state.focus.logs) ? state.focus.logs : [];
   const list = [];
   const done = {};
+  const kindOf = {};
   let minutes = 0;
+  let checkins = 0;
   for (let i = 0; i < logs.length; i += 1) {
     const l = logs[i];
     if (!l || !known[l.planId] || l.result !== 'done') continue;
     const key = l.dayKey || todayKey(Number(l.startedAt) || ts);
     if (key !== today) continue;
     const min = Math.floor(Math.max(0, Number(l.focusedSec) || 0) / 60);
+    const kind = l.kind === 'checkin' ? 'checkin' : 'pomodoro';
     minutes += min;
-    const title = known[l.planId].name || text(l.planName, FOCUS_LIMITS.nameMax) || '未命名功法';
+    if (kind === 'checkin') checkins += 1;
+    const plan = known[l.planId];
+    const u = unitOf(plan, l.chapterId || '');
+    const title = u ? u.label : (plan.name || text(l.planName, FOCUS_LIMITS.nameMax) || '未命名功法');
     list.push({
       id: l.id,
       taskId: l.planId,
+      chapterId: l.chapterId || '',
+      chapterTitle: l.chapterTitle || '',
+      unitId: u ? u.unitId : l.planId,
       title: title,
       minutes: min,
+      kind: kind,
       at: Number(l.endedAt) || Number(l.startedAt) || ts,
       scene: sceneOf(l.scene),
     });
     done[l.planId] = true;
+    kindOf[l.planId] = kind;
   }
   list.sort(function (a, b) { return a.at - b.at; });
   return {
     rounds: list.length,
     tasks: Object.keys(done).length,
     minutes: minutes,
+    checkins: checkins,
+    kinds: kindOf,
     list: list,
   };
 }
@@ -427,6 +695,8 @@ function savePlan(state, input, now) {
   const check = validatePlan(raw);
   if (!check.ok) return check;
   const name = text(raw.name, FOCUS_LIMITS.nameMax);
+  const mode = modeOf(raw);
+  const target = targetOf(raw);
   const focusMin = snapFocus(raw.focusMin);
   const breakMin = clampInt(raw.breakMin, FOCUS_LIMITS.breakMin, FOCUS_LIMITS.breakMax, FOCUS_LIMITS.breakDefault);
   const chapters = normalizeChapters(raw.chapters);
@@ -440,7 +710,8 @@ function savePlan(state, input, now) {
     const next = {
       id: old.id,
       name: name,
-      mode: 'pomodoro',
+      mode: mode,
+      target: target,
       focusMin: focusMin,
       breakMin: breakMin,
       chapters: chapters,
@@ -457,7 +728,8 @@ function savePlan(state, input, now) {
   const plan = {
     id: uid('own', ts),
     name: name,
-    mode: 'pomodoro',
+    mode: mode,
+    target: target,
     focusMin: focusMin,
     breakMin: breakMin,
     chapters: chapters,
@@ -528,7 +800,8 @@ function normalizePlan(raw) {
   return {
     id: raw.id.slice(0, 48),
     name: text(raw.name, FOCUS_LIMITS.nameMax) || '未命名功法',
-    mode: 'pomodoro',
+    mode: modeOf(raw),
+    target: targetOf(raw),
     focusMin: snapFocus(raw.focusMin),
     breakMin: clampInt(raw.breakMin, FOCUS_LIMITS.breakMin, FOCUS_LIMITS.breakMax, FOCUS_LIMITS.breakDefault),
     chapters: normalizeChapters(raw.chapters),
@@ -552,6 +825,7 @@ function normalizeLog(raw) {
     id: raw.id.slice(0, 64),
     planId: raw.planId.slice(0, 48),
     planName: text(raw.planName, 32),
+    kind: raw.kind === 'checkin' ? 'checkin' : 'pomodoro',
     chapterId: typeof raw.chapterId === 'string' ? raw.chapterId.slice(0, 32) : '',
     chapterTitle: text(raw.chapterTitle, FOCUS_LIMITS.chapterTitleMax),
     scene: sceneOf(raw.scene),
@@ -618,6 +892,83 @@ function updateFocusLogNote(state, logId, note) {
   return { ok: false };
 }
 
+// 今天的打卡次数：只算现存功法当天 kind=checkin 且 result=done 的记录。
+// 传 chapterId 时按章节归集，不传则沿用整门功法口径，空串表示只算未归章节的记录。
+function todayCheckinCount(state, planId, now, chapterId) {
+  const ts = now || Date.now();
+  const today = todayKey(ts);
+  const plan = focusPlanOf(state, planId);
+  if (!plan || modeOf(plan) !== 'checkin') return 0;
+  const independentIds = {};
+  for (let i = 0; i < plan.chapters.length; i += 1) {
+    if (plan.chapters[i] && plan.chapters[i].schedule) independentIds[plan.chapters[i].id] = true;
+  }
+  const logs = state.focus && Array.isArray(state.focus.logs) ? state.focus.logs : [];
+  let n = 0;
+  for (let i = 0; i < logs.length; i += 1) {
+    const l = logs[i];
+    if (!l || l.planId !== planId || l.result !== 'done' || l.kind !== 'checkin') continue;
+    if (chapterId === '') {
+      if (independentIds[l.chapterId || '']) continue;
+    } else if (chapterId !== undefined && (l.chapterId || '') !== chapterId) continue;
+    const key = l.dayKey || todayKey(Number(l.startedAt) || ts);
+    if (key === today) n += 1;
+  }
+  return n;
+}
+
+// 记一次打卡：写一条 kind=checkin 的日志进同一份 focus.logs，不占番茄钟运行态、不记专注分钟。
+// 传 chapterId 时这次打卡记在该章节名下，功法层与章节层共用同一份日志。
+function checkIn(state, planId, now, chapterId) {
+  const ts = now || Date.now();
+  const plan = focusPlanOf(state, planId);
+  if (!plan || modeOf(plan) !== 'checkin') return { ok: false, msg: '这门功法不是打卡模式' };
+  let chapter = null;
+  if (chapterId) {
+    for (let i = 0; i < plan.chapters.length; i += 1) {
+      if (plan.chapters[i].id === chapterId) { chapter = plan.chapters[i]; break; }
+    }
+    if (!chapter) return { ok: false, msg: '这一章已删除' };
+  }
+  const cid = chapter ? chapter.id : '';
+  const count = todayCheckinCount(state, planId, ts, cid);
+  const log = {
+    id: uid('chk', ts) + '_' + (count + 1),
+    planId: plan.id,
+    planName: plan.name,
+    kind: 'checkin',
+    chapterId: cid,
+    chapterTitle: chapter ? chapter.title : plan.name,
+    scene: 'study',
+    theme: '',
+    note: '',
+    startedAt: Math.floor(ts),
+    endedAt: Math.floor(ts),
+    plannedSec: 60,
+    focusedSec: 0,
+    result: 'done',
+    dayKey: todayKey(ts),
+  };
+  const res = appendFocusLog(state, log);
+  if (!res.ok) return { ok: false, msg: '记录没有写进去' };
+  const next = count + 1;
+  const u = unitOf(plan, cid);
+  const slotFilter = u && u.strictChapter ? cid : undefined;
+  const slots = scheduleSlots(chapter && chapter.schedule ? chapter.schedule : plan.schedule,
+    state.focus.logs, ts, plan.id, slotFilter, u && u.independentIds);
+  const target = slots ? slots.target : targetOf(plan);
+  return {
+    ok: true,
+    log: res.log,
+    chapterId: cid,
+    chapterTitle: log.chapterTitle,
+    todayCount: slots ? slots.doneCount : next,
+    target: target,
+    complete: slots ? slots.complete : next >= target,
+    slots: slots,
+  };
+}
+
 function dayBefore(key) {
   const parts = key.split('-');
   const d = new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]), 12, 0, 0);
@@ -639,7 +990,7 @@ function computeFocusStats(state, planId, now) {
     if (l.dayKey === today) todaySec += Math.max(0, Number(l.focusedSec) || 0);
     if (l.result === 'done') {
       doneDays[l.dayKey] = true;
-      if (l.planId === planId) done += 1;
+      if (l.kind !== 'checkin' && l.planId === planId) done += 1;
     }
   }
   let streak = 0;
@@ -712,7 +1063,8 @@ function createFocusRuntime(plan, chapter, opts, now) {
 function startBreakRuntime(prev, plan, now) {
   const ts = now || Date.now();
   const p = prev || {};
-  const plannedSec = Math.max(60, Math.floor(Number(plan.breakMin) || FOCUS_LIMITS.breakDefault) * 60);
+  const breakMin = clampInt(plan.breakMin, FOCUS_LIMITS.breakMin, FOCUS_LIMITS.breakMax, FOCUS_LIMITS.breakDefault);
+  const plannedSec = breakMin * 60;
   return {
     runId: 'brk_' + Math.floor(ts).toString(36),
     planId: plan.id,
@@ -808,11 +1160,16 @@ function abandonFocusLog(rt, state, now) {
 module.exports = {
   FOCUS_LIMITS: FOCUS_LIMITS,
   FOCUS_SCENES: FOCUS_SCENES,
+  PLAN_MODES: PLAN_MODES,
   SCHEDULE_KINDS: SCHEDULE_KINDS,
   normalizeSchedule: normalizeSchedule,
   scheduleOf: scheduleOf,
   scheduleMatch: scheduleMatch,
   scheduleText: scheduleText,
+  evenTimes: evenTimes,
+  scheduleSlots: scheduleSlots,
+  scheduleUnits: scheduleUnits,
+  unitOf: unitOf,
   sceneOf: sceneOf,
   sceneLabel: sceneLabel,
   createPlan: createPlan,
@@ -822,6 +1179,8 @@ module.exports = {
   removePlan: removePlan,
   recommendPick: recommendPick,
   pickToday: pickToday,
+  todayCheckinCount: todayCheckinCount,
+  checkIn: checkIn,
   estimateMinutes: estimateMinutes,
   formatEstimate: formatEstimate,
   currentChapter: currentChapter,

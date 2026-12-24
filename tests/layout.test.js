@@ -3525,7 +3525,7 @@ check('任务推荐挂在背包自创小节，页面注册、标题与说明主�
     '任务推荐入口的文案没用 copy.UI 真源');
   assert.ok(/dot: focusPlans\.length > 0/.test(skillsJs),
     '任务推荐入口的红点没按「有没有建过自创功法」点亮');
-  assert.ok(/engine\.scheduleText\(p\.schedule\)/.test(skillsJs),
+  assert.ok(/engine\.scheduleText\(u\.schedule\)/.test(skillsJs),
     '背包自创功法行没显示频率');
   assert.ok(/onOpenQuick:\s*function[\s\S]{0,400}\/pages\/pick\/pick/.test(skillsJs),
     'onOpenQuick 没跳到任务推荐页');
@@ -3536,7 +3536,14 @@ check('自创功法编辑页能设频率：五类、周几、几号、指定日�
   const wxml = read('pages/plan/plan.wxml');
   const wxss = read('pages/plan/plan.wxss');
   assert.ok(/engine\.SCHEDULE_KINDS/.test(js), '频率类型没取引擎真源');
-  assert.ok(/engine\.scheduleText\(scheduleOfDraft\(d\)\)/.test(js), '编辑页没有频率预览');
+  assert.ok(/LIMITS\.breakStep/.test(js) && /onBreakDec:[\s\S]*?clampInt\(/.test(js)
+    && /onBreakInc:[\s\S]*?clampInt\(/.test(js), '休息步进没用有定义的步进常量与夹取');
+  assert.ok(/copy\.UI\.plan\.noBreak/.test(js), '0 分钟休息没显示不休息');
+  const focusJs = read('pages/focus/focus.js');
+  const focusWxml = read('pages/focus/focus.wxml');
+  assert.ok(/plan\.breakMin === 0/.test(focusJs) && /copy\.UI\.focus\.nextRound/.test(focusJs)
+    && /wx:if="\{\{skipText\}\}"/.test(focusWxml), '完成卡没处理 0 分钟休息');
+  assert.ok(/engine\.scheduleText\(normSched\)/.test(js), '编辑页没有频率预览');
   assert.ok(/schedule:\s*scheduleOfDraft\(this\.draft\)/.test(js), '保存时没把频率写进功法');
   assert.ok(/schedKind:\s*this\.draft\.schedKind[\s\S]*schedDays:\s*this\.draft\.schedDays/
     .test(js), '草稿没存频率');
@@ -3587,6 +3594,68 @@ check('任务推荐页：候选取自自创功法，一次只给一件，可重�
   assert.ok(/var\(--/.test(wxss), '任务推荐页样式没走令牌');
 });
 
+check('打卡模式：新建页可选模式与每天次数，任务推荐与背包能一键记一次', function () {
+  const planJs = read('pages/plan/plan.js');
+  const planWxml = read('pages/plan/plan.wxml');
+  const planWxss = read('pages/plan/plan.wxss');
+  const pickJs = read('pages/pick/pick.js');
+  const pickWxml = read('pages/pick/pick.wxml');
+  const skillsJs = read('pages/skills/skills.js');
+  const logJs = read('pages/focus-log/focus-log.js');
+  const help = require('../data/help.js').TOPICS;
+  assert.ok(/engine\.PLAN_MODES/.test(planJs), '模式选项没取引擎真源');
+  for (const fn of ['onMode', 'onTargetDec', 'onTargetInc']) {
+    assert.ok(new RegExp(fn + ':').test(planJs), '编辑页缺 ' + fn);
+  }
+  assert.ok(/bindtap="onMode"/.test(planWxml) && /bindtap="onTargetDec"/.test(planWxml)
+    && /bindtap="onTargetInc"/.test(planWxml), '编辑页模式或次数步进没接线');
+  assert.ok(/wx:if="\{\{!isCheckin\}\}"/.test(planWxml) && /wx:else class="pl-card"/.test(planWxml),
+    '番茄钟时长与打卡次数没有按模式切换');
+  assert.ok(/mode:\s*this\.draft\.mode/.test(planJs) && /target:\s*this\.draft\.target/.test(planJs)
+    && /schedule:\s*scheduleOfDraft\(this\.draft\)/.test(planJs), '保存或草稿没带模式与次数');
+  assert.ok(/copy\.UI\.plan\.modeCheckin/.test(planJs) && /copy\.plan\.targetLabel/.test(planWxml),
+    '打卡文案没走真源');
+  assert.ok(!/#[0-9a-fA-F]{6}\b|rgba?\(/.test(planWxss), '编辑页样式写了裸色值');
+  assert.ok(/engine\.checkIn\(/.test(pickJs) && /bindtap="onCheckIn"/.test(pickWxml),
+    '任务推荐没有一键记一次');
+  assert.ok(/copy\.UI\.pick\.startCheckin/.test(pickJs) && /copy\.UI\.pick\.reasonProgress/.test(pickJs),
+    '推荐按钮与进度理由没走真源');
+  assert.ok(/todayCheckinCount/.test(skillsJs) && /engine\.checkIn\(/.test(skillsJs),
+    '背包自创列表没接打卡次数与一键记一次');
+  assert.ok(/l\.kind === 'checkin'/.test(logJs), '专注记录没区分打卡日志');
+  assert.ok(/plan\.mode === 'checkin'/.test(read('pages/focus/focus.js'))
+    && /copy\.UI\.focus\.checkinOnly/.test(read('pages/focus/focus.js')),
+  '番茄钟页没拦住误入的打卡功法');
+  assert.ok(/打卡配每天次数，可设 1 到 20 次/.test(help.plan.sections[0].lines[0])
+    && /打卡功法点「记一次」/.test(help.pick.sections[2].lines[1]), '说明页没讲清打卡');
+});
+
+check('每日时刻：编辑页可加删时刻与按次数均分，推荐与背包按槽位显示', function () {
+  const focusJs = read('utils/game/focus.js');
+  const planJs = read('pages/plan/plan.js');
+  const planWxml = read('pages/plan/plan.wxml');
+  const planWxss = read('pages/plan/plan.wxss');
+  const pickJs = read('pages/pick/pick.js');
+  const skillsJs = read('pages/skills/skills.js');
+  const help = require('../data/help.js').TOPICS;
+  assert.ok(/timesMax/.test(focusJs) && /function evenTimes/.test(focusJs)
+    && /function scheduleSlots/.test(focusJs), '引擎缺时刻点归一、均分或槽位对账');
+  for (const fn of ['onAddTime', 'onRemoveTime', 'onEvenTimes']) {
+    assert.ok(new RegExp(fn + ':').test(planJs), '编辑页缺 ' + fn);
+  }
+  assert.ok(/engine\.evenTimes\(/.test(planJs) && /schedTimes:\s*this\.draft\.schedTimes/.test(planJs)
+    && /schedule:\s*scheduleOfDraft\(this\.draft\)/.test(planJs), '时刻点没进草稿或保存');
+  assert.ok(/bindchange="onAddTime"/.test(planWxml) && /bindtap="onRemoveTime"/.test(planWxml)
+    && /bindtap="onEvenTimes"/.test(planWxml) && /copy\.plan\.timesLabel/.test(planWxml),
+  '编辑页时刻点控件没接线');
+  assert.ok(!/#[0-9a-fA-F]{6}\b|rgba?\(/.test(planWxss), '时刻点样式写了裸色值');
+  assert.ok(/engine\.scheduleSlots\(/.test(pickJs) && /rec\.slotTime/.test(pickJs)
+    && /copy\.UI\.pick\.reasonDueTimePrefix/.test(pickJs), '任务推荐没接时刻点槽位与到点理由');
+  assert.ok(/engine\.scheduleSlots\(/.test(skillsJs), '背包自创列表没接时刻点进度');
+  assert.ok(/多个具体时刻/.test(help.plan.sections[1].lines[3])
+    && /按时刻点推进/.test(help.pick.sections[1].lines[3]), '说明页没讲清多个时刻');
+});
+
 check('番茄钟按来源回任务推荐，一轮收尾回到任务推荐领下一件', function () {
   const js = read('pages/focus/focus.js');
   const wxml = read('pages/focus/focus.wxml');
@@ -3601,6 +3670,33 @@ check('番茄钟按来源回任务推荐，一轮收尾回到任务推荐领下�
   assert.ok(/this\.fromPick \? copy\.UI\.pick\.backLink/.test(js), '任务推荐里「编辑功法」没换成返回任务推荐');
   assert.ok(/\{\{skipText\}\}/.test(wxml) && /\{\{editLinkText\}\}/.test(wxml),
     '番茄钟模板没接任务推荐的可变按钮与返回链接');
+});
+
+check('双层调度：章节独立频率与按单元推荐接线', function () {
+  const planJs = read('pages/plan/plan.js');
+  const planWxml = read('pages/plan/plan.wxml');
+  const pickJs = read('pages/pick/pick.js');
+  const pickWxml = read('pages/pick/pick.wxml');
+  const skillsJs = read('pages/skills/skills.js');
+  const focusJs = read('pages/focus/focus.js');
+  const logJs = read('pages/focus-log/focus-log.js');
+  const help = read('data/help.js');
+  assert.ok(/onChapterSchedToggle/.test(planWxml) && /onChapterAddTime/.test(planWxml)
+    && /onChapterEvenTimes/.test(planWxml), '章节频率没有开关与时刻点控件');
+  assert.ok(/schedule: c\.sched \? scheduleOfDraft\(c\.sched\) : null/.test(planJs),
+    '章节独立频率没写进存档');
+  assert.ok(/engine\.scheduleUnits/.test(pickJs) && /engine\.scheduleUnits/.test(skillsJs),
+    '推荐与背包没按调度单元展开');
+  assert.ok(/engine\.checkIn\(s, planId, now, chapterId\)/.test(pickJs)
+    && /engine\.checkIn\(s, planId, now, chapterId\)/.test(skillsJs),
+    '打卡没把章节号带进引擎');
+  assert.ok(/&chapterId=/.test(pickJs) && /query\.chapterId/.test(focusJs),
+    '章节级番茄钟没把章节号传到专注页');
+  assert.ok(/data-chapter-id/.test(pickWxml) && /data-chapter-id/.test(read('pages/skills/skills.wxml')),
+    '清单与背包行没带章节号');
+  assert.ok(/c\.schedule/.test(logJs), '专注记录没认独立频率章节');
+  assert.ok(/功法最外层有一套频率/.test(help) && /推荐的最小单位既可以是一整门功法/.test(help),
+    '说明页没讲清双层频率与推荐粒度');
 });
 
 // README 里抄了本文件的项数，抄错不红就等于文档可以随便漂移。

@@ -90,6 +90,8 @@ Page({
   onLoad: function (query) {
     pageTheme.syncPage(this);
     this.planId = query && query.id ? decodeURIComponent(query.id) : '';
+    // 带独立频率的章节被单独推荐时，这一轮直接记在该章节名下。
+    this.chapterId = query && query.chapterId ? decodeURIComponent(query.chapterId) : '';
     // 从任务推荐的「开始任务」进来时记下来源：这一轮结束后回任务推荐领下一件。
     this.fromPick = !!(query && query.from === 'pick');
     this.mode = 'ready';
@@ -99,7 +101,7 @@ Page({
     this.lastCommittedNote = '';
     this.timer = null;
     if (!this.planId || !this.loadPlan()) {
-      toast(copy.UI.focus.deleted);
+      toast(this.plan && this.plan.mode === 'checkin' ? copy.UI.focus.checkinOnly : copy.UI.focus.deleted);
       goBack();
       return;
     }
@@ -118,7 +120,7 @@ Page({
     pageTheme.syncPage(this);
     if (!this.planId) return;
     if (!this.loadPlan()) {
-      toast(copy.UI.focus.deleted);
+      toast(this.plan && this.plan.mode === 'checkin' ? copy.UI.focus.checkinOnly : copy.UI.focus.deleted);
       goBack();
       return;
     }
@@ -144,11 +146,19 @@ Page({
     if (!plan) return false;
     this.state = st;
     this.plan = plan;
-    wx.setNavigationBarTitle({ title: plan.name });
+    this.chapter = null;
+    if (this.chapterId) {
+      for (let i = 0; i < plan.chapters.length; i += 1) {
+        if (plan.chapters[i].id === this.chapterId) { this.chapter = plan.chapters[i]; break; }
+      }
+    }
+    if (plan.mode === 'checkin') return false;
+    wx.setNavigationBarTitle({ title: this.chapter ? plan.name + ' · ' + this.chapter.title : plan.name });
     return true;
   },
 
   baseTheme: function (stats) {
+    if (this.chapter) return this.chapter.title;
     return stats.overtime ? copy.UI.focus.chapterOvertime : (stats.chapterTitle || '');
   },
 
@@ -294,7 +304,9 @@ Page({
       todayMin: stats.todayMin,
       streak: stats.streak,
       doneCount: stats.done,
-      chapterLabel: '第 ' + (stats.chapterIndex + 1) + ' 章 · ' + stats.chapterTitle,
+      chapterLabel: this.chapter
+        ? this.chapter.title
+        : '第 ' + (stats.chapterIndex + 1) + ' 章 · ' + stats.chapterTitle,
       progressText: stats.overtime
         ? copy.UI.focus.allDone
         : (copy.UI.focus.progressDone + stats.chapterDone + ' / ' + stats.chapterPlanned + copy.UI.focus.progressUnit),
@@ -304,9 +316,12 @@ Page({
       settleMeta: this.settleLog
         ? (Math.round(this.settleLog.plannedSec / 60) + copy.UI.focus.settleMinute + this.settleLog.chapterTitle)
         : '',
-      breakButtonText: copy.UI.focus.startBreakPrefix + mmss(plan.breakMin * 60) + copy.UI.focus.startBreakSuffix,
+      breakButtonText: plan.breakMin === 0
+        ? (this.fromPick ? copy.UI.pick.settleNext : copy.UI.focus.nextRound)
+        : copy.UI.focus.startBreakPrefix + mmss(plan.breakMin * 60) + copy.UI.focus.startBreakSuffix,
       editLinkText: this.fromPick ? copy.UI.pick.backLink : copy.UI.focus.editLink,
-      skipText: mode === 'settle' && this.fromPick ? copy.UI.pick.settleNext : copy.UI.focus.skipBreak,
+      skipText: plan.breakMin === 0 ? ''
+        : (mode === 'settle' && this.fromPick ? copy.UI.pick.settleNext : copy.UI.focus.skipBreak),
     };
     if (this.fromPick) {
       // 从任务推荐进来时，副行报今天做过了几门自创功法，便于接着挑下一件。
@@ -393,10 +408,10 @@ Page({
       return;
     }
     const cur = engine.currentChapter(plan, st.focus.logs);
-    if (!cur) return;
-    const chapter = cur.chapter;
+    const chapter = this.chapter || (cur && cur.chapter);
+    if (!chapter) return;
     const theme = String(this.data.themeText || '').trim()
-      || (cur.overtime ? copy.UI.focus.chapterOvertime : chapter.title);
+      || (this.chapter || !cur || !cur.overtime ? chapter.title : copy.UI.focus.chapterOvertime);
     const rt = engine.createFocusRuntime(plan, chapter, {
       scene: this.data.scene,
       theme: theme,
@@ -472,6 +487,7 @@ Page({
       this.applyView();
       return;
     }
+    if (plan.breakMin === 0) { this.onSkipBreak(); return; }
     const prev = this.settleLog
       ? { chapterId: this.settleLog.chapterId, scene: this.settleLog.scene, theme: this.settleLog.theme }
       : {};

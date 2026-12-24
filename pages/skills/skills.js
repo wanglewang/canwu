@@ -11,6 +11,8 @@ const share = require('../../utils/share.js');
 const navParams = require('../../utils/nav-params.js');
 const assetHost = require('../../utils/asset-host.js');
 
+function pad2(n) { return n < 10 ? '0' + n : '' + n; }
+
 // 本页是「洞天宝库」：顶栏山水、功法收藏与自创传承两张读数卡、正在参悟主卡、
 // 功法典藏双列卡、自创功法横幅与快捷功能。已持功法整张卡可点，点哪门进哪门静室。
 //
@@ -129,7 +131,7 @@ Page({
       if (counts[k]) filterOptions.push({ key: k, label: labels[k], count: counts[k] });
     });
 
-    // 自创功法（番茄钟）：最近练过的在前，没练过的按创建时间倒序。
+    // 自创功法（番茄钟与打卡）：最近练过的在前，没练过的按创建时间倒序。
     const focus = state.focus || { plans: [], logs: [] };
     const focusPlans = Array.isArray(focus.plans) ? focus.plans : [];
     const focusLogs = Array.isArray(focus.logs) ? focus.logs : [];
@@ -140,20 +142,50 @@ Page({
       const at = Number(l.endedAt) || Number(l.startedAt) || 0;
       if (!lastRunAt[l.planId] || at > lastRunAt[l.planId]) lastRunAt[l.planId] = at;
     }
-    const ownPlans = focusPlans.map(function (p) {
-      const st = engine.computeFocusStats(state, p.id, Date.now());
-      const chapterText = st.chapterCount > 0
+    const now = Date.now();
+    const lastUnitAt = {};
+    for (let i = 0; i < focusLogs.length; i += 1) {
+      const l = focusLogs[i];
+      if (!l || !l.planId) continue;
+      const owner = engine.focusPlanOf(state, l.planId);
+      const u = owner ? engine.unitOf(owner, l.chapterId || '') : null;
+      if (!u) continue;
+      const at = Number(l.endedAt) || Number(l.startedAt) || 0;
+      if (!lastUnitAt[u.unitId] || at > lastUnitAt[u.unitId]) lastUnitAt[u.unitId] = at;
+    }
+    const ownPlans = [];
+    for (let i = 0; i < focusPlans.length; i += 1) {
+      const us = engine.scheduleUnits(focusPlans[i]);
+      for (let j = 0; j < us.length; j += 1) ownPlans.push(us[j]);
+    }
+    const ownViews = ownPlans.map(function (u) {
+      const p = u.plan;
+      const isCheckin = u.mode === 'checkin';
+      const st = engine.computeFocusStats(state, p.id, now);
+      const chapterText = st.chapterCount > 0 && !u.chapterId
         ? '第 ' + (st.chapterIndex + 1) + ' / ' + st.chapterCount + ' 章 · '
         : '';
+      const slotFilter = u.strictChapter ? u.chapterId : undefined;
+      const slots = isCheckin
+        ? engine.scheduleSlots(u.schedule, focusLogs, now, p.id, slotFilter, u.independentIds) : null;
+      const nextText = slots && !slots.complete && slots.nextTime >= 0
+        ? ' · 下一次 ' + pad2(Math.floor(slots.nextTime / 60)) + ':' + pad2(slots.nextTime % 60)
+        : '';
+      const meta = isCheckin
+        ? '今天 ' + (slots ? slots.doneCount : engine.todayCheckinCount(state, p.id, now, slotFilter))
+          + ' / ' + (slots ? slots.target : u.target) + ' 次' + nextText
+        : chapterText + '累计 ' + st.done + ' 个番茄';
       return {
-        id: p.id,
-        name: p.name,
-        metaText: engine.scheduleText(p.schedule) + ' · ' + chapterText + '累计 ' + st.done + ' 个番茄',
-        lastAt: lastRunAt[p.id] || 0,
+        id: u.unitId,
+        planId: p.id,
+        chapterId: u.chapterId,
+        name: u.label,
+        metaText: engine.scheduleText(u.schedule) + ' · ' + meta,
+        lastAt: lastUnitAt[u.unitId] || lastRunAt[p.id] || 0,
         createdAt: Number(p.createdAt) || 0,
       };
     });
-    ownPlans.sort(function (a, b) {
+    ownViews.sort(function (a, b) {
       if (a.lastAt !== b.lastAt) return b.lastAt - a.lastAt;
       return b.createdAt - a.createdAt;
     });
@@ -200,9 +232,9 @@ Page({
     this.setData({
       ov: ov,
       pinned: pinned,
-      ownPlans: ownPlans,
+      ownPlans: ownViews,
       learnedCount: learned.length,
-      ownCount: ownPlans.length,
+      ownCount: focusPlans.length,
       filterOptions: filterOptions,
       filterTier: tier,
       quickItems: quickItems,
@@ -261,11 +293,34 @@ Page({
 
   onGoHelp: function () { wx.navigateTo({ url: nav.helpUrl('skills') }); },
 
-  // 自创功法横幅：新建进编辑页，点一行进这门功法的番茄钟。
+  // 自创功法横幅：新建进编辑页；番茄钟进倒计时，打卡点一行直接记一次。
   onNewPlan: function () { wx.navigateTo({ url: '/pages/plan/plan' }); },
   onOpenPlan: function (event) {
-    const id = event.currentTarget.dataset.id;
-    if (id) wx.navigateTo({ url: '/pages/focus/focus?id=' + encodeURIComponent(id) });
+    const ds = event.currentTarget.dataset;
+    const planId = ds.planId || ds.id;
+    const chapterId = ds.chapterId || '';
+    if (!planId) return;
+    const plan = engine.focusPlanOf(store.get(), planId);
+    if (plan && plan.mode === 'checkin') {
+      const now = Date.now();
+      const res = store.commit(function (s) { return engine.checkIn(s, planId, now, chapterId); });
+      if (res && res.ok) {
+        const state = store.get();
+        const u = engine.unitOf(plan, chapterId);
+        const s = u ? engine.scheduleSlots(u.schedule, state.focus.logs, now, planId,
+          u.strictChapter ? chapterId : undefined, u.independentIds) : null;
+        wx.showToast({
+          title: s
+            ? copy.UI.pick.checkinToastPrefix + s.doneCount + '/' + s.target + copy.UI.pick.checkinToastSuffix
+            : copy.UI.pick.checkinToastPrefix + res.todayCount + copy.UI.pick.checkinToastSuffix,
+          icon: 'none',
+        });
+      }
+      return;
+    }
+    let url = '/pages/focus/focus?id=' + encodeURIComponent(planId);
+    if (chapterId) url += '&chapterId=' + encodeURIComponent(chapterId);
+    wx.navigateTo({ url: url });
   },
 
   onOpenQuick: function (event) {

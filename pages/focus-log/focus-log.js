@@ -78,6 +78,9 @@ Page({
       if (d !== 0) return d;
       return (Number(b.endedAt) || 0) - (Number(a.endedAt) || 0);
     });
+    const planById = {};
+    const focusPlans = Array.isArray(focus.plans) ? focus.plans : [];
+    for (let i = 0; i < focusPlans.length; i += 1) planById[focusPlans[i].id] = focusPlans[i];
     const now = Date.now();
     const today = todayKeyOf(now);
     const yesterday = dayBefore(today);
@@ -87,19 +90,32 @@ Page({
       const l = logs[i];
       const key = l.dayKey || todayKeyOf(Number(l.startedAt) || now);
       if (!groupMap[key]) {
-        groupMap[key] = { key: key, label: dayLabel(key, today, yesterday), sec: 0, items: [] };
+        groupMap[key] = { key: key, label: dayLabel(key, today, yesterday), sec: 0, count: 0, items: [] };
         order.push(key);
       }
       const g = groupMap[key];
+      const isCheckin = l.kind === 'checkin';
       g.sec += Math.max(0, Number(l.focusedSec) || 0);
+      if (isCheckin) g.count += 1;
       const startedAt = Number(l.startedAt) || 0;
       const d = new Date(startedAt);
+      const plan = planById[l.planId];
+      let itemTitle = l.chapterTitle || l.planName || '';
+      if (plan && l.chapterId && Array.isArray(plan.chapters)) {
+        for (let k = 0; k < plan.chapters.length; k += 1) {
+          const c = plan.chapters[k];
+          if (c.id === l.chapterId && c.schedule) {
+            itemTitle = plan.name + ' · ' + c.title;
+            break;
+          }
+        }
+      }
       g.items.push({
         id: l.id,
         time: pad2(d.getHours()) + ':' + pad2(d.getMinutes()),
-        sceneLabel: engine.sceneLabel(l.scene),
-        chapterTitle: l.chapterTitle || l.planName || '',
-        minutesText: minutesText(l.focusedSec),
+        sceneLabel: isCheckin ? copy.UI.plan.modeCheckin : engine.sceneLabel(l.scene),
+        chapterTitle: itemTitle,
+        minutesText: isCheckin ? copy.UI.focusLog.checkinText : minutesText(l.focusedSec),
         done: l.result === 'done',
         resultText: l.result === 'done' ? copy.UI.focusLog.done : copy.UI.focusLog.abandoned,
         theme: l.theme || '',
@@ -109,10 +125,14 @@ Page({
     order.sort(function (a, b) { return a < b ? 1 : (a > b ? -1 : 0); });
     this.allGroups = order.map(function (key) {
       const g = groupMap[key];
+      let sumText = copy.UI.focusLog.daySumPrefix + Math.floor(g.sec / 60) + copy.UI.focusLog.daySumSuffix;
+      if (g.count > 0) {
+        sumText += copy.UI.focusLog.daySumCheckinPrefix + g.count + copy.UI.focusLog.daySumCheckinSuffix;
+      }
       return {
         key: g.key,
         label: g.label,
-        sumText: copy.UI.focusLog.daySumPrefix + Math.floor(g.sec / 60) + copy.UI.focusLog.daySumSuffix,
+        sumText: sumText,
         items: g.items,
       };
     });

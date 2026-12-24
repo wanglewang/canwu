@@ -78,7 +78,7 @@
       <text class="fc-settle__meta">{{settleMeta}}</text>
       <textarea class="fc-settle__note" value="{{note}}" maxlength="500" bindinput="onNoteInput" placeholder="{{copy.focus.notePlaceholder}}" placeholder-class="fc-ph"></textarea>
       <button class="imm-btn imm-btn--block" bindtap="onStartBreak">{{breakButtonText}}</button>
-      <button class="imm-btn--ghost imm-btn--block fc-settle__skip" bindtap="onSkipBreak">{{skipText}}</button>
+      <button wx:if="{{skipText}}" class="imm-btn--ghost imm-btn--block fc-settle__skip" bindtap="onSkipBreak">{{skipText}}</button>
     </view>
   </view>
 </view>

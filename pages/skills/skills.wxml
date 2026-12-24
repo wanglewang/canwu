@@ -132,7 +132,7 @@
 
     <!-- 已建的自创功法：有才出现，没建时不占位 -->
     <view wx:if="{{ownPlans.length}}" class="bag-plans">
-      <view class="bag-plan pressable" hover-class="pressable--on" wx:for="{{ownPlans}}" wx:key="id" data-id="{{item.id}}" bindtap="onOpenPlan">
+      <view class="bag-plan pressable" hover-class="pressable--on" wx:for="{{ownPlans}}" wx:key="id" data-id="{{item.id}}" data-plan-id="{{item.planId}}" data-chapter-id="{{item.chapterId}}" bindtap="onOpenPlan">
         <image class="bag-plan__ico" src="/assets/bag/icon-focus.png" mode="aspectFit" />
         <view class="bag-plan__body">
           <text class="bag-plan__name">{{item.name}}</text>
