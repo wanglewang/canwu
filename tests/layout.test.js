@@ -3513,7 +3513,7 @@ check('人物页图形化：战力主视觉、属性方章、进度条与成就�
     '主页日常胶囊没回到与底图重合的原位（566,34），会露矩形补丁');
   assert.ok(/\.pg\.pg--profile\s*\{[\s\S]*?padding:\s*0 0 calc\(20rpx \+ var\(--safe-bottom\)\)/.test(wxss),
     '主页画屏底部没给吸底底栏留占位，功能栏与说明入口会被压在底栏下');
-  assert.ok(/\.pg--profile\s+\.home-goal__cta\s*\{[\s\S]*?left:\s*520rpx;\s*\n\s*top:\s*77rpx;/.test(wxss),
+  assert.ok(/\.pg--profile\s+\.home-goal__cta\s*\{[\s\S]*?left:\s*520rpx;\s*\n\s*top:\s*80rpx;/.test(wxss),
     '修行动态按钮文字没对齐金匾中心');
   assert.ok(/padding:\s*0 var\(--page-x\) calc\(var\(--tabbar-clear\) \+ var\(--page-bottom\)/.test(skillsWxss),
     '背包左右与底部留白没有统一到公共栅格令牌');

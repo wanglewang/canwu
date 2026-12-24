@@ -18,9 +18,12 @@ function portrait(index) {
 // 主页整套美术：底图、身份卡、横幅、属性格与资源条，按名字取。
 // nginx 给 /home/ 的图片挂了 max-age=604800，原地换图后手机端会照旧缓存；
 // 所以带一个版本号，重画素材时把 HOME_VER 加一，地址一变就重新拉取。
-const HOME_VER = '4';
+// 底图与身份卡是整幅实底大图，改走 JPEG：底图由 1.5 MB 压到 190 KB 左右，
+// 手机首次打开不再长时间停在半张脸上；其余贴片仍是 PNG，保持无损。
+const HOME_VER = '5';
+const HOME_JPG = { bg: true, idcard: true };
 function home(name) {
-  return ASSET_HOST + '/home/' + name + '.png?v=' + HOME_VER;
+    return ASSET_HOST + '/home/' + name + (HOME_JPG[name] ? '.jpg' : '.png') + '?v=' + HOME_VER;
 }
 
 // 宗门驻地场景图：宽幅插画，jpeg 更省流量
