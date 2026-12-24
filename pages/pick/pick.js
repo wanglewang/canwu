@@ -96,7 +96,7 @@ Page({
       const u = units[i];
       if (u.mode !== 'checkin') continue;
       const s = engine.scheduleSlots(u.schedule, logs, now, u.plan.id,
-        u.strictChapter ? u.chapterId : undefined, u.independentIds);
+        u.strictChapter ? u.chapterId : undefined);
       if (s) {
         slots[u.unitId] = s;
         counts[u.unitId] = s.doneCount;
@@ -171,8 +171,7 @@ Page({
     }
     const curMatch = curUnit ? engine.scheduleMatch(curUnit.schedule, now) : null;
     const curSlots = curUnit ? engine.scheduleSlots(curUnit.schedule, state.focus.logs, now,
-      curUnit.plan.id, curUnit.strictChapter ? curUnit.chapterId : undefined,
-      curUnit.independentIds) : null;
+      curUnit.plan.id, curUnit.strictChapter ? curUnit.chapterId : undefined) : null;
     const curHit = curSlots ? curSlots.due : (curMatch && curMatch.hit);
     let pick = null;
     if (curUnit && !prog.doneIds[curUnit.unitId] && curHit && !forcePick) {

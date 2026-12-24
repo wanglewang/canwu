@@ -3672,7 +3672,7 @@ check('番茄钟按来源回任务推荐，一轮收尾回到任务推荐领下�
     '番茄钟模板没接任务推荐的可变按钮与返回链接');
 });
 
-check('双层调度：章节独立频率与按单元推荐接线', function () {
+check('功法执行方式：按单元推荐与页面接线', function () {
   const planJs = read('pages/plan/plan.js');
   const planWxml = read('pages/plan/plan.wxml');
   const pickJs = read('pages/pick/pick.js');
@@ -3681,10 +3681,14 @@ check('双层调度：章节独立频率与按单元推荐接线', function () {
   const focusJs = read('pages/focus/focus.js');
   const logJs = read('pages/focus-log/focus-log.js');
   const help = read('data/help.js');
-  assert.ok(/onChapterSchedToggle/.test(planWxml) && /onChapterAddTime/.test(planWxml)
-    && /onChapterEvenTimes/.test(planWxml), '章节频率没有开关与时刻点控件');
-  assert.ok(/schedule: c\.sched \? scheduleOfDraft\(c\.sched\) : null/.test(planJs),
-    '章节独立频率没写进存档');
+  assert.ok(/onExecutionMode/.test(planWxml) && /execModes/.test(planWxml)
+    && /wx:if="\{\{!isIndependent\}\}"/.test(planWxml)
+    && /wx:if="\{\{isIndependent\}\}"/.test(planWxml)
+    && /onChapterAddTime/.test(planWxml) && /onChapterEvenTimes/.test(planWxml),
+    '功法执行方式没有切换按钮，或章节频率控件没按独立执行收起');
+  assert.ok(/executionMode: this\.draft\.executionMode/.test(planJs)
+    && /schedule: self\.draft\.executionMode === 'independent' && c\.sched/.test(planJs),
+    '功法执行方式与章节频率没写进存档');
   assert.ok(/engine\.scheduleUnits/.test(pickJs) && /engine\.scheduleUnits/.test(skillsJs),
     '推荐与背包没按调度单元展开');
   assert.ok(/engine\.checkIn\(s, planId, now, chapterId\)/.test(pickJs)
@@ -3694,9 +3698,37 @@ check('双层调度：章节独立频率与按单元推荐接线', function () {
     '章节级番茄钟没把章节号传到专注页');
   assert.ok(/data-chapter-id/.test(pickWxml) && /data-chapter-id/.test(read('pages/skills/skills.wxml')),
     '清单与背包行没带章节号');
-  assert.ok(/c\.schedule/.test(logJs), '专注记录没认独立频率章节');
-  assert.ok(/功法最外层有一套频率/.test(help) && /推荐的最小单位既可以是一整门功法/.test(help),
-    '说明页没讲清双层频率与推荐粒度');
+  assert.ok(/engine\.executionModeOf\(plan\) === 'independent'/.test(logJs),
+    '专注记录没按功法执行方式认独立章节');
+  assert.ok(/创建功法时先选定整门功法的执行方式/.test(help)
+    && /顺序执行的功法以整门功法为推荐单位/.test(help),
+    '说明页没讲清执行方式与推荐粒度');
+});
+
+check('执行方式切换：功法层频率搬运、清空与一致性校验落到页面与说明', function () {
+  const planJs = read('pages/plan/plan.js');
+  const copySrc = read('data/copy.js');
+  const help = read('data/help.js');
+  const engineSrc = read('utils/game/focus.js');
+  assert.ok(/engine\.EXECUTION_MODES/.test(planJs)
+    && /this\.draft\.executionMode = execMode/.test(planJs),
+    '编辑页没把执行方式切换落到功法层');
+  assert.ok(/if \(execMode === 'independent'\)/.test(planJs)
+    && /scheduleToDraft\(scheduleOfDraft\(this\.draft\)\)/.test(planJs)
+    && /this\.draft\.chapters\[i\]\.sched = null;/.test(planJs),
+    '切换执行方式时没有搬运或清空各章频率');
+  assert.ok(/execLabel: '执行方式'/.test(copySrc)
+    && /execIndependent: '独立执行'/.test(copySrc)
+    && /execSequential: '顺序执行'/.test(copySrc),
+    '执行方式文案没走真源');
+  assert.ok(/顺序执行改为独立执行时/.test(help) && /独立执行改回顺序执行时/.test(help)
+    && /删除顺序执行的章节后/.test(help),
+    '说明页没写清切换与删章的迁移规则');
+  assert.ok(/EXECUTION_MODES = \['independent', 'sequential'\]/.test(engineSrc)
+    && /executionModeOf\(plan\) === 'independent'/.test(engineSrc)
+    && /同一门功法的章节执行方式必须一致/.test(engineSrc)
+    && /c\.execMode && c\.execMode !== execMode/.test(engineSrc),
+    '引擎没按功法执行方式生成调度单元或漏了一致性校验');
 });
 
 // README 里抄了本文件的项数，抄错不红就等于文档可以随便漂移。

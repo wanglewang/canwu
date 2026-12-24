@@ -104,7 +104,7 @@ Page({
       if (plan && l.chapterId && Array.isArray(plan.chapters)) {
         for (let k = 0; k < plan.chapters.length; k += 1) {
           const c = plan.chapters[k];
-          if (c.id === l.chapterId && c.schedule) {
+          if (c.id === l.chapterId && engine.executionModeOf(plan) === 'independent') {
             itemTitle = plan.name + ' · ' + c.title;
             break;
           }

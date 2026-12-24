@@ -793,55 +793,57 @@ check('每日时刻：到点逐次推荐、漏记作废、全过沉底', functio
   assert.strictEqual(todaySlots.nextTime, 480);
 });
 
-check('章节独立频率：归一、校验与调度单元生成', function () {
+check('功法执行方式：独立频率归一、校验与调度单元生成', function () {
   const s = game.createNewState();
   const r = game.savePlan(s, {
     name: '日常生活',
     mode: 'checkin',
-    schedule: { kind: 'daily', startMin: 480, endMin: 1320 },
+    executionMode: 'independent',
+    schedule: { kind: 'any' },
     chapters: [
-      { id: 'ch_water', title: '喝水', tomatoes: 1 },
+      { id: 'ch_water', title: '喝水', tomatoes: 1, schedule: { kind: 'daily', times: [480] } },
       { id: 'ch_meal', title: '吃饭', tomatoes: 1, schedule: { kind: 'daily', times: [540, 1080] } },
       { id: 'ch_sleep', title: '睡觉', tomatoes: 1, schedule: { kind: 'weekly', days: [1, 2, 3, 4, 5, 6, 7], times: [1320] } },
     ],
   }, at(2026, 12, 24, 8, 0));
   assert.strictEqual(r.ok, true);
-  assert.strictEqual(r.plan.chapters[0].schedule, null, '没单独设频率的章节应跟随功法');
+  assert.strictEqual(r.plan.executionMode, 'independent');
+  assert.deepStrictEqual(r.plan.chapters[0].schedule.times, [480]);
   assert.deepStrictEqual(r.plan.chapters[1].schedule.times, [540, 1080]);
   assert.deepStrictEqual(r.plan.chapters[2].schedule.days, [1, 2, 3, 4, 5, 6, 7]);
+  assert.strictEqual(r.plan.chapters[0].execMode, undefined, '执行方式只落功法层，章节不存 execMode');
   const norm = game.normalizeState(s).focus;
-  assert.strictEqual(norm.plans[0].chapters[0].schedule, null, '存档归一只补普通章节 null');
+  assert.strictEqual(norm.plans[0].executionMode, 'independent');
   assert.deepStrictEqual(norm.plans[0].chapters[1].schedule.times, [540, 1080]);
 
   const units = game.scheduleUnits(r.plan);
-  assert.strictEqual(units.length, 3);
-  assert.strictEqual(units[0].unitId, r.plan.id + ':ch_meal');
-  assert.strictEqual(units[0].label, '日常生活 · 吃饭');
-  assert.strictEqual(units[1].unitId, r.plan.id + ':ch_sleep');
-  assert.strictEqual(units[2].unitId, r.plan.id, '跟随功法的章节仍归功法自身单元');
-  assert.strictEqual(units[2].strictChapter, true, '混合情况下功法自身单元只统计未归章节的记录');
+  assert.strictEqual(units.length, 3, '独立执行的功法按章节展开成三个单元');
+  assert.strictEqual(units[0].unitId, r.plan.id + ':ch_water');
+  assert.strictEqual(units[0].label, '日常生活 · 喝水');
+  assert.strictEqual(units[1].unitId, r.plan.id + ':ch_meal');
+  assert.strictEqual(units[2].unitId, r.plan.id + ':ch_sleep');
+  assert.strictEqual(units.every(function (u) { return u.execMode === 'independent' && u.strictChapter; }), true);
 
   // 章节频率的重复日与指定日期同样要校验。
   const bad = game.validatePlan({
-    name: '日常生活',
+    name: '日常生活', executionMode: 'independent',
     chapters: [{ id: 'c1', title: '做饭', tomatoes: 1, schedule: { kind: 'weekly', days: [] } }],
   });
   assert.strictEqual(bad.ok, false, '独立章节缺重复日应拦下');
   assert.ok(/第 1 章/.test(bad.msg));
 
-  // 全章节跟随、全章节独立两种极端。
-  const allFollow = game.scheduleUnits({ id: 'p1', name: '甲', chapters: [{ id: 'c1', title: '一', schedule: null }] });
-  assert.strictEqual(allFollow.length, 1);
-  assert.strictEqual(allFollow[0].strictChapter, false);
-  const allOwn = game.scheduleUnits({
-    id: 'p2', name: '乙',
-    chapters: [
-      { id: 'c1', title: '一', schedule: { kind: 'daily', times: [480] } },
-      { id: 'c2', title: '二', schedule: { kind: 'daily', times: [600] } },
-    ],
-  });
-  assert.strictEqual(allOwn.length, 2);
-  assert.strictEqual(allOwn.every(function (u) { return !!u.chapterId; }), true);
+  // 顺序执行的功法只有功法自身一个单元，章节不带频率。
+  const seq = game.savePlan(s, {
+    name: '学习计划', executionMode: 'sequential',
+    schedule: { kind: 'daily', times: [600] },
+    chapters: [{ id: 'c1', title: '一', schedule: { kind: 'daily', times: [480] } }],
+  }, at(2026, 12, 24, 8, 1)).plan;
+  assert.strictEqual(seq.chapters[0].schedule, null, '顺序执行清掉章节频率');
+  const seqUnits = game.scheduleUnits(seq);
+  assert.strictEqual(seqUnits.length, 1);
+  assert.strictEqual(seqUnits[0].unitId, seq.id);
+  assert.strictEqual(seqUnits[0].strictChapter, false);
+  assert.deepStrictEqual(seqUnits[0].schedule.times, [600]);
 });
 
 check('双层调度：日常生活下喝水、吃饭、睡觉各自按时刻点推荐与记一次', function () {
@@ -851,7 +853,8 @@ check('双层调度：日常生活下喝水、吃饭、睡觉各自按时刻点�
   const life = game.savePlan(s, {
     name: '日常生活',
     mode: 'checkin',
-    schedule: { kind: 'daily', startMin: 480, endMin: 1320 },
+    executionMode: 'independent',
+    schedule: { kind: 'any' },
     chapters: [
       { id: 'ch_water', title: '喝水', tomatoes: 1, schedule: { kind: 'daily', times: [480, 600, 720] } },
       { id: 'ch_meal', title: '吃饭', tomatoes: 1, schedule: { kind: 'daily', times: [540, 1080] } },
@@ -905,52 +908,185 @@ check('双层调度：日常生活下喝水、吃饭、睡觉各自按时刻点�
   assert.strictEqual(today.list[1].title, '日常生活 · 吃饭');
 });
 
-check('双层调度：混合跟随章节与独立章节互不串账', function () {
-  const fixed = function () { return 0.5; };
+check('数据校验：同一门功法内章节执行模式必须一致', function () {
   const s = game.createNewState();
-  const p = game.savePlan(s, {
+  const conflict = game.savePlan(s, {
     name: '学习',
-    focusMin: 25,
+    executionMode: 'sequential',
     schedule: { kind: 'any' },
     chapters: [
-      { id: 'ch_a', title: '基础', tomatoes: 2 },
-      { id: 'ch_b', title: '复盘', tomatoes: 1, schedule: { kind: 'daily', times: [600] } },
+      { id: 'ch_a', title: '基础', execMode: 'sequential', tomatoes: 2 },
+      { id: 'ch_b', title: '复盘', execMode: 'independent', tomatoes: 1,
+        schedule: { kind: 'daily', times: [600] } },
     ],
-  }, at(2026, 12, 23, 8, 0)).plan;
-  const units = game.scheduleUnits(p);
-  assert.strictEqual(units.length, 2);
+  }, at(2026, 12, 23, 8, 0));
+  assert.strictEqual(conflict.ok, false, '章节层混用执行方式应被校验拦下');
+  assert.ok(/一致/.test(conflict.msg));
+  assert.strictEqual(game.validatePlan({
+    name: '学习', executionMode: 'independent',
+    chapters: [{ id: 'ch_a', title: '基础', execMode: 'sequential' }],
+  }).ok, false, '功法独立但章节声明顺序也应拦下');
+  assert.strictEqual(game.validatePlan({
+    name: '学习', executionMode: 'independent',
+    chapters: [{ id: 'ch_a', title: '基础', execMode: 'independent' }],
+  }).ok, true, '章节声明与功法一致时允许保存，归一后剥掉章节字段');
+  assert.strictEqual(game.validatePlan({
+    name: '学习', executionMode: 'mixed',
+    chapters: [{ id: 'ch_a', title: '基础' }],
+  }).ok, false, '未知的功法执行方式应拦下');
 
-  // 10:05：独立章节「复盘」到点，先推它。
-  let r = game.recommendPick(s, { now: at(2026, 12, 24, 10, 5), rng: fixed });
-  assert.strictEqual(r.chapterId, 'ch_b');
-  assert.strictEqual(r.label, '学习 · 复盘');
-  assert.strictEqual(r.mode, 'pomodoro');
-  const log = mkLog(p, at(2026, 12, 24, 10, 5), 25 * 60, 'done', 'study');
-  log.chapterId = 'ch_b';
-  log.chapterTitle = '复盘';
-  game.appendFocusLog(s, log);
-
-  // 复盘今天已做完，功法自身单元（基础这一章）仍可被推荐。
-  r = game.recommendPick(s, { now: at(2026, 12, 24, 10, 40), rng: fixed });
-  assert.strictEqual(r.chapterId, '', '跟随章节的推荐不带独立章节号');
-  assert.strictEqual(r.unitId, p.id);
-  assert.strictEqual(r.doneToday, false, '复盘的记录不算到功法自身单元头上');
-  assert.strictEqual(game.currentChapter(p, s.focus.logs).chapter.id, 'ch_a',
-    '独立章节完成不改变跟随章节的顺序推进');
-
-  // 功法自身也设时刻点时，只认领跟随章节的记录，独立章节的记录不能串进来。
-  const ownUnit = units.filter(function (u) { return !u.chapterId; })[0];
-  const ownSched = { kind: 'daily', times: [600, 720] };
+  // 老档混合频率直接归一为顺序执行，章节频率清空，只生成功法自身单元。
+  const legacy = game.normalizeState({
+    focus: {
+      plans: [{
+        id: 'p_legacy_mix', name: '旧档', schedule: { kind: 'daily', times: [600, 720] },
+        chapters: [
+          { id: 'ch_a', title: '基础', tomatoes: 2 },
+          { id: 'ch_b', title: '复盘', tomatoes: 1, schedule: { kind: 'daily', times: [600] } },
+        ],
+      }],
+    },
+  }).focus.plans[0];
+  assert.strictEqual(legacy.executionMode, 'sequential', '混合老档统一归为顺序执行');
+  assert.strictEqual(legacy.chapters[1].schedule, null, '顺序执行不残留章节频率');
+  const units = game.scheduleUnits(legacy);
+  assert.strictEqual(units.length, 1);
+  assert.strictEqual(units[0].unitId, 'p_legacy_mix');
   const tOwn = at(2026, 12, 24, 10, 5);
-  let ownSlots = game.scheduleSlots(ownSched, s.focus.logs, tOwn, p.id, '', ownUnit.independentIds);
-  assert.strictEqual(ownSlots.doneCount, 0, '独立章节的记录不该被功法自身单元认领');
-  const followLog = mkLog(p, tOwn + 60000, 25 * 60, 'done', 'read');
-  followLog.chapterId = 'ch_a';
-  followLog.chapterTitle = '基础';
-  game.appendFocusLog(s, followLog);
-  ownSlots = game.scheduleSlots(ownSched, s.focus.logs, tOwn, p.id, '', ownUnit.independentIds);
-  assert.strictEqual(ownSlots.doneCount, 1, '跟随章节的记录应认领到功法自身单元');
-  assert.strictEqual(ownSlots.target, 2);
+  const log = mkLog(legacy, tOwn + 60000, 25 * 60, 'done', 'read');
+  log.chapterId = 'ch_b';
+  const slots = game.scheduleSlots(legacy.schedule, [log], tOwn, legacy.id);
+  assert.strictEqual(slots.doneCount, 1, '顺序执行单元认领全部章节记录');
+  assert.strictEqual(slots.target, 2);
+});
+
+check('功法执行方式：老档归一、显式模式与切换后的频率处理', function () {
+  assert.strictEqual(game.executionModeOf(null), 'sequential', '缺省执行方式为顺序执行');
+  assert.deepStrictEqual(game.EXECUTION_MODES, ['independent', 'sequential']);
+
+  // 老档没有 executionMode：全部章节都单独设了频率才归独立执行，缺一章即归顺序执行。
+  const legacyAllOwn = game.normalizeState({
+    focus: {
+      plans: [{
+        id: 'p_legacy', name: '旧档', chapters: [
+          { id: 'c1', title: '喝水', schedule: { kind: 'daily', times: [480] } },
+          { id: 'c2', title: '吃饭', schedule: { kind: 'daily', times: [720] } },
+        ],
+      }],
+    },
+  }).focus.plans[0];
+  assert.strictEqual(legacyAllOwn.executionMode, 'independent');
+  assert.strictEqual(legacyAllOwn.chapters[0].schedule.times[0], 480);
+  assert.strictEqual(game.scheduleUnits(legacyAllOwn).length, 2, '全独立老档仍按章节展开');
+  assert.strictEqual(game.scheduleUnits(legacyAllOwn)[0].execMode, 'independent');
+
+  // 显式执行方式：顺序执行即使残留章节频率也清掉；独立执行缺频率时补「不限」。
+  const norm = game.normalizeState({
+    focus: {
+      plans: [{
+        id: 'p_explicit', name: '显式', executionMode: 'independent',
+        schedule: { kind: 'daily', times: [600] },
+        chapters: [{ id: 'a', title: '甲', schedule: null }],
+      }],
+    },
+  }).focus.plans[0];
+  assert.strictEqual(norm.executionMode, 'independent');
+  assert.strictEqual(norm.chapters[0].schedule.kind, 'any', '独立执行缺频率时补不限');
+  assert.strictEqual(game.scheduleUnits(norm).length, 1);
+
+  const s = game.createNewState();
+  const t0 = at(2026, 12, 23, 8, 0);
+  const p = game.savePlan(s, {
+    name: '学习计划', focusMin: 25, executionMode: 'sequential',
+    schedule: { kind: 'daily', times: [600] },
+    chapters: [{ id: 'ch_a', title: '基础', tomatoes: 1 }],
+  }, t0).plan;
+  assert.strictEqual(p.executionMode, 'sequential');
+  assert.strictEqual(p.chapters[0].schedule, null);
+
+  // 顺序执行改为独立执行：功法频率与各章频率一致，历史记录按章 id 保留。
+  const log = mkLog(p, at(2026, 12, 23, 10, 0), 25 * 60, 'done', 'study');
+  log.chapterId = 'ch_a';
+  game.appendFocusLog(s, log);
+  const toInd = game.savePlan(s, {
+    id: p.id, name: '学习计划', focusMin: 25, executionMode: 'independent',
+    schedule: { kind: 'daily', times: [600] },
+    chapters: [{
+      id: 'ch_a', title: '基础', tomatoes: 1,
+      schedule: { kind: 'daily', times: [600] },
+    }],
+  }, t0 + 1000).plan;
+  assert.strictEqual(toInd.executionMode, 'independent');
+  assert.strictEqual(toInd.chapters[0].schedule.times[0], 600);
+  assert.strictEqual(s.focus.logs.length, 1, '切换执行方式不清历史记录');
+  assert.strictEqual(game.scheduleUnits(toInd)[0].chapterId, 'ch_a');
+
+  // 独立执行改回顺序执行：撤掉各章频率，记录仍在，按章号计入顺序进度。
+  const toSeq = game.savePlan(s, {
+    id: p.id, name: '学习计划', focusMin: 25, executionMode: 'sequential',
+    schedule: { kind: 'daily', times: [600] },
+    chapters: [{
+      id: 'ch_a', title: '基础', tomatoes: 2,
+      schedule: { kind: 'daily', times: [600] },
+    }],
+  }, t0 + 2000).plan;
+  assert.strictEqual(toSeq.executionMode, 'sequential');
+  assert.strictEqual(toSeq.chapters[0].schedule, null, '改回顺序执行时清掉本章频率');
+  assert.strictEqual(game.currentChapter(toSeq, s.focus.logs).done, 1, '历史记录计入顺序进度');
+  assert.strictEqual(game.currentChapter(toSeq, s.focus.logs).chapter.id, 'ch_a');
+});
+
+check('顺序执行：按章推进与删章顺延；独立执行：没有顺序推进链', function () {
+  const s = game.createNewState();
+  const t0 = at(2026, 12, 23, 8, 0);
+  const p = game.savePlan(s, {
+    name: '学习计划', focusMin: 25, executionMode: 'sequential', schedule: { kind: 'any' },
+    chapters: [
+      { id: 'ch_a', title: '基础知识', tomatoes: 2 },
+      { id: 'ch_b', title: '集合框架', tomatoes: 1 },
+    ],
+  }, t0).plan;
+  const units = game.scheduleUnits(p);
+  assert.strictEqual(units.length, 1, '顺序执行功法只有功法自身一个单元');
+  assert.strictEqual(units[0].unitId, p.id);
+  assert.strictEqual(units[0].execMode, 'sequential');
+
+  // 顺序章节做满规定番茄数才进下一章。
+  const a1 = mkLog(p, at(2026, 12, 24, 11, 0), 25 * 60, 'done', 'study');
+  a1.chapterId = 'ch_a';
+  game.appendFocusLog(s, a1);
+  let cur = game.currentChapter(p, s.focus.logs);
+  assert.strictEqual(cur.chapter.id, 'ch_a');
+  assert.strictEqual(cur.done, 1);
+  const a2 = mkLog(p, at(2026, 12, 24, 11, 40), 25 * 60, 'done', 'study');
+  a2.chapterId = 'ch_a';
+  game.appendFocusLog(s, a2);
+  cur = game.currentChapter(p, s.focus.logs);
+  assert.strictEqual(cur.chapter.id, 'ch_b', '第一章做满两番茄后进入第二章');
+  assert.strictEqual(cur.index, 1, '章节序号沿用编辑页里的原下标');
+
+  // 删除已完成的顺序章 ch_a 后，后续章节按原顺序接上，不跳章也不回退。
+  const edited = game.savePlan(s, {
+    id: p.id, name: '学习计划', focusMin: 25, executionMode: 'sequential', schedule: { kind: 'any' },
+    chapters: [{ id: 'ch_b', title: '集合框架', tomatoes: 1 }],
+  }, t0 + 3000).plan;
+  cur = game.currentChapter(edited, s.focus.logs);
+  assert.strictEqual(cur.chapter.id, 'ch_b', '删掉顺序章后由后续章节顺延接上');
+  assert.strictEqual(cur.done, 0, '已删章的记录不算到后续章节头上');
+  assert.strictEqual(s.focus.logs.length, 2, '删章不抹历史记录');
+
+  // 独立执行功法各章互不依赖，没有顺序推进链。
+  const onlyInd = game.savePlan(s, {
+    name: '日常生活', mode: 'checkin', executionMode: 'independent', schedule: { kind: 'any' },
+    chapters: [
+      { id: 'c1', title: '喝水', schedule: { kind: 'daily', times: [480] } },
+      { id: 'c2', title: '吃饭', schedule: { kind: 'daily', times: [720] } },
+    ],
+  }, t0 + 4000).plan;
+  assert.strictEqual(game.currentChapter(onlyInd, s.focus.logs), null, '独立执行没有顺序推进');
+  assert.strictEqual(game.scheduleUnits(onlyInd).length, 2);
+  assert.strictEqual(game.unitOf(onlyInd, 'c1').chapterId, 'c1');
+  assert.strictEqual(game.unitOf(onlyInd, ''), null, '独立执行不把无章节号的记录归到某一章');
 });
 
 console.log('自创功法（番茄钟与打卡）断言全部通过：' + passed + ' 项');

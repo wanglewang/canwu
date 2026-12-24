@@ -167,7 +167,7 @@ Page({
         : '';
       const slotFilter = u.strictChapter ? u.chapterId : undefined;
       const slots = isCheckin
-        ? engine.scheduleSlots(u.schedule, focusLogs, now, p.id, slotFilter, u.independentIds) : null;
+        ? engine.scheduleSlots(u.schedule, focusLogs, now, p.id, slotFilter) : null;
       const nextText = slots && !slots.complete && slots.nextTime >= 0
         ? ' · 下一次 ' + pad2(Math.floor(slots.nextTime / 60)) + ':' + pad2(slots.nextTime % 60)
         : '';
@@ -308,7 +308,7 @@ Page({
         const state = store.get();
         const u = engine.unitOf(plan, chapterId);
         const s = u ? engine.scheduleSlots(u.schedule, state.focus.logs, now, planId,
-          u.strictChapter ? chapterId : undefined, u.independentIds) : null;
+          u.strictChapter ? chapterId : undefined) : null;
         wx.showToast({
           title: s
             ? copy.UI.pick.checkinToastPrefix + s.doneCount + '/' + s.target + copy.UI.pick.checkinToastSuffix

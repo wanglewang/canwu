@@ -360,9 +360,11 @@
 
 **时刻点槽位对账。** `scheduleSlots(schedule, logs, now, planId, chapterId)` 把当天 `done` 记录按时序认领给「不晚于它的最后一个未做时刻」，并把更早未认领的时刻标成 `skipped` 作废。这样在 10:05 记一次时认领 10:00 而非补 08:00，避免刚记完立刻又催补旧账；若 09:00 还没记，08:00 仍为待办并报「到 08:00 该做这一件」。未认领且时刻未到的槽位给出 `nextTime`，当天所有时刻都已认领或作废则 `complete` 为真。`recommendPick` 用 `due` 与 `complete` 代替原来的窗口命中与次数达标，理由新增 `dueTime` 与 `laterTime`；任务推荐页与背包自创小节同步显示「今天 X / N 次 · 下一次 HH:MM」。
 
-**双层调度与调度单元。** 功法最外层保留一套 `schedule`，每个章节另可设 `chapters[i].schedule`，未设时为 `null` 表示跟随功法频率并按章节顺序推进。设了独立频率的章节各自成为一条调度单元，`unitId` 为「功法 id:章节 id」，`label` 为「功法名 · 章节名」；没有独立频率章节时，功法自身是唯一单元，`unitId` 等于功法 id；混合情况下跟随章节仍归功法自身单元，且该单元只统计未归章节的记录，独立章节各自只统计自己名下的记录。`scheduleUnits` 生成单元，`unitOf` 按日志的 `chapterId` 反查所属单元，`recommendPick` 遍历所有单元排序，返回 `chapter`、`chapterId`、`unitId`、`label` 与单元自己的 `schedule`、`scheduleText`、`slots`。这样「日常生活」一门功法下挂喝水、吃饭、睡觉三章，三章各自按时刻表被推荐，推荐主卡直接显示「日常生活 · 喝水」，打卡或番茄钟这一轮都在日志里写该章节的 `chapterId` 与 `chapterTitle`。
+**功法执行方式与调度单元。** 执行方式归功法层，`plan.executionMode` 取 `independent`（独立执行）或 `sequential`（顺序执行），默认 `sequential`；章节不再各自声明执行方式，「同一门功法内章节执行模式必须一致」作为数据校验规则写进 `validatePlan`，章节若残留与功法冲突的 `execMode` 直接拒收，归一化时剥掉章节层字段。执行配置归调度单元：`independent` 功法按章节展开多个单元，每章持有 `chapters[i].schedule`，按本章频率与时刻各自排程、单独推荐且互不依赖；`sequential` 功法只有功法自身一个单元，按 `plan.schedule` 与章节顺序串行推进，当前一章做满 `tomatoes` 个番茄才进入下一章，章节 `schedule` 恒为 `null`。调度单元 `unitId` 在独立执行时为「功法 id:章节 id」、`label` 为「功法名 · 章节名」，顺序执行时 `unitId` 等于功法 id；`unitOf` 按日志的 `chapterId` 反查所属单元，`recommendPick` 遍历所有单元排序，返回 `chapter`、`chapterId`、`unitId`、`label` 与单元自己的 `schedule`、`scheduleText`、`slots`。顺序推进只存在于顺序执行功法，删掉某个章节后按现存章节的真实完成数顺延衔接。这样「日常生活」一门功法选定独立执行、下挂喝水、吃饭、睡觉三章并各自定好时刻时，三章各自按时刻表被推荐，推荐主卡直接显示「日常生活 · 喝水」，打卡或番茄钟这一轮都在日志里写该章节的 `chapterId` 与 `chapterTitle`。
 
-**页面承载。** 编辑页每个章节都有「本章频率」区，可切换「单独设置」与「跟随功法」，展开后与功法层一样支持五种频率、多个时刻、按次数均分与起止时段；切换模式保留章节频率。任务推荐页与背包自创小节列出全部调度单元，点按打卡行调 `checkIn(state, planId, now, chapterId)`，点按番茄钟行跳 `pages/focus/focus?id=...&chapterId=...`，专注页把这一轮记在该章节名下；两处清单的「编辑」仍回到整门功法的编辑页。专注记录页对独立频率章节的条目显示「功法名 · 章节名」。
+**执行方式切换与记录归属。** 编辑页把执行方式选择放在功法层：选独立执行时隐藏功法级频率卡片，改在每章展示各自的频率与时刻控件；选顺序执行时只展示功法级频率。切换会一并处理已有配置：顺序执行改为独立执行时，功法当前频率与时刻复制给各章作为起点，之后可逐章单独修改；独立执行改回顺序执行时，清空各章单独设的频率与时刻，历史记录保留，按章节号重新计入顺序进度。删除顺序执行章节后顺序链按现存章节自动衔接；删除独立执行章节后它的历史记录仍留在专注记录里。老档归一按旧结构判断：全部章节都单独设了 `chapters[i].schedule` 时补 `executionMode: 'independent'`，其余（含部分章节设频率的混合档）补 `executionMode: 'sequential'` 并清掉章节频率；不升存储版本号，不重复迁移。
+
+**页面承载。** 任务推荐页与背包自创小节列出全部调度单元，点按打卡行调 `checkIn(state, planId, now, chapterId)`，点按番茄钟行跳 `pages/focus/focus?id=...&chapterId=...`，专注页把这一轮记在该章节名下；两处清单的「编辑」仍回到整门功法的编辑页。专注记录页对独立执行功法的章节条目显示「功法名 · 章节名」。
 
 ### 参数
 
@@ -374,7 +376,9 @@
 | 打卡未完成降权 | 最多 300 分 | 按当天已记次数占目标的比例线性扣减 |
 | 每日时刻 | 0–1439 分钟，升序去重，最多 20 个 | 存在 `schedule.times`，仅在「不限」以外的频率生效 |
 | 全天窗口均分范围 | 08:00–22:00 | 仅「按次数均分」在窗口为全天时采用 |
-| 章节独立频率 | `chapters[i].schedule` 或 `null` | `null` 表示跟随功法频率；非 `null` 时成为独立调度单元 |
+| 功法执行方式 | `plan.executionMode`：`independent` / `sequential`，默认 `sequential` | 老档按是否全部章节都设了独立频率归一；决定调度单元与顺序推进 |
+| 章节独立频率 | `chapters[i].schedule` 或 `null` | 仅独立执行功法持有；顺序执行一律归整为 `null` |
+| 一致性校验 | 章节 `execMode` 与功法执行方式冲突时拒收 | 作为数据校验规则，归一后章节不落 `execMode` |
 
 ### 依据
 
@@ -387,14 +391,16 @@
 1. 仅靠频率时段表达「一天几次」。现有 `schedule` 描述的是何时适合做，不是当天要完成几轮，无法表达喝水 8 次，也无法判断何时算达标。
 2. 把打卡伪装成专注时长 1 分钟的番茄钟。这样会污染专注分钟、累计番茄与章节推进，统计口径全部失真。
 3. 给打卡做独立的任务池与日志表。两套存储会带来两套删除、裁剪与迁移逻辑，任务推荐的「任务取自自创功法」这一条也被打破。
-4. 只保留功法层频率，不给章节单独设频率。这样「日常生活」下面并列的喝水、吃饭、睡觉只能共用一套时刻表，无法各自排程，也不符合把日常事项归在一门功法下的习惯。最终采用双层频率：章节未设频率时仍保持原有顺序进度语义，只有显式「单独设置」的章节才转为独立调度单元，顺序进度与每日排程两种语义不混用。
+4. 只保留功法层频率，不给章节单独设频率。这样「日常生活」下面并列的喝水、吃饭、睡觉只能共用一套时刻表，无法各自排程，也不符合把日常事项归在一门功法下的习惯。
+5. 用「有没有设独立频率」隐式反推章节语义，也就是「跟随功法 / 单独设置」这一版。这个口径把配置动作当成执行声明，既看不出一章究竟是串行推进还是并行排程，也难以说明切换时旧频率与旧记录该怎么处理。最终改为显式的执行方式，由执行语义决定调度规则和推荐行为，切换与删章的迁移规则写进说明页与引擎归一。
+6. 把执行方式放在章节层，允许同一门功法里混用独立执行与顺序执行。这种结构会让「顺序」的边界变得含糊：隔着一章独立执行时，后一章的顺序执行究竟等待哪些章节、是否沿用前序依赖，都需要额外定义。最终把执行方式上移到功法层，并接受「同一门功法内不能混用」这一约束，换来「执行模式归功法、执行配置归调度单元」的清晰模型；将来若真有混合需求，另立更高层的任务集合，而不是把两种语义塞进同一门功法。
 
 ### 代码指路
 
-- 引擎：`utils/game/focus.js` 的 `PLAN_MODES`、`FOCUS_LIMITS.target*`、`timesMax`、`modeOf`、`targetOf`、`checkIn`、`todayCheckinCount`、`evenTimes`、`scheduleSlots`、`scheduleUnits`、`unitOf`，以及 `normalizeSchedule`、`normalizeChapters`、`validatePlan`、`scheduleMatch`、`scheduleText`、`recommendPick`、`pickToday`、`computeFocusStats`、`normalizePlan`、`normalizeLog` 的打卡、时刻点与章节频率分支，经 `utils/game/index.js` 导出。
-- 页面：`pages/plan/plan`（模式、每天次数、每日时刻与章节独立频率）、`pages/pick/pick`（按调度单元推荐与显示、一键记一次、到点理由与下一次时刻）、`pages/skills/skills`（按调度单元列出与一键记一次）、`pages/focus/focus`（按 `chapterId` 记番茄钟）、`pages/focus-log/focus-log`（打卡条目与当日合计）。
+- 引擎：`utils/game/focus.js` 的 `PLAN_MODES`、`EXECUTION_MODES`、`executionModeOf`、`FOCUS_LIMITS.target*`、`timesMax`、`modeOf`、`targetOf`、`checkIn`、`todayCheckinCount`、`evenTimes`、`scheduleSlots`、`scheduleUnits`、`unitOf`、`chapterDoneCounts`、`currentChapter`，以及 `normalizeSchedule`、`normalizeChapters`、`validatePlan`、`scheduleMatch`、`scheduleText`、`recommendPick`、`pickToday`、`computeFocusStats`、`normalizePlan`、`normalizeLog` 的打卡、时刻点与功法执行方式分支，经 `utils/game/index.js` 导出。
+- 页面：`pages/plan/plan`（模式、功法执行方式、每天次数、每日时刻与章节频率）、`pages/pick/pick`（按调度单元推荐与显示、一键记一次、到点理由与下一次时刻）、`pages/skills/skills`（按调度单元列出与一键记一次）、`pages/focus/focus`（按 `chapterId` 记番茄钟）、`pages/focus-log/focus-log`（打卡条目与当日合计）。
 - 文案与说明：`data/copy.js` 的 `UI.plan`、`UI.pick`、`UI.focusLog`，`data/help.js` 的 `focus`、`plan`、`pick` 主题。
-- 测试：`tests/focus.test.js` 的打卡归一、记一次、推荐排序、章节频率归一、日常事项双层调度与混合跟随断言；`tests/layout.test.js` 的打卡模式与双层调度页面接线断言。
+- 测试：`tests/focus.test.js` 的打卡归一、记一次、推荐排序、功法执行方式归一、一致性校验、日常事项按章推荐与顺序推进断言；`tests/layout.test.js` 的打卡模式与功法执行方式页面接线断言。
 
 ### 待验
 

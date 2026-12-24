@@ -101,6 +101,8 @@ module.exports = {
   FOCUS_LIMITS: M.FOCUS_LIMITS,
   FOCUS_SCENES: M.FOCUS_SCENES,
   PLAN_MODES: M.PLAN_MODES,
+  EXECUTION_MODES: M.EXECUTION_MODES,
+  executionModeOf: M.executionModeOf,
   SCHEDULE_KINDS: M.SCHEDULE_KINDS,
   normalizeSchedule: M.normalizeSchedule,
   scheduleOf: M.scheduleOf,

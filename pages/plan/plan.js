@@ -24,6 +24,10 @@ const SCHEDULE_KINDS_VIEW = [
   { key: 'monthly', label: copy.UI.plan.schedMonthly },
   { key: 'once', label: copy.UI.plan.schedOnce },
 ];
+const EXEC_VIEW = [
+  { key: 'independent', label: copy.UI.plan.execIndependent },
+  { key: 'sequential', label: copy.UI.plan.execSequential },
+];
 
 function readDraft() {
   try {
@@ -122,6 +126,7 @@ function defaultDraft() {
     target: LIMITS.targetDefault,
     focusMin: LIMITS.focusDefault,
     breakMin: LIMITS.breakDefault,
+    executionMode: 'sequential',
     chapters: [{ id: 'ch_new_1', title: '第 1 章', tomatoes: 1, sched: null }],
     schedKind: 'any',
     schedDays: [],
@@ -135,6 +140,8 @@ function defaultDraft() {
 function sanitizeDraft(raw, editingId) {
   const base = defaultDraft();
   const src = raw || {};
+  const own = engine.EXECUTION_MODES.indexOf(src.executionMode) >= 0
+    ? src.executionMode === 'independent' : false;
   const chapters = [];
   const list = Array.isArray(src.chapters) ? src.chapters : [];
   for (let i = 0; i < list.length && chapters.length < LIMITS.chaptersMax; i += 1) {
@@ -143,10 +150,12 @@ function sanitizeDraft(raw, editingId) {
       id: typeof c.id === 'string' && c.id ? c.id.slice(0, 32) : 'ch_new_' + (i + 1),
       title: String(c.title === undefined || c.title === null ? '' : c.title).slice(0, LIMITS.chapterTitleMax),
       tomatoes: clampInt(c.tomatoes, LIMITS.tomatoesMin, LIMITS.tomatoesMax, 1),
-      sched: c.sched && typeof c.sched === 'object' ? sanitizeChapterSched(c.sched) : null,
+      sched: own && c.sched && typeof c.sched === 'object' ? sanitizeChapterSched(c.sched) : null,
     });
   }
-  if (!chapters.length) chapters.push({ id: 'ch_new_1', title: '第 1 章', tomatoes: 1, sched: null });
+  if (!chapters.length) {
+    chapters.push({ id: 'ch_new_1', title: '第 1 章', tomatoes: 1, sched: null });
+  }
   const sched = scheduleToDraft(engine.normalizeSchedule({
     kind: src.schedKind,
     days: src.schedDays,
@@ -162,6 +171,7 @@ function sanitizeDraft(raw, editingId) {
     target: clampInt(src.target, LIMITS.targetMin, LIMITS.targetMax, base.target),
     focusMin: snapFocus(src.focusMin !== undefined ? src.focusMin : base.focusMin),
     breakMin: clampInt(src.breakMin, LIMITS.breakMin, LIMITS.breakMax, LIMITS.breakDefault),
+    executionMode: own ? 'independent' : 'sequential',
     chapters: chapters,
     schedKind: sched.schedKind,
     schedDays: sched.schedDays,
@@ -173,12 +183,13 @@ function sanitizeDraft(raw, editingId) {
 }
 
 function planToDraft(plan) {
+  const own = engine.executionModeOf(plan) === 'independent';
   const chapters = plan.chapters.map(function (c) {
     return {
       id: c.id,
       title: c.title,
       tomatoes: c.tomatoes,
-      sched: c.schedule ? scheduleToDraft(c.schedule) : null,
+      sched: own && c.schedule ? scheduleToDraft(c.schedule) : null,
     };
   });
   const sched = scheduleToDraft(plan.schedule);
@@ -189,6 +200,7 @@ function planToDraft(plan) {
     target: plan.target,
     focusMin: plan.focusMin,
     breakMin: plan.breakMin,
+    executionMode: own ? 'independent' : 'sequential',
     chapters: chapters,
     schedKind: sched.schedKind,
     schedDays: sched.schedDays,
@@ -215,6 +227,9 @@ Page({
     mode: 'pomodoro',
     isCheckin: false,
     modes: [],
+    executionMode: 'sequential',
+    isIndependent: false,
+    execModes: [],
     target: LIMITS.targetDefault,
     focusMin: LIMITS.focusDefault,
     breakMin: LIMITS.breakDefault,
@@ -269,6 +284,8 @@ Page({
       target: this.draft.target,
       focusMin: this.draft.focusMin,
       breakMin: this.draft.breakMin,
+      executionMode: this.draft.executionMode,
+      isIndependent: this.draft.executionMode === 'independent',
       schedKind: this.draft.schedKind,
       schedDays: this.draft.schedDays,
       schedStart: this.draft.schedStart,
@@ -296,6 +313,7 @@ Page({
       target: this.draft.target,
       focusMin: this.draft.focusMin,
       breakMin: this.draft.breakMin,
+      executionMode: this.draft.executionMode,
       chapters: this.draft.chapters,
       schedKind: this.draft.schedKind,
       schedDays: this.draft.schedDays,
@@ -332,18 +350,20 @@ Page({
       });
     };
     const normSched = scheduleOfDraft(d);
+    const isIndependent = d.executionMode === 'independent';
     let totalTomatoes = 0;
+    let totalChapterTimes = 0;
     const chapters = d.chapters.map(function (c, i) {
       totalTomatoes += c.tomatoes;
-      const cs = c.sched ? sanitizeChapterSched(c.sched) : null;
+      const cs = isIndependent && c.sched ? sanitizeChapterSched(c.sched) : null;
       const norm = cs ? scheduleOfDraft(cs) : normSched;
+      totalChapterTimes += norm.times.length;
       const prev = self.data.chapters && self.data.chapters[i];
       return {
         id: c.id,
         title: c.title,
         tomatoes: c.tomatoes,
         estText: engine.formatEstimate(c.tomatoes * d.focusMin),
-        ownSched: !!cs,
         schedText: engine.scheduleText(norm),
         schedKind: cs ? cs.schedKind : d.schedKind,
         schedKinds: kindView(cs ? cs.schedKind : d.schedKind),
@@ -366,6 +386,11 @@ Page({
       modes: MODES_VIEW.map(function (m) {
         return { key: m.key, label: m.label, on: m.key === d.mode };
       }),
+      execModes: EXEC_VIEW.map(function (m) {
+        return { key: m.key, label: m.label, on: m.key === d.executionMode };
+      }),
+      executionMode: d.executionMode,
+      isIndependent: isIndependent,
       isCheckin: isCheckin,
       mode: d.mode,
       target: d.target,
@@ -387,7 +412,9 @@ Page({
       timePick: this.data.timePick || '09:00',
       scheduleText: scheduleText,
       summary: isCheckin
-        ? '每天 ' + (normSched.times.length || d.target) + ' 次 · ' + scheduleText
+        ? (isIndependent
+          ? '共 ' + chapters.length + ' 章 · 共 ' + totalChapterTimes + ' 个时刻'
+          : '每天 ' + (normSched.times.length || d.target) + ' 次 · ' + scheduleText)
         : '共 ' + chapters.length + ' 章 · ' + totalTomatoes + ' 个番茄 · 预计' + engine.formatEstimate(totalMinutes),
     });
   },
@@ -493,7 +520,8 @@ Page({
       id: 'ch_new_' + Date.now().toString(36) + this.nextChapterNo,
       title: '第 ' + (this.draft.chapters.length + 1) + ' 章',
       tomatoes: 1,
-      sched: null,
+      sched: this.draft.executionMode === 'independent'
+        ? scheduleToDraft(scheduleOfDraft(this.draft)) : null,
     });
     this.changed();
   },
@@ -591,19 +619,30 @@ Page({
     this.changed();
   },
 
-  // 章节独立频率：设了频率的章节各自成为一条可推荐的事项，没设的跟随功法频率。
+  // 执行方式归功法：独立执行时每章各自成为一条可推荐的事项，并沿用功法当前频率作为起点；
+  // 切回顺序执行时清空全部章节频率，由功法频率统一排程，历史记录不动，仍按章节号归集。
   ensureChapterSched: function (idx) {
     const c = this.draft.chapters[idx];
-    if (!c) return null;
+    if (!c || this.draft.executionMode !== 'independent') return null;
     if (!c.sched) c.sched = scheduleToDraft(scheduleOfDraft(this.draft));
     return c.sched;
   },
 
-  onChapterSchedToggle: function (event) {
-    const idx = Number(event.currentTarget.dataset.idx);
-    const c = this.draft.chapters[idx];
-    if (!c) return;
-    c.sched = c.sched ? null : scheduleToDraft(scheduleOfDraft(this.draft));
+  onExecutionMode: function (event) {
+    const execMode = event.currentTarget.dataset.key;
+    if (engine.EXECUTION_MODES.indexOf(execMode) < 0 || execMode === this.draft.executionMode) return;
+    this.draft.executionMode = execMode;
+    if (execMode === 'independent') {
+      for (let i = 0; i < this.draft.chapters.length; i += 1) {
+        if (!this.draft.chapters[i].sched) {
+          this.draft.chapters[i].sched = scheduleToDraft(scheduleOfDraft(this.draft));
+        }
+      }
+    } else {
+      for (let i = 0; i < this.draft.chapters.length; i += 1) {
+        this.draft.chapters[i].sched = null;
+      }
+    }
     this.changed();
   },
 
@@ -699,6 +738,7 @@ Page({
   },
 
   doSave: function (andStart) {
+    const self = this;
     const raw = {
       id: this.planId,
       name: String(this.draft.name || '').trim(),
@@ -706,12 +746,14 @@ Page({
       target: this.draft.target,
       focusMin: this.draft.focusMin,
       breakMin: this.draft.breakMin,
+      executionMode: this.draft.executionMode,
       chapters: this.draft.chapters.map(function (c, i) {
         return {
           id: c.id,
           title: String(c.title || '').trim() || ('第 ' + (i + 1) + ' 章'),
           tomatoes: c.tomatoes,
-          schedule: c.sched ? scheduleOfDraft(c.sched) : null,
+          schedule: self.draft.executionMode === 'independent' && c.sched
+            ? scheduleOfDraft(c.sched) : null,
         };
       }),
       schedule: scheduleOfDraft(this.draft),

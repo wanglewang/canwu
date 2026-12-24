@@ -25,6 +25,9 @@ const FOCUS_LIMITS = {
 
 // 自创功法两种模式：pomodoro 按番茄钟计时，checkin 按次数打卡（喝水、洗澡、理发这类）。
 const PLAN_MODES = ['pomodoro', 'checkin'];
+// 功法层执行方式：independent 时各章节独立排程，sequential 时全章按功法频率顺序推进。
+// 一门功法只能取其一，章节不再各自声明执行方式，保证「同一门功法内章节执行模式一致」。
+const EXECUTION_MODES = ['independent', 'sequential'];
 
 const FOCUS_SCENES = [
   { key: 'study', label: '学习' },
@@ -211,7 +214,7 @@ function evenTimes(count, startMin, endMin) {
 // 时刻点槽位对账：把今天的完成记录按时刻认领给「不晚于它的最后一个未做时刻」，
 // 更早没做的时刻随之作废（不补旧账），这样刚记过一次不会立刻又推上一次。
 // 未认领且时刻已到的槽位会一直待办，直到被记下或被下一次记录顶过。
-function scheduleSlots(schedule, logs, now, planId, chapterId, independentIds) {
+function scheduleSlots(schedule, logs, now, planId, chapterId) {
   const s = normalizeSchedule(schedule);
   if (!s.times.length) return null;
   const ts = now || Date.now();
@@ -224,13 +227,8 @@ function scheduleSlots(schedule, logs, now, planId, chapterId, independentIds) {
     const l = list[i];
     if (!l || l.result !== 'done') continue;
     if (planId && l.planId !== planId) continue;
-    // chapterId 不传时沿用整门功法口径；传空串只算跟随章节的记录，传章节号只算该章节。
-    if (chapterId !== undefined) {
-      const cid = l.chapterId || '';
-      if (chapterId === '') {
-        if (independentIds && independentIds[cid]) continue;
-      } else if (cid !== chapterId) continue;
-    }
+    // chapterId 不传时沿用整门功法口径；传章节号只算该章节，传空串只算未归章节的记录。
+    if (chapterId !== undefined && (l.chapterId || '') !== chapterId) continue;
     const key = l.dayKey || todayKey(Number(l.startedAt) || ts);
     if (key !== today) continue;
     recs.push(l);
@@ -274,7 +272,24 @@ function scheduleSlots(schedule, logs, now, planId, chapterId, independentIds) {
   };
 }
 
-function normalizeChapters(raw) {
+// 执行方式归功法层。老档没有 executionMode 时按旧结构判断：全部章节都单独设了频率
+// 才归为独立执行，其余（含部分章节设频率的混合档）归为顺序执行，并清掉章节频率。
+function executionModeOf(raw) {
+  if (raw && EXECUTION_MODES.indexOf(raw.executionMode) >= 0) return raw.executionMode;
+  const chapters = raw && Array.isArray(raw.chapters) ? raw.chapters : [];
+  if (chapters.length) {
+    let allOwn = true;
+    for (let i = 0; i < chapters.length; i += 1) {
+      const c = chapters[i];
+      if (!c || !c.schedule || typeof c.schedule !== 'object') { allOwn = false; break; }
+    }
+    if (allOwn) return 'independent';
+  }
+  return 'sequential';
+}
+
+function normalizeChapters(raw, executionMode) {
+  const own = executionMode === 'independent';
   const out = [];
   const src = Array.isArray(raw) ? raw : [];
   const seen = {};
@@ -287,12 +302,15 @@ function normalizeChapters(raw) {
       id: id,
       title: text(c.title, FOCUS_LIMITS.chapterTitleMax) || ('第 ' + (out.length + 1) + ' 章'),
       tomatoes: clampInt(c.tomatoes, FOCUS_LIMITS.tomatoesMin, FOCUS_LIMITS.tomatoesMax, 1),
-      // 章节可单独设频率；null 表示跟随功法频率并参与顺序推进。
-      schedule: c.schedule && typeof c.schedule === 'object' ? normalizeSchedule(c.schedule) : null,
+      // 独立执行才有自己的频率；顺序执行一律跟随功法，不残留旧频率。
+      schedule: own ? normalizeSchedule(c.schedule) : null,
     });
   }
   if (!out.length) {
-    out.push({ id: 'ch_1', title: '第 1 章', tomatoes: 1 });
+    out.push({
+      id: 'ch_1', title: '第 1 章', tomatoes: 1,
+      schedule: own ? normalizeSchedule(null) : null,
+    });
   }
   return out;
 }
@@ -306,66 +324,57 @@ function targetOf(raw) {
 }
 
 // 调度单元：任务推荐与打卡计时真正面向的最小单位。
-// 设了独立频率的章节各自成为一个单元；没设独立频率的章节仍跟随功法，
-// 由功法自身这个单元按功法频率与章节顺序推进。
-// 当一门功法里既有独立章节又有跟随章节时，功法自身单元只统计未归章节的记录，
-// 免得把某一章的打卡算到另一章头上。
+// 执行方式归功法：独立执行的功法按章节展开成多个单元，每章按本章频率与时刻排程；
+// 顺序执行的功法只有功法自身一个单元，按功法频率与章节顺序推进。
+// 执行配置归调度单元，因此同一门功法内不会出现两种推进语义。
 function scheduleUnits(plan) {
   if (!plan || !Array.isArray(plan.chapters)) return [];
-  const units = [];
-  const independentIds = {};
-  let ownCount = 0;
-  for (let i = 0; i < plan.chapters.length; i += 1) {
-    const c = plan.chapters[i];
-    if (c && c.schedule) {
-      independentIds[c.id] = true;
-      units.push({
+  if (executionModeOf(plan) === 'independent') {
+    return plan.chapters.map(function (c) {
+      return {
         unitId: plan.id + ':' + c.id,
         plan: plan,
         chapter: c,
         chapterId: c.id,
         label: plan.name + ' · ' + c.title,
-        schedule: c.schedule,
+        schedule: normalizeSchedule(c.schedule),
         mode: modeOf(plan),
         target: targetOf(plan),
+        execMode: 'independent',
         strictChapter: true,
-      });
-    } else ownCount += 1;
-  }
-  if (ownCount > 0) {
-    units.push({
-      unitId: plan.id,
-      plan: plan,
-      chapter: null,
-      chapterId: '',
-      label: plan.name,
-      schedule: scheduleOf(plan),
-      mode: modeOf(plan),
-      target: targetOf(plan),
-      strictChapter: units.length > 0,
-      independentIds: independentIds,
+      };
     });
   }
-  return units;
+  return [{
+    unitId: plan.id,
+    plan: plan,
+    chapter: null,
+    chapterId: '',
+    label: plan.name,
+    schedule: scheduleOf(plan),
+    mode: modeOf(plan),
+    target: targetOf(plan),
+    execMode: 'sequential',
+    strictChapter: false,
+  }];
 }
 
 function unitOf(plan, chapterId) {
   const units = scheduleUnits(plan);
-  if (chapterId) {
+  if (executionModeOf(plan) === 'independent') {
+    if (!chapterId) return null;
     for (let i = 0; i < units.length; i += 1) {
       if (units[i].chapterId === chapterId) return units[i];
     }
+    return null;
   }
-  // 没单独设频率的章节跟随功法，它的记录归到功法自身这个单元。
-  for (let i = 0; i < units.length; i += 1) {
-    if (!units[i].chapterId) return units[i];
-  }
-  return null;
+  return units[0] || null;
 }
 
 function createPlan(input, now) {
   const ts = now || Date.now();
   const raw = input || {};
+  const execMode = executionModeOf(raw);
   return {
     id: uid('own', ts),
     name: text(raw.name, FOCUS_LIMITS.nameMax) || '未命名功法',
@@ -373,7 +382,8 @@ function createPlan(input, now) {
     target: targetOf(raw),
     focusMin: snapFocus(raw.focusMin),
     breakMin: clampInt(raw.breakMin, FOCUS_LIMITS.breakMin, FOCUS_LIMITS.breakMax, FOCUS_LIMITS.breakDefault),
-    chapters: normalizeChapters(raw.chapters),
+    executionMode: execMode,
+    chapters: normalizeChapters(raw.chapters, execMode),
     schedule: normalizeSchedule(raw.schedule),
     createdAt: ts,
     updatedAt: ts,
@@ -390,21 +400,35 @@ function validatePlan(input) {
     }
     if (raw.chapters.length > FOCUS_LIMITS.chaptersMax) return { ok: false, msg: '最多 30 章' };
   }
-  const s = normalizeSchedule(raw.schedule);
-  if ((s.kind === 'weekly' || s.kind === 'monthly') && !s.days.length) {
-    return { ok: false, msg: '先选至少一个重复的日子' };
+  if (raw.executionMode !== undefined && EXECUTION_MODES.indexOf(raw.executionMode) < 0) {
+    return { ok: false, msg: '先选定功法执行方式' };
   }
-  if (s.kind === 'once' && !s.date) return { ok: false, msg: '先选一个具体日期' };
+  const execMode = executionModeOf(raw);
   const chapters = Array.isArray(raw.chapters) ? raw.chapters : [];
+  // 数据校验规则：同一门功法内章节执行模式必须一致，章节不得再各自声明执行方式。
   for (let i = 0; i < chapters.length; i += 1) {
     const c = chapters[i];
-    if (!c || !c.schedule || typeof c.schedule !== 'object') continue;
-    const cs = normalizeSchedule(c.schedule);
-    if ((cs.kind === 'weekly' || cs.kind === 'monthly') && !cs.days.length) {
-      return { ok: false, msg: '第 ' + (i + 1) + ' 章先选至少一个重复的日子' };
+    if (c && c.execMode && c.execMode !== execMode) {
+      return { ok: false, msg: '同一门功法的章节执行方式必须一致' };
     }
-    if (cs.kind === 'once' && !cs.date) {
-      return { ok: false, msg: '第 ' + (i + 1) + ' 章先选一个具体日期' };
+  }
+  const s = normalizeSchedule(raw.schedule);
+  if (execMode === 'sequential') {
+    if ((s.kind === 'weekly' || s.kind === 'monthly') && !s.days.length) {
+      return { ok: false, msg: '先选至少一个重复的日子' };
+    }
+    if (s.kind === 'once' && !s.date) return { ok: false, msg: '先选一个具体日期' };
+  } else {
+    for (let i = 0; i < chapters.length; i += 1) {
+      const c = chapters[i];
+      if (!c || !c.schedule || typeof c.schedule !== 'object') continue;
+      const cs = normalizeSchedule(c.schedule);
+      if ((cs.kind === 'weekly' || cs.kind === 'monthly') && !cs.days.length) {
+        return { ok: false, msg: '第 ' + (i + 1) + ' 章先选至少一个重复的日子' };
+      }
+      if (cs.kind === 'once' && !cs.date) {
+        return { ok: false, msg: '第 ' + (i + 1) + ' 章先选一个具体日期' };
+      }
     }
   }
   return { ok: true, msg: '' };
@@ -472,7 +496,8 @@ function migrateLegacyPickTasks(plans, rawPick) {
       target: FOCUS_LIMITS.targetDefault,
       focusMin: t.focusMin,
       breakMin: FOCUS_LIMITS.breakDefault,
-      chapters: [{ id: 'ch_' + t.id.slice(0, 24), title: t.title, tomatoes: 1 }],
+      executionMode: 'sequential',
+      chapters: [{ id: 'ch_' + t.id.slice(0, 24), title: t.title, tomatoes: 1, schedule: null }],
       schedule: normalizeSchedule({ kind: t.daily ? 'daily' : 'any' }),
       createdAt: ts,
       updatedAt: t.updatedAt || ts,
@@ -566,7 +591,7 @@ function recommendPick(state, opts) {
     const p = u.plan;
     const sm = scheduleMatch(u.schedule, now);
     const slotFilter = u.strictChapter ? u.chapterId : undefined;
-    const slots = scheduleSlots(u.schedule, logs, now, p.id, slotFilter, u.independentIds);
+    const slots = scheduleSlots(u.schedule, logs, now, p.id, slotFilter);
     const isCheckin = u.mode === 'checkin';
     const count = slots ? slots.doneCount
       : (isCheckin ? (unitCount[u.unitId] || 0) : (unitDone[u.unitId] ? 1 : 0));
@@ -699,7 +724,8 @@ function savePlan(state, input, now) {
   const target = targetOf(raw);
   const focusMin = snapFocus(raw.focusMin);
   const breakMin = clampInt(raw.breakMin, FOCUS_LIMITS.breakMin, FOCUS_LIMITS.breakMax, FOCUS_LIMITS.breakDefault);
-  const chapters = normalizeChapters(raw.chapters);
+  const execMode = executionModeOf(raw);
+  const chapters = normalizeChapters(raw.chapters, execMode);
   const id = typeof raw.id === 'string' && raw.id ? raw.id.slice(0, 48) : '';
   let found = -1;
   for (let i = 0; i < focus.plans.length; i += 1) {
@@ -714,6 +740,7 @@ function savePlan(state, input, now) {
       target: target,
       focusMin: focusMin,
       breakMin: breakMin,
+      executionMode: execMode,
       chapters: chapters,
       schedule: normalizeSchedule(raw.schedule),
       createdAt: old.createdAt || ts,
@@ -732,6 +759,7 @@ function savePlan(state, input, now) {
     target: target,
     focusMin: focusMin,
     breakMin: breakMin,
+    executionMode: execMode,
     chapters: chapters,
     schedule: normalizeSchedule(raw.schedule),
     createdAt: ts,
@@ -770,8 +798,10 @@ function formatEstimate(minutes) {
   return r === 0 ? '约 ' + h + ' 小时' : '约 ' + h + ' 小时 ' + r + ' 分';
 }
 
+// 顺序推进只存在于顺序执行功法；独立执行功法按章节各自排程，没有顺序链。
 function chapterDoneCounts(plan, logs) {
   const counts = {};
+  if (!plan || executionModeOf(plan) !== 'sequential') return counts;
   const list = Array.isArray(logs) ? logs : [];
   for (let i = 0; i < list.length; i += 1) {
     const l = list[i];
@@ -783,20 +813,28 @@ function chapterDoneCounts(plan, logs) {
 
 function currentChapter(plan, logs) {
   const chapters = plan && Array.isArray(plan.chapters) ? plan.chapters : [];
-  if (!chapters.length) return null;
+  if (!plan || executionModeOf(plan) !== 'sequential' || !chapters.length) return null;
   const counts = chapterDoneCounts(plan, logs);
   for (let i = 0; i < chapters.length; i += 1) {
     const done = counts[chapters[i].id] || 0;
-    if (done < chapters[i].tomatoes) return { index: i, chapter: chapters[i], done: done, overtime: false };
+    if (done < chapters[i].tomatoes) {
+      return { index: i, chapter: chapters[i], done: done, overtime: false };
+    }
   }
-  const last = chapters.length - 1;
-  return { index: last, chapter: chapters[last], done: counts[chapters[last].id] || 0, overtime: true };
+  const last = chapters[chapters.length - 1];
+  return {
+    index: chapters.length - 1,
+    chapter: last,
+    done: counts[last.id] || 0,
+    overtime: true,
+  };
 }
 
 function normalizePlan(raw) {
   if (!raw || typeof raw !== 'object') return null;
   if (typeof raw.id !== 'string' || !raw.id) return null;
   const now = Number(raw.createdAt) || 0;
+  const execMode = executionModeOf(raw);
   return {
     id: raw.id.slice(0, 48),
     name: text(raw.name, FOCUS_LIMITS.nameMax) || '未命名功法',
@@ -804,7 +842,8 @@ function normalizePlan(raw) {
     target: targetOf(raw),
     focusMin: snapFocus(raw.focusMin),
     breakMin: clampInt(raw.breakMin, FOCUS_LIMITS.breakMin, FOCUS_LIMITS.breakMax, FOCUS_LIMITS.breakDefault),
-    chapters: normalizeChapters(raw.chapters),
+    executionMode: execMode,
+    chapters: normalizeChapters(raw.chapters, execMode),
     schedule: normalizeSchedule(raw.schedule),
     createdAt: now > 0 ? now : 0,
     updatedAt: Number(raw.updatedAt) > 0 ? Number(raw.updatedAt) : now,
@@ -899,18 +938,12 @@ function todayCheckinCount(state, planId, now, chapterId) {
   const today = todayKey(ts);
   const plan = focusPlanOf(state, planId);
   if (!plan || modeOf(plan) !== 'checkin') return 0;
-  const independentIds = {};
-  for (let i = 0; i < plan.chapters.length; i += 1) {
-    if (plan.chapters[i] && plan.chapters[i].schedule) independentIds[plan.chapters[i].id] = true;
-  }
   const logs = state.focus && Array.isArray(state.focus.logs) ? state.focus.logs : [];
   let n = 0;
   for (let i = 0; i < logs.length; i += 1) {
     const l = logs[i];
     if (!l || l.planId !== planId || l.result !== 'done' || l.kind !== 'checkin') continue;
-    if (chapterId === '') {
-      if (independentIds[l.chapterId || '']) continue;
-    } else if (chapterId !== undefined && (l.chapterId || '') !== chapterId) continue;
+    if (chapterId !== undefined && (l.chapterId || '') !== chapterId) continue;
     const key = l.dayKey || todayKey(Number(l.startedAt) || ts);
     if (key === today) n += 1;
   }
@@ -954,8 +987,8 @@ function checkIn(state, planId, now, chapterId) {
   const next = count + 1;
   const u = unitOf(plan, cid);
   const slotFilter = u && u.strictChapter ? cid : undefined;
-  const slots = scheduleSlots(chapter && chapter.schedule ? chapter.schedule : plan.schedule,
-    state.focus.logs, ts, plan.id, slotFilter, u && u.independentIds);
+  const slots = scheduleSlots(u ? u.schedule : plan.schedule,
+    state.focus.logs, ts, plan.id, slotFilter);
   const target = slots ? slots.target : targetOf(plan);
   return {
     ok: true,
@@ -1161,6 +1194,8 @@ module.exports = {
   FOCUS_LIMITS: FOCUS_LIMITS,
   FOCUS_SCENES: FOCUS_SCENES,
   PLAN_MODES: PLAN_MODES,
+  EXECUTION_MODES: EXECUTION_MODES,
+  executionModeOf: executionModeOf,
   SCHEDULE_KINDS: SCHEDULE_KINDS,
   normalizeSchedule: normalizeSchedule,
   scheduleOf: scheduleOf,
