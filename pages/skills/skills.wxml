@@ -5,25 +5,16 @@
   </view>
 
   <block wx:else>
-    <!-- 顶栏：山水画底 + 标题「洞天宝库」 + 背包徽章 + 两格读数卡 + 正在参悟主卡 -->
+    <!-- 顶栏：山水画底 + 公共页头（眉标 / 洞天宝库 / 方印） + 两格读数卡 + 正在参悟主卡 -->
     <view class="bag-top">
       <image class="bag-top__bg" src="{{art.landscape}}" mode="aspectFill" />
 
-      <view class="bag-head">
-        <view class="bag-head__left">
-          <view class="bag-head__title-row">
-            <text class="bag-head__title">{{copy.bagPage.title}}</text>
-            <view class="bag-head__swirl">
-              <view class="bag-head__swirl-a"></view>
-              <view class="bag-head__swirl-b"></view>
-            </view>
-          </view>
-          <text class="bag-head__sub">{{copy.bagPage.subtitle}}</text>
+      <view class="pg-mast">
+        <view class="pg-mast__text">
+          <text class="pg-mast__kicker">{{copy.mast.bagKicker}}</text>
+          <text class="pg-mast__title">{{copy.mast.bagTitle}}</text>
         </view>
-        <view class="bag-head__pill">
-          <image class="bag-head__pill-ico" src="/assets/bag/icon-bag.png" mode="aspectFit" />
-          <text class="bag-head__pill-text">{{copy.bagPage.bagPill}}</text>
-        </view>
+        <view class="pg-mast__seal">{{copy.mast.bagSeal}}</view>
       </view>
 
       <view class="bag-stats">

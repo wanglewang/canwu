@@ -955,7 +955,7 @@ check('洞天宝库：山水页头、正在参悟主卡、功法典藏与筛选�
   assert.ok(!/sk-tabs-bar|imm-tabs/.test(wxml) && !/bindtap="onTab"/.test(wxml + js),
     '又回到旧的「功法 / 其他物品」分区页签');
   assert.ok(/\.bag-pin\s*\{[\s\S]*?border-radius:\s*26rpx/.test(wxss)
-    && /\.bag-card\s*\{[\s\S]*?width:\s*348rpx/.test(wxss), '主卡或双列书卡的版式没落地');
+    && /\.bag-card\s*\{[\s\S]*?width:\s*calc\(50% - 8rpx\)/.test(wxss), '主卡或双列书卡的版式没落地');
   // 书封只做外衣：同一门功法的书封与色调由固定映射给出，不随最近练习顺序漂移。
   assert.ok(/const COVER_OF = \{/.test(js) && /const COVER_CYCLE = \[/.test(js),
     '书封映射不是固定表，排序一变书就换皮');
@@ -1907,9 +1907,9 @@ check('洞天宝库：读数卡现算、筛选按已持品阶生成、典藏可�
   const nav = require('../data/navigation.js');
   const wxml = read('pages/skills/skills.wxml');
   const js = read('pages/skills/skills.js');
-  assert.strictEqual(copy.UI.bagPage.title, '洞天宝库');
-  assert.ok(/copy\.bagPage\.title/.test(wxml) && /copy\.bagPage\.subtitle/.test(wxml),
-    '页头标题与副题没走文案真源');
+  assert.strictEqual(copy.UI.mast.bagTitle, '洞天宝库');
+  assert.ok(/copy\.mast\.bagTitle/.test(wxml) && /copy\.mast\.bagKicker/.test(wxml),
+    '页头标题与眉标没走文案真源');
   assert.ok(/copy\.bagPage\.statOwned/.test(wxml) && /copy\.bagPage\.statOwn/.test(wxml)
     && /\{\{learnedCount\}\}/.test(wxml) && /\{\{ownCount\}\}/.test(wxml),
     '两张读数卡没有走真源或没有绑现算数量');
@@ -3494,6 +3494,23 @@ check('人物页图形化：战力主视觉、属性方章、进度条与成就�
     '动效用了 opacity:0 起跳，安卓会先闪一下空白');
   // 图形化不能变成规则文字回潮：新加的文案一个都不许是解释句。
   assert.ok(!/\{\{intro|\{\{guide|\{\{ruleText|\{\{decayTip/.test(wxml), '规则文字借图形化之名铺回人物页');
+
+  // 三页统一：宗门、背包、主页共用 .pg-mast 页头（眉标 + 56rpx 宋体标题 + 朱砂方印）；
+  // 主页底图上的画内题字已改回文字节点，画屏按 750 满宽固定排布，不再整幅缩放；
+  // 背包左右与底部留白统一到公共栅格令牌。
+  const skillsWxml = read('pages/skills/skills.wxml');
+  const skillsWxss = read('pages/skills/skills.wxss');
+  assert.ok(/class="pg-mast"/.test(skillsWxml) && /copy\.mast\.bagTitle/.test(skillsWxml)
+    && /class="pg-mast"/.test(wxml) && /copy\.mast\.profileTitle/.test(wxml),
+  '背包或主页页头没有改用公共 .pg-mast');
+  assert.ok(!/bag-head__title|BagTitle/.test(skillsWxml + skillsWxss), '背包又挂回专属书法标题字体');
+  assert.ok(!/pg-mast__art|art\.head/.test(wxml + js), '主页页头又画回底图题字');
+  assert.ok(!/homeFit|homeScale|homeStageH|homeViewH/.test(wxml + js + wxss),
+    '主页又回到整幅缩放，宽度应恒为 750rpx、高度不足交给页面滚动');
+  assert.ok(/\.home-view\s*\{[\s\S]*?width:\s*750rpx;[\s\S]*?height:\s*1668rpx;/.test(wxss),
+    '主页画屏不是 750×1668 固定尺寸');
+  assert.ok(/padding:\s*0 var\(--page-x\) calc\(var\(--tabbar-clear\) \+ var\(--page-bottom\)/.test(skillsWxss),
+    '背包左右与底部留白没有统一到公共栅格令牌');
 });
 
 // 今日修行从自创功法里取候选，频率在新建/编辑功法页设置。

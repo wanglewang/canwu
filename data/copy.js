@@ -67,8 +67,12 @@ const UI = {
         libraryKicker: '灵石换法',
         libraryTitle: '藏经阁',
         librarySeal: '经',
+        bagKicker: '随身宝库',
+        bagTitle: '洞天宝库',
+        bagSeal: '藏',
         profileKicker: '人物道牒',
         profileTitle: '主页',
+        profileSeal: '牒',
     },
 
     // 宗门页：驻地场景卡与宗门事务。名字与栏目名收在这里，页面不再散写。
@@ -172,9 +176,6 @@ const UI = {
     // 洞天宝库（背包）：功法收藏、正在参悟、功法典藏、自创功法与快捷功能。
     // 已持功法与自创功法都在这一屏；「其他物品」分区已撤，资源与称号在主页与宗门子页各归其位。
     bagPage: {
-        title: '洞天宝库',
-        subtitle: '功法收藏 · 修行记录 · 自创传承',
-        bagPill: '背包',
         statOwned: '功法收藏',
         statOwn: '自创传承',
         heroTag: '正在参悟',

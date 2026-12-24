@@ -5,18 +5,23 @@
   </view>
 
   <block wx:if="{{ov}}">
-    <!-- 整页画屏按 750×1450 的设计坐标排版，再整体缩放、居中落到当前机型的可用高度里：
-         原生导航栏和自绘底栏会吃掉上下两截，不缩放的话功能栏与属性格下部会被底栏压住。 -->
-    <view class="home-view" style="height:{{homeViewH}}rpx">
-      <image class="home-view__back" src="{{art.back}}" mode="scaleToFill" />
-      <view class="home-stage" style="height:{{homeStageH}}rpx;transform:scale({{homeScale}})">
+    <!-- 整页画屏按 750×1668 设计坐标排版，宽度始终满屏（不随窗口等比缩放）；
+         高度装不下时由页面自然向下滚动，与另外两个 tab 页一致。 -->
+    <view class="home-view">
+      <view class="home-stage">
     <!-- 整页山水底图：只此一张，走云主机；各卡片与文字压在它上面。 -->
     <image class="home-bg" src="{{art.bg}}" mode="scaleToFill" />
 
-    <!-- 页头：题字画面上置（人物道曆 / 主页 / 朱印），右上角是「日常」胶囊入口。 -->
+    <!-- 页头：与宗门、背包共用「眉标 + 衬线大标题 + 朱砂方印」，题字不再画在底图里；
+         右上角是「日常」胶囊入口。 -->
     <view class="pg-mast">
-      <image class="pg-mast__art" src="{{art.head}}" mode="scaleToFill" />
-      <text class="sr-only">{{copy.mast.profileKicker}} {{copy.mast.profileTitle}}</text>
+      <view class="pg-mast__text">
+        <text class="pg-mast__kicker">{{copy.mast.profileKicker}}</text>
+        <view class="pg-mast__title-row">
+          <text class="pg-mast__title">{{copy.mast.profileTitle}}</text>
+          <view class="pg-mast__seal">{{copy.mast.profileSeal}}</view>
+        </view>
+      </view>
       <view class="pg-mast__daily pressable" style="background-image:url({{art.daily}})" hover-class="pressable--on" bindtap="openDaily">
         <text class="pg-mast__daily-label">{{copy.daily.entry}} ›</text>
         <text wx:if="{{dailyDot}}" class="pg-mast__daily-dot"></text>
@@ -105,7 +110,7 @@
       </view>
     </view>
 
-    <!-- 说明入口留在页尾，压得很轻，不抢画面；它随画屏一起缩放，落在底栏水波之上。 -->
+    <!-- 说明入口留在页尾，压得很轻，不抢画面；落在底栏水波上沿之上。 -->
     <view class="pg__foot">
       <text class="text-link text-link--muted pressable" hover-class="pressable--on" bindtap="onGoHelp">本页说明 ›</text>
     </view>
