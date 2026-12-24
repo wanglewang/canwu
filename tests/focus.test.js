@@ -358,7 +358,7 @@ check('频率归一化与匹配：每天时段、每周周几、每月几号、�
     kind: 'weekly', days: [7, 3, 3, 9, 0], startMin: 540, endMin: 660, junk: 1,
   });
   assert.deepStrictEqual(norm,
-    { kind: 'weekly', days: [3, 7], startMin: 540, endMin: 660, date: '', times: [] });
+    { kind: 'weekly', days: [3, 7], startMin: 540, endMin: 660, date: '', times: [], strict: false });
   assert.strictEqual('junk' in norm, false);
   assert.strictEqual(game.scheduleText(norm), '每周三、日 09:00–11:00');
   assert.strictEqual(game.scheduleText({ kind: 'any' }), '不限时间');
@@ -367,7 +367,7 @@ check('频率归一化与匹配：每天时段、每周周几、每月几号、�
   assert.strictEqual(game.scheduleText({ kind: 'once', date: '2026-12-25' }), '2026年12月25日 全天');
   // 起止倒挂退回全天，未知类型退回 any。
   assert.deepStrictEqual(game.normalizeSchedule({ kind: 'daily', startMin: 660, endMin: 540 }),
-    { kind: 'daily', days: [], startMin: 0, endMin: 1440, date: '', times: [] });
+    { kind: 'daily', days: [], startMin: 0, endMin: 1440, date: '', times: [], strict: false });
   assert.strictEqual(game.normalizeSchedule({ kind: 'nope' }).kind, 'any');
 
   // 2026-12-23 是周三 10:00。
@@ -403,9 +403,9 @@ check('自创功法频率落存档与校验：老档补 any、指定重复日与
     { name: '无频率' },
   ], ts);
   assert.deepStrictEqual(o.plans[0].schedule,
-    { kind: 'daily', days: [], startMin: 540, endMin: 660, date: '', times: [] });
+    { kind: 'daily', days: [], startMin: 540, endMin: 660, date: '', times: [], strict: false });
   assert.deepStrictEqual(o.plans[1].schedule,
-    { kind: 'any', days: [], startMin: 0, endMin: 1440, date: '', times: [] });
+    { kind: 'any', days: [], startMin: 0, endMin: 1440, date: '', times: [], strict: false });
 
   const base = { name: '周报', chapters: [{ id: 'ch_1', title: '第 1 章', tomatoes: 1 }] };
   assert.strictEqual(game.validatePlan(Object.assign({}, base, {
@@ -452,98 +452,191 @@ check('自创功法频率落存档与校验：老档补 any、指定重复日与
   assert.strictEqual(again.focus.plans.length, 2, '迁移被重复执行了');
 });
 
-check('任务推荐排序：频率命中优先、今天做过沉底、没做过靠前', function () {
+check('修行推荐：先分三档，继续修行优先，未到日期进自由探索，已达标往后让', function () {
   const fixed = function () { return 0.5; };
-  // 2026-12-23 周三 10:00：A 每天 09:00–11:00、B 每周三、C 不限时间。
   const o = planState([
     { name: '晨读', schedule: { kind: 'daily', startMin: 540, endMin: 660 } },
     { name: '周报', schedule: { kind: 'weekly', days: [3], startMin: 540, endMin: 660 } },
     { name: '随手整理' },
+    { name: '阅读', schedule: { kind: 'once', date: '2026-12-26' } },
   ], at(2026, 12, 20, 9, 0));
   const s = o.s;
-  const A = o.plans[0];
   const B = o.plans[1];
-  const C = o.plans[2];
+  const D = o.plans[3];
   const day = at(2026, 12, 23, 10, 0);
-
-  // 具体频率比不限时间更优先（同为命中且都没做过时，每周三压过每天）。
-  let r = game.recommendPick(s, { now: day, rng: fixed });
+  let r = game.recommendPractice(s, { now: day, rng: fixed });
   assert.strictEqual(r.ok, true);
-  assert.strictEqual(r.plan.id, B.id);
-  assert.strictEqual(r.reason, 'schedule');
-  assert.strictEqual(r.scheduleText, '每周三 09:00–11:00');
-
-  // 做完 B：晨读仍在窗口内，压过不限时间的 C。
-  game.appendFocusLog(s, mkLog(B, day, 25 * 60, 'done', 'work'));
-  const t1 = day + 30 * 60000;
-  r = game.recommendPick(s, { now: t1, rng: fixed });
-  assert.strictEqual(r.plan.id, A.id, '每天时段命中时没压过不限时间');
-  assert.strictEqual(r.reason, 'schedule');
-
-  // 窗口过了（11:30）：A、B 频率都不命中，轮到不限时间的 C。
-  const t2 = at(2026, 12, 23, 11, 30);
-  r = game.recommendPick(s, { now: t2, rng: fixed });
-  assert.strictEqual(r.plan.id, C.id, '频率过了还没切到不限时间的功法');
-  assert.strictEqual(r.reason, 'never');
-
-  // 三件今天都做完：仍能给出东西，并标明 todayDone。
-  game.appendFocusLog(s, mkLog(A, day, 25 * 60, 'done', 'read'));
-  game.appendFocusLog(s, mkLog(C, t2, 25 * 60, 'done', 'study'));
-  const t3 = t2 + 30 * 60000;
-  r = game.recommendPick(s, { now: t3, rng: fixed });
-  assert.strictEqual(r.ok, true);
-  assert.strictEqual(r.doneToday, true, '全做完时没有退回已做完的功法');
-  assert.strictEqual(r.reason, 'done');
+  assert.strictEqual(r.primary.planId, B.id, '每周三命中的功法应排在前面');
+  assert.strictEqual(r.primary.tier, 'start');
+  const early = r.others.filter(function (x) { return x.planId === D.id; })[0];
+  assert.ok(early, '没到日期的功法应留在还可以尝试里');
+  assert.strictEqual(early.tier, 'explore');
+  assert.strictEqual(early.reason, 'early');
+  assert.ok(r.others.length <= 3);
+  // 已达标仍可记录，但不占主推荐：饮水记满 2000 后让位给还没开始的今日候选。
+  const s2 = game.createNewState();
+  const water = game.savePlan(s2, {
+    name: '饮水诀', mode: 'checkin',
+    schedule: { kind: 'daily', startMin: 480, endMin: 1320 },
+    measure: { type: 'volume', unit: '毫升', recordMode: 'value', target: 2000 },
+  }, at(2026, 12, 20, 9, 0)).plan;
+  const med = game.savePlan(s2, {
+    name: '吃药', mode: 'checkin', schedule: { kind: 'daily' },
+    measure: { type: 'count', unit: '片', recordMode: 'count', target: 2 },
+  }, at(2026, 12, 20, 9, 1)).plan;
+  const read = game.savePlan(s2, {
+    name: '阅读诀', mode: 'pomodoro', schedule: { kind: 'once', date: '2026-12-26' },
+    chapters: [{ id: 'c1', title: '第一章', tomatoes: 1 }],
+  }, at(2026, 12, 20, 9, 2)).plan;
+  const now = at(2026, 12, 24, 10, 0);
+  game.checkIn(s2, water.id, at(2026, 12, 24, 9, 0), '', 500);
+  r = game.recommendPractice(s2, { now: now, rng: fixed });
+  assert.strictEqual(r.primary.planId, water.id);
+  assert.strictEqual(r.primary.tier, 'continue');
+  assert.strictEqual(r.primary.reason, 'inProgress');
+  assert.strictEqual(r.primary.bigText, '500 / 2000 毫升');
+  assert.strictEqual(r.primary.progressText, '今天 500 / 2000 毫升');
+  assert.ok(r.others.some(function (x) { return x.planId === read.id && x.tier === 'explore'; }),
+    '计划外的功法应出现在可尝试事项里');
+  game.checkIn(s2, water.id, at(2026, 12, 24, 9, 30), '', 1500);
+  r = game.recommendPractice(s2, { now: at(2026, 12, 24, 9, 35), rng: fixed });
+  assert.strictEqual(r.primary.planId, med.id, '已达标的事项让位给还没开始的今日候选');
+  assert.strictEqual(r.primary.tier, 'start');
+  const doneWater = r.others.filter(function (x) { return x.planId === water.id; })[0];
+  assert.ok(doneWater, '已达标的事项仍留在候选里，可继续记录');
+  assert.strictEqual(doneWater.doneToday, true);
+  assert.strictEqual(doneWater.reason, 'done');
 });
 
-check('任务推荐排序：久未做靠前、换推荐避开已看过的、空池返回 empty', function () {
+check('修行推荐：严格约束按时刻与次数放行，停用的功法与章节不进推荐', function () {
+  const fixed = function () { return 0.5; };
+  const s = game.createNewState();
+  const med = game.savePlan(s, {
+    name: '吃药', mode: 'checkin',
+    schedule: { kind: 'daily', times: [540, 720, 1260], strict: true },
+    measure: { type: 'count', unit: '片', recordMode: 'count', target: 2 },
+  }, at(2026, 12, 20, 9, 0)).plan;
+  const walk = game.savePlan(s, {
+    name: '散步', mode: 'checkin', schedule: { kind: 'daily' },
+    measure: { type: 'time', unit: '分钟', recordMode: 'value', target: 30 },
+  }, at(2026, 12, 20, 9, 1)).plan;
+  const hour = function (h, m) { return at(2026, 12, 24, h, m); };
+  const find = function (rec, key) {
+    if (rec.primary && (rec.primary.planId === key || rec.primary.unitId === key)) return rec.primary;
+    for (let i = 0; i < rec.others.length; i += 1) {
+      if (rec.others[i].planId === key || rec.others[i].unitId === key) return rec.others[i];
+    }
+    return null;
+  };
+  // 8:00 还没到第一个时刻：严格约束的事项完全不出现在推荐里，也不许提前记录。
+  let r = game.recommendPractice(s, { now: hour(8, 0), rng: fixed });
+  assert.strictEqual(find(r, med.id), null);
+  assert.ok(find(r, walk.id), '不严格的事项随时可以提前');
+  assert.strictEqual(game.checkIn(s, med.id, hour(8, 0), '', 1).ok, false, '严格约束下不得提前记录');
+  // 9:05 到点：只许记一次，12:00 前不能补第二次。
+  r = game.recommendPractice(s, { now: hour(9, 5), rng: fixed });
+  assert.ok(find(r, med.id), '到点后严格约束的事项应出现在推荐里');
+  assert.ok(game.checkIn(s, med.id, hour(9, 5), '', 1).ok);
+  assert.strictEqual(game.checkIn(s, med.id, hour(10, 0), '', 1).ok, false, '两次之间不得提前再记');
+  assert.strictEqual(find(game.recommendPractice(s, { now: hour(10, 0), rng: fixed }), med.id), null);
+  assert.ok(game.checkIn(s, med.id, hour(12, 5), '', 1).ok);
+  // 次数记满（2 片）后当天不再推荐，再记也被拦住，即使 21:00 还有时刻。
+  assert.strictEqual(find(game.recommendPractice(s, { now: hour(21, 5), rng: fixed }), med.id), null);
+  assert.strictEqual(game.checkIn(s, med.id, hour(21, 5), '', 1).ok, false);
+  // 停用：功法与独立章节都不进推荐，状态落盘并保留。
+  const p2 = planState([{ name: '停用工法' }, { name: '照常工法' }], at(2026, 12, 1, 9, 0));
+  const off = p2.plans[0];
+  const on = p2.plans[1];
+  const saved = game.savePlan(p2.s, Object.assign({}, off, { paused: true }), at(2026, 12, 2, 9, 0));
+  assert.ok(saved.ok);
+  assert.strictEqual(saved.plan.paused, true);
+  r = game.recommendPractice(p2.s, { now: at(2026, 12, 10, 10, 0), rng: fixed });
+  assert.strictEqual(find(r, off.id), null, '停用的功法不应进推荐');
+  assert.ok(find(r, on.id));
+  const life = game.savePlan(p2.s, {
+    name: '日常生活', mode: 'checkin', executionMode: 'independent', schedule: { kind: 'any' },
+    measure: { type: 'count', unit: '次', recordMode: 'count', target: 1 },
+    chapters: [
+      { id: 'cw', title: '喝水', paused: true, schedule: { kind: 'daily' },
+        measure: { type: 'volume', unit: '毫升', recordMode: 'value', target: 1000 } },
+      { id: 'cm', title: '吃药', schedule: { kind: 'daily' },
+        measure: { type: 'count', unit: '片', recordMode: 'count', target: 1 } },
+    ],
+  }, at(2026, 12, 2, 9, 10)).plan;
+  r = game.recommendPractice(p2.s, { now: at(2026, 12, 10, 10, 0), rng: fixed });
+  assert.strictEqual(find(r, off.id), null);
+  assert.ok(find(r, on.id));
+  assert.strictEqual(find(r, life.id + ':cw'), null, '停用的章节不应进推荐');
+  assert.ok(find(r, life.id + ':cm'), '同功法里未停用的章节照常参与推荐');
+});
+
+check('修行推荐：顺序只推当前章、独立一章一件、换一个避开看过的、可尝试事项不重样', function () {
   const fixed = function () { return 0.5; };
   const o = planState([
-    { name: '五天前做过' },
-    { name: '昨天做过' },
+    { name: '读两章书', chapters: [{ id: 'c1', title: '上篇', tomatoes: 1 }, { id: 'c2', title: '下篇', tomatoes: 1 }] },
   ], at(2026, 12, 1, 9, 0));
-  const s = o.s;
-  const A = o.plans[0];
-  const B = o.plans[1];
-  const now = at(2026, 12, 12, 10, 0);
-  game.appendFocusLog(s, mkLog(A, at(2026, 12, 7, 9, 0), 1500, 'done', 'study'));
-  game.appendFocusLog(s, mkLog(B, at(2026, 12, 11, 9, 0), 1500, 'done', 'work'));
-
-  let r = game.recommendPick(s, { now: now, rng: fixed });
-  assert.strictEqual(r.plan.id, A.id, '五天没做的没排在昨天做过的前面');
-  assert.strictEqual(r.reason, 'overdue');
-  assert.strictEqual(r.days, 5);
-
-  // 换推荐：把 A 排除掉 → 落到 B；再换（A、B 都看过）→ 回到 A，不会卡死。
-  r = game.recommendPick(s, { now: now, rng: fixed, exclude: [A.id] });
-  assert.strictEqual(r.plan.id, B.id);
-  r = game.recommendPick(s, { now: now, rng: fixed, exclude: [A.id, B.id], avoid: B.id });
-  assert.strictEqual(r.plan.id, A.id);
-
-  // 只有一门功法：排除后仍然给出它，页面以「没别的可换」提示。
-  const one = planState([{ name: '唯一一件' }], at(2026, 12, 1, 9, 0));
-  const only = one.plans[0];
-  r = game.recommendPick(one.s, { now: now, rng: fixed, exclude: [only.id], avoid: only.id });
+  const seq = o.plans[0];
+  const now = at(2026, 12, 10, 10, 0);
+  let r = game.recommendPractice(o.s, { now: now, rng: fixed });
   assert.strictEqual(r.ok, true);
-  assert.strictEqual(r.plan.id, only.id);
+  assert.strictEqual(r.total, 1, '顺序执行的功法只按整门功法一个单元参与推荐');
+  assert.strictEqual(r.primary.unitId, seq.id);
+  assert.strictEqual(r.primary.advanceChapterId, 'c1');
+  assert.strictEqual(r.primary.chapterText, '第 1 章 · 上篇');
+  game.appendFocusLog(o.s, mkLog(seq, now, 1500, 'done'));
+  r = game.recommendPractice(o.s, { now: now + 1000, rng: fixed });
+  assert.strictEqual(r.total, 1);
+  assert.strictEqual(r.primary.advanceChapterId, 'c2', '第一章做满后指向下一章');
+  assert.strictEqual(r.primary.chapterText, '第 2 章 · 下篇');
 
-  // 同场景降档：今天做过 work，同为 work 的 V 比今天没碰过场景的 U 低一档。
-  const d = planState([
-    { name: '工作甲' }, { name: '工作乙' }, { name: '阅读' },
-  ], at(2026, 12, 1, 9, 0));
-  const W = d.plans[0];
-  const V = d.plans[1];
-  const U = d.plans[2];
-  // V 上次也是 work，U 上次是 read；今天做过 work 后，V 应比 U 低一档。
-  game.appendFocusLog(d.s, mkLog(U, at(2026, 12, 11, 9, 0), 1500, 'done', 'read'));
-  game.appendFocusLog(d.s, mkLog(V, at(2026, 12, 11, 9, 0), 1500, 'done', 'work'));
-  game.appendFocusLog(d.s, mkLog(W, now, 1500, 'done', 'work'));
-  r = game.recommendPick(d.s, { now: now + 60 * 60000, rng: fixed });
-  assert.strictEqual(r.plan.id, U.id, '今天做过 work 后没有把同场景的 work 功法降档');
-  assert.ok(r.plan.id !== V.id);
+  // 独立执行：章节各算一件，功法本身不再占推荐位。
+  const s = game.createNewState();
+  const life = game.savePlan(s, {
+    name: '日常生活', mode: 'checkin', executionMode: 'independent', schedule: { kind: 'any' },
+    measure: { type: 'count', unit: '次', recordMode: 'count', target: 1 },
+    chapters: [
+      { id: 'cw', title: '喝水', schedule: { kind: 'daily' }, measure: { type: 'volume', unit: '毫升', recordMode: 'value', target: 1000 } },
+      { id: 'cm', title: '吃药', schedule: { kind: 'daily' }, measure: { type: 'count', unit: '片', recordMode: 'count', target: 1 } },
+    ],
+  }, at(2026, 12, 1, 9, 0)).plan;
+  game.savePlan(s, {
+    name: '跑步', mode: 'checkin', schedule: { kind: 'daily' },
+    measure: { type: 'time', unit: '分钟', recordMode: 'value', target: 30 },
+  }, at(2026, 12, 1, 9, 1));
+  game.savePlan(s, {
+    name: '阅读', mode: 'pomodoro', schedule: { kind: 'any' },
+    chapters: [{ id: 'c1', title: '第一章', tomatoes: 1 }],
+  }, at(2026, 12, 1, 9, 2));
+  game.checkIn(s, life.id, at(2026, 12, 10, 9, 0), 'cw', 400);
+  r = game.recommendPractice(s, { now: at(2026, 12, 10, 10, 0), rng: fixed });
+  assert.strictEqual(r.total, 4, '饮水、吃药两章加跑步、阅读，功法本身不重复占位');
+  assert.strictEqual(r.primary.unitId, life.id + ':cw');
+  assert.strictEqual(r.primary.tier, 'continue');
+  assert.ok(r.others[0].planId !== life.id && r.others[1].planId !== life.id,
+    '还可尝试的事项优先换一门功法，不把同一门的章节排在最前');
+  assert.notStrictEqual(r.others[0].planId, r.others[1].planId);
 
-  // 空功法列表：明确返回 empty，不抛错。
-  assert.deepStrictEqual(game.recommendPick(game.createNewState(), { now: now }), { ok: false, reason: 'empty' });
+  // 换一个：排除这一轮看过的，再从头轮；只剩一件时仍返回它。
+  const o2 = planState([{ name: '甲' }, { name: '乙' }, { name: '丙' }], at(2026, 12, 1, 9, 0));
+  const A = o2.plans[0];
+  const B = o2.plans[1];
+  const C = o2.plans[2];
+  const t = at(2026, 12, 10, 10, 0);
+  let rr = game.recommendPractice(o2.s, { now: t, rng: fixed });
+  const first = rr.primary.unitId;
+  rr = game.recommendPractice(o2.s, { now: t, rng: fixed, exclude: [first] });
+  assert.notStrictEqual(rr.primary.unitId, first, '换一个没有避开已经看过的那件');
+  const second = rr.primary.unitId;
+  rr = game.recommendPractice(o2.s, { now: t, rng: fixed, exclude: [first, second] });
+  assert.ok(rr.primary.unitId !== first && rr.primary.unitId !== second);
+  rr = game.recommendPractice(o2.s, { now: t, rng: fixed, exclude: [A.id, B.id, C.id] });
+  assert.strictEqual(rr.ok, true, '全部看过之后应从头轮而不是卡死');
+  const one = planState([{ name: '唯一' }], at(2026, 12, 1, 9, 0));
+  rr = game.recommendPractice(one.s, { now: t, rng: fixed, exclude: [one.plans[0].id], avoid: one.plans[0].id });
+  assert.strictEqual(rr.ok, true);
+  assert.strictEqual(rr.primary.planId, one.plans[0].id);
+  // 空池：明确返回 empty。
+  assert.deepStrictEqual(game.recommendPractice(game.createNewState(), { now: t }), { ok: false, reason: 'empty' });
 });
 
 check('任务推荐今日已做：只算现存功法的完成轮、同一门多轮算一件、分钟按轮向下取整', function () {
@@ -582,11 +675,12 @@ check('任务推荐今日已做：只算现存功法的完成轮、同一门多�
   assert.strictEqual(todayView.list[2].id, 'run_b1');
   assert.strictEqual(todayView.list[0].title, '读二十页书', '今日已做该显示功法名而非章节名');
 
-  // 今天两门都做完了：推荐仍给出其中一门，且标明今天已做过。
-  const r = game.recommendPick(s, { now: today + 10000000, rng: function () { return 0.5; } });
+  // 今天两门都做完了：推荐仍给出其中一门，归在继续修行里且标明今天已练过。
+  const r = game.recommendPractice(s, { now: today + 10000000, rng: function () { return 0.5; } });
   assert.strictEqual(r.ok, true);
-  assert.ok(r.plan.id === A.id || r.plan.id === B.id);
-  assert.strictEqual(r.doneToday, true);
+  assert.ok(r.primary.planId === A.id || r.primary.planId === B.id);
+  assert.strictEqual(r.primary.tier, 'continue');
+  assert.strictEqual(r.primary.doneToday, true);
 });
 
 // ---------- 打卡模式：喝水、洗澡、理发这类按次数记的自创功法 ----------
@@ -634,11 +728,12 @@ check('打卡记一次：写进同一份日志、不占番茄与专注分钟，�
   const fixed = function () { return 0.5; };
   assert.strictEqual(game.checkIn(s, pom.id, t0).ok, false, '番茄钟功法不该走打卡');
 
-  let r = game.recommendPick(s, { now: t0, rng: fixed });
-  assert.strictEqual(r.plan.id, water.id, '窗口内未做过的喝水应排最前');
-  assert.strictEqual(r.mode, 'checkin');
-  assert.strictEqual(r.target, 3);
-  assert.strictEqual(r.reason, 'schedule');
+  let r = game.recommendPractice(s, { now: t0, rng: fixed });
+  assert.strictEqual(r.primary.planId, water.id, '窗口内未做过的喝水应排最前');
+  assert.strictEqual(r.primary.tier, 'start', '今天还没开始的事项归在开启修行');
+  assert.strictEqual(r.primary.mode, 'checkin');
+  assert.strictEqual(r.primary.target, 3);
+  assert.strictEqual(r.primary.reason, 'never');
 
   for (let i = 1; i <= 3; i += 1) {
     const ci = game.checkIn(s, water.id, t0 + i * 60000);
@@ -666,29 +761,39 @@ check('打卡记一次：写进同一份日志、不占番茄与专注分钟，�
   assert.strictEqual(norm.focus.logs.length, 3, '打卡日志要经得起存档归一');
   assert.strictEqual(norm.focus.logs[0].kind, 'checkin');
 
-  // 凑够次数后喝水沉底，让位给还没做过的晨读。
-  r = game.recommendPick(s, { now: t0 + 4 * 60000, rng: fixed });
-  assert.notStrictEqual(r.plan.id, water.id, '喝水凑够后应沉底');
-  assert.strictEqual(r.plan.id, pom.id);
+  // 凑够次数后喝水让出主位，先推今天还没开始的其他事项；喝水仍留在可尝试里。
+  const fixed2 = function () { return 0.5; };
+  r = game.recommendPractice(s, { now: t0 + 4 * 60000, rng: fixed2 });
+  assert.notStrictEqual(r.primary.planId, water.id, '喝水凑够后不应继续占主位');
+  assert.strictEqual(r.primary.planId, pom.id, '还没开始的番茄钟应接替主位');
+  assert.strictEqual(r.primary.tier, 'start');
+  assert.ok(r.others.some(function (x) { return x.planId === bath.id; }), '同类的洗澡也还在候选里');
+  const doneWater = r.others.filter(function (x) { return x.planId === water.id; })[0];
+  assert.ok(doneWater, '已达标的事项仍留在可尝试里');
+  assert.strictEqual(doneWater.reason, 'done');
+  assert.strictEqual(doneWater.doneToday, true);
 
-  // 其余功法也都完成或达标后，推荐回到已达标的一门，理由报「今天已做过」。
+  // 其余功法也都完成或达标后，主位回到继续修行里已做过的番茄钟，压在已达标打卡之上。
   game.appendFocusLog(s, mkLog(pom, t0 + 4 * 60000, 25 * 60, 'done', 'study'));
   game.checkIn(s, bath.id, t0 + 5 * 60000);
-  r = game.recommendPick(s, { now: t0 + 6 * 60000, rng: fixed });
-  assert.strictEqual(r.doneToday, true);
-  assert.strictEqual(r.reason, 'done');
+  r = game.recommendPractice(s, { now: t0 + 6 * 60000, rng: fixed2 });
+  assert.strictEqual(r.primary.planId, pom.id, '三件都做过之后主位落在继续修行的番茄钟');
+  assert.strictEqual(r.primary.tier, 'continue');
+  assert.strictEqual(r.primary.doneToday, true);
+  assert.strictEqual(r.primary.reason, 'pomoAgain');
 
-  // 还没凑够但今天已记过时，理由报进度，继续排在同档里。
+  // 还没凑够但今天已记过时，归继续修行并报正在积累。
   const s2 = game.createNewState();
   const w2 = game.savePlan(s2, {
     name: '喝水', mode: 'checkin', target: 4, schedule: { kind: 'daily', startMin: 480, endMin: 1320 },
   }, t0).plan;
   game.checkIn(s2, w2.id, t0 + 60000);
-  const r2 = game.recommendPick(s2, { now: t0 + 2 * 60000, rng: fixed });
-  assert.strictEqual(r2.plan.id, w2.id);
-  assert.strictEqual(r2.reason, 'progress');
-  assert.strictEqual(r2.todayCount, 1);
-  assert.strictEqual(r2.doneToday, false);
+  const r2 = game.recommendPractice(s2, { now: t0 + 2 * 60000, rng: fixed });
+  assert.strictEqual(r2.primary.planId, w2.id);
+  assert.strictEqual(r2.primary.tier, 'continue');
+  assert.strictEqual(r2.primary.reason, 'inProgress');
+  assert.strictEqual(r2.primary.todayCount, 1);
+  assert.strictEqual(r2.primary.doneToday, false);
 });
 
 // ---------- 每日时刻：一天里定好几个具体时间点，到点逐次推荐 ----------
@@ -732,16 +837,17 @@ check('每日时刻：到点逐次推荐、漏记作废、全过沉底', functio
   }, t0).plan;
   const fixed = function () { return 0.5; };
 
-  let r = game.recommendPick(s, { now: at(2026, 12, 24, 7, 30), rng: fixed });
-  assert.strictEqual(r.plan.id, water.id);
-  assert.strictEqual(r.reason, 'laterTime');
-  assert.strictEqual(r.slotTime, '08:00');
-  assert.strictEqual(r.doneToday, false);
+  let r = game.recommendPractice(s, { now: at(2026, 12, 24, 7, 30), rng: fixed });
+  assert.strictEqual(r.primary.planId, water.id);
+  assert.strictEqual(r.primary.tier, 'start');
+  assert.strictEqual(r.primary.reason, 'laterTime');
+  assert.strictEqual(r.primary.slotTime, '08:00');
+  assert.strictEqual(r.primary.doneToday, false);
 
-  r = game.recommendPick(s, { now: at(2026, 12, 24, 9, 0), rng: fixed });
-  assert.strictEqual(r.reason, 'dueTime');
-  assert.strictEqual(r.slotTime, '08:00');
-  assert.strictEqual(r.target, 4, '设了时刻点后当天次数由时刻点个数决定');
+  r = game.recommendPractice(s, { now: at(2026, 12, 24, 9, 0), rng: fixed });
+  assert.strictEqual(r.primary.reason, 'dueTime');
+  assert.strictEqual(r.primary.slotTime, '08:00');
+  assert.strictEqual(r.primary.target, 4, '设了时刻点后当天次数由时刻点个数决定');
   assert.strictEqual(game.checkIn(s, water.id, at(2026, 12, 24, 9, 0)).ok, true);
   let slots = game.scheduleSlots(water.schedule, s.focus.logs, at(2026, 12, 24, 9, 1), water.id);
   assert.deepStrictEqual(slots.slots, ['done', '', '', '']);
@@ -753,21 +859,26 @@ check('每日时刻：到点逐次推荐、漏记作废、全过沉底', functio
   assert.deepStrictEqual(slots.slots, ['done', 'done', '', '']);
   assert.strictEqual(slots.due, false);
   assert.strictEqual(slots.nextTime, 720);
-  r = game.recommendPick(s, { now: at(2026, 12, 24, 11, 0), rng: fixed });
-  assert.strictEqual(r.reason, 'laterTime');
-  assert.strictEqual(r.slotTime, '12:00');
+  // 今天已经开始、还没记满：继续修行优先，下一个时刻仍报在 slotTime 上。
+  r = game.recommendPractice(s, { now: at(2026, 12, 24, 11, 0), rng: fixed });
+  assert.strictEqual(r.primary.planId, water.id);
+  assert.strictEqual(r.primary.tier, 'continue');
+  assert.strictEqual(r.primary.reason, 'inProgress');
+  assert.strictEqual(r.primary.slotTime, '12:00');
 
-  r = game.recommendPick(s, { now: at(2026, 12, 24, 12, 10), rng: fixed });
-  assert.strictEqual(r.reason, 'dueTime');
-  assert.strictEqual(r.slotTime, '12:00');
+  r = game.recommendPractice(s, { now: at(2026, 12, 24, 12, 10), rng: fixed });
+  assert.strictEqual(r.primary.tier, 'continue');
+  assert.strictEqual(r.primary.reason, 'inProgress');
+  assert.strictEqual(r.primary.slotTime, '12:00');
   game.checkIn(s, water.id, at(2026, 12, 24, 12, 10));
   game.checkIn(s, water.id, at(2026, 12, 24, 14, 5));
   slots = game.scheduleSlots(water.schedule, s.focus.logs, at(2026, 12, 24, 15, 0), water.id);
   assert.strictEqual(slots.complete, true);
   assert.strictEqual(slots.doneCount, 4);
-  r = game.recommendPick(s, { now: at(2026, 12, 24, 15, 0), rng: fixed });
-  assert.strictEqual(r.doneToday, true);
-  assert.strictEqual(r.reason, 'done');
+  r = game.recommendPractice(s, { now: at(2026, 12, 24, 15, 0), rng: fixed });
+  assert.strictEqual(r.primary.doneToday, true);
+  assert.strictEqual(r.primary.tier, 'continue');
+  assert.strictEqual(r.primary.reason, 'done');
 
   // 漏掉 08:00，10:30 才记：认领 10:00，08:00 作废，11:00 不补推旧账。
   const s2 = game.createNewState();
@@ -863,15 +974,16 @@ check('双层调度：日常生活下喝水、吃饭、睡觉各自按时刻点�
   }, t0).plan;
 
   // 08:05：喝水的 08:00 已到点，吃饭 09:00 和睡觉 22:00 还没到。
-  let r = game.recommendPick(s, { now: at(2026, 12, 24, 8, 5), rng: fixed });
+  let r = game.recommendPractice(s, { now: at(2026, 12, 24, 8, 5), rng: fixed });
   assert.strictEqual(r.ok, true);
-  assert.strictEqual(r.plan.id, life.id);
-  assert.strictEqual(r.chapterId, 'ch_water');
-  assert.strictEqual(r.unitId, life.id + ':ch_water');
-  assert.strictEqual(r.label, '日常生活 · 喝水');
-  assert.strictEqual(r.reason, 'dueTime');
-  assert.strictEqual(r.slotTime, '08:00');
-  assert.strictEqual(r.scheduleText, '每天 08:00、10:00、12:00');
+  assert.strictEqual(r.primary.planId, life.id);
+  assert.strictEqual(r.primary.chapterId, 'ch_water');
+  assert.strictEqual(r.primary.unitId, life.id + ':ch_water');
+  assert.strictEqual(r.primary.title, '日常生活 · 喝水');
+  assert.strictEqual(r.primary.tier, 'start');
+  assert.strictEqual(r.primary.reason, 'dueTime');
+  assert.strictEqual(r.primary.slotTime, '08:00');
+  assert.strictEqual(r.primary.scheduleText, '每天 08:00、10:00、12:00');
 
   const c1 = game.checkIn(s, life.id, at(2026, 12, 24, 8, 6), 'ch_water');
   assert.strictEqual(c1.ok, true);
@@ -882,24 +994,38 @@ check('双层调度：日常生活下喝水、吃饭、睡觉各自按时刻点�
   assert.strictEqual(game.todayCheckinCount(s, life.id, at(2026, 12, 24, 8, 6), 'ch_meal'), 0,
     '喝水记一次不算到吃饭头上');
 
-  // 09:05：吃饭到点；喝水下一次 10:00 还没到。
-  r = game.recommendPick(s, { now: at(2026, 12, 24, 9, 5), rng: fixed });
-  assert.strictEqual(r.chapterId, 'ch_meal');
-  assert.strictEqual(r.reason, 'dueTime');
-  assert.strictEqual(r.slotTime, '09:00');
+  // 09:05：喝水已开始但还没记满，继续修行压在前面；吃饭到点，落在还可以尝试里。
+  const findUnit = function (rec, unitId) {
+    const all = [rec.primary].concat(rec.others);
+    for (let i = 0; i < all.length; i += 1) if (all[i].unitId === unitId) return all[i];
+    return null;
+  };
+  r = game.recommendPractice(s, { now: at(2026, 12, 24, 9, 5), rng: fixed });
+  assert.strictEqual(r.primary.unitId, life.id + ':ch_water');
+  assert.strictEqual(r.primary.tier, 'continue');
+  assert.strictEqual(r.primary.reason, 'inProgress');
+  assert.strictEqual(r.primary.slotTime, '10:00');
+  const meal = findUnit(r, life.id + ':ch_meal');
+  assert.ok(meal, '到点的吃饭应出现在可尝试里');
+  assert.strictEqual(meal.tier, 'start');
+  assert.strictEqual(meal.reason, 'dueTime');
+  assert.strictEqual(meal.slotTime, '09:00');
   const c2 = game.checkIn(s, life.id, at(2026, 12, 24, 9, 6), 'ch_meal');
   assert.strictEqual(c2.log.chapterId, 'ch_meal');
   assert.strictEqual(c2.todayCount, 1);
   assert.strictEqual(game.todayCheckinCount(s, life.id, at(2026, 12, 24, 9, 6), 'ch_water'), 1);
 
-  // 10:05：喝水 10:00 到点；22:05 睡觉到点，此时喝水与吃饭已全部完成或作废。
-  r = game.recommendPick(s, { now: at(2026, 12, 24, 10, 5), rng: fixed });
-  assert.strictEqual(r.chapterId, 'ch_water');
-  assert.strictEqual(r.slotTime, '10:00');
+  // 10:05：喝水 10:00 的下一时刻已到，仍归继续修行；22:05 睡觉到点，出现在可尝试里。
+  r = game.recommendPractice(s, { now: at(2026, 12, 24, 10, 5), rng: fixed });
+  assert.strictEqual(r.primary.unitId, life.id + ':ch_water');
+  assert.strictEqual(r.primary.slotTime, '10:00');
   game.checkIn(s, life.id, at(2026, 12, 24, 10, 6), 'ch_water');
-  r = game.recommendPick(s, { now: at(2026, 12, 24, 22, 5), rng: fixed });
-  assert.strictEqual(r.chapterId, 'ch_sleep');
-  assert.strictEqual(r.slotTime, '22:00');
+  r = game.recommendPractice(s, { now: at(2026, 12, 24, 22, 5), rng: fixed });
+  assert.strictEqual(r.primary.tier, 'continue', '喝水和吃饭都还有没记满的，继续修行仍在主位');
+  const sleep = findUnit(r, life.id + ':ch_sleep');
+  assert.ok(sleep, '22:00 到点的睡觉应出现在可尝试里');
+  assert.strictEqual(sleep.reason, 'dueTime');
+  assert.strictEqual(sleep.slotTime, '22:00');
   game.checkIn(s, life.id, at(2026, 12, 24, 22, 6), 'ch_sleep');
 
   const today = game.pickToday(s, at(2026, 12, 24, 22, 10));
@@ -1087,6 +1213,268 @@ check('顺序执行：按章推进与删章顺延；独立执行：没有顺序�
   assert.strictEqual(game.scheduleUnits(onlyInd).length, 2);
   assert.strictEqual(game.unitOf(onlyInd, 'c1').chapterId, 'c1');
   assert.strictEqual(game.unitOf(onlyInd, ''), null, '独立执行不把无章节号的记录归到某一章');
+});
+
+// ---------- 计量规则：每个事项独立的计量方式、记录方式与目标值 ----------
+
+check('计量规则：归一、字段校验与摘要文案', function () {
+  const w = game.normalizeMeasure({ type: 'volume', unit: '毫升', recordMode: 'value', target: 2000 });
+  assert.deepStrictEqual(w, {
+    type: 'volume', unit: '毫升', recordMode: 'value', aggregation: 'sum', target: 2000,
+  });
+  assert.strictEqual(game.measureText(w), '每天累计 2000 毫升');
+  assert.strictEqual(game.measureText({ type: 'count', unit: '个', recordMode: 'value', target: 50 }),
+    '每天累计 50 个');
+  assert.strictEqual(game.measureText({ type: 'count', unit: '片', recordMode: 'count', target: 50 }),
+    '每天 20 片', '按次数打卡的目标次数沿用 1–20 的上限');
+  const log = game.normalizeMeasure({ type: 'mass', unit: '公斤', recordMode: 'log', target: 88 });
+  assert.strictEqual(log.aggregation, 'latest');
+  assert.strictEqual(log.target, 1, '不累计的记录方式目标恒为 1');
+  assert.strictEqual(game.measureText(log), '每天记一次 公斤');
+  const none = game.normalizeMeasure({ type: 'none', recordMode: 'value', target: 9 });
+  assert.strictEqual(none.recordMode, 'count', '只记完成只允许计数打卡');
+  assert.strictEqual(none.target, 1);
+  assert.strictEqual(none.unit, '次');
+  assert.strictEqual(game.normalizeMeasure({ type: 'volume', recordMode: 'count', target: 3 }).recordMode,
+    'value', '容量不支持计数打卡，退回记录实际量');
+  const bad = game.normalizeMeasure({ type: 'weird', unit: '公里', recordMode: 'log', target: 'x' });
+  assert.strictEqual(bad.type, 'count');
+  assert.strictEqual(bad.unit, '次');
+  assert.strictEqual(bad.recordMode, 'count');
+  assert.strictEqual(game.normalizeMeasure({ type: 'distance', recordMode: 'value', target: 1.555 }).target, 1.56);
+  assert.strictEqual(game.normalizeMeasure({ type: 'volume', recordMode: 'value', target: 99999999 }).target,
+    game.FOCUS_LIMITS.measureTargetMax);
+  assert.deepStrictEqual(game.MEASURE_TYPES,
+    ['count', 'time', 'volume', 'distance', 'quantity', 'mass', 'none']);
+  assert.deepStrictEqual(game.MEASURE_RECORD_MODES, ['value', 'count', 'log']);
+  assert.strictEqual(game.validatePlan({
+    name: '喝水', mode: 'checkin', measure: { type: 'weird' },
+  }).ok, false, '未知计量方式应拦下');
+  assert.strictEqual(game.validatePlan({
+    name: '喝水', mode: 'checkin', measure: { type: 'volume', recordMode: 'weird' },
+  }).ok, false, '未知记录方式应拦下');
+  assert.strictEqual(game.validatePlan({
+    name: '喝水', mode: 'checkin', measure: { type: 'volume', recordMode: 'value', target: 0 },
+  }).ok, false, '非正目标值应拦下');
+  assert.strictEqual(game.validatePlan({
+    name: '喝水', mode: 'checkin', measure: { type: 'volume', unit: '毫升', recordMode: 'value', target: 2000 },
+  }).ok, true);
+});
+
+check('计量规则：按实际量累计达标，允许超额且仍可继续记录', function () {
+  const s = game.createNewState();
+  const t0 = at(2026, 12, 24, 8, 0);
+  const water = game.savePlan(s, {
+    name: '喝水', mode: 'checkin',
+    schedule: { kind: 'daily', startMin: 480, endMin: 1320 },
+    measure: { type: 'volume', unit: '毫升', recordMode: 'value', target: 2000 },
+  }, t0).plan;
+  assert.deepStrictEqual(water.measure, {
+    type: 'volume', unit: '毫升', recordMode: 'value', aggregation: 'sum', target: 2000,
+  });
+  assert.strictEqual(water.target, 2000);
+  assert.strictEqual(game.checkIn(s, water.id, t0 + 60000).ok, false, '按实际量记录必须先填数量');
+  assert.strictEqual(game.checkIn(s, water.id, t0 + 60000, '', 0).ok, false);
+  assert.strictEqual(game.checkIn(s, water.id, t0 + 60000, '', -5).ok, false);
+  let c = game.checkIn(s, water.id, t0 + 60000, '', 500);
+  assert.strictEqual(c.ok, true);
+  assert.strictEqual(c.todayCount, 500);
+  assert.strictEqual(c.target, 2000);
+  assert.strictEqual(c.complete, false);
+  assert.strictEqual(c.log.actualValue, 500);
+  assert.strictEqual(c.log.unit, '毫升');
+  c = game.checkIn(s, water.id, t0 + 120000, '', 600);
+  assert.strictEqual(c.todayCount, 1100);
+  assert.strictEqual(c.complete, false);
+  c = game.checkIn(s, water.id, t0 + 180000, '', 900);
+  assert.strictEqual(c.todayCount, 2000);
+  assert.strictEqual(c.complete, true, '累计达到目标即自动标记完成');
+  c = game.checkIn(s, water.id, t0 + 240000, '', 300);
+  assert.strictEqual(c.ok, true, '达标后仍允许继续记录');
+  assert.strictEqual(c.todayCount, 2300, '超额继续累加');
+  assert.strictEqual(c.complete, true);
+  const prog = game.measureProgress(water.measure, s.focus.logs, t0 + 300000, water.id);
+  assert.strictEqual(prog.total, 2300);
+  assert.strictEqual(prog.count, 4);
+  assert.strictEqual(prog.complete, true);
+  assert.strictEqual(game.measureProgressText(prog), '今天 2300 / 2000 毫升');
+  // 推荐按容量的累计值报进度与理由，单位随计量规则带出。
+  const r = game.recommendPractice(s, { now: t0 + 300000, rng: function () { return 0.5; } });
+  assert.strictEqual(r.primary.planId, water.id);
+  assert.strictEqual(r.primary.tier, 'continue');
+  assert.strictEqual(r.primary.unit, '毫升');
+  assert.strictEqual(r.primary.target, 2000);
+  assert.strictEqual(r.primary.todayCount, 2300);
+  assert.strictEqual(r.primary.bigText, '2300 / 2000 毫升');
+  assert.strictEqual(r.primary.doneToday, true);
+  assert.strictEqual(r.primary.reason, 'done');
+  // 存档归一后实际值与单位保留，跨日不占今天累计。
+  const norm = game.normalizeState({ version: game.SAVE_VERSION, skills: {}, focus: s.focus });
+  assert.strictEqual(norm.focus.logs[0].actualValue, 500);
+  assert.strictEqual(norm.focus.logs[0].unit, '毫升');
+  assert.strictEqual(norm.focus.plans[0].measure.target, 2000);
+  const nextDay = game.measureProgress(norm.focus.plans[0].measure, norm.focus.logs,
+    at(2026, 12, 25, 8, 0), water.id);
+  assert.strictEqual(nextDay.total, 0);
+  assert.strictEqual(nextDay.complete, false, '昨天的记录不占今天的累计');
+});
+
+check('计量规则：不累计记一次即完成，独立执行各章各配一套', function () {
+  const s = game.createNewState();
+  const t0 = at(2026, 12, 24, 8, 0);
+  const weight = game.savePlan(s, {
+    name: '体重', mode: 'checkin', schedule: { kind: 'daily' },
+    measure: { type: 'mass', unit: '公斤', recordMode: 'log', target: 99 },
+  }, t0).plan;
+  assert.strictEqual(weight.measure.target, 1);
+  assert.strictEqual(weight.measure.aggregation, 'latest');
+  assert.strictEqual(weight.measure.type, 'mass');
+  let p0 = game.measureProgress(weight.measure, [], t0, weight.id);
+  assert.strictEqual(p0.complete, false);
+  assert.strictEqual(p0.hasRecord, false);
+  let c = game.checkIn(s, weight.id, t0 + 60000, '', 70.5);
+  assert.strictEqual(c.ok, true);
+  assert.strictEqual(c.complete, true, '不累计的事项记一次即算完成');
+  assert.strictEqual(c.progress.total, 70.5);
+  c = game.checkIn(s, weight.id, t0 + 120000, '', 69.8);
+  assert.strictEqual(c.progress.total, 69.8, '不累计取最近一次数值');
+  assert.strictEqual(c.progress.count, 2);
+  assert.strictEqual(game.measureProgressText(c.progress), '今天 69.8 公斤');
+
+  // 日常生活：喝水按毫升累计、吃药按片计数、体重只记数值，各章各配一套计量规则。
+  const life = game.savePlan(s, {
+    name: '日常生活', mode: 'checkin', executionMode: 'independent',
+    schedule: { kind: 'any' },
+    measure: { type: 'count', unit: '次', recordMode: 'count', target: 1 },
+    chapters: [
+      { id: 'ch_water', title: '喝水', schedule: { kind: 'daily', times: [480, 600] },
+        measure: { type: 'volume', unit: '毫升', recordMode: 'value', target: 1000 } },
+      { id: 'ch_med', title: '吃药', schedule: { kind: 'daily', times: [540, 1320] },
+        measure: { type: 'count', unit: '片', recordMode: 'count', target: 2 } },
+      { id: 'ch_weight', title: '体重', schedule: { kind: 'daily', times: [1320] },
+        measure: { type: 'mass', unit: '公斤', recordMode: 'log' } },
+    ],
+  }, t0).plan;
+  const units = game.scheduleUnits(life);
+  assert.strictEqual(units.length, 3);
+  assert.strictEqual(units[0].measure.unit, '毫升');
+  assert.strictEqual(units[1].measure.unit, '片');
+  assert.strictEqual(units[2].measure.recordMode, 'log');
+  assert.strictEqual(life.measure.target, 1, '功法层保留模板，不覆盖章节各自的计量规则');
+  const cw = game.checkIn(s, life.id, at(2026, 12, 24, 8, 5), 'ch_water', 300);
+  assert.strictEqual(cw.ok, true);
+  assert.strictEqual(cw.todayCount, 300);
+  assert.strictEqual(cw.target, 1000);
+  assert.strictEqual(cw.complete, false);
+  assert.strictEqual(cw.log.chapterId, 'ch_water');
+  const medProg = game.measureProgress(units[1].measure, s.focus.logs,
+    at(2026, 12, 24, 8, 6), life.id, 'ch_med');
+  assert.strictEqual(medProg.total, 0, '喝水的记录不串到吃药头上');
+  const waterProg = game.measureProgress(units[0].measure, s.focus.logs,
+    at(2026, 12, 24, 8, 6), life.id, 'ch_water');
+  assert.strictEqual(waterProg.total, 300);
+  // 09:05：喝水已开头继续修行，吃药到点且未达标，落在可尝试里并带各章的计量进度。
+  const fixed = function () { return 0.5; };
+  const findIn = function (rec, unitId) {
+    const all = [rec.primary].concat(rec.others);
+    for (let i = 0; i < all.length; i += 1) if (all[i].unitId === unitId) return all[i];
+    return null;
+  };
+  let r = game.recommendPractice(s, { now: at(2026, 12, 24, 9, 5), rng: fixed });
+  assert.strictEqual(r.primary.unitId, life.id + ':ch_water');
+  assert.strictEqual(r.primary.tier, 'continue');
+  assert.strictEqual(r.primary.bigText, '300 / 1000 毫升');
+  const medView = findIn(r, life.id + ':ch_med');
+  assert.ok(medView, '到点的吃药应出现在可尝试里');
+  assert.strictEqual(medView.chapterId, 'ch_med');
+  assert.strictEqual(medView.tier, 'start');
+  assert.strictEqual(medView.reason, 'dueTime');
+  assert.strictEqual(medView.unit, '片');
+  assert.strictEqual(medView.target, 2);
+  game.checkIn(s, life.id, at(2026, 12, 24, 9, 1), 'ch_med', 1);
+  const cm = game.checkIn(s, life.id, at(2026, 12, 24, 9, 5), 'ch_med', 1);
+  assert.strictEqual(cm.todayCount, 2);
+  assert.strictEqual(cm.target, 2);
+  assert.strictEqual(cm.complete, true);
+  assert.strictEqual(cm.log.unit, '片');
+  const wp2 = game.measureProgress(units[0].measure, s.focus.logs,
+    at(2026, 12, 24, 9, 6), life.id, 'ch_water');
+  assert.strictEqual(wp2.total, 300, '吃药记录不算进喝水累计');
+  const r2 = game.recommendPractice(s, { now: at(2026, 12, 24, 10, 5), rng: fixed });
+  assert.strictEqual(r2.primary.chapterId, 'ch_water');
+  assert.strictEqual(r2.primary.tier, 'continue');
+  assert.strictEqual(r2.primary.reason, 'inProgress');
+  assert.strictEqual(r2.primary.unit, '毫升');
+  assert.strictEqual(r2.primary.target, 1000);
+  assert.strictEqual(r2.primary.todayCount, 300);
+  const medDone = findIn(r2, life.id + ':ch_med');
+  assert.ok(medDone);
+  assert.strictEqual(medDone.doneToday, true);
+  assert.strictEqual(medDone.reason, 'done', '吃药记满后让位，仍留在可尝试里');
+
+  // 执行方式切换时计量规则随频率一起搬运与清空；独立章节缺计量规则时继承功法模板。
+  const s2 = game.createNewState();
+  const vol = { type: 'volume', unit: '毫升', recordMode: 'value', target: 2000 };
+  const seq = game.savePlan(s2, {
+    name: '喝水', mode: 'checkin', measure: vol, schedule: { kind: 'any' },
+    chapters: [{ id: 'c1', title: '喝水' }],
+  }, t0).plan;
+  assert.strictEqual(seq.chapters[0].measure, null, '顺序执行章节不持有计量规则');
+  const ind = game.savePlan(s2, {
+    id: seq.id, name: '喝水', mode: 'checkin', executionMode: 'independent',
+    measure: vol, schedule: { kind: 'any' },
+    chapters: [{ id: 'c1', title: '喝水', schedule: { kind: 'daily', times: [480] } }],
+  }, t0 + 1).plan;
+  assert.strictEqual(ind.chapters[0].measure.unit, '毫升');
+  assert.strictEqual(ind.chapters[0].measure.target, 2000);
+  const back = game.savePlan(s2, {
+    id: seq.id, name: '喝水', mode: 'checkin', executionMode: 'sequential',
+    measure: vol, schedule: { kind: 'any' },
+    chapters: [{ id: 'c1', title: '喝水', measure: vol }],
+  }, t0 + 2).plan;
+  assert.strictEqual(back.chapters[0].measure, null, '改回顺序执行清掉章节计量规则');
+  assert.strictEqual(back.measure.target, 2000);
+});
+
+check('计量规则：老档打卡按原次数与时刻点补计数规则，二次归一稳定', function () {
+  const legacy = game.normalizeState({
+    version: game.SAVE_VERSION, skills: {},
+    focus: {
+      plans: [
+        { id: 'own_a', name: '喝水', mode: 'checkin', target: 8,
+          schedule: { kind: 'daily', startMin: 480, endMin: 1320 },
+          chapters: [{ id: 'ch_1', title: '第 1 章' }] },
+        { id: 'own_b', name: '喝水时刻', mode: 'checkin', target: 2,
+          schedule: { kind: 'daily', times: [480, 600, 720, 840] },
+          chapters: [{ id: 'ch_1', title: '第 1 章' }] },
+        { id: 'own_c', name: '日常生活', mode: 'checkin', executionMode: 'independent',
+          schedule: { kind: 'any' },
+          chapters: [
+            { id: 'c1', title: '喝水', schedule: { kind: 'daily', times: [480, 600] } },
+            { id: 'c2', title: '吃药', schedule: { kind: 'daily', times: [540] } },
+          ] },
+      ],
+      logs: [],
+    },
+  }).focus.plans;
+  assert.strictEqual(legacy[0].measure.type, 'count');
+  assert.strictEqual(legacy[0].measure.unit, '次');
+  assert.strictEqual(legacy[0].measure.target, 8, '老档每天次数转成按次数计量的目标');
+  assert.strictEqual(legacy[1].measure.target, 4, '老档设了时刻点按时刻个数补目标');
+  assert.strictEqual(legacy[2].chapters[0].measure.target, 2);
+  assert.strictEqual(legacy[2].chapters[1].measure.target, 1);
+  assert.strictEqual(legacy[2].chapters[1].measure.unit, '次');
+  const again = game.normalizeState({
+    version: game.SAVE_VERSION, skills: {}, focus: { plans: legacy, logs: [] },
+  }).focus.plans;
+  assert.deepStrictEqual(again[1].measure, legacy[1].measure);
+  assert.deepStrictEqual(again[2].chapters[0].measure, legacy[2].chapters[0].measure);
+  const oldPlan = game.normalizeState({
+    version: game.SAVE_VERSION, skills: {}, focus: { plans: [{ id: 'own_old', name: '晨读' }], logs: [] },
+  }).focus.plans[0];
+  assert.strictEqual(oldPlan.measure.type, 'count');
+  assert.strictEqual(oldPlan.measure.recordMode, 'count');
+  assert.strictEqual(oldPlan.measure.target, 1);
 });
 
 console.log('自创功法（番茄钟与打卡）断言全部通过：' + passed + ' 项');

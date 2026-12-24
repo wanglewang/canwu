@@ -28,6 +28,20 @@ const EXEC_VIEW = [
   { key: 'independent', label: copy.UI.plan.execIndependent },
   { key: 'sequential', label: copy.UI.plan.execSequential },
 ];
+const MEASURE_TYPE_VIEW = [
+  { key: 'count', label: copy.UI.plan.measureCount },
+  { key: 'time', label: copy.UI.plan.measureTime },
+  { key: 'volume', label: copy.UI.plan.measureVolume },
+  { key: 'distance', label: copy.UI.plan.measureDistance },
+  { key: 'quantity', label: copy.UI.plan.measureQuantity },
+  { key: 'mass', label: copy.UI.plan.measureMass },
+  { key: 'none', label: copy.UI.plan.measureNone },
+];
+const RECORD_MODE_LABEL = {
+  value: copy.UI.plan.recordValue,
+  count: copy.UI.plan.recordCount,
+  log: copy.UI.plan.recordLog,
+};
 
 function readDraft() {
   try {
@@ -92,6 +106,7 @@ function scheduleOfDraft(d) {
     endMin: d.schedEnd === '24:00' ? 1440 : toMin(d.schedEnd, 1440),
     date: d.schedDate,
     times: (d.schedTimes || []).map(timeToMin).filter(function (t) { return t >= 0; }),
+    strict: !!d.schedStrict,
   });
 }
 
@@ -104,6 +119,7 @@ function scheduleToDraft(schedule) {
     schedEnd: s.endMin >= 1440 ? '24:00' : hhmm(s.endMin),
     schedDate: s.date,
     schedTimes: s.times.map(hhmm),
+    schedStrict: !!s.strict,
   };
 }
 
@@ -115,7 +131,47 @@ function sanitizeChapterSched(raw) {
     endMin: raw.schedEnd === '24:00' ? 1440 : toMin(raw.schedEnd, 1440),
     date: raw.schedDate,
     times: (Array.isArray(raw.schedTimes) ? raw.schedTimes : []).map(timeToMin),
+    strict: !!raw.schedStrict,
   }));
+}
+
+function measureToDraft(raw) {
+  const n = engine.normalizeMeasure(raw);
+  return { type: n.type, unit: n.unit, recordMode: n.recordMode, target: String(n.target) };
+}
+
+function measureOfDraft(raw) {
+  return engine.normalizeMeasure(raw);
+}
+
+// 草稿里的计量规则转成页面控件视图；目标值保留输入中的原始字符串，便于清空重填。
+function toMeasureView(raw, idx) {
+  const n = engine.normalizeMeasure(raw);
+  const rawTarget = raw && raw.target !== undefined && raw.target !== null
+    ? String(raw.target) : String(n.target);
+  const types = MEASURE_TYPE_VIEW.map(function (t) {
+    return { key: t.key, label: t.label, on: t.key === n.type };
+  });
+  const units = (engine.MEASURE_UNITS[n.type] || []).map(function (u) {
+    return { key: u, label: u, on: u === n.unit };
+  });
+  const modes = engine.measureRecordModes(n.type).map(function (k) {
+    return { key: k, label: RECORD_MODE_LABEL[k] || k, on: k === n.recordMode };
+  });
+  const showTarget = n.type !== 'none' && n.recordMode !== 'log';
+  return {
+    idx: idx === undefined ? '' : idx,
+    type: n.type,
+    unit: n.unit,
+    recordMode: n.recordMode,
+    target: showTarget ? rawTarget : String(n.target),
+    targetUnit: n.unit,
+    showTarget: showTarget,
+    typeChips: types,
+    unitChips: units,
+    recordModeChips: modes,
+    summary: engine.measureText(n),
+  };
 }
 
 function defaultDraft() {
@@ -123,17 +179,19 @@ function defaultDraft() {
     editingId: '',
     name: '',
     mode: 'pomodoro',
-    target: LIMITS.targetDefault,
+    paused: false,
     focusMin: LIMITS.focusDefault,
     breakMin: LIMITS.breakDefault,
     executionMode: 'sequential',
-    chapters: [{ id: 'ch_new_1', title: '第 1 章', tomatoes: 1, sched: null }],
+    measure: measureToDraft({ type: 'count', recordMode: 'count', target: 1 }),
+    chapters: [{ id: 'ch_new_1', title: '第 1 章', tomatoes: 1, sched: null, measure: null, paused: false }],
     schedKind: 'any',
     schedDays: [],
     schedStart: '00:00',
     schedEnd: '24:00',
     schedDate: '',
     schedTimes: [],
+    schedStrict: false,
   };
 }
 
@@ -142,6 +200,7 @@ function sanitizeDraft(raw, editingId) {
   const src = raw || {};
   const own = engine.EXECUTION_MODES.indexOf(src.executionMode) >= 0
     ? src.executionMode === 'independent' : false;
+  const measure = engine.normalizeMeasure(src.measure, src.target);
   const chapters = [];
   const list = Array.isArray(src.chapters) ? src.chapters : [];
   for (let i = 0; i < list.length && chapters.length < LIMITS.chaptersMax; i += 1) {
@@ -151,10 +210,16 @@ function sanitizeDraft(raw, editingId) {
       title: String(c.title === undefined || c.title === null ? '' : c.title).slice(0, LIMITS.chapterTitleMax),
       tomatoes: clampInt(c.tomatoes, LIMITS.tomatoesMin, LIMITS.tomatoesMax, 1),
       sched: own && c.sched && typeof c.sched === 'object' ? sanitizeChapterSched(c.sched) : null,
+      measure: own ? measureToDraft(c.measure && typeof c.measure === 'object' ? c.measure : measure) : null,
+      paused: own ? !!c.paused : false,
     });
   }
   if (!chapters.length) {
-    chapters.push({ id: 'ch_new_1', title: '第 1 章', tomatoes: 1, sched: null });
+    chapters.push({
+      id: 'ch_new_1', title: '第 1 章', tomatoes: 1, sched: null,
+      measure: own ? measureToDraft(measure) : null,
+      paused: false,
+    });
   }
   const sched = scheduleToDraft(engine.normalizeSchedule({
     kind: src.schedKind,
@@ -163,15 +228,17 @@ function sanitizeDraft(raw, editingId) {
     endMin: src.schedEnd === '24:00' ? 1440 : toMin(src.schedEnd, 1440),
     date: src.schedDate,
     times: (Array.isArray(src.schedTimes) ? src.schedTimes : []).map(timeToMin),
+    strict: !!src.schedStrict,
   }));
   return {
     editingId: editingId || '',
     name: String(src.name === undefined || src.name === null ? '' : src.name).slice(0, LIMITS.nameMax),
     mode: engine.PLAN_MODES.indexOf(src.mode) >= 0 ? src.mode : base.mode,
-    target: clampInt(src.target, LIMITS.targetMin, LIMITS.targetMax, base.target),
+    paused: !!src.paused,
     focusMin: snapFocus(src.focusMin !== undefined ? src.focusMin : base.focusMin),
     breakMin: clampInt(src.breakMin, LIMITS.breakMin, LIMITS.breakMax, LIMITS.breakDefault),
     executionMode: own ? 'independent' : 'sequential',
+    measure: measureToDraft(measure),
     chapters: chapters,
     schedKind: sched.schedKind,
     schedDays: sched.schedDays,
@@ -179,17 +246,21 @@ function sanitizeDraft(raw, editingId) {
     schedEnd: sched.schedEnd,
     schedDate: sched.schedDate,
     schedTimes: sched.schedTimes,
+    schedStrict: sched.schedStrict,
   };
 }
 
 function planToDraft(plan) {
   const own = engine.executionModeOf(plan) === 'independent';
+  const planMeasure = engine.normalizeMeasure(plan.measure, plan.target);
   const chapters = plan.chapters.map(function (c) {
     return {
       id: c.id,
       title: c.title,
       tomatoes: c.tomatoes,
       sched: own && c.schedule ? scheduleToDraft(c.schedule) : null,
+      measure: own ? measureToDraft(c.measure || planMeasure) : null,
+      paused: !!c.paused,
     };
   });
   const sched = scheduleToDraft(plan.schedule);
@@ -197,10 +268,11 @@ function planToDraft(plan) {
     editingId: plan.id,
     name: plan.name,
     mode: plan.mode,
-    target: plan.target,
+    paused: !!plan.paused,
     focusMin: plan.focusMin,
     breakMin: plan.breakMin,
     executionMode: own ? 'independent' : 'sequential',
+    measure: measureToDraft(planMeasure),
     chapters: chapters,
     schedKind: sched.schedKind,
     schedDays: sched.schedDays,
@@ -208,6 +280,7 @@ function planToDraft(plan) {
     schedEnd: sched.schedEnd,
     schedDate: sched.schedDate,
     schedTimes: sched.schedTimes,
+    schedStrict: sched.schedStrict,
   };
 }
 
@@ -225,12 +298,14 @@ Page({
     planId: '',
     name: '',
     mode: 'pomodoro',
+    paused: false,
     isCheckin: false,
     modes: [],
     executionMode: 'sequential',
     isIndependent: false,
     execModes: [],
-    target: LIMITS.targetDefault,
+    measure: { typeChips: [], unitChips: [], recordModeChips: [], target: '1' },
+    measureSummary: '',
     focusMin: LIMITS.focusDefault,
     breakMin: LIMITS.breakDefault,
     chapters: [],
@@ -245,6 +320,7 @@ Page({
     schedEnd: '24:00',
     schedDate: '',
     schedTimes: [],
+    schedStrict: false,
     timePick: '09:00',
     timeChips: [],
     scheduleText: '',
@@ -281,10 +357,11 @@ Page({
       planId: this.planId,
       name: this.draft.name,
       mode: this.draft.mode,
-      target: this.draft.target,
+      paused: this.draft.paused,
       focusMin: this.draft.focusMin,
       breakMin: this.draft.breakMin,
       executionMode: this.draft.executionMode,
+      measure: toMeasureView(this.draft.measure, ''),
       isIndependent: this.draft.executionMode === 'independent',
       schedKind: this.draft.schedKind,
       schedDays: this.draft.schedDays,
@@ -292,6 +369,7 @@ Page({
       schedEnd: this.draft.schedEnd,
       schedDate: this.draft.schedDate,
       schedTimes: this.draft.schedTimes,
+      schedStrict: this.draft.schedStrict,
     });
     this.syncView();
   },
@@ -310,10 +388,11 @@ Page({
       editingId: this.editing ? this.planId : '',
       name: this.draft.name,
       mode: this.draft.mode,
-      target: this.draft.target,
+      paused: this.draft.paused,
       focusMin: this.draft.focusMin,
       breakMin: this.draft.breakMin,
       executionMode: this.draft.executionMode,
+      measure: this.draft.measure,
       chapters: this.draft.chapters,
       schedKind: this.draft.schedKind,
       schedDays: this.draft.schedDays,
@@ -321,6 +400,7 @@ Page({
       schedEnd: this.draft.schedEnd,
       schedDate: this.draft.schedDate,
       schedTimes: this.draft.schedTimes,
+      schedStrict: this.draft.schedStrict,
     });
   },
 
@@ -350,7 +430,9 @@ Page({
       });
     };
     const normSched = scheduleOfDraft(d);
+    const normMeasure = measureOfDraft(d.measure);
     const isIndependent = d.executionMode === 'independent';
+    const isCheckin = d.mode === 'checkin';
     let totalTomatoes = 0;
     let totalChapterTimes = 0;
     const chapters = d.chapters.map(function (c, i) {
@@ -359,6 +441,7 @@ Page({
       const norm = cs ? scheduleOfDraft(cs) : normSched;
       totalChapterTimes += norm.times.length;
       const prev = self.data.chapters && self.data.chapters[i];
+      const cMeasure = isIndependent && isCheckin ? (c.measure || d.measure) : null;
       return {
         id: c.id,
         title: c.title,
@@ -374,10 +457,13 @@ Page({
         schedDate: cs ? cs.schedDate : d.schedDate,
         timeChips: norm.times.map(function (t) { return { min: t, label: hhmm(t) }; }),
         timePick: prev && prev.timePick ? prev.timePick : '09:00',
+        measure: cMeasure ? toMeasureView(cMeasure, i) : null,
+        measureSummary: cMeasure ? engine.measureText(measureOfDraft(cMeasure)) : '',
+        paused: !!c.paused,
+        schedStrict: cs ? !!cs.schedStrict : !!d.schedStrict,
       };
     });
     const totalMinutes = engine.estimateMinutes(totalTomatoes, d.focusMin, d.breakMin, true);
-    const isCheckin = d.mode === 'checkin';
     const scheduleText = engine.scheduleText(normSched);
     const timeChips = normSched.times.map(function (t) {
       return { min: t, label: hhmm(t) };
@@ -393,7 +479,9 @@ Page({
       isIndependent: isIndependent,
       isCheckin: isCheckin,
       mode: d.mode,
-      target: d.target,
+      paused: !!d.paused,
+      measure: toMeasureView(d.measure, ''),
+      measureSummary: engine.measureText(normMeasure),
       scheduleKinds: kindView(d.schedKind),
       weekDays: weekView(d.schedDays),
       monthDays: monthView(d.schedDays),
@@ -408,13 +496,14 @@ Page({
       schedEnd: d.schedEnd,
       schedDate: d.schedDate,
       schedTimes: d.schedTimes.slice(),
+      schedStrict: !!d.schedStrict,
       timeChips: timeChips,
       timePick: this.data.timePick || '09:00',
       scheduleText: scheduleText,
       summary: isCheckin
         ? (isIndependent
           ? '共 ' + chapters.length + ' 章 · 共 ' + totalChapterTimes + ' 个时刻'
-          : '每天 ' + (normSched.times.length || d.target) + ' 次 · ' + scheduleText)
+          : engine.measureText(normMeasure) + ' · ' + scheduleText)
         : '共 ' + chapters.length + ' 章 · ' + totalTomatoes + ' 个番茄 · 预计' + engine.formatEstimate(totalMinutes),
     });
   },
@@ -436,21 +525,81 @@ Page({
     this.changed();
   },
 
-  onTargetDec: function () {
-    if (this.draft.target <= LIMITS.targetMin) {
-      wx.showToast({ title: copy.UI.plan.tooFewTargets, icon: 'none' });
-      return;
-    }
-    this.draft.target -= LIMITS.targetStep;
+  // 停用只是从推荐里撤下，记录、历史与去练入口都不动。
+  onTogglePaused: function () {
+    this.draft.paused = !this.draft.paused;
     this.changed();
   },
 
-  onTargetInc: function () {
-    if (this.draft.target >= LIMITS.targetMax) {
-      wx.showToast({ title: copy.UI.plan.tooManyTargets, icon: 'none' });
-      return;
-    }
-    this.draft.target += LIMITS.targetStep;
+  onChapterPaused: function (event) {
+    const idx = Number(event.currentTarget.dataset.idx);
+    const c = this.draft.chapters[idx];
+    if (!c) return;
+    c.paused = !c.paused;
+    this.changed();
+  },
+
+  // 计量规则：顺序执行时整门功法一套，独立执行时每章各一套。
+  // idx 为空串表示功法层，数字表示对应章节；切换记录方式或计量方式时按允许范围重归。
+  measureAt: function (idx) {
+    if (idx === undefined || idx === null || idx === '') return this.draft.measure;
+    const c = this.draft.chapters[Number(idx)];
+    if (!c) return null;
+    if (!c.measure) c.measure = measureToDraft(this.draft.measure);
+    return c.measure;
+  },
+
+  applyMeasure: function (idx, patch) {
+    const cur = this.measureAt(idx);
+    if (!cur) return;
+    const next = measureToDraft(Object.assign({}, cur, patch));
+    if (idx === undefined || idx === null || idx === '') this.draft.measure = next;
+    else this.draft.chapters[Number(idx)].measure = next;
+    this.changed();
+  },
+
+  onMeasureType: function (event) {
+    const ds = event.currentTarget.dataset || {};
+    const key = ds.key;
+    if (engine.MEASURE_TYPES.indexOf(key) < 0) return;
+    const cur = this.measureAt(ds.idx);
+    if (!cur) return;
+    if (cur.type === key) return;
+    const units = engine.MEASURE_UNITS[key] || [];
+    const allowed = engine.measureRecordModes(key);
+    const recordMode = allowed.indexOf(cur.recordMode) >= 0 ? cur.recordMode : allowed[0];
+    const target = (key === 'none' || recordMode === 'log') ? 1 : cur.target;
+    this.applyMeasure(ds.idx, { type: key, unit: units[0], recordMode: recordMode, target: target });
+  },
+
+  onMeasureUnit: function (event) {
+    const ds = event.currentTarget.dataset || {};
+    const cur = this.measureAt(ds.idx);
+    if (!cur) return;
+    const units = engine.MEASURE_UNITS[cur.type] || [];
+    if (units.indexOf(ds.unit) < 0) return;
+    this.applyMeasure(ds.idx, { unit: ds.unit });
+  },
+
+  onMeasureRecordMode: function (event) {
+    const ds = event.currentTarget.dataset || {};
+    const cur = this.measureAt(ds.idx);
+    if (!cur) return;
+    const key = ds.key;
+    if (engine.MEASURE_RECORD_MODES.indexOf(key) < 0) return;
+    if (engine.measureRecordModes(cur.type).indexOf(key) < 0) return;
+    if (cur.recordMode === key) return;
+    const target = key === 'log' ? 1 : cur.target;
+    this.applyMeasure(ds.idx, { recordMode: key, target: target });
+  },
+
+  onMeasureTargetInput: function (event) {
+    const ds = event.currentTarget.dataset || {};
+    const cur = this.measureAt(ds.idx);
+    if (!cur) return;
+    // 不立即归一：允许输入中的空串或小数点留在草稿里，保存时再由引擎归一。
+    const raw = String(event.detail.value || '').replace(/[^\d.]/g, '').slice(0, 9);
+    cur.target = raw;
     this.changed();
   },
 
@@ -522,6 +671,9 @@ Page({
       tomatoes: 1,
       sched: this.draft.executionMode === 'independent'
         ? scheduleToDraft(scheduleOfDraft(this.draft)) : null,
+      measure: this.draft.executionMode === 'independent'
+        ? measureToDraft(this.draft.measure) : null,
+      paused: false,
     });
     this.changed();
   },
@@ -554,6 +706,11 @@ Page({
     if (kind !== 'weekly' && kind !== 'monthly') this.draft.schedDays = [];
     else if (kind === 'weekly') this.draft.schedDays = this.draft.schedDays.filter(function (d) { return d <= 7; });
     else this.draft.schedDays = this.draft.schedDays.filter(function (d) { return d >= 1 && d <= 31; });
+    this.changed();
+  },
+
+  onSchedStrict: function () {
+    this.draft.schedStrict = !this.draft.schedStrict;
     this.changed();
   },
 
@@ -607,20 +764,22 @@ Page({
     this.changed();
   },
 
-  // 按每天次数把窗口均分成时刻点；窗口覆盖全天时按 08:00–22:00 排，免得排到半夜。
-  // 已经排过时刻点时按当前时刻个数重排，不必回到「每天次数」步进器。
+  // 按次数把窗口均分成时刻点；窗口覆盖全天时按 08:00–22:00 排，免得排到半夜。
+  // 已经排过时刻点时按当前时刻个数重排；按次数打卡时用目标次数当个数。
   onEvenTimes: function () {
     const s = scheduleOfDraft(this.draft);
     const fullDay = s.startMin === 0 && s.endMin === 1440;
     const a = fullDay ? 480 : s.startMin;
     const b = fullDay ? 1320 : s.endMin;
-    const count = s.times.length || this.draft.target;
+    const m = measureOfDraft(this.measureAt(''));
+    const count = s.times.length || (m.recordMode === 'count' ? m.target : 1);
     this.draft.schedTimes = engine.evenTimes(count, a, b).map(hhmm);
     this.changed();
   },
 
-  // 执行方式归功法：独立执行时每章各自成为一条可推荐的事项，并沿用功法当前频率作为起点；
-  // 切回顺序执行时清空全部章节频率，由功法频率统一排程，历史记录不动，仍按章节号归集。
+  // 执行方式归功法：独立执行时每章各自成为一条可推荐的事项，并沿用功法当前频率与
+  // 计量规则作为起点；切回顺序执行时清空全部章节配置，由功法统一排程与计量，
+  // 历史记录不动，仍按章节号归集。
   ensureChapterSched: function (idx) {
     const c = this.draft.chapters[idx];
     if (!c || this.draft.executionMode !== 'independent') return null;
@@ -637,10 +796,15 @@ Page({
         if (!this.draft.chapters[i].sched) {
           this.draft.chapters[i].sched = scheduleToDraft(scheduleOfDraft(this.draft));
         }
+        if (!this.draft.chapters[i].measure) {
+          this.draft.chapters[i].measure = measureToDraft(this.draft.measure);
+        }
       }
     } else {
       for (let i = 0; i < this.draft.chapters.length; i += 1) {
         this.draft.chapters[i].sched = null;
+        this.draft.chapters[i].measure = null;
+        this.draft.chapters[i].paused = false;
       }
     }
     this.changed();
@@ -657,6 +821,13 @@ Page({
     if (kind !== 'weekly' && kind !== 'monthly') s.schedDays = [];
     else if (kind === 'weekly') s.schedDays = s.schedDays.filter(function (d) { return d <= 7; });
     else s.schedDays = s.schedDays.filter(function (d) { return d >= 1 && d <= 31; });
+    this.changed();
+  },
+
+  onChapterSchedStrict: function (event) {
+    const s = this.ensureChapterSched(Number(event.currentTarget.dataset.idx));
+    if (!s) return;
+    s.schedStrict = !s.schedStrict;
     this.changed();
   },
 
@@ -718,13 +889,15 @@ Page({
   },
 
   onChapterEvenTimes: function (event) {
-    const s = this.ensureChapterSched(Number(event.currentTarget.dataset.idx));
+    const idx = Number(event.currentTarget.dataset.idx);
+    const s = this.ensureChapterSched(idx);
     if (!s) return;
     const ns = scheduleOfDraft(s);
     const fullDay = ns.startMin === 0 && ns.endMin === 1440;
     const a = fullDay ? 480 : ns.startMin;
     const b = fullDay ? 1320 : ns.endMin;
-    const count = ns.times.length || this.draft.target;
+    const m = measureOfDraft(this.measureAt(idx));
+    const count = ns.times.length || (m.recordMode === 'count' ? m.target : 1);
     s.schedTimes = engine.evenTimes(count, a, b).map(hhmm);
     this.changed();
   },
@@ -739,14 +912,17 @@ Page({
 
   doSave: function (andStart) {
     const self = this;
+    const measure = measureOfDraft(this.draft.measure);
     const raw = {
       id: this.planId,
       name: String(this.draft.name || '').trim(),
       mode: this.draft.mode,
-      target: this.draft.target,
+      measure: measure,
+      target: measure.target,
       focusMin: this.draft.focusMin,
       breakMin: this.draft.breakMin,
       executionMode: this.draft.executionMode,
+      paused: !!this.draft.paused,
       chapters: this.draft.chapters.map(function (c, i) {
         return {
           id: c.id,
@@ -754,6 +930,9 @@ Page({
           tomatoes: c.tomatoes,
           schedule: self.draft.executionMode === 'independent' && c.sched
             ? scheduleOfDraft(c.sched) : null,
+          measure: self.draft.executionMode === 'independent' && c.measure
+            ? measureOfDraft(c.measure) : null,
+          paused: self.draft.executionMode === 'independent' ? !!c.paused : false,
         };
       }),
       schedule: scheduleOfDraft(this.draft),

@@ -110,12 +110,16 @@ Page({
           }
         }
       }
+      const checkinValue = (Number(l.actualValue) > 0 ? Number(l.actualValue) : 1)
+        + ' ' + (l.unit || '次');
       g.items.push({
         id: l.id,
         time: pad2(d.getHours()) + ':' + pad2(d.getMinutes()),
         sceneLabel: isCheckin ? copy.UI.plan.modeCheckin : engine.sceneLabel(l.scene),
         chapterTitle: itemTitle,
-        minutesText: isCheckin ? copy.UI.focusLog.checkinText : minutesText(l.focusedSec),
+        minutesText: isCheckin
+          ? copy.UI.focusLog.checkinPrefix + checkinValue
+          : minutesText(l.focusedSec),
         done: l.result === 'done',
         resultText: l.result === 'done' ? copy.UI.focusLog.done : copy.UI.focusLog.abandoned,
         theme: l.theme || '',

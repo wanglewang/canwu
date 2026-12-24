@@ -166,21 +166,24 @@ Page({
         ? '第 ' + (st.chapterIndex + 1) + ' / ' + st.chapterCount + ' 章 · '
         : '';
       const slotFilter = u.strictChapter ? u.chapterId : undefined;
+      const measure = isCheckin ? engine.normalizeMeasure(u.measure) : null;
+      const prog = isCheckin
+        ? engine.measureProgress(measure, focusLogs, now, p.id, slotFilter) : null;
       const slots = isCheckin
         ? engine.scheduleSlots(u.schedule, focusLogs, now, p.id, slotFilter) : null;
       const nextText = slots && !slots.complete && slots.nextTime >= 0
         ? ' · 下一次 ' + pad2(Math.floor(slots.nextTime / 60)) + ':' + pad2(slots.nextTime % 60)
         : '';
       const meta = isCheckin
-        ? '今天 ' + (slots ? slots.doneCount : engine.todayCheckinCount(state, p.id, now, slotFilter))
-          + ' / ' + (slots ? slots.target : u.target) + ' 次' + nextText
+        ? engine.measureProgressText(prog) + nextText
         : chapterText + '累计 ' + st.done + ' 个番茄';
       return {
         id: u.unitId,
         planId: p.id,
         chapterId: u.chapterId,
         name: u.label,
-        metaText: engine.scheduleText(u.schedule) + ' · ' + meta,
+        metaText: (u.paused ? copy.UI.pick.pausedTag + ' · ' : '') + engine.scheduleText(u.schedule) + ' · ' + meta,
+        paused: !!u.paused,
         lastAt: lastUnitAt[u.unitId] || lastRunAt[p.id] || 0,
         createdAt: Number(p.createdAt) || 0,
       };
@@ -295,6 +298,51 @@ Page({
 
   // 自创功法横幅：新建进编辑页；番茄钟进倒计时，打卡点一行直接记一次。
   onNewPlan: function () { wx.navigateTo({ url: '/pages/plan/plan' }); },
+  // 背包自创列表点打卡类功法：计数打卡直接记 1，按实际量或只记数值的先弹框填数量。
+  recordOwn: function (planId, chapterId) {
+    const plan = engine.focusPlanOf(store.get(), planId);
+    if (!plan) return;
+    const u = engine.unitOf(plan, chapterId);
+    const measure = u ? u.measure : engine.normalizeMeasure(plan.measure);
+    if (measure.recordMode === 'count') {
+      this.commitOwn(planId, chapterId, 1);
+      return;
+    }
+    const self = this;
+    wx.showModal({
+      title: copy.UI.pick.recordDialogTitle,
+      editable: true,
+      content: '',
+      placeholderText: copy.UI.pick.recordPlaceholderPrefix + measure.unit + copy.UI.pick.recordPlaceholderSuffix,
+      confirmText: copy.UI.pick.recordConfirm,
+      cancelText: copy.UI.pick.recordCancel,
+      success: function (r) {
+        if (!r.confirm) return;
+        const v = Number(String(r.content || '').trim());
+        if (!isFinite(v) || v <= 0) {
+          wx.showToast({ title: copy.UI.pick.recordInvalid, icon: 'none' });
+          return;
+        }
+        self.commitOwn(planId, chapterId, v);
+      },
+    });
+  },
+
+  commitOwn: function (planId, chapterId, value) {
+    const now = Date.now();
+    const res = store.commit(function (s) { return engine.checkIn(s, planId, now, chapterId, value); });
+    if (!res || !res.ok) {
+      wx.showToast({ title: (res && res.msg) || copy.UI.pick.needTask, icon: 'none' });
+      return;
+    }
+    wx.showToast({
+      title: copy.UI.pick.checkinToastPrefix + res.log.actualValue + ' ' + res.unit
+        + copy.UI.pick.checkinToastMid + engine.measureProgressText(res.progress),
+      icon: 'none',
+    });
+    this.refresh();
+  },
+
   onOpenPlan: function (event) {
     const ds = event.currentTarget.dataset;
     const planId = ds.planId || ds.id;
@@ -302,20 +350,7 @@ Page({
     if (!planId) return;
     const plan = engine.focusPlanOf(store.get(), planId);
     if (plan && plan.mode === 'checkin') {
-      const now = Date.now();
-      const res = store.commit(function (s) { return engine.checkIn(s, planId, now, chapterId); });
-      if (res && res.ok) {
-        const state = store.get();
-        const u = engine.unitOf(plan, chapterId);
-        const s = u ? engine.scheduleSlots(u.schedule, state.focus.logs, now, planId,
-          u.strictChapter ? chapterId : undefined) : null;
-        wx.showToast({
-          title: s
-            ? copy.UI.pick.checkinToastPrefix + s.doneCount + '/' + s.target + copy.UI.pick.checkinToastSuffix
-            : copy.UI.pick.checkinToastPrefix + res.todayCount + copy.UI.pick.checkinToastSuffix,
-          icon: 'none',
-        });
-      }
+      this.recordOwn(planId, chapterId);
       return;
     }
     let url = '/pages/focus/focus?id=' + encodeURIComponent(planId);

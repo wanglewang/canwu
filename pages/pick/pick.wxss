@@ -1,9 +1,72 @@
-/* 任务推荐页：与新建功法页同一套现代工具式表单语言（浅底卡片 + 圆角步进器），颜色全走令牌。 */
+/* 今日修行页：与新建功法页同一套现代工具式表单语言，颜色全走令牌。 */
 .pick-page {
     padding-bottom: calc(var(--page-bottom) + var(--safe-bottom));
 }
 
-/* ---------- 此刻做什么：一张主卡，一个标题，两枚按钮 ---------- */
+/* ---------- 页头：今天积累了几次成长 ---------- */
+.pk-head {
+    padding: var(--sp-2) 0 var(--sp-2);
+}
+
+.pk-head__top {
+    display: flex;
+    align-items: baseline;
+    gap: var(--sp-3);
+}
+
+.pk-head__title {
+    color: var(--c-imm-text);
+    font-size: var(--fs-h2);
+    font-weight: 700;
+}
+
+.pk-head__tag {
+    color: var(--c-imm-text-3);
+    font-size: var(--fs-caption);
+    letter-spacing: 2rpx;
+}
+
+.pk-head__gain {
+    display: block;
+    margin-top: var(--sp-3);
+    color: var(--c-imm-gold-text);
+    font-size: var(--fs-body);
+    font-weight: 600;
+}
+
+.pk-head__motto {
+    display: block;
+    margin-top: var(--sp-1);
+    color: var(--c-imm-text-3);
+    font-size: var(--fs-caption);
+}
+
+/* ---------- 推荐修行：一节标题加一张主卡 ---------- */
+.pk-sec {
+    margin-top: var(--sp-5);
+    padding: var(--sp-5);
+    border: 1rpx solid var(--c-imm-line);
+    border-radius: var(--r-lg);
+    background: var(--c-imm-panel);
+    box-shadow: var(--sh-card-hi);
+}
+
+.pk-hero-sec {
+    margin-top: var(--sp-4);
+    padding: 0;
+    border: 0;
+    background: transparent;
+    box-shadow: none;
+}
+
+.pk-sec__label {
+    display: block;
+    margin-bottom: var(--sp-3);
+    color: var(--c-imm-text-3);
+    font-size: var(--fs-caption);
+    letter-spacing: 2rpx;
+}
+
 .pk-hero {
     padding: var(--sp-5);
     border: 1rpx solid var(--c-imm-line);
@@ -13,11 +76,27 @@
     box-shadow: var(--sh-card-hi);
 }
 
-.pk-hero__k {
-    display: block;
+.pk-hero__line {
+    display: flex;
+    align-items: center;
+    gap: var(--sp-3);
+}
+
+.pk-hero__tier {
+    flex: none;
+    padding: 2rpx 16rpx;
+    border: 1rpx solid var(--c-imm-gold-dim);
+    border-radius: var(--r-pill);
+    background: var(--c-imm-gold-soft);
+    color: var(--c-imm-gold-text);
+    font-size: var(--fs-caption);
+    font-weight: 600;
+    line-height: 1.6;
+}
+
+.pk-hero__freq {
     color: var(--c-imm-text-3);
     font-size: var(--fs-caption);
-    letter-spacing: 2rpx;
 }
 
 .pk-hero__title {
@@ -29,28 +108,20 @@
     line-height: 1.3;
 }
 
-.pk-hero__meta {
-    display: flex;
-    align-items: center;
-    gap: var(--sp-3);
-    margin-top: var(--sp-3);
-}
-
-.pk-hero__tag {
+.pk-hero__chapter {
+    display: block;
+    margin-top: var(--sp-1);
     color: var(--c-imm-text-2);
     font-size: var(--fs-note);
 }
 
-.pk-hero__freq {
-    flex: none;
-    padding: 2rpx 16rpx;
-    border: 1rpx solid var(--c-imm-gold-dim);
-    border-radius: var(--r-pill);
-    background: var(--c-imm-gold-soft);
-    color: var(--c-imm-gold-text);
-    font-size: var(--fs-caption);
-    font-weight: 600;
-    line-height: 1.6;
+.pk-hero__big {
+    display: block;
+    margin-top: var(--sp-4);
+    color: var(--c-imm-text);
+    font-size: var(--fs-h3);
+    font-weight: 700;
+    letter-spacing: 1rpx;
 }
 
 .pk-hero__reason {
@@ -75,22 +146,17 @@
 
 .pk-hero__empty {
     display: block;
-    margin-top: var(--sp-3);
     color: var(--c-imm-text-2);
     font-size: var(--fs-body);
     line-height: var(--lh-body);
 }
 
-/* ---------- 通用小节卡：今日已做 / 自创功法 ---------- */
-.pk-sec {
-    margin-top: var(--sp-5);
-    padding: var(--sp-5);
-    border: 1rpx solid var(--c-imm-line);
-    border-radius: var(--r-lg);
-    background: var(--c-imm-panel);
-    box-shadow: var(--sh-card-hi);
+.pk-hero__empty-btn {
+    width: 100%;
+    margin-top: var(--sp-4);
 }
 
+/* ---------- 还可以尝试 ---------- */
 .pk-sec__head {
     display: flex;
     align-items: baseline;
@@ -120,6 +186,76 @@
     color: var(--c-imm-text-3);
     font-size: var(--fs-body-sm);
     line-height: var(--lh-body);
+}
+
+.pk-others {
+    margin-top: var(--sp-3);
+    border-top: 1rpx solid var(--c-imm-line-soft);
+}
+
+.pk-other {
+    display: flex;
+    align-items: center;
+    gap: var(--sp-3);
+    padding: var(--sp-3) 0;
+}
+
+.pk-other + .pk-other {
+    border-top: 1rpx solid var(--c-imm-line-soft);
+}
+
+.pk-other__body {
+    flex: 1;
+    min-width: 0;
+}
+
+.pk-other__line {
+    display: flex;
+    align-items: center;
+    gap: var(--sp-2);
+    min-width: 0;
+}
+
+.pk-other__title {
+    flex: 0 1 auto;
+    min-width: 0;
+    color: var(--c-imm-text);
+    font-size: var(--fs-body);
+    font-weight: 600;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.pk-other__tier {
+    flex: none;
+    color: var(--c-imm-text-3);
+    font-size: var(--fs-caption);
+}
+
+.pk-other__reason {
+    display: block;
+    margin-top: 4rpx;
+    color: var(--c-imm-text-2);
+    font-size: var(--fs-caption);
+    line-height: var(--lh-body);
+}
+
+.pk-other__go {
+    flex: none;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 96rpx;
+    height: 56rpx;
+    padding: 0 var(--sp-3);
+    border: 1rpx solid var(--c-imm-primary);
+    border-radius: var(--r-sm);
+    background: var(--c-imm-primary-soft);
+    color: var(--c-imm-primary);
+    font-size: var(--fs-caption);
+    font-weight: 600;
+    line-height: 1;
 }
 
 /* ---------- 今日已做 ---------- */

@@ -187,6 +187,12 @@
     font-size: var(--fs-note);
 }
 
+.pl-op--on {
+    border-color: var(--c-imm-gold-dim);
+    background: var(--c-imm-gold-soft);
+    color: var(--c-imm-gold-text);
+}
+
 .pl-op--off {
     opacity: 0.35;
 }
@@ -340,6 +346,41 @@
     margin-top: var(--sp-3);
     padding-top: var(--sp-3);
     border-top: 1rpx dashed var(--c-imm-line-soft);
+}
+
+.pl-cmeasure {
+    margin-top: var(--sp-3);
+    padding-top: var(--sp-3);
+    border-top: 1rpx dashed var(--c-imm-line-soft);
+}
+
+.pl-mode--sub {
+    border-bottom: 0;
+    padding-bottom: 0;
+}
+
+.pl-target {
+    display: flex;
+    align-items: center;
+    gap: var(--sp-2);
+}
+
+.pl-target__input {
+    width: 180rpx;
+    height: 64rpx;
+    padding: 0 var(--sp-3);
+    border: 1rpx solid var(--c-imm-line);
+    border-radius: var(--r-md);
+    background: var(--c-imm-bg-2);
+    color: var(--c-imm-text);
+    font-size: var(--fs-body);
+    text-align: right;
+}
+
+.pl-target__unit {
+    min-width: 64rpx;
+    color: var(--c-imm-text-2);
+    font-size: var(--fs-note);
 }
 
 .pl-csched__head {

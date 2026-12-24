@@ -1,9 +1,8 @@
 'use strict';
 
-// 任务推荐：任务直接取自玩家自己建的自创功法，不另设任务池。
-// 功法与章节都可以各设一套频率（含一天里的多个时刻），设了独立频率的章节各自成为一条候选，
-// 其余章节仍随功法频率推进。这里按「现在该不该做、今天做过或凑够次数没有」每次只推荐一件；
-// 番茄钟进倒计时，打卡直接记一次。
+// 今日修行：候选直接取自玩家自己建的自创功法（独立执行按章节、顺序执行按整门功法），
+// 不设任务池，也不把没做完的事情当成逾期或欠账。推荐先分三档（继续修行、开启修行、自由探索），
+// 每档里再按积累空间、偏好、多久没做与计划日期排序，一次给出一件主推荐与几件还可以尝试的。
 
 const pageTheme = require('../../utils/theme.js');
 const store = require('../../utils/store.js');
@@ -27,29 +26,30 @@ function hhmm(min) {
   return pad2(Math.floor(m / 60)) + ':' + pad2(m % 60);
 }
 
-// 推荐理由：引擎给代码，这里拼成一句话。
+// 推荐理由：引擎给代码，这里拼成一句话。推荐只说明为什么现在合适，不写催促或逾期。
 function reasonTextOf(rec) {
+  if (rec.reason === 'inProgress') {
+    return copy.UI.pick.reasonInProgressPrefix + rec.bigText + copy.UI.pick.reasonInProgressSuffix;
+  }
+  if (rec.reason === 'done') return copy.UI.pick.reasonDone;
+  if (rec.reason === 'pomoAgain') return copy.UI.pick.reasonPomoAgain;
   if (rec.reason === 'dueTime') {
     return copy.UI.pick.reasonDueTimePrefix + rec.slotTime + copy.UI.pick.reasonDueTimeSuffix;
   }
   if (rec.reason === 'laterTime') {
     return copy.UI.pick.reasonLaterTimePrefix + rec.slotTime + copy.UI.pick.reasonLaterTimeSuffix;
   }
-  if (rec.reason === 'schedule') return copy.UI.pick.reasonSchedule;
   if (rec.reason === 'any') return copy.UI.pick.reasonAny;
   if (rec.reason === 'never') return copy.UI.pick.reasonNever;
-  if (rec.reason === 'progress') {
-    return copy.UI.pick.reasonProgressPrefix + rec.todayCount + copy.UI.pick.reasonProgressMid
-      + rec.target + copy.UI.pick.reasonProgressSuffix;
-  }
-  if (rec.reason === 'overdue') {
-    return copy.UI.pick.reasonOverduePrefix + rec.days + copy.UI.pick.reasonOverdueSuffix;
-  }
-  if (rec.reason === 'fresh') return copy.UI.pick.reasonFresh;
-  if (rec.reason === 'later') return copy.UI.pick.reasonLater;
+  if (rec.reason === 'waiting') return copy.UI.pick.reasonWaiting;
+  if (rec.reason === 'passedTime') return copy.UI.pick.reasonPassedTime;
+  if (rec.reason === 'early') return copy.UI.pick.reasonEarly;
+  if (rec.reason === 'offDay') return copy.UI.pick.reasonOffDay;
   if (rec.reason === 'expired') return copy.UI.pick.reasonExpired;
-  if (rec.reason === 'done') return copy.UI.pick.reasonDone;
-  return copy.UI.pick.reasonNext;
+  if (rec.reason === 'longAgo') {
+    return copy.UI.pick.reasonLongAgoPrefix + rec.days + copy.UI.pick.reasonLongAgoSuffix;
+  }
+  return copy.UI.pick.reasonFree;
 }
 
 Page({
@@ -59,11 +59,13 @@ Page({
     plans: [],
     planCount: 0,
     pick: null,
+    others: [],
+    todayGain: 0,
     todayText: '',
     todayItems: [],
   },
 
-  // 把所有功法展开成调度单元：设了独立频率的章节各算一件，其余归功法自身。
+  // 把所有功法展开成调度单元：独立执行的章节各算一件，顺序执行的功法整体算一件。
   allUnits: function (state) {
     const plans = state && state.focus && Array.isArray(state.focus.plans) ? state.focus.plans : [];
     const out = [];
@@ -74,8 +76,8 @@ Page({
     return out;
   },
 
-  // 由今日已做列表拼出每个调度单元今天记了几次、是否算「今天已经完成」；
-  // 设了每日时刻点的单元按时刻点槽位对账，未到点的时刻也算今天还没做完。
+  // 由今日已做列表与计量规则拼出每个调度单元今天记了多少、是否算「今天已达标」；
+  // 设了每日时刻点的单元另按时刻点槽位对账，供自创功法清单显示。
   todayProgress: function (units, today) {
     const state = store.get();
     const logs = state && state.focus && Array.isArray(state.focus.logs) ? state.focus.logs : [];
@@ -84,50 +86,52 @@ Page({
     const counts = {};
     const doneIds = {};
     const slots = {};
+    const measures = {};
     const now = Date.now();
-    for (let i = 0; i < today.list.length; i += 1) {
-      const l = today.list[i];
-      const uid = l.unitId || l.taskId;
-      if (!byId[uid]) continue;
-      if (l.kind === 'checkin') counts[uid] = (counts[uid] || 0) + 1;
-      else doneIds[uid] = true;
-    }
     for (let i = 0; i < units.length; i += 1) {
       const u = units[i];
       if (u.mode !== 'checkin') continue;
-      const s = engine.scheduleSlots(u.schedule, logs, now, u.plan.id,
-        u.strictChapter ? u.chapterId : undefined);
-      if (s) {
-        slots[u.unitId] = s;
-        counts[u.unitId] = s.doneCount;
-        doneIds[u.unitId] = s.complete;
-      } else {
-        doneIds[u.unitId] = (counts[u.unitId] || 0) >= u.target;
-      }
+      const filter = u.strictChapter ? u.chapterId : undefined;
+      const prog = engine.measureProgress(u.measure, logs, now, u.plan.id, filter);
+      measures[u.unitId] = prog;
+      counts[u.unitId] = prog.total;
+      doneIds[u.unitId] = prog.complete;
+      const s = engine.scheduleSlots(u.schedule, logs, now, u.plan.id, filter);
+      if (s) slots[u.unitId] = s;
     }
-    return { counts: counts, doneIds: doneIds, slots: slots };
+    for (let i = 0; i < today.list.length; i += 1) {
+      const l = today.list[i];
+      if (l.kind === 'checkin') continue;
+      const uid = l.unitId || l.taskId;
+      if (byId[uid]) doneIds[uid] = true;
+    }
+    return { counts: counts, doneIds: doneIds, slots: slots, measures: measures };
   },
 
   onLoad: function () {
     pageTheme.syncPage(this);
-    // 这一轮「重新推荐」已经看过的调度单元 id：换的时候先避开，都看过了再从头轮。
+    // 这一轮已经作为主卡或可尝试项看过的调度单元：换一个时先避开，都看过了再从头轮。
     this.shownIds = [];
-    this.refresh(false);
+    this.refresh(true);
   },
 
   onShow: function () {
     pageTheme.syncPage(this);
-    this.refresh(false);
+    this.refresh(true);
   },
 
+  // 自创功法清单里的一行：频率、今日计量进度与去练入口。
   buildUnitView: function (u, prog) {
     const s = prog.slots[u.unitId];
+    const m = prog.measures[u.unitId];
     const isCheckin = u.mode === 'checkin';
-    const count = s ? s.doneCount : (prog.counts[u.unitId] || 0);
-    const target = s ? s.target : u.target;
+    const measure = u.measure || engine.normalizeMeasure(null);
+    const progress = m || engine.measureProgress(measure, [], Date.now(), u.plan.id,
+      u.strictChapter ? u.chapterId : undefined);
     const nextText = s && !s.complete && s.nextTime >= 0
       ? ' · ' + copy.UI.pick.reasonLaterTimePrefix + hhmm(s.nextTime)
       : '';
+    const direct = isCheckin && measure.recordMode === 'count';
     return {
       id: u.unitId,
       planId: u.plan.id,
@@ -135,27 +139,46 @@ Page({
       title: u.label,
       scheduleText: engine.scheduleText(u.schedule),
       metaText: isCheckin
-        ? '今天 ' + count + ' / ' + target + ' 次' + nextText
+        ? engine.measureProgressText(progress) + nextText
         : u.plan.focusMin + copy.UI.pick.minUnit,
       isCheckin: isCheckin,
-      actionText: isCheckin ? copy.UI.pick.startCheckin : copy.UI.pick.startTask,
-      done: isCheckin ? (s ? s.complete : count >= target) : !!prog.doneIds[u.unitId],
+      actionText: isCheckin
+        ? (direct ? copy.UI.pick.startCheckin : copy.UI.pick.recordValue)
+        : copy.UI.pick.startTask,
+      done: isCheckin ? progress.complete : !!prog.doneIds[u.unitId],
+      paused: !!u.paused,
     };
   },
 
-  toPickView: function (rec, units, prog) {
-    let u = null;
-    for (let i = 0; i < units.length; i += 1) {
-      if (units[i].unitId === rec.unitId) { u = units[i]; break; }
-    }
-    if (!u) u = engine.unitOf(rec.plan, rec.chapterId);
-    const view = this.buildUnitView(u, prog);
-    view.reasonText = reasonTextOf(rec);
-    return view;
+  // 把引擎返回的推荐项收成页面视图：只带要显示的字，不把整份进度塞进 setData。
+  toRecView: function (item) {
+    const tierText = item.tier === 'continue'
+      ? copy.UI.pick.tierContinue
+      : (item.tier === 'start' ? copy.UI.pick.tierStart : copy.UI.pick.tierExplore);
+    const direct = item.isCheckin && item.recordMode === 'count';
+    return {
+      id: item.unitId,
+      planId: item.planId,
+      chapterId: item.chapterId,
+      advanceChapterId: item.advanceChapterId,
+      title: item.title,
+      chapterText: item.chapterText,
+      bigText: item.bigText,
+      scheduleText: item.scheduleText,
+      tier: item.tier,
+      tierText: tierText,
+      reasonText: reasonTextOf(item),
+      isCheckin: item.isCheckin,
+      direct: direct,
+      actionText: item.isCheckin
+        ? (direct ? copy.UI.pick.startCheckin : copy.UI.pick.recordValue)
+        : copy.UI.pick.startTask,
+      done: item.complete,
+    };
   },
 
-  // 当前推荐还在、今天没做完、且此刻仍落在它的频率里就留着；否则重新推荐一件。
-  refresh: function (forcePick) {
+  // 重新算一次推荐：默认清掉「换一个」的排除表，按当前进度给出新的主推荐与可尝试事项。
+  refresh: function (resetShown) {
     const state = store.get();
     const now = Date.now();
     const self = this;
@@ -163,35 +186,22 @@ Page({
     const units = this.allUnits(state);
     const today = engine.pickToday(state, now);
     const prog = this.todayProgress(units, today);
-
-    const cur = this.data.pick;
-    let curUnit = null;
-    for (let i = 0; i < units.length; i += 1) {
-      if (cur && units[i].unitId === cur.id) { curUnit = units[i]; break; }
-    }
-    const curMatch = curUnit ? engine.scheduleMatch(curUnit.schedule, now) : null;
-    const curSlots = curUnit ? engine.scheduleSlots(curUnit.schedule, state.focus.logs, now,
-      curUnit.plan.id, curUnit.strictChapter ? curUnit.chapterId : undefined) : null;
-    const curHit = curSlots ? curSlots.due : (curMatch && curMatch.hit);
+    if (resetShown !== false) this.shownIds = [];
+    if (!this.shownIds) this.shownIds = [];
+    const rec = engine.recommendPractice(state, { now: now, exclude: this.shownIds });
     let pick = null;
-    if (curUnit && !prog.doneIds[curUnit.unitId] && curHit && !forcePick) {
-      pick = this.buildUnitView(curUnit, prog);
-      pick.reasonText = curSlots
-        ? reasonTextOf({ reason: 'dueTime', slotTime: hhmm(curSlots.nextTime) })
-        : cur.reasonText;
-    } else {
-      this.shownIds = [];
-      const rec = engine.recommendPick(state, { now: now, exclude: this.shownIds });
-      pick = rec.ok ? this.toPickView(rec, units, prog) : null;
-      if (rec.ok) this.shownIds = [rec.unitId];
+    const others = [];
+    if (rec.ok) {
+      pick = this.toRecView(rec.primary);
+      for (let i = 0; i < rec.others.length; i += 1) others.push(this.toRecView(rec.others[i]));
+      this.shownIds = [rec.primary.unitId];
     }
-
     const todayItems = today.list.map(function (l) {
       return {
         id: l.id,
         title: l.title,
         metaText: l.kind === 'checkin'
-          ? clockOf(l.at) + ' · 已记 1 次'
+          ? clockOf(l.at) + ' · ' + copy.UI.pick.checkinToastPrefix + l.actualValue + ' ' + l.unit
           : clockOf(l.at) + ' · ' + l.minutes + copy.UI.pick.minUnit,
       };
     });
@@ -200,59 +210,93 @@ Page({
     if (today.checkins > 0) {
       todayText += copy.UI.pick.todayCheckinPrefix + today.checkins + copy.UI.pick.todayCheckinSuffix;
     }
-
     this.setData({
       plans: units.map(function (u) { return self.buildUnitView(u, prog); }),
       planCount: rawPlans.length,
       pick: pick,
+      others: others,
+      todayGain: today.rounds,
       todayItems: todayItems,
       todayText: todayText,
     });
   },
 
+  // 换一个：从还没看过的候选里重挑一件主推荐，可尝试事项随之刷新。
   onReroll: function () {
     const state = store.get();
     const cur = this.data.pick;
-    const rec = engine.recommendPick(state, {
+    const rec = engine.recommendPractice(state, {
       now: Date.now(),
       exclude: this.shownIds,
       avoid: cur ? cur.id : '',
     });
     if (!rec.ok) { toast(copy.UI.pick.needTask); return; }
-    if (cur && rec.unitId === cur.id) { toast(copy.UI.pick.onlyOne); return; }
-    const units = this.allUnits(state);
-    const today = engine.pickToday(state, Date.now());
-    const prog = this.todayProgress(units, today);
-    this.shownIds.push(rec.unitId);
-    this.setData({ pick: this.toPickView(rec, units, prog) });
+    if (cur && rec.primary.unitId === cur.id) { toast(copy.UI.pick.onlyOne); return; }
+    const self = this;
+    this.shownIds.push(rec.primary.unitId);
+    this.setData({
+      pick: this.toRecView(rec.primary),
+      others: rec.others.map(function (x) { return self.toRecView(x); }),
+    });
   },
 
-  // 打卡：点一下记一次，不进倒计时，记完立刻刷新推荐与今日进度。
+  // 把这一笔写进存档并提示结果；计数打卡直接记 1，按实际量或只记数值的先经 onCheckIn 弹框输入。
+  commitCheckIn: function (planId, chapterId, value) {
+    const now = Date.now();
+    const res = store.commit(function (s) { return engine.checkIn(s, planId, now, chapterId, value); });
+    if (!res || !res.ok) {
+      toast((res && res.msg) || copy.UI.pick.needTask);
+      return false;
+    }
+    toast(copy.UI.pick.checkinToastPrefix + res.log.actualValue + ' ' + res.unit
+      + copy.UI.pick.checkinToastMid + engine.measureProgressText(res.progress));
+    this.refresh(true);
+    return true;
+  },
+
+  // 记录：按计量规则落一笔，不进倒计时；需要实际值或数值的先弹出输入框。
   onCheckIn: function (event) {
     const ds = event && event.currentTarget && event.currentTarget.dataset ? event.currentTarget.dataset : {};
     const pick = this.data.pick;
+    const fromList = !!ds.planId;
     const planId = ds.planId || (pick && pick.planId);
-    const chapterId = ds.chapterId || (pick && pick.chapterId) || '';
+    const chapterId = fromList ? (ds.chapterId || '') : ((pick && pick.chapterId) || '');
     if (!planId) return;
-    const now = Date.now();
-    const res = store.commit(function (s) { return engine.checkIn(s, planId, now, chapterId); });
-    if (!res || !res.ok) {
-      toast((res && res.msg) || copy.UI.pick.needTask);
+    const plan = engine.focusPlanOf(store.get(), planId);
+    if (!plan) return;
+    const u = engine.unitOf(plan, chapterId);
+    const measure = u ? u.measure : engine.normalizeMeasure(plan.measure);
+    if (measure.recordMode === 'count') {
+      this.commitCheckIn(planId, chapterId, 1);
       return;
     }
-    toast(res.slots
-      ? copy.UI.pick.checkinToastPrefix + res.slots.doneCount + '/' + res.slots.target
-        + copy.UI.pick.checkinToastSuffix
-      : copy.UI.pick.checkinToastPrefix + res.todayCount + copy.UI.pick.checkinToastSuffix);
-    this.refresh(false);
+    const self = this;
+    wx.showModal({
+      title: copy.UI.pick.recordDialogTitle,
+      editable: true,
+      content: '',
+      placeholderText: copy.UI.pick.recordPlaceholderPrefix + measure.unit + copy.UI.pick.recordPlaceholderSuffix,
+      confirmText: copy.UI.pick.recordConfirm,
+      cancelText: copy.UI.pick.recordCancel,
+      success: function (r) {
+        if (!r.confirm) return;
+        const v = Number(String(r.content || '').trim());
+        if (!isFinite(v) || v <= 0) {
+          toast(copy.UI.pick.recordInvalid);
+          return;
+        }
+        self.commitCheckIn(planId, chapterId, v);
+      },
+    });
   },
 
-  // 开始任务：直接进这件任务所属的自创功法番茄钟，并记下来源以便一轮后回到这里。
+  // 开始修行：进入这门功法（或这一章）的番茄钟，并记下来源以便一轮后回到这里。
   onStartTask: function () {
     const pick = this.data.pick;
     if (!pick) return;
+    const chapterId = pick.advanceChapterId || pick.chapterId || '';
     let url = '/pages/focus/focus?id=' + encodeURIComponent(pick.planId) + '&from=pick';
-    if (pick.chapterId) url += '&chapterId=' + encodeURIComponent(pick.chapterId);
+    if (chapterId) url += '&chapterId=' + encodeURIComponent(chapterId);
     wx.navigateTo({ url: url });
   },
 
@@ -270,10 +314,12 @@ Page({
     wx.navigateTo({ url: '/pages/plan/plan?id=' + encodeURIComponent(id) });
   },
 
+  // 点打卡行记一笔，点番茄钟行进对应倒计时；清单、主卡与可尝试事项共用。
   onGoPlan: function (event) {
     const ds = event.currentTarget.dataset;
     const planId = ds.planId;
     const chapterId = ds.chapterId || '';
+    const advanceId = ds.advanceId || chapterId;
     if (!planId) return;
     const state = store.get();
     const plan = engine.focusPlanOf(state, planId);
@@ -282,7 +328,7 @@ Page({
       return;
     }
     let url = '/pages/focus/focus?id=' + encodeURIComponent(planId) + '&from=pick';
-    if (chapterId) url += '&chapterId=' + encodeURIComponent(chapterId);
+    if (advanceId) url += '&chapterId=' + encodeURIComponent(advanceId);
     wx.navigateTo({ url: url });
   },
 

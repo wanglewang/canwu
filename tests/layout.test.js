@@ -1427,7 +1427,6 @@ check('三连互换：目标文案与提示按钮名各只有一份真源', func
     .forEach(function (want, i) {
       assert.ok(goalLines[i].indexOf(want) >= 0, '第 ' + (i + 1) + ' 段目标没写出数量：' + goalLines[i]);
     });
-  const pgJs = readPracticePage();
   assert.ok(read('pages/practice/practice.wxml').indexOf('roundGoalText') < 0,
     '准备页又摆回本局目标那一行：目标在局内横幅给');
   assert.ok(/function goalText\(\)/.test(matchSrc),
@@ -3497,38 +3496,41 @@ check('人物页图形化：战力主视觉、属性方章、进度条与成就�
   assert.ok(!/\{\{intro|\{\{guide|\{\{ruleText|\{\{decayTip/.test(wxml), '规则文字借图形化之名铺回人物页');
 });
 
-// 任务推荐从自创功法里取任务，频率在新建/编辑功法页设置。
+// 今日修行从自创功法里取候选，频率在新建/编辑功法页设置。
 // 入口在背包，页面在 pages/pick，说明是 help 的 pick / plan 主题；规则只讲在说明页。
-check('任务推荐挂在背包自创小节，页面注册、标题与说明主题对齐', function () {
+check('今日修行挂在背包自创小节，页面注册、标题与说明主题对齐', function () {
   const appCfg = require('../app.json');
   const nav = require('../data/navigation.js');
   const skillsWxml = read('pages/skills/skills.wxml');
   const skillsJs = read('pages/skills/skills.js');
   const help = read('data/help.js');
-  assert.ok(appCfg.pages.indexOf('pages/pick/pick') >= 0, 'app.json 没有注册任务推荐页');
-  assert.ok(nav.PAGE_TITLES.indexOf('任务推荐') >= 0, '导航标题表缺「任务推荐」');
-  assert.strictEqual(nav.HELP_TOPICS.pick, 'pick', '任务推荐的说明去向没接上 pick 主题');
+  assert.ok(appCfg.pages.indexOf('pages/pick/pick') >= 0, 'app.json 没有注册今日修行页');
+  assert.ok(nav.PAGE_TITLES.indexOf('今日修行') >= 0, '导航标题表缺「今日修行」');
+  assert.strictEqual(nav.HELP_TOPICS.pick, 'pick', '今日修行的说明去向没接上 pick 主题');
   assert.strictEqual(nav.HELP_TOPICS.plan, 'plan', '新建功法的说明去向没接上 plan 主题');
-  assert.ok(/pick:\s*\{\s*\n\s*title:\s*'任务推荐'[\s\S]*?key:\s*'rule'/.test(help),
-    '说明页缺任务推荐的规则一节');
-  assert.ok(/key:\s*'run'/.test(help.slice(help.indexOf('pick: {'))), '说明页缺「开始任务与今日已做」一节');
+  assert.ok(/pick:\s*\{\s*\n\s*title:\s*'今日修行'[\s\S]*?key:\s*'rule'/.test(help),
+    '说明页缺今日修行的「推荐怎么选」一节');
+  assert.ok(/pick:\s*\{\s*\n\s*title:\s*'今日修行'[\s\S]*?key:\s*'run'/.test(help),
+    '说明页缺「开始修行与今日已做」一节');
   assert.ok(/plan:\s*\{\s*\n\s*title:\s*'新建与编辑功法'[\s\S]*?key:\s*'schedule'/.test(help),
     '说明页缺频率设置一节');
+  assert.ok(/key:\s*'constraint'/.test(help.slice(help.indexOf('plan: {'))),
+    '说明页缺停用与严格执行一节');
   // 入口挂在洞天宝库的「快捷功能」三格里，图标走 assets/bag，红点表示已有可做的自创功法。
   assert.ok(/class="bag-quick__item[\s\S]{0,500}?bindtap="onOpenQuick"/.test(skillsWxml),
-    '洞天宝库的快捷功能没有挂任务推荐入口');
+    '洞天宝库的快捷功能没有挂今日修行入口');
   assert.ok(/src="\/assets\/bag\/\{\{item\.icon\}\}\.png"/.test(skillsWxml),
     '快捷功能入口图标没走本地资源');
   assert.ok(/\{\{item\.sub\}\}/.test(skillsWxml) && /quickItems:/.test(skillsJs) && /quickItems/.test(skillsWxml),
     '快捷功能卡片没有副行，或列表没由页面拼出');
   assert.ok(/copy\.UI\.pick\.name/.test(skillsJs) && /copy\.UI\.bagPage\.quickPickSub/.test(skillsJs),
-    '任务推荐入口的文案没用 copy.UI 真源');
+    '今日修行入口的文案没用 copy.UI 真源');
   assert.ok(/dot: focusPlans\.length > 0/.test(skillsJs),
-    '任务推荐入口的红点没按「有没有建过自创功法」点亮');
+    '今日修行入口的红点没按「有没有建过自创功法」点亮');
   assert.ok(/engine\.scheduleText\(u\.schedule\)/.test(skillsJs),
     '背包自创功法行没显示频率');
   assert.ok(/onOpenQuick:\s*function[\s\S]{0,400}\/pages\/pick\/pick/.test(skillsJs),
-    'onOpenQuick 没跳到任务推荐页');
+    'onOpenQuick 没跳到今日修行页');
 });
 
 check('自创功法编辑页能设频率：五类、周几、几号、指定日期与起止时刻', function () {
@@ -3560,41 +3562,51 @@ check('自创功法编辑页能设频率：五类、周几、几号、指定日�
   assert.strictEqual((wxml.match(/bindtap="onGoHelp"/g) || []).length, 1, '编辑页说明入口不唯一');
 });
 
-check('任务推荐页：候选取自自创功法，一次只给一件，可重推、可开始，规则只在说明页', function () {
+check('今日修行页：候选取自自创功法，分三档给一件主推荐与可尝试，可换可开始，规则只在说明页', function () {
   const js = read('pages/pick/pick.js');
   const wxml = read('pages/pick/pick.wxml');
   const wxss = read('pages/pick/pick.wxss');
-  // 引擎能力：候选是 state.focus.plans，推荐按频率与今日状态排序，排除已看过的、避开当前这件。
-  assert.ok(/state\.focus\.plans/.test(js) && /engine\.recommendPick\(/.test(js),
-    '页面没有从自创功法取推荐');
-  assert.ok(/engine\.scheduleMatch\(/.test(js), '页面没按当前时刻校验频率');
+  // 引擎能力：候选是 state.focus.plans，按三档推荐取一件主推荐与几件还可以尝试的。
+  assert.ok(/state\.focus\.plans/.test(js) && /engine\.recommendPractice\(/.test(js),
+    '页面没有从自创功法取修行推荐');
   assert.ok(/exclude:\s*this\.shownIds/.test(js) && /avoid:\s*cur \? cur\.id : ''/.test(js),
-    '重新推荐没把已看过的排除掉或没避开当前这件');
+    '换一个没把这一轮看过的排除掉或没避开当前这件');
   assert.ok(/&from=pick/.test(js) && !/PICK_PLAN_ID|autostart=1/.test(js),
-    '开始任务没有直接进对应自创功法的番茄钟');
+    '开始修行没有直接进对应自创功法的番茄钟');
   // 配置都在功法自己的编辑页，本页只给新建、编辑、直接去练的入口。
-  for (const fn of ['onNewPlan', 'onEditPlan', 'onGoPlan', 'onOpenLog', 'onReroll', 'onStartTask']) {
-    assert.ok(new RegExp(fn + ':').test(js), '任务推荐页缺 ' + fn);
+  for (const fn of ['onNewPlan', 'onEditPlan', 'onGoPlan', 'onOpenLog', 'onReroll', 'onStartTask', 'onCheckIn']) {
+    assert.ok(new RegExp(fn + ':').test(js), '今日修行页缺 ' + fn);
   }
-  assert.ok(!/savePickTask|removePickTask|onSubmitTask/.test(js), '任务推荐页还留着独立任务池');
-  // 页面结构：主卡、今日已做、自创功法清单三块齐，空态各有去处。
-  for (const cls of ['pk-hero', 'pk-today', 'pk-tasks']) {
+  assert.ok(!/savePickTask|removePickTask|onSubmitTask/.test(js), '今日修行页还留着独立任务池');
+  // 三档与理由都走文案真源，页面不自己写死一套分档名。
+  assert.ok(/copy\.UI\.pick\.tierContinue/.test(js) && /copy\.UI\.pick\.tierStart/.test(js)
+    && /copy\.UI\.pick\.tierExplore/.test(js), '三档推荐标签没走文案真源');
+  assert.ok(/copy\.UI\.pick\.reasonInProgressPrefix/.test(js) && /copy\.UI\.pick\.reasonEarly/.test(js)
+    && /copy\.UI\.pick\.reasonNever/.test(js), '推荐理由没走文案真源');
+  // 页面结构：页头、主卡、还可以尝试、今日已做、自创功法清单齐，空态各有去处。
+  for (const cls of ['pk-head', 'pk-hero', 'pk-others', 'pk-today', 'pk-tasks']) {
     assert.ok(wxml.indexOf(cls) >= 0, '页面缺区块 ' + cls);
   }
+  assert.ok(/\{\{copy\.pick\.gainPrefix\}\}\{\{todayGain\}\}\{\{copy\.pick\.gainSuffix\}\}/.test(wxml)
+    && /\{\{copy\.pick\.gainMotto\}\}/.test(wxml), '页头缺今日成长次数或座右铭');
+  assert.ok(/\{\{copy\.pick\.primaryLabel\}\}/.test(wxml) && /\{\{copy\.pick\.othersTitle\}\}/.test(wxml),
+    '主卡或还可以尝试的标题没走真源');
   assert.ok(/\{\{copy\.pick\.emptyHero\}\}/.test(wxml) && /\{\{copy\.pick\.poolEmpty\}\}/.test(wxml)
     && /\{\{copy\.pick\.todayEmpty\}\}/.test(wxml), '页面缺某个空态');
-  assert.ok(/bindtap="onReroll"[\s\S]*?bindtap="onStartTask"/.test(wxml), '主卡两个动作没摆在一起');
+  assert.ok(/bindtap="onReroll"[\s\S]*?bindtap="onCheckIn"/.test(wxml)
+    && /bindtap="onStartTask"/.test(wxml), '主卡两个动作没摆在一起');
   assert.ok(/catchtap="onEditPlan"/.test(wxml) && /catchtap="onGoPlan"/.test(wxml),
     '自创功法清单缺编辑或直接去练入口');
-  assert.strictEqual((wxml.match(/bindtap="onGoHelp"/g) || []).length, 1, '任务推荐页说明入口不唯一');
+  assert.ok(/copy\.pick\.pausedTag/.test(wxml), '自创功法清单没标出已停用');
+  assert.strictEqual((wxml.match(/bindtap="onGoHelp"/g) || []).length, 1, '今日修行页说明入口不唯一');
   assert.ok(/class="pg__foot"[\s\S]*本页说明/.test(wxml), '页尾缺本页说明');
   // 规则不铺回页面，也不许裸色值。
-  assert.ok(!/ruleText|decayTip|goalText|intro|guideText/.test(js + wxml), '规则文字又铺回任务推荐页');
-  assert.ok(!/#[0-9a-fA-F]{6}\b|rgba?\(/.test(wxss), '任务推荐页样式写了裸色值');
-  assert.ok(/var\(--/.test(wxss), '任务推荐页样式没走令牌');
+  assert.ok(!/ruleText|decayTip|goalText|intro|guideText/.test(js + wxml), '规则文字又铺回今日修行页');
+  assert.ok(!/#[0-9a-fA-F]{6}\b|rgba?\(/.test(wxss), '今日修行页样式写了裸色值');
+  assert.ok(/var\(--/.test(wxss), '今日修行页样式没走令牌');
 });
 
-check('打卡模式：新建页可选模式与每天次数，任务推荐与背包能一键记一次', function () {
+check('计量规则：编辑页可配计量方式、单位、记录方式与目标值，推荐与背包按计量进度记录', function () {
   const planJs = read('pages/plan/plan.js');
   const planWxml = read('pages/plan/plan.wxml');
   const planWxss = read('pages/plan/plan.wxss');
@@ -3603,31 +3615,43 @@ check('打卡模式：新建页可选模式与每天次数，任务推荐与背�
   const skillsJs = read('pages/skills/skills.js');
   const logJs = read('pages/focus-log/focus-log.js');
   const help = require('../data/help.js').TOPICS;
-  assert.ok(/engine\.PLAN_MODES/.test(planJs), '模式选项没取引擎真源');
-  for (const fn of ['onMode', 'onTargetDec', 'onTargetInc']) {
+  assert.ok(/engine\.PLAN_MODES/.test(planJs) && /engine\.MEASURE_TYPES/.test(planJs)
+    && /engine\.MEASURE_UNITS/.test(planJs) && /engine\.measureRecordModes/.test(planJs),
+  '模式或计量规则没取引擎真源');
+  for (const fn of ['onMode', 'onMeasureType', 'onMeasureUnit', 'onMeasureRecordMode', 'onMeasureTargetInput']) {
     assert.ok(new RegExp(fn + ':').test(planJs), '编辑页缺 ' + fn);
   }
-  assert.ok(/bindtap="onMode"/.test(planWxml) && /bindtap="onTargetDec"/.test(planWxml)
-    && /bindtap="onTargetInc"/.test(planWxml), '编辑页模式或次数步进没接线');
-  assert.ok(/wx:if="\{\{!isCheckin\}\}"/.test(planWxml) && /wx:else class="pl-card"/.test(planWxml),
-    '番茄钟时长与打卡次数没有按模式切换');
-  assert.ok(/mode:\s*this\.draft\.mode/.test(planJs) && /target:\s*this\.draft\.target/.test(planJs)
-    && /schedule:\s*scheduleOfDraft\(this\.draft\)/.test(planJs), '保存或草稿没带模式与次数');
-  assert.ok(/copy\.UI\.plan\.modeCheckin/.test(planJs) && /copy\.plan\.targetLabel/.test(planWxml),
-    '打卡文案没走真源');
+  assert.ok(/bindtap="onMode"/.test(planWxml) && /bindtap="onMeasureType"/.test(planWxml)
+    && /bindtap="onMeasureUnit"/.test(planWxml) && /bindtap="onMeasureRecordMode"/.test(planWxml)
+    && /bindinput="onMeasureTargetInput"/.test(planWxml), '编辑页计量规则控件没接线');
+  assert.ok(/wx:if="\{\{!isCheckin\}\}"/.test(planWxml)
+    && /wx:if="\{\{isCheckin && !isIndependent\}\}"/.test(planWxml)
+    && /wx:if="\{\{isIndependent && isCheckin\}\}"/.test(planWxml),
+  '番茄钟时长卡与计量规则卡没有按模式和执行方式切换');
+  assert.ok(/measure:\s*measure/.test(planJs)
+    && /measure:\s*self\.draft\.executionMode === 'independent' && c\.measure/.test(planJs)
+    && /schedule:\s*scheduleOfDraft\(this\.draft\)/.test(planJs), '保存或草稿没带计量规则');
+  assert.ok(/copy\.UI\.plan\.modeCheckin/.test(planJs) && /copy\.plan\.measureTitle/.test(planWxml),
+    '打卡与计量规则文案没走真源');
   assert.ok(!/#[0-9a-fA-F]{6}\b|rgba?\(/.test(planWxss), '编辑页样式写了裸色值');
-  assert.ok(/engine\.checkIn\(/.test(pickJs) && /bindtap="onCheckIn"/.test(pickWxml),
-    '任务推荐没有一键记一次');
-  assert.ok(/copy\.UI\.pick\.startCheckin/.test(pickJs) && /copy\.UI\.pick\.reasonProgress/.test(pickJs),
-    '推荐按钮与进度理由没走真源');
-  assert.ok(/todayCheckinCount/.test(skillsJs) && /engine\.checkIn\(/.test(skillsJs),
-    '背包自创列表没接打卡次数与一键记一次');
-  assert.ok(/l\.kind === 'checkin'/.test(logJs), '专注记录没区分打卡日志');
+  assert.ok(/engine\.measureProgress\(/.test(pickJs) && /engine\.measureProgressText\(/.test(pickJs)
+    && /bindtap="onCheckIn"/.test(pickWxml), '今日修行没按计量进度显示或没有记录入口');
+  assert.ok(/engine\.checkIn\(s, planId, now, chapterId, value\)/.test(pickJs)
+    && /wx\.showModal\(/.test(pickJs) && /editable:\s*true/.test(pickJs),
+  '今日修行没支持按实际量输入记录');
+  assert.ok(/copy\.UI\.pick\.startCheckin/.test(pickJs) && /copy\.UI\.pick\.recordValue/.test(pickJs)
+    && /copy\.UI\.pick\.reasonInProgressPrefix/.test(pickJs), '推荐按钮与进度理由没走真源');
+  assert.ok(/engine\.measureProgress\(/.test(skillsJs)
+    && /engine\.checkIn\(s, planId, now, chapterId, value\)/.test(skillsJs)
+    && /editable:\s*true/.test(skillsJs), '背包自创列表没接计量进度与输入记录');
+  assert.ok(/l\.kind === 'checkin'/.test(logJs) && /l\.actualValue/.test(logJs), '专注记录没显示打卡实际值');
   assert.ok(/plan\.mode === 'checkin'/.test(read('pages/focus/focus.js'))
     && /copy\.UI\.focus\.checkinOnly/.test(read('pages/focus/focus.js')),
   '番茄钟页没拦住误入的打卡功法');
-  assert.ok(/打卡配每天次数，可设 1 到 20 次/.test(help.plan.sections[0].lines[0])
-    && /打卡功法点「记一次」/.test(help.pick.sections[2].lines[1]), '说明页没讲清打卡');
+  const planText = help.plan.sections.map(function (s) { return s.lines.join(' '); }).join(' ');
+  assert.ok(/计量方式决定量什么/.test(planText) && /记录方式有三种/.test(planText),
+    '说明页没讲清计量规则');
+  assert.ok(/打卡功法按计量规则记录/.test(help.pick.sections[2].lines[1]), '说明页没讲清打卡记录方式');
 });
 
 check('每日时刻：编辑页可加删时刻与按次数均分，推荐与背包按槽位显示', function () {
@@ -3650,10 +3674,12 @@ check('每日时刻：编辑页可加删时刻与按次数均分，推荐与背�
   '编辑页时刻点控件没接线');
   assert.ok(!/#[0-9a-fA-F]{6}\b|rgba?\(/.test(planWxss), '时刻点样式写了裸色值');
   assert.ok(/engine\.scheduleSlots\(/.test(pickJs) && /rec\.slotTime/.test(pickJs)
-    && /copy\.UI\.pick\.reasonDueTimePrefix/.test(pickJs), '任务推荐没接时刻点槽位与到点理由');
+    && /copy\.UI\.pick\.reasonDueTimePrefix/.test(pickJs), '今日修行没接时刻点槽位与到点理由');
   assert.ok(/engine\.scheduleSlots\(/.test(skillsJs), '背包自创列表没接时刻点进度');
-  assert.ok(/多个具体时刻/.test(help.plan.sections[1].lines[3])
-    && /按时刻点推进/.test(help.pick.sections[1].lines[3]), '说明页没讲清多个时刻');
+  const planText = help.plan.sections.map(function (s) { return s.lines.join(' '); }).join(' ');
+  const pickText = help.pick.sections.map(function (s) { return s.lines.join(' '); }).join(' ');
+  assert.ok(/多个具体时刻/.test(planText) && /每记一次就认领一个时刻/.test(pickText)
+    && /槽位推进/.test(pickText), '说明页没讲清多个时刻');
 });
 
 check('番茄钟按来源回任务推荐，一轮收尾回到任务推荐领下一件', function () {
@@ -3690,10 +3716,10 @@ check('功法执行方式：按单元推荐与页面接线', function () {
     && /schedule: self\.draft\.executionMode === 'independent' && c\.sched/.test(planJs),
     '功法执行方式与章节频率没写进存档');
   assert.ok(/engine\.scheduleUnits/.test(pickJs) && /engine\.scheduleUnits/.test(skillsJs),
-    '推荐与背包没按调度单元展开');
-  assert.ok(/engine\.checkIn\(s, planId, now, chapterId\)/.test(pickJs)
-    && /engine\.checkIn\(s, planId, now, chapterId\)/.test(skillsJs),
-    '打卡没把章节号带进引擎');
+    '今日修行与背包没按调度单元展开');
+  assert.ok(/engine\.checkIn\(s, planId, now, chapterId, value\)/.test(pickJs)
+    && /engine\.checkIn\(s, planId, now, chapterId, value\)/.test(skillsJs),
+    '打卡没把章节号与实际值带进引擎');
   assert.ok(/&chapterId=/.test(pickJs) && /query\.chapterId/.test(focusJs),
     '章节级番茄钟没把章节号传到专注页');
   assert.ok(/data-chapter-id/.test(pickWxml) && /data-chapter-id/.test(read('pages/skills/skills.wxml')),
@@ -3729,6 +3755,53 @@ check('执行方式切换：功法层频率搬运、清空与一致性校验落�
     && /同一门功法的章节执行方式必须一致/.test(engineSrc)
     && /c\.execMode && c\.execMode !== execMode/.test(engineSrc),
     '引擎没按功法执行方式生成调度单元或漏了一致性校验');
+});
+
+check('修行推荐：停用与严格约束落到引擎、编辑页、推荐页与说明', function () {
+  const engineSrc = read('utils/game/focus.js');
+  const planJs = read('pages/plan/plan.js');
+  const planWxml = read('pages/plan/plan.wxml');
+  const planWxss = read('pages/plan/plan.wxss');
+  const pickWxml = read('pages/pick/pick.wxml');
+  const copySrc = read('data/copy.js');
+  assert.ok(/function strictScheduleOpen/.test(engineSrc)
+    && /if \(!strictScheduleOpen\(schedule, now, slots\)\) continue;/.test(engineSrc)
+    && /strictScheduleOpen\(wholeSchedule, ts, beforeSlots\)/.test(engineSrc),
+  '引擎没在推荐与记录两侧同时拦严格约束');
+  assert.ok(/PRACTICE_TIER_BASE = \{ continue: 3000, start: 2000, explore: 1000 \}/.test(engineSrc)
+    && /let tier = 'explore'/.test(engineSrc) && /if \(hasToday\) tier = 'continue'/.test(engineSrc)
+    && /else if \(onDay\) tier = 'start'/.test(engineSrc),
+  '引擎没有按继续、开启、探索三档划分推荐');
+  assert.ok(/if \(!p \|\| p\.paused\) continue;/.test(engineSrc) && /if \(u\.paused\) continue;/.test(engineSrc),
+    '停用的功法或章节没从推荐里排除');
+  assert.ok(/schedule\.strict/.test(engineSrc) && /今天的时刻已经记满了/.test(engineSrc)
+    && /今天的次数已经记满了/.test(engineSrc), '严格约束没在记录入口拦住超额');
+  for (const fn of ['onTogglePaused', 'onChapterPaused', 'onSchedStrict', 'onChapterSchedStrict']) {
+    assert.ok(new RegExp(fn + ':').test(planJs), '编辑页缺 ' + fn);
+  }
+  assert.ok(/strict: !!d\.schedStrict/.test(planJs) && /paused: !!this\.draft\.paused/.test(planJs)
+    && /paused: self\.draft\.executionMode === 'independent' \? !!c\.paused : false/.test(planJs),
+  '编辑页保存没带停用或严格约束');
+  assert.ok(/bindtap="onTogglePaused"/.test(planWxml) && /bindtap="onSchedStrict"/.test(planWxml)
+    && /bindtap="onChapterPaused"/.test(planWxml) && /bindtap="onChapterSchedStrict"/.test(planWxml),
+  '编辑页停用或严格约束控件没接线');
+  assert.ok(/copy\.plan\.planStatusOff/.test(planWxml) && /copy\.plan\.strictOn/.test(planWxml)
+    && /copy\.plan\.chapterPause/.test(planWxml), '编辑页状态与严格约束文案没走真源');
+  assert.ok(/planStatusOff: '已停用'/.test(copySrc) && /strictOn: '严格按时刻'/.test(copySrc),
+    '停用与严格约束文案没进真源');
+  assert.ok(/copy\.pick\.pausedTag/.test(pickWxml), '今日修行清单没标出已停用');
+  assert.ok(/copy\.UI\.pick\.pausedTag/.test(read('pages/skills/skills.js')), '背包自创列表没标出已停用');
+  assert.ok(!/#[0-9a-fA-F]{6}\b|rgba?\(/.test(planWxss), '编辑页样式写了裸色值');
+  const pickText = require('../data/help.js').TOPICS.pick.sections
+    .map(function (s) { return s.lines.join(' '); }).join(' ');
+  const planText = require('../data/help.js').TOPICS.plan.sections
+    .map(function (s) { return s.lines.join(' '); }).join(' ');
+  assert.ok(/还没到计划日期或今天不是约定日的事项不会被藏起来/.test(pickText)
+    && /日期只影响排序先后，不是硬性门槛/.test(pickText),
+  '说明页没讲清日期只影响排序、可以提前体验');
+  assert.ok(/不统计逾期、不记欠账/.test(pickText), '说明页没讲清不制造逾期压力');
+  assert.ok(/严格按时刻/.test(pickText) && /已停用后不再进入今日修行/.test(planText),
+    '说明页没讲清停用与严格约束');
 });
 
 // README 里抄了本文件的项数，抄错不红就等于文档可以随便漂移。

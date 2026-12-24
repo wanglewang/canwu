@@ -18,6 +18,7 @@ const FOCUS_LIMITS = {
   chaptersMin: 1, chaptersMax: 30,
   chapterTitleMax: 20, tomatoesMin: 1, tomatoesMax: 20,
   targetMin: 1, targetMax: 20, targetStep: 1, targetDefault: 1,
+  measureTargetMax: 999999, measureUnitMax: 8,
   timesMax: 20,
   themeMax: 40, noteMax: 500,
   logMax: 300, planMax: 50,
@@ -28,6 +29,138 @@ const PLAN_MODES = ['pomodoro', 'checkin'];
 // 功法层执行方式：independent 时各章节独立排程，sequential 时全章按功法频率顺序推进。
 // 一门功法只能取其一，章节不再各自声明执行方式，保证「同一门功法内章节执行模式一致」。
 const EXECUTION_MODES = ['independent', 'sequential'];
+
+// 计量规则：功法与章节负责定义事项和执行关系，调度规则管「什么时候做」，计量规则管「做多少算完成」。
+// 计量规则与调度规则同处一个调度单元：顺序执行归功法，独立执行时每章各带一套。
+const MEASURE_TYPES = ['count', 'time', 'volume', 'distance', 'quantity', 'mass', 'none'];
+const MEASURE_UNITS = {
+  count: ['次', '个', '片', '粒', '组'],
+  time: ['分钟', '小时'],
+  volume: ['毫升', '升'],
+  distance: ['米', '公里'],
+  quantity: ['页', '件', '组'],
+  mass: ['公斤', '克'],
+  none: ['次'],
+};
+// 记录方式：value 每次输入实际量并按调度周期累计；count 每次点一下 +1；log 每次记一个独立数值不累计。
+const MEASURE_RECORD_MODES = ['value', 'count', 'log'];
+const MEASURE_AGGREGATION = { value: 'sum', count: 'count', log: 'latest' };
+
+function measureRecordModes(type) {
+  if (type === 'none') return ['count'];
+  if (type === 'count') return ['count', 'value'];
+  return ['value', 'log'];
+}
+
+function roundNum(n) {
+  return Math.round(Number(n) * 100) / 100;
+}
+
+function numText(n) {
+  const r = roundNum(isFinite(Number(n)) ? Number(n) : 0);
+  return String(r);
+}
+
+// 计量规则归一：未知类型退回按次数，单位不在该类型表里退回默认单位，
+// 记录方式按类型允许的范围归一；只记录完成与不累计的记录方式目标恒为 1。
+function normalizeMeasure(raw, fallbackTarget) {
+  const src = raw && typeof raw === 'object' ? raw : {};
+  const type = MEASURE_TYPES.indexOf(src.type) >= 0 ? src.type : 'count';
+  const units = MEASURE_UNITS[type];
+  const unit = units.indexOf(src.unit) >= 0 ? src.unit : units[0];
+  const allowed = measureRecordModes(type);
+  const recordMode = allowed.indexOf(src.recordMode) >= 0 ? src.recordMode : allowed[0];
+  const fb = fallbackTarget === undefined || fallbackTarget === null || fallbackTarget === ''
+    ? 1 : Number(fallbackTarget);
+  const rawTarget = src.target === undefined || src.target === null || src.target === ''
+    ? fb : Number(src.target);
+  let target = 1;
+  if (type !== 'none' && recordMode !== 'log') {
+    if (recordMode === 'count') {
+      target = clampInt(rawTarget, FOCUS_LIMITS.targetMin, FOCUS_LIMITS.targetMax, 1);
+    } else {
+      const n = isFinite(rawTarget) && rawTarget > 0 ? rawTarget : 1;
+      target = roundNum(Math.max(0.01, Math.min(FOCUS_LIMITS.measureTargetMax, n)));
+    }
+  }
+  return {
+    type: type,
+    unit: unit,
+    recordMode: recordMode,
+    aggregation: MEASURE_AGGREGATION[recordMode],
+    target: target,
+  };
+}
+
+// 计量规则的一句话摘要，用在编辑页预览与保存摘要上。
+function measureText(measure) {
+  const m = normalizeMeasure(measure);
+  if (m.recordMode === 'log') return '每天记一次 ' + m.unit;
+  if (m.type === 'none') return '每天记一次';
+  if (m.recordMode === 'value') return '每天累计 ' + numText(m.target) + ' ' + m.unit;
+  return '每天 ' + numText(m.target) + ' ' + m.unit;
+}
+
+// 同一调度周期（本地日）内的计量汇总：实际值、累计值、是否达标。
+// 达到目标自动判定完成，但记录仍可继续追加，超额不改判定。
+function measureProgress(measure, logs, now, planId, chapterId) {
+  const m = normalizeMeasure(measure);
+  const ts = now || Date.now();
+  const today = todayKey(ts);
+  const list = Array.isArray(logs) ? logs : [];
+  let count = 0;
+  let sum = 0;
+  let latest = 0;
+  let lastAt = -1;
+  for (let i = 0; i < list.length; i += 1) {
+    const l = list[i];
+    if (!l || l.result !== 'done' || l.kind !== 'checkin') continue;
+    if (planId && l.planId !== planId) continue;
+    if (chapterId !== undefined && (l.chapterId || '') !== chapterId) continue;
+    const key = l.dayKey || todayKey(Number(l.startedAt) || ts);
+    if (key !== today) continue;
+    const at = Number(l.endedAt) || Number(l.startedAt) || 0;
+    const rawVal = Number(l.actualValue);
+    const v = isFinite(rawVal) && rawVal > 0 ? rawVal : 1;
+    count += 1;
+    if (m.recordMode === 'value') sum += v;
+    if (at >= lastAt) { lastAt = at; latest = v; }
+  }
+  sum = roundNum(sum);
+  let total = count;
+  let complete = count >= m.target;
+  if (m.recordMode === 'value') {
+    total = sum;
+    complete = sum >= m.target;
+  } else if (m.recordMode === 'log') {
+    total = latest;
+    complete = count > 0;
+  }
+  return {
+    type: m.type,
+    unit: m.unit,
+    recordMode: m.recordMode,
+    aggregation: m.aggregation,
+    target: m.target,
+    total: total,
+    count: count,
+    sum: sum,
+    latest: latest,
+    hasRecord: count > 0,
+    complete: complete,
+    ratio: m.target > 0 ? Math.min(1, total / m.target) : 0,
+  };
+}
+
+// 今日计量进度的一句话写法，供任务推荐与背包自创小节共用。
+function measureProgressText(progress) {
+  const p = progress || {};
+  const unit = p.unit || '';
+  if (p.recordMode === 'log') {
+    return p.hasRecord ? '今天 ' + numText(p.latest) + ' ' + unit : '今天未记';
+  }
+  return '今天 ' + numText(p.total) + ' / ' + numText(p.target) + ' ' + unit;
+}
 
 const FOCUS_SCENES = [
   { key: 'study', label: '学习' },
@@ -124,7 +257,7 @@ function normalizeSchedule(raw) {
     times.sort(function (a, b) { return a - b; });
     if (times.length > FOCUS_LIMITS.timesMax) times.length = FOCUS_LIMITS.timesMax;
   }
-  return { kind: kind, days: days, startMin: startMin, endMin: endMin, date: date, times: times };
+  return { kind: kind, days: days, startMin: startMin, endMin: endMin, date: date, times: times, strict: !!src.strict };
 }
 
 function scheduleOf(plan) {
@@ -197,6 +330,21 @@ function scheduleText(schedule) {
     ? '' : ' ' + hhmm(s.startMin) + '–' + hhmm(s.endMin);
   if (s.kind === 'once') return prefix + (win || ' 全天');
   return prefix + win;
+}
+
+// 严格模式（吃药这类需要遵守时刻与次数约束的事项）：只在约定日、到点或时段内可执行，
+// 时刻记满或次数记满后不再接受新的记录；非严格模式随时可以提前体验，时刻只是排序参考。
+function strictScheduleOpen(schedule, now, slots) {
+  const s = normalizeSchedule(schedule);
+  if (!s.strict) return true;
+  const m = scheduleMatch(s, now);
+  if (s.kind === 'once' && s.date !== todayKey(now || Date.now())) return false;
+  if (s.kind === 'weekly' || s.kind === 'monthly') {
+    if (m.status === 'other-day' || m.status === 'expired') return false;
+  }
+  if (s.times.length) return !!(slots && slots.due);
+  if (s.startMin === 0 && s.endMin === 1440) return true;
+  return m.hit;
 }
 
 // 按次数把一段窗口均分成多个时刻点，供「每天 8 次」一键排时间用。
@@ -288,8 +436,20 @@ function executionModeOf(raw) {
   return 'sequential';
 }
 
-function normalizeChapters(raw, executionMode) {
+// 老档没有 measure 时按原打卡字段补：设了时刻点则该单元按时刻点个数计完成，
+// 否则用原来的每天次数；番茄钟与不限时间的打卡都落回按次数计 1 次。
+function legacyMeasureTarget(raw, schedule) {
+  const s = normalizeSchedule(schedule);
+  if (raw && raw.mode === 'checkin' && s.times.length) return s.times.length;
+  return raw && raw.target !== undefined && raw.target !== null && raw.target !== ''
+    ? raw.target : 1;
+}
+
+// 计量规则与频率一样归调度单元：独立执行时每章各带一套，顺序执行时只有功法自身持有。
+// 老档的独立章节若设了时刻点且没有自己的计量规则，就按该章时刻点个数计次，保持旧口径。
+function normalizeChapters(raw, executionMode, fallbackMeasure) {
   const own = executionMode === 'independent';
+  const fallback = normalizeMeasure(fallbackMeasure);
   const out = [];
   const src = Array.isArray(raw) ? raw : [];
   const seen = {};
@@ -298,18 +458,33 @@ function normalizeChapters(raw, executionMode) {
     let id = typeof c.id === 'string' && c.id ? c.id.slice(0, 32) : 'ch_' + (i + 1);
     if (seen[id]) id = id + '_' + (i + 1);
     seen[id] = true;
+    const cs = own ? normalizeSchedule(c.schedule) : null;
+    let cm = null;
+    if (own) {
+      if (c.measure && typeof c.measure === 'object') {
+        cm = normalizeMeasure(c.measure);
+      } else if (fallback.type === 'count' && fallback.recordMode === 'count' && cs.times.length) {
+        cm = normalizeMeasure({ type: 'count', unit: fallback.unit, recordMode: 'count', target: cs.times.length });
+      } else {
+        cm = normalizeMeasure(fallback);
+      }
+    }
     out.push({
       id: id,
       title: text(c.title, FOCUS_LIMITS.chapterTitleMax) || ('第 ' + (out.length + 1) + ' 章'),
       tomatoes: clampInt(c.tomatoes, FOCUS_LIMITS.tomatoesMin, FOCUS_LIMITS.tomatoesMax, 1),
-      // 独立执行才有自己的频率；顺序执行一律跟随功法，不残留旧频率。
-      schedule: own ? normalizeSchedule(c.schedule) : null,
+      // 独立执行才有自己的频率与计量规则；顺序执行一律跟随功法，不残留旧配置。
+      schedule: cs,
+      measure: cm,
+      paused: own ? !!c.paused : false,
     });
   }
   if (!out.length) {
     out.push({
       id: 'ch_1', title: '第 1 章', tomatoes: 1,
       schedule: own ? normalizeSchedule(null) : null,
+      measure: own ? normalizeMeasure(fallback) : null,
+      paused: false,
     });
   }
   return out;
@@ -338,10 +513,12 @@ function scheduleUnits(plan) {
         chapterId: c.id,
         label: plan.name + ' · ' + c.title,
         schedule: normalizeSchedule(c.schedule),
+        measure: normalizeMeasure(c.measure),
         mode: modeOf(plan),
         target: targetOf(plan),
         execMode: 'independent',
         strictChapter: true,
+        paused: !!plan.paused || !!c.paused,
       };
     });
   }
@@ -352,10 +529,12 @@ function scheduleUnits(plan) {
     chapterId: '',
     label: plan.name,
     schedule: scheduleOf(plan),
+    measure: normalizeMeasure(plan.measure),
     mode: modeOf(plan),
     target: targetOf(plan),
     execMode: 'sequential',
     strictChapter: false,
+    paused: !!plan.paused,
   }];
 }
 
@@ -375,16 +554,20 @@ function createPlan(input, now) {
   const ts = now || Date.now();
   const raw = input || {};
   const execMode = executionModeOf(raw);
+  const schedule = normalizeSchedule(raw.schedule);
+  const measure = normalizeMeasure(raw.measure, legacyMeasureTarget(raw, schedule));
   return {
     id: uid('own', ts),
     name: text(raw.name, FOCUS_LIMITS.nameMax) || '未命名功法',
     mode: modeOf(raw),
-    target: targetOf(raw),
+    target: measure.target,
     focusMin: snapFocus(raw.focusMin),
     breakMin: clampInt(raw.breakMin, FOCUS_LIMITS.breakMin, FOCUS_LIMITS.breakMax, FOCUS_LIMITS.breakDefault),
     executionMode: execMode,
-    chapters: normalizeChapters(raw.chapters, execMode),
-    schedule: normalizeSchedule(raw.schedule),
+    paused: !!raw.paused,
+    chapters: normalizeChapters(raw.chapters, execMode, measure),
+    schedule: schedule,
+    measure: measure,
     createdAt: ts,
     updatedAt: ts,
   };
@@ -402,6 +585,18 @@ function validatePlan(input) {
   }
   if (raw.executionMode !== undefined && EXECUTION_MODES.indexOf(raw.executionMode) < 0) {
     return { ok: false, msg: '先选定功法执行方式' };
+  }
+  if (raw.measure && typeof raw.measure === 'object') {
+    if (raw.measure.type !== undefined && MEASURE_TYPES.indexOf(raw.measure.type) < 0) {
+      return { ok: false, msg: '先选定计量方式' };
+    }
+    if (raw.measure.recordMode !== undefined && MEASURE_RECORD_MODES.indexOf(raw.measure.recordMode) < 0) {
+      return { ok: false, msg: '先选定记录方式' };
+    }
+    if (raw.measure.target !== undefined && raw.measure.target !== null && raw.measure.target !== ''
+      && !(isFinite(Number(raw.measure.target)) && Number(raw.measure.target) > 0)) {
+      return { ok: false, msg: '目标值要大于 0' };
+    }
   }
   const execMode = executionModeOf(raw);
   const chapters = Array.isArray(raw.chapters) ? raw.chapters : [];
@@ -497,8 +692,10 @@ function migrateLegacyPickTasks(plans, rawPick) {
       focusMin: t.focusMin,
       breakMin: FOCUS_LIMITS.breakDefault,
       executionMode: 'sequential',
-      chapters: [{ id: 'ch_' + t.id.slice(0, 24), title: t.title, tomatoes: 1, schedule: null }],
+      paused: false,
+      chapters: [{ id: 'ch_' + t.id.slice(0, 24), title: t.title, tomatoes: 1, schedule: null, measure: null, paused: false }],
       schedule: normalizeSchedule({ kind: t.daily ? 'daily' : 'any' }),
+      measure: normalizeMeasure(null),
       createdAt: ts,
       updatedAt: t.updatedAt || ts,
     });
@@ -515,152 +712,216 @@ function daysBetween(fromTs, toTs) {
   return Math.max(0, Math.floor((startOfDay(toTs) - startOfDay(fromTs)) / 86400000));
 }
 
-// 任务推荐的排序：候选就是玩家自己建的自创功法，每次只挑一件「现在就做」。
-//   · 当前时刻落在频率里的排最前，具体频率（指定日期 / 每周 / 每月 / 每天）压过不限时间；
-//   · 频率没到点的排其次，今天已经做过的沉底；
-//   · 同一档里，越久没做越靠前，从没做过的额外靠前；
-//   · 今天做过同类场景的降一档，让一天里的场景不撞在一起；
-//   · 同分带一点随机抖动，换推荐时用 exclude 避开这一轮已经看过的。
-function recommendPick(state, opts) {
+// 修行推荐：不把事项当待办，也不制造逾期压力，只回答「现在做什么比较合适」。
+// 候选是去掉停用后的全部调度单元：独立执行按章节、顺序执行按整门功法，功法自身不与章节重复。
+// 第一阶段判断能不能推荐：停用的排除；严格执行的单元只在约定日、到点或时段内出现，
+// 时刻或次数记满后不再出现；其余单元的日期与时段只是排序参考，没到日子也能提前做。
+// 第二阶段按推荐类型分三档（继续修行 > 开启修行 > 自由探索），档内再看积累空间、
+// 近来的偏好、多久没做与计划日期，同分带一点随机；返回一件主推荐与至多三件可尝试事项。
+const PRACTICE_TIER_BASE = { continue: 3000, start: 2000, explore: 1000 };
+
+// 主卡上的大数字：按实际量写「1000 / 2000 毫升」，只记数值写最近一次读数。
+function measureAmountText(progress) {
+  const p = progress || {};
+  if (p.recordMode === 'log') {
+    return p.hasRecord ? numText(p.latest) + ' ' + (p.unit || '') : '今天未记';
+  }
+  return numText(p.total) + ' / ' + numText(p.target) + ' ' + (p.unit || '');
+}
+
+function recommendPractice(state, opts) {
   const o = opts || {};
-  const plans = state && state.focus && Array.isArray(state.focus.plans) ? state.focus.plans : [];
-  if (!plans.length) return { ok: false, reason: 'empty' };
   const now = o.now || Date.now();
   const today = todayKey(now);
+  const rng = typeof o.rng === 'function' ? o.rng : Math.random;
+  const plans = state && state.focus && Array.isArray(state.focus.plans) ? state.focus.plans : [];
   const logs = state && state.focus && Array.isArray(state.focus.logs) ? state.focus.logs : [];
   const known = {};
   for (let i = 0; i < plans.length; i += 1) known[plans[i].id] = plans[i];
-  const lastDone = {};
-  const lastScene = {};
-  const todayScenes = {};
-  const unitDone = {};
+  const pref = {};
   const unitLast = {};
-  const unitCount = {};
-  let todayDoneRounds = 0;
+  const todayUnits = {};
+  const todayTypes = {};
   for (let i = 0; i < logs.length; i += 1) {
     const l = logs[i];
     if (!l || !known[l.planId] || l.result !== 'done') continue;
     const at = Number(l.endedAt) || Number(l.startedAt) || 0;
-    const key = l.dayKey || todayKey(at);
-    if (!lastDone[l.planId] || at > lastDone[l.planId]) lastDone[l.planId] = at;
-    lastScene[l.planId] = sceneOf(l.scene);
-    const u = unitOf(known[l.planId], l.chapterId || '');
-    if (u) {
-      if (!unitLast[u.unitId] || at > unitLast[u.unitId]) unitLast[u.unitId] = at;
-      if (key === today) {
-        unitDone[u.unitId] = true;
-        if (l.kind === 'checkin') unitCount[u.unitId] = (unitCount[u.unitId] || 0) + 1;
-      }
-    }
+    const key = l.dayKey || todayKey(at || now);
+    const plan = known[l.planId];
+    const u = unitOf(plan, l.chapterId || '');
+    if (!u) continue;
+    if (!unitLast[u.unitId] || at > unitLast[u.unitId]) unitLast[u.unitId] = at;
     if (key === today) {
-      todayScenes[sceneOf(l.scene)] = true;
-      todayDoneRounds += 1;
+      todayUnits[u.unitId] = true;
+      if (l.kind === 'checkin') todayTypes[normalizeMeasure(u.measure).type] = true;
+    } else if (now - at <= 14 * 86400000) {
+      pref[l.planId] = (pref[l.planId] || 0) + 1;
     }
   }
+  const list = [];
+  for (let i = 0; i < plans.length; i += 1) {
+    const p = plans[i];
+    if (!p || p.paused) continue;
+    const us = scheduleUnits(p);
+    for (let j = 0; j < us.length; j += 1) {
+      const u = us[j];
+      if (u.paused) continue;
+      const isCheckin = u.mode === 'checkin';
+      const schedule = u.schedule;
+      const filter = u.strictChapter ? u.chapterId : undefined;
+      const match = scheduleMatch(schedule, now);
+      const slots = scheduleSlots(schedule, logs, now, p.id, filter);
+      const measure = normalizeMeasure(u.measure);
+      const progress = isCheckin ? measureProgress(measure, logs, now, p.id, filter) : null;
+      if (!strictScheduleOpen(schedule, now, slots)) continue;
+      if (schedule.strict) {
+        if (slots && slots.complete) continue;
+        if (isCheckin && progress.recordMode === 'count' && progress.count >= progress.target) continue;
+      }
+      const last = unitLast[u.unitId] || 0;
+      const days = last ? daysBetween(last, now) : -1;
+      const hasToday = isCheckin ? progress.hasRecord : !!todayUnits[u.unitId];
+      const doneToday = isCheckin ? progress.complete : !!todayUnits[u.unitId];
+      const onDay = schedule.kind === 'any'
+        || match.status === 'hit' || match.status === 'waiting' || match.status === 'passed';
+      let tier = 'explore';
+      if (hasToday) tier = 'continue';
+      else if (onDay) tier = 'start';
+      let reason;
+      if (tier === 'continue') {
+        reason = isCheckin ? (progress.complete ? 'done' : 'inProgress') : 'pomoAgain';
+      } else if (tier === 'start') {
+        if (slots && slots.due) reason = 'dueTime';
+        else if (slots && slots.nextTime >= 0) reason = 'laterTime';
+        else if (match.status === 'waiting') reason = 'waiting';
+        else if (match.status === 'passed') reason = 'passedTime';
+        else if (last) reason = 'any';
+        else reason = 'never';
+      } else if (schedule.kind === 'once' && schedule.date) {
+        reason = schedule.date > today ? 'early' : (schedule.date < today ? 'expired' : 'free');
+      } else if (schedule.kind === 'weekly' || schedule.kind === 'monthly') {
+        reason = 'offDay';
+      } else if (last && days >= 3) {
+        reason = 'longAgo';
+      } else {
+        reason = 'free';
+      }
+      let score = PRACTICE_TIER_BASE[tier];
+      if (tier === 'continue') {
+        if (isCheckin) {
+          // 还在积累的继续修行最优先；已达标的保留在档内但降到开启修行之后，不长期占主位。
+          if (!progress.complete) {
+            score = PRACTICE_TIER_BASE.continue + 220
+              + Math.round((1 - Math.min(1, progress.ratio)) * 120);
+          } else {
+            score = 1800;
+          }
+        } else {
+          score = 1940;
+        }
+      } else if (tier === 'start') {
+        score += (SCHEDULE_KIND_BONUS[schedule.kind] || 0) * 0.5;
+        if (slots && slots.due) score += 80;
+        else if (match.status === 'hit') score += 60;
+        else if (match.status === 'waiting') score -= 20;
+        else if (match.status === 'passed') score -= 40;
+      } else {
+        if (!last) score += 60;
+        else score += Math.min(days, 14) * 8;
+        if (schedule.kind === 'once' && schedule.date && schedule.date > today) score += 20;
+      }
+      score += Math.min(10, pref[p.id] || 0) * 6;
+      if (isCheckin && !hasToday && todayTypes[progress.type]) score -= 15;
+      score += (rng() - 0.5) * 10;
+
+      let chapter = u.chapter;
+      let chapterText = '';
+      let advanceChapterId = u.chapterId;
+      if (u.execMode === 'sequential' && !chapter) {
+        const cc = currentChapter(p, logs);
+        if (cc) {
+          chapter = cc.chapter;
+          advanceChapterId = cc.chapter.id;
+          chapterText = '第 ' + (cc.index + 1) + ' 章 · ' + cc.chapter.title;
+        }
+      } else if (chapter) {
+        chapterText = chapter.title;
+      }
+      list.push({
+        unitId: u.unitId,
+        planId: p.id,
+        planName: p.name,
+        chapterId: u.chapterId,
+        advanceChapterId: advanceChapterId,
+        chapterTitle: chapter ? chapter.title : '',
+        chapterText: chapterText,
+        title: u.label,
+        mode: u.mode,
+        isCheckin: isCheckin,
+        measure: measure,
+        schedule: schedule,
+        scheduleText: scheduleText(schedule),
+        strict: !!schedule.strict,
+        progress: progress,
+        recordMode: isCheckin ? progress.recordMode : '',
+        unit: isCheckin ? progress.unit : '',
+        todayCount: isCheckin ? progress.total : 0,
+        target: isCheckin ? progress.target : 0,
+        doneToday: doneToday,
+        complete: doneToday,
+        tier: tier,
+        reason: reason,
+        days: days,
+        lastAt: last,
+        slotTime: slots && slots.nextTime >= 0 ? hhmm(slots.nextTime) : '',
+        progressText: isCheckin ? measureProgressText(progress) : '',
+        bigText: isCheckin ? measureAmountText(progress) : (p.focusMin + ' 分钟'),
+        typeKey: isCheckin ? 'm:' + progress.type : 'pomo',
+        score: Math.round(score * 100) / 100,
+      });
+    }
+  }
+  if (!list.length) return { ok: false, reason: 'empty' };
+  list.sort(function (a, b) { return b.score - a.score; });
   const exclude = {};
   const ex = Array.isArray(o.exclude) ? o.exclude : [];
   for (let i = 0; i < ex.length; i += 1) exclude[ex[i]] = true;
-  function expandUnits(list, skipUnit) {
-    const out = [];
-    for (let i = 0; i < list.length; i += 1) {
-      const us = scheduleUnits(list[i]);
-      for (let j = 0; j < us.length; j += 1) {
-        if (!skipUnit || us[j].unitId !== skipUnit) out.push(us[j]);
+  let fresh = list.filter(function (c) { return !exclude[c.unitId]; });
+  if (!fresh.length) fresh = list.slice();
+  if (o.avoid && fresh.length > 1) {
+    const without = fresh.filter(function (c) { return c.unitId !== o.avoid; });
+    if (without.length) fresh = without;
+  }
+  const primary = fresh[0];
+  const rest = list.filter(function (c) { return c.unitId !== primary.unitId; });
+  const chosen = [];
+  function addDiverse(mode) {
+    for (let i = 0; i < rest.length && chosen.length < 3; i += 1) {
+      const c = rest[i];
+      if (exclude[c.unitId] || chosen.indexOf(c) >= 0) continue;
+      if (mode === 1) {
+        if (c.planId === primary.planId || c.typeKey === primary.typeKey) continue;
+        let dup = false;
+        for (let k = 0; k < chosen.length; k += 1) {
+          if (chosen[k].planId === c.planId || chosen[k].typeKey === c.typeKey) { dup = true; break; }
+        }
+        if (dup) continue;
+      } else if (mode === 2) {
+        if (c.planId === primary.planId) continue;
+        let dup = false;
+        for (let k = 0; k < chosen.length; k += 1) {
+          if (chosen[k].planId === c.planId) { dup = true; break; }
+        }
+        if (dup) continue;
       }
-    }
-    return out;
-  }
-  let units = expandUnits(plans.filter(function (p) { return !exclude[p.id]; }))
-    .filter(function (u) { return !exclude[u.unitId]; });
-  if (!units.length) units = expandUnits(plans.filter(function (p) { return p.id !== o.avoid; }), o.avoid);
-  if (!units.length) units = expandUnits(plans);
-  const rng = typeof o.rng === 'function' ? o.rng : Math.random;
-  let best = null;
-  let bestUnit = null;
-  let bestMatch = null;
-  let bestSlots = null;
-  let bestHit = false;
-  let bestComplete = false;
-  let bestCount = 0;
-  let bestTarget = 1;
-  let bestLast = 0;
-  let bestScore = -Infinity;
-  let bestDays = 0;
-  for (let i = 0; i < units.length; i += 1) {
-    const u = units[i];
-    const p = u.plan;
-    const sm = scheduleMatch(u.schedule, now);
-    const slotFilter = u.strictChapter ? u.chapterId : undefined;
-    const slots = scheduleSlots(u.schedule, logs, now, p.id, slotFilter);
-    const isCheckin = u.mode === 'checkin';
-    const count = slots ? slots.doneCount
-      : (isCheckin ? (unitCount[u.unitId] || 0) : (unitDone[u.unitId] ? 1 : 0));
-    const target = slots ? slots.target : u.target;
-    const complete = slots ? slots.complete : (isCheckin ? count >= target : !!unitDone[u.unitId]);
-    const hit = slots ? (slots.due || slots.complete) : sm.hit;
-    const last = u.strictChapter ? (unitLast[u.unitId] || 0) : (lastDone[p.id] || 0);
-    const days = last ? daysBetween(last, now) : -1;
-    const kindBonus = SCHEDULE_KIND_BONUS[sm.schedule.kind] || 0;
-    let score;
-    if (hit && !complete) score = 1000 + kindBonus + (slots && slots.due ? 20 : 0);
-    else if (!hit && !complete) score = 200 + (sm.status === 'waiting' ? 30 : 0);
-    else if (hit && complete) score = 100 + kindBonus;
-    else score = 0;
-    // 打卡功法今天记过但还没凑够次数时，按完成比例降一点权，别把别的功法全压住。
-    if (isCheckin && !complete && count > 0) {
-      score -= Math.min(300, Math.round(count / target * 300));
-    }
-    score += Math.min(days < 0 ? 14 : days, 14) * 5;
-    if (!last) score += 40;
-    if (!isCheckin && !complete && sm.hit && todayScenes[lastScene[p.id]]) score -= 12;
-    score += (rng() - 0.5) * 10;
-    if (score > bestScore) {
-      bestScore = score;
-      best = p;
-      bestUnit = u;
-      bestMatch = sm;
-      bestSlots = slots;
-      bestHit = hit;
-      bestComplete = complete;
-      bestCount = count;
-      bestTarget = target;
-      bestLast = last;
-      bestDays = days;
+      chosen.push(c);
     }
   }
-  if (!best) return { ok: false, reason: 'empty' };
-  const bestMode = bestUnit.mode;
-  const bestDoneToday = bestComplete;
-  let reason = 'next';
-  if (!bestHit) reason = bestMatch.status === 'expired' ? 'expired' : (bestSlots ? 'laterTime' : 'later');
-  else if (bestDoneToday) reason = 'done';
-  else if (bestSlots && bestSlots.due) reason = 'dueTime';
-  else if (bestMode === 'checkin' && bestCount > 0) reason = 'progress';
-  else if (bestMatch.status !== 'any') reason = 'schedule';
-  else if (!bestLast) reason = 'never';
-  else if (bestDays >= 2) reason = 'overdue';
-  else if (todayDoneRounds === 0) reason = 'fresh';
-  return {
-    ok: true,
-    plan: best,
-    chapter: bestUnit.chapter,
-    chapterId: bestUnit.chapterId,
-    unitId: bestUnit.unitId,
-    label: bestUnit.label,
-    reason: reason,
-    days: bestDays < 0 ? 0 : bestDays,
-    doneToday: bestDoneToday,
-    mode: bestMode,
-    todayCount: bestCount,
-    target: bestTarget,
-    slots: bestSlots,
-    slotTime: bestSlots && bestSlots.nextTime >= 0 ? hhmm(bestSlots.nextTime) : '',
-    match: bestMatch,
-    scheduleText: scheduleText(bestUnit.schedule),
-    schedule: bestUnit.schedule,
-  };
+  addDiverse(1);
+  addDiverse(2);
+  addDiverse(3);
+  return { ok: true, primary: primary, others: chosen, total: list.length };
 }
-
 // 今日已做：只算现存自创功法里今天完成的轮次。tasks 是今天做过的不同功法数（同一门做两轮算一件），
 // minutes 是完成轮时长之和（每轮向下取整到分钟），list 供页面列出明细。
 function pickToday(state, now) {
@@ -696,6 +957,8 @@ function pickToday(state, now) {
       title: title,
       minutes: min,
       kind: kind,
+      actualValue: Number(l.actualValue) > 0 ? Number(l.actualValue) : 1,
+      unit: l.unit || '次',
       at: Number(l.endedAt) || Number(l.startedAt) || ts,
       scene: sceneOf(l.scene),
     });
@@ -721,11 +984,13 @@ function savePlan(state, input, now) {
   if (!check.ok) return check;
   const name = text(raw.name, FOCUS_LIMITS.nameMax);
   const mode = modeOf(raw);
-  const target = targetOf(raw);
+  const execMode = executionModeOf(raw);
+  const schedule = normalizeSchedule(raw.schedule);
+  const measure = normalizeMeasure(raw.measure, legacyMeasureTarget(raw, schedule));
+  const target = measure.target;
   const focusMin = snapFocus(raw.focusMin);
   const breakMin = clampInt(raw.breakMin, FOCUS_LIMITS.breakMin, FOCUS_LIMITS.breakMax, FOCUS_LIMITS.breakDefault);
-  const execMode = executionModeOf(raw);
-  const chapters = normalizeChapters(raw.chapters, execMode);
+  const chapters = normalizeChapters(raw.chapters, execMode, measure);
   const id = typeof raw.id === 'string' && raw.id ? raw.id.slice(0, 48) : '';
   let found = -1;
   for (let i = 0; i < focus.plans.length; i += 1) {
@@ -741,8 +1006,10 @@ function savePlan(state, input, now) {
       focusMin: focusMin,
       breakMin: breakMin,
       executionMode: execMode,
+      paused: !!raw.paused,
       chapters: chapters,
-      schedule: normalizeSchedule(raw.schedule),
+      schedule: schedule,
+      measure: measure,
       createdAt: old.createdAt || ts,
       updatedAt: ts,
     };
@@ -760,8 +1027,10 @@ function savePlan(state, input, now) {
     focusMin: focusMin,
     breakMin: breakMin,
     executionMode: execMode,
+    paused: !!raw.paused,
     chapters: chapters,
-    schedule: normalizeSchedule(raw.schedule),
+    schedule: schedule,
+    measure: measure,
     createdAt: ts,
     updatedAt: ts,
   };
@@ -835,16 +1104,21 @@ function normalizePlan(raw) {
   if (typeof raw.id !== 'string' || !raw.id) return null;
   const now = Number(raw.createdAt) || 0;
   const execMode = executionModeOf(raw);
+  const mode = modeOf(raw);
+  const schedule = normalizeSchedule(raw.schedule);
+  const measure = normalizeMeasure(raw.measure, legacyMeasureTarget({ mode: mode, target: raw.target }, schedule));
   return {
     id: raw.id.slice(0, 48),
     name: text(raw.name, FOCUS_LIMITS.nameMax) || '未命名功法',
-    mode: modeOf(raw),
-    target: targetOf(raw),
+    mode: mode,
+    target: measure.target,
     focusMin: snapFocus(raw.focusMin),
     breakMin: clampInt(raw.breakMin, FOCUS_LIMITS.breakMin, FOCUS_LIMITS.breakMax, FOCUS_LIMITS.breakDefault),
     executionMode: execMode,
-    chapters: normalizeChapters(raw.chapters, execMode),
-    schedule: normalizeSchedule(raw.schedule),
+    paused: !!raw.paused,
+    chapters: normalizeChapters(raw.chapters, execMode, measure),
+    schedule: schedule,
+    measure: measure,
     createdAt: now > 0 ? now : 0,
     updatedAt: Number(raw.updatedAt) > 0 ? Number(raw.updatedAt) : now,
   };
@@ -860,6 +1134,7 @@ function normalizeLog(raw) {
   if (!result) return null;
   const plannedSec = clampInt(raw.plannedSec, 1, 24 * 3600, 60);
   const endedAt = Number(raw.endedAt);
+  const actual = Number(raw.actualValue);
   return {
     id: raw.id.slice(0, 64),
     planId: raw.planId.slice(0, 48),
@@ -867,6 +1142,8 @@ function normalizeLog(raw) {
     kind: raw.kind === 'checkin' ? 'checkin' : 'pomodoro',
     chapterId: typeof raw.chapterId === 'string' ? raw.chapterId.slice(0, 32) : '',
     chapterTitle: text(raw.chapterTitle, FOCUS_LIMITS.chapterTitleMax),
+    actualValue: isFinite(actual) && actual > 0 ? roundNum(actual) : 1,
+    unit: text(raw.unit, FOCUS_LIMITS.measureUnitMax) || '次',
     scene: sceneOf(raw.scene),
     theme: text(raw.theme, FOCUS_LIMITS.themeMax),
     note: sliceText(raw.note, FOCUS_LIMITS.noteMax),
@@ -950,9 +1227,10 @@ function todayCheckinCount(state, planId, now, chapterId) {
   return n;
 }
 
-// 记一次打卡：写一条 kind=checkin 的日志进同一份 focus.logs，不占番茄钟运行态、不记专注分钟。
-// 传 chapterId 时这次打卡记在该章节名下，功法层与章节层共用同一份日志。
-function checkIn(state, planId, now, chapterId) {
+// 记一笔打卡：写一条 kind=checkin 的日志进同一份 focus.logs，不占番茄钟运行态、不记专注分钟。
+// 记什么、记多少由该单元的计量规则决定：count 每次 +1；value 与 log 必须带实际值。
+// 传 chapterId 时这次记录记在该章节名下，功法层与章节层共用同一份日志。
+function checkIn(state, planId, now, chapterId, actualValue) {
   const ts = now || Date.now();
   const plan = focusPlanOf(state, planId);
   if (!plan || modeOf(plan) !== 'checkin') return { ok: false, msg: '这门功法不是打卡模式' };
@@ -964,6 +1242,30 @@ function checkIn(state, planId, now, chapterId) {
     if (!chapter) return { ok: false, msg: '这一章已删除' };
   }
   const cid = chapter ? chapter.id : '';
+  const u = unitOf(plan, cid);
+  const measure = u ? u.measure : normalizeMeasure(plan.measure);
+  const wholeSchedule = u ? u.schedule : scheduleOf(plan);
+  const strictFilter = u && u.strictChapter ? cid : undefined;
+  const beforeSlots = scheduleSlots(wholeSchedule, state.focus.logs, ts, plan.id, strictFilter);
+  if (wholeSchedule.strict) {
+    if (!strictScheduleOpen(wholeSchedule, ts, beforeSlots)) return { ok: false, msg: '还没到设定的时刻' };
+    if (beforeSlots && beforeSlots.complete) return { ok: false, msg: '今天的时刻已经记满了' };
+    if (measure.recordMode === 'count'
+      && todayCheckinCount(state, planId, ts, cid) >= measure.target) {
+      return { ok: false, msg: '今天的次数已经记满了' };
+    }
+  }
+  let value = 1;
+  if (measure.recordMode === 'count') {
+    value = 1;
+  } else {
+    const n = Number(actualValue);
+    if (actualValue === undefined || actualValue === null || actualValue === ''
+      || !isFinite(n) || n <= 0) {
+      return { ok: false, msg: '先填一个大于 0 的数' };
+    }
+    value = roundNum(Math.min(FOCUS_LIMITS.measureTargetMax, n));
+  }
   const count = todayCheckinCount(state, planId, ts, cid);
   const log = {
     id: uid('chk', ts) + '_' + (count + 1),
@@ -972,6 +1274,8 @@ function checkIn(state, planId, now, chapterId) {
     kind: 'checkin',
     chapterId: cid,
     chapterTitle: chapter ? chapter.title : plan.name,
+    actualValue: value,
+    unit: measure.unit,
     scene: 'study',
     theme: '',
     note: '',
@@ -984,20 +1288,23 @@ function checkIn(state, planId, now, chapterId) {
   };
   const res = appendFocusLog(state, log);
   if (!res.ok) return { ok: false, msg: '记录没有写进去' };
-  const next = count + 1;
-  const u = unitOf(plan, cid);
   const slotFilter = u && u.strictChapter ? cid : undefined;
   const slots = scheduleSlots(u ? u.schedule : plan.schedule,
     state.focus.logs, ts, plan.id, slotFilter);
-  const target = slots ? slots.target : targetOf(plan);
+  const progress = measureProgress(measure, state.focus.logs, ts, plan.id, slotFilter);
   return {
     ok: true,
     log: res.log,
     chapterId: cid,
     chapterTitle: log.chapterTitle,
-    todayCount: slots ? slots.doneCount : next,
-    target: target,
-    complete: slots ? slots.complete : next >= target,
+    actualValue: value,
+    unit: measure.unit,
+    recordMode: measure.recordMode,
+    todayCount: progress.total,
+    target: progress.target,
+    complete: progress.complete,
+    progress: progress,
+    measure: measure,
     slots: slots,
   };
 }
@@ -1196,6 +1503,14 @@ module.exports = {
   PLAN_MODES: PLAN_MODES,
   EXECUTION_MODES: EXECUTION_MODES,
   executionModeOf: executionModeOf,
+  MEASURE_TYPES: MEASURE_TYPES,
+  MEASURE_UNITS: MEASURE_UNITS,
+  MEASURE_RECORD_MODES: MEASURE_RECORD_MODES,
+  measureRecordModes: measureRecordModes,
+  normalizeMeasure: normalizeMeasure,
+  measureText: measureText,
+  measureProgress: measureProgress,
+  measureProgressText: measureProgressText,
   SCHEDULE_KINDS: SCHEDULE_KINDS,
   normalizeSchedule: normalizeSchedule,
   scheduleOf: scheduleOf,
@@ -1212,7 +1527,8 @@ module.exports = {
   focusPlanOf: focusPlanOf,
   savePlan: savePlan,
   removePlan: removePlan,
-  recommendPick: recommendPick,
+  recommendPractice: recommendPractice,
+  measureAmountText: measureAmountText,
   pickToday: pickToday,
   todayCheckinCount: todayCheckinCount,
   checkIn: checkIn,

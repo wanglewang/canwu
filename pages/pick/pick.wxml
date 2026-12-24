@@ -1,28 +1,58 @@
 <view class="pg pg--imm pg--t-{{themeTone}} pick-page">
-  <!-- 此刻做什么：一次只给一件，理由写在下面。 -->
-  <view class="pk-hero">
+  <!-- 今日修行：先说今天已经积累了几次成长，再把现在合适做的事摆出来。 -->
+  <view class="pk-head">
+    <view class="pk-head__top">
+      <text class="pk-head__title">{{copy.pick.name}}</text>
+      <text class="pk-head__tag">{{copy.pick.tagline}}</text>
+    </view>
+    <text class="pk-head__gain">{{copy.pick.gainPrefix}}{{todayGain}}{{copy.pick.gainSuffix}}</text>
+    <text class="pk-head__motto">{{copy.pick.gainMotto}}</text>
+  </view>
+
+  <!-- 推荐修行：一张主卡，先写为什么现在合适，再给换一个与开始修行。 -->
+  <view class="pk-sec pk-hero-sec">
+    <text class="pk-sec__label">{{copy.pick.primaryLabel}}</text>
     <block wx:if="{{pick}}">
-      <text class="pk-hero__k">{{copy.pick.nowLabel}}</text>
-      <text class="pk-hero__title">{{pick.title}}</text>
-      <view class="pk-hero__meta">
-        <text class="pk-hero__tag pk-hero__freq">{{copy.pick.scheduleLabel}} · {{pick.scheduleText}}</text>
-        <text class="pk-hero__tag">{{pick.metaText}}</text>
-      </view>
-      <text class="pk-hero__reason">{{pick.reasonText}}</text>
-      <view class="pk-hero__acts">
-        <button class="imm-btn--ghost pk-hero__btn" bindtap="onReroll">{{copy.pick.reroll}}</button>
-        <button wx:if="{{pick.isCheckin}}" class="imm-btn pk-hero__btn" bindtap="onCheckIn">{{copy.pick.startCheckin}}</button>
-        <button wx:else class="imm-btn pk-hero__btn" bindtap="onStartTask">{{copy.pick.startTask}}</button>
+      <view class="pk-hero">
+        <view class="pk-hero__line">
+          <text class="pk-hero__tier">{{pick.tierText}}</text>
+          <text class="pk-hero__freq">{{pick.scheduleText}}</text>
+        </view>
+        <text class="pk-hero__title">{{pick.title}}</text>
+        <text wx:if="{{pick.chapterText}}" class="pk-hero__chapter">{{pick.chapterText}}</text>
+        <text class="pk-hero__big">{{pick.bigText}}</text>
+        <text class="pk-hero__reason">{{pick.reasonText}}</text>
+        <view class="pk-hero__acts">
+          <button class="imm-btn--ghost pk-hero__btn" bindtap="onReroll">{{copy.pick.reroll}}</button>
+          <button wx:if="{{pick.isCheckin}}" class="imm-btn pk-hero__btn" data-plan-id="{{pick.planId}}" data-chapter-id="{{pick.chapterId}}" bindtap="onCheckIn">{{pick.actionText}}</button>
+          <button wx:else class="imm-btn pk-hero__btn" bindtap="onStartTask">{{pick.actionText}}</button>
+        </view>
       </view>
     </block>
     <block wx:else>
-      <text class="pk-hero__k">{{copy.pick.nowLabel}}</text>
       <text class="pk-hero__empty">{{copy.pick.emptyHero}}</text>
-      <button class="imm-btn pk-hero__btn" bindtap="onNewPlan">{{copy.pick.emptyAction}}</button>
+      <button class="imm-btn pk-hero__empty-btn" bindtap="onNewPlan">{{copy.pick.emptyAction}}</button>
     </block>
   </view>
 
-  <!-- 今日已做：只列今天完成过的自创功法轮次，做了几门、坐了多少分钟一眼可见。 -->
+  <!-- 还可以尝试：计划之外或还没体验过的候选，点一下就能开始或记录。 -->
+  <view wx:if="{{others.length > 0}}" class="pk-sec">
+    <text class="pk-sec__title">{{copy.pick.othersTitle}}</text>
+    <view class="pk-others">
+      <view class="pk-other" wx:for="{{others}}" wx:key="id">
+        <view class="pk-other__body">
+          <view class="pk-other__line">
+            <text class="pk-other__title">{{item.title}}</text>
+            <text class="pk-other__tier">{{item.tierText}}</text>
+          </view>
+          <text class="pk-other__reason">{{item.reasonText}}</text>
+        </view>
+        <view class="pk-other__go pressable" hover-class="pressable--on" data-plan-id="{{item.planId}}" data-chapter-id="{{item.chapterId}}" data-advance-id="{{item.advanceChapterId}}" data-id="{{item.id}}" bindtap="onGoPlan">{{item.actionText}}</view>
+      </view>
+    </view>
+  </view>
+
+  <!-- 今日已做：只列今天完成过的轮次与记录，做了几门、坐了多少分钟一眼可见。 -->
   <view class="pk-sec">
     <view class="pk-sec__head">
       <text class="pk-sec__title">{{copy.pick.todayTitle}}</text>
@@ -53,7 +83,8 @@
         <view class="pk-task__body">
           <view class="pk-task__line">
             <text class="pk-task__title">{{item.title}}</text>
-            <text wx:if="{{item.done && item.isCheckin}}" class="pk-task__tag">{{copy.pick.checkinDoneTag}}</text>
+            <text wx:if="{{item.paused}}" class="pk-task__tag">{{copy.pick.pausedTag}}</text>
+            <text wx:elif="{{item.done && item.isCheckin}}" class="pk-task__tag">{{copy.pick.checkinDoneTag}}</text>
             <text wx:elif="{{item.done}}" class="pk-task__tag">{{copy.pick.planDoneTag}}</text>
           </view>
           <text class="pk-task__meta">{{item.scheduleText}} · {{item.metaText}}</text>
