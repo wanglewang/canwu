@@ -445,11 +445,13 @@ function legacyMeasureTarget(raw, schedule) {
     ? raw.target : 1;
 }
 
-// 计量规则与频率一样归调度单元：独立执行时每章各带一套，顺序执行时只有功法自身持有。
-// 老档的独立章节若设了时刻点且没有自己的计量规则，就按该章时刻点个数计次，保持旧口径。
-function normalizeChapters(raw, executionMode, fallbackMeasure) {
+// 模式、计量规则与频率一样归调度单元：独立执行时每章各带一套，顺序执行时只有功法自身持有。
+// 老档的独立章节没有自己的模式时继承功法模式；若设了时刻点且没有自己的计量规则，
+// 就按该章时刻点个数计次，保持旧口径。
+function normalizeChapters(raw, executionMode, fallbackMeasure, fallbackMode) {
   const own = executionMode === 'independent';
   const fallback = normalizeMeasure(fallbackMeasure);
+  const baseMode = PLAN_MODES.indexOf(fallbackMode) >= 0 ? fallbackMode : 'pomodoro';
   const out = [];
   const src = Array.isArray(raw) ? raw : [];
   const seen = {};
@@ -473,7 +475,8 @@ function normalizeChapters(raw, executionMode, fallbackMeasure) {
       id: id,
       title: text(c.title, FOCUS_LIMITS.chapterTitleMax) || ('第 ' + (out.length + 1) + ' 章'),
       tomatoes: clampInt(c.tomatoes, FOCUS_LIMITS.tomatoesMin, FOCUS_LIMITS.tomatoesMax, 1),
-      // 独立执行才有自己的频率与计量规则；顺序执行一律跟随功法，不残留旧配置。
+      // 独立执行才有自己的模式、频率与计量规则；顺序执行一律跟随功法，不残留旧配置。
+      mode: own ? (PLAN_MODES.indexOf(c.mode) >= 0 ? c.mode : baseMode) : null,
       schedule: cs,
       measure: cm,
       paused: own ? !!c.paused : false,
@@ -482,6 +485,7 @@ function normalizeChapters(raw, executionMode, fallbackMeasure) {
   if (!out.length) {
     out.push({
       id: 'ch_1', title: '第 1 章', tomatoes: 1,
+      mode: own ? baseMode : null,
       schedule: own ? normalizeSchedule(null) : null,
       measure: own ? normalizeMeasure(fallback) : null,
       paused: false,
@@ -492,6 +496,12 @@ function normalizeChapters(raw, executionMode, fallbackMeasure) {
 
 function modeOf(raw) {
   return raw && PLAN_MODES.indexOf(raw.mode) >= 0 ? raw.mode : 'pomodoro';
+}
+
+// 独立执行的章节各带模式，老档或旧草稿缺省时继承功法模式；顺序执行跟随功法。
+function chapterModeOf(chapter, plan) {
+  if (chapter && PLAN_MODES.indexOf(chapter.mode) >= 0) return chapter.mode;
+  return modeOf(plan);
 }
 
 function targetOf(raw) {
@@ -514,7 +524,7 @@ function scheduleUnits(plan) {
         label: plan.name + ' · ' + c.title,
         schedule: normalizeSchedule(c.schedule),
         measure: normalizeMeasure(c.measure),
-        mode: modeOf(plan),
+        mode: chapterModeOf(c, plan),
         target: targetOf(plan),
         execMode: 'independent',
         strictChapter: true,
@@ -556,16 +566,19 @@ function createPlan(input, now) {
   const execMode = executionModeOf(raw);
   const schedule = normalizeSchedule(raw.schedule);
   const measure = normalizeMeasure(raw.measure, legacyMeasureTarget(raw, schedule));
+  const baseMode = modeOf(raw);
+  const chapters = normalizeChapters(raw.chapters, execMode, measure, baseMode);
   return {
     id: uid('own', ts),
     name: text(raw.name, FOCUS_LIMITS.nameMax) || '未命名功法',
-    mode: modeOf(raw),
+    // 顺序执行的模式归功法；独立执行的模式归各章，功法层只留首章模式作缺省。
+    mode: execMode === 'independent' ? chapterModeOf(chapters[0], { mode: baseMode }) : baseMode,
     target: measure.target,
     focusMin: snapFocus(raw.focusMin),
     breakMin: clampInt(raw.breakMin, FOCUS_LIMITS.breakMin, FOCUS_LIMITS.breakMax, FOCUS_LIMITS.breakDefault),
     executionMode: execMode,
     paused: !!raw.paused,
-    chapters: normalizeChapters(raw.chapters, execMode, measure),
+    chapters: chapters,
     schedule: schedule,
     measure: measure,
     createdAt: ts,
@@ -577,11 +590,15 @@ function validatePlan(input) {
   const raw = input || {};
   if (!text(raw.name, FOCUS_LIMITS.nameMax)) return { ok: false, msg: '先给功法起个名字' };
   const mode = modeOf(raw);
-  if (mode === 'pomodoro') {
+  const execModeCheck = executionModeOf(raw);
+  // 顺序执行只有打卡允许不建章节；番茄与独立执行都要有章节可排。
+  if (mode === 'pomodoro' || execModeCheck === 'independent') {
     if (!Array.isArray(raw.chapters) || raw.chapters.length < FOCUS_LIMITS.chaptersMin) {
       return { ok: false, msg: '至少保留一章' };
     }
-    if (raw.chapters.length > FOCUS_LIMITS.chaptersMax) return { ok: false, msg: '最多 30 章' };
+  }
+  if (Array.isArray(raw.chapters) && raw.chapters.length > FOCUS_LIMITS.chaptersMax) {
+    return { ok: false, msg: '最多 30 章' };
   }
   if (raw.executionMode !== undefined && EXECUTION_MODES.indexOf(raw.executionMode) < 0) {
     return { ok: false, msg: '先选定功法执行方式' };
@@ -693,7 +710,7 @@ function migrateLegacyPickTasks(plans, rawPick) {
       breakMin: FOCUS_LIMITS.breakDefault,
       executionMode: 'sequential',
       paused: false,
-      chapters: [{ id: 'ch_' + t.id.slice(0, 24), title: t.title, tomatoes: 1, schedule: null, measure: null, paused: false }],
+      chapters: [{ id: 'ch_' + t.id.slice(0, 24), title: t.title, tomatoes: 1, mode: null, schedule: null, measure: null, paused: false }],
       schedule: normalizeSchedule({ kind: t.daily ? 'daily' : 'any' }),
       measure: normalizeMeasure(null),
       createdAt: ts,
@@ -983,14 +1000,15 @@ function savePlan(state, input, now) {
   const check = validatePlan(raw);
   if (!check.ok) return check;
   const name = text(raw.name, FOCUS_LIMITS.nameMax);
-  const mode = modeOf(raw);
   const execMode = executionModeOf(raw);
   const schedule = normalizeSchedule(raw.schedule);
   const measure = normalizeMeasure(raw.measure, legacyMeasureTarget(raw, schedule));
   const target = measure.target;
   const focusMin = snapFocus(raw.focusMin);
   const breakMin = clampInt(raw.breakMin, FOCUS_LIMITS.breakMin, FOCUS_LIMITS.breakMax, FOCUS_LIMITS.breakDefault);
-  const chapters = normalizeChapters(raw.chapters, execMode, measure);
+  const baseMode = modeOf(raw);
+  const chapters = normalizeChapters(raw.chapters, execMode, measure, baseMode);
+  const mode = execMode === 'independent' ? chapterModeOf(chapters[0], { mode: baseMode }) : baseMode;
   const id = typeof raw.id === 'string' && raw.id ? raw.id.slice(0, 48) : '';
   let found = -1;
   for (let i = 0; i < focus.plans.length; i += 1) {
@@ -1104,19 +1122,20 @@ function normalizePlan(raw) {
   if (typeof raw.id !== 'string' || !raw.id) return null;
   const now = Number(raw.createdAt) || 0;
   const execMode = executionModeOf(raw);
-  const mode = modeOf(raw);
+  const baseMode = modeOf(raw);
   const schedule = normalizeSchedule(raw.schedule);
-  const measure = normalizeMeasure(raw.measure, legacyMeasureTarget({ mode: mode, target: raw.target }, schedule));
+  const measure = normalizeMeasure(raw.measure, legacyMeasureTarget({ mode: baseMode, target: raw.target }, schedule));
+  const chapters = normalizeChapters(raw.chapters, execMode, measure, baseMode);
   return {
     id: raw.id.slice(0, 48),
     name: text(raw.name, FOCUS_LIMITS.nameMax) || '未命名功法',
-    mode: mode,
+    mode: execMode === 'independent' ? chapterModeOf(chapters[0], { mode: baseMode }) : baseMode,
     target: measure.target,
     focusMin: snapFocus(raw.focusMin),
     breakMin: clampInt(raw.breakMin, FOCUS_LIMITS.breakMin, FOCUS_LIMITS.breakMax, FOCUS_LIMITS.breakDefault),
     executionMode: execMode,
     paused: !!raw.paused,
-    chapters: normalizeChapters(raw.chapters, execMode, measure),
+    chapters: chapters,
     schedule: schedule,
     measure: measure,
     createdAt: now > 0 ? now : 0,
@@ -1214,7 +1233,7 @@ function todayCheckinCount(state, planId, now, chapterId) {
   const ts = now || Date.now();
   const today = todayKey(ts);
   const plan = focusPlanOf(state, planId);
-  if (!plan || modeOf(plan) !== 'checkin') return 0;
+  if (!plan) return 0;
   const logs = state.focus && Array.isArray(state.focus.logs) ? state.focus.logs : [];
   let n = 0;
   for (let i = 0; i < logs.length; i += 1) {
@@ -1230,10 +1249,11 @@ function todayCheckinCount(state, planId, now, chapterId) {
 // 记一笔打卡：写一条 kind=checkin 的日志进同一份 focus.logs，不占番茄钟运行态、不记专注分钟。
 // 记什么、记多少由该单元的计量规则决定：count 每次 +1；value 与 log 必须带实际值。
 // 传 chapterId 时这次记录记在该章节名下，功法层与章节层共用同一份日志。
+// 模式归调度单元：独立执行按章节判是否打卡，顺序执行按功法判。
 function checkIn(state, planId, now, chapterId, actualValue) {
   const ts = now || Date.now();
   const plan = focusPlanOf(state, planId);
-  if (!plan || modeOf(plan) !== 'checkin') return { ok: false, msg: '这门功法不是打卡模式' };
+  if (!plan) return { ok: false, msg: '这门功法不是打卡模式' };
   let chapter = null;
   if (chapterId) {
     for (let i = 0; i < plan.chapters.length; i += 1) {
@@ -1243,6 +1263,9 @@ function checkIn(state, planId, now, chapterId, actualValue) {
   }
   const cid = chapter ? chapter.id : '';
   const u = unitOf(plan, cid);
+  if ((u ? u.mode : modeOf(plan)) !== 'checkin') {
+    return { ok: false, msg: chapter ? '这一章不是打卡模式' : '这门功法不是打卡模式' };
+  }
   const measure = u ? u.measure : normalizeMeasure(plan.measure);
   const wholeSchedule = u ? u.schedule : scheduleOf(plan);
   const strictFilter = u && u.strictChapter ? cid : undefined;

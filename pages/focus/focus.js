@@ -101,7 +101,7 @@ Page({
     this.lastCommittedNote = '';
     this.timer = null;
     if (!this.planId || !this.loadPlan()) {
-      toast(this.plan && this.plan.mode === 'checkin' ? copy.UI.focus.checkinOnly : copy.UI.focus.deleted);
+      toast(this.plan && this.checkinOnly ? copy.UI.focus.checkinOnly : copy.UI.focus.deleted);
       goBack();
       return;
     }
@@ -120,7 +120,7 @@ Page({
     pageTheme.syncPage(this);
     if (!this.planId) return;
     if (!this.loadPlan()) {
-      toast(this.plan && this.plan.mode === 'checkin' ? copy.UI.focus.checkinOnly : copy.UI.focus.deleted);
+      toast(this.plan && this.checkinOnly ? copy.UI.focus.checkinOnly : copy.UI.focus.deleted);
       goBack();
       return;
     }
@@ -143,7 +143,8 @@ Page({
   loadPlan: function () {
     const st = store.get();
     const plan = engine.focusPlanOf(st, this.planId);
-    if (!plan) return false;
+    this.checkinOnly = false;
+    if (!plan) { this.plan = null; return false; }
     this.state = st;
     this.plan = plan;
     this.chapter = null;
@@ -152,7 +153,25 @@ Page({
         if (plan.chapters[i].id === this.chapterId) { this.chapter = plan.chapters[i]; break; }
       }
     }
-    if (plan.mode === 'checkin') return false;
+    const units = engine.scheduleUnits(plan);
+    let unit = engine.unitOf(plan, this.chapterId || '');
+    // 独立执行未指定章节时落到第一个可计时的章节；一章都不可计时则拦下。
+    if (!unit && !this.chapterId && engine.executionModeOf(plan) === 'independent') {
+      for (let i = 0; i < units.length; i += 1) {
+        if (units[i].mode === 'pomodoro' && !units[i].paused) { unit = units[i]; break; }
+      }
+      if (!unit) {
+        for (let i = 0; i < units.length; i += 1) {
+          if (units[i].mode === 'pomodoro') { unit = units[i]; break; }
+        }
+      }
+      if (unit) {
+        this.chapterId = unit.chapterId;
+        this.chapter = unit.chapter;
+      }
+    }
+    if (!unit) return false;
+    if (unit.mode === 'checkin') { this.checkinOnly = true; return false; }
     wx.setNavigationBarTitle({ title: this.chapter ? plan.name + ' · ' + this.chapter.title : plan.name });
     return true;
   },

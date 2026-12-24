@@ -323,7 +323,8 @@ Page({
     if (!planId) return;
     const state = store.get();
     const plan = engine.focusPlanOf(state, planId);
-    if (plan && plan.mode === 'checkin') {
+    const u = plan ? engine.unitOf(plan, chapterId || advanceId || '') : null;
+    if (u && u.mode === 'checkin') {
       this.onCheckIn(event);
       return;
     }

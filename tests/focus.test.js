@@ -1477,4 +1477,72 @@ check('计量规则：老档打卡按原次数与时刻点补计数规则，二�
   assert.strictEqual(oldPlan.measure.target, 1);
 });
 
+check('模式归章节：独立执行每章各自选打卡或番茄，顺序执行跟随功法', function () {
+  const s = game.createNewState();
+  const t0 = at(2026, 12, 20, 9, 0);
+  const life = game.savePlan(s, {
+    name: '日常生活', mode: 'pomodoro', executionMode: 'independent',
+    schedule: { kind: 'any' },
+    measure: { type: 'count', unit: '次', recordMode: 'count', target: 1 },
+    chapters: [
+      { id: 'cw', title: '喝水', mode: 'checkin', schedule: { kind: 'daily' },
+        measure: { type: 'volume', unit: '毫升', recordMode: 'value', target: 2000 } },
+      { id: 'cr', title: '晨读', mode: 'pomodoro', tomatoes: 1, schedule: { kind: 'daily' } },
+    ],
+  }, t0).plan;
+  assert.strictEqual(life.mode, 'checkin', '独立执行时功法层 mode 跟随首章');
+  const units = game.scheduleUnits(life);
+  assert.strictEqual(units[0].mode, 'checkin');
+  assert.strictEqual(units[1].mode, 'pomodoro');
+  assert.strictEqual(game.unitOf(life, 'cr').mode, 'pomodoro');
+
+  // 番茄章不接受打卡，打卡章按本章计量规则累计。
+  const bad = game.checkIn(s, life.id, at(2026, 12, 21, 10, 0), 'cr', 1);
+  assert.strictEqual(bad.ok, false);
+  assert.ok(/不是打卡模式/.test(bad.msg));
+  const ok = game.checkIn(s, life.id, at(2026, 12, 21, 10, 0), 'cw', 500);
+  assert.strictEqual(ok.ok, true);
+  assert.strictEqual(ok.todayCount, 500);
+  assert.strictEqual(ok.target, 2000);
+
+  // 推荐按章模式分流：打卡章报计量进度，番茄章报分钟数。
+  const r = game.recommendPractice(s, { now: at(2026, 12, 21, 11, 0), rng: function () { return 0.5; } });
+  assert.strictEqual(r.primary.unitId, life.id + ':cw');
+  assert.strictEqual(r.primary.isCheckin, true);
+  assert.strictEqual(r.primary.reason, 'inProgress');
+  assert.strictEqual(r.primary.bigText, '500 / 2000 毫升');
+  const read = r.others.filter(function (x) { return x.unitId === life.id + ':cr'; })[0];
+  assert.ok(read, '番茄章应进入可尝试');
+  assert.strictEqual(read.isCheckin, false);
+  assert.strictEqual(read.bigText, '25 分钟');
+
+  // 老档独立章节没有模式时继承功法模式。
+  const legacy = game.normalizeState({
+    version: game.SAVE_VERSION, skills: {},
+    focus: {
+      plans: [
+        { id: 'own_l1', name: '日常打卡', mode: 'checkin', executionMode: 'independent',
+          chapters: [{ id: 'c1', title: '喝水' }, { id: 'c2', title: '吃药' }] },
+        { id: 'own_l2', name: '日常番茄', mode: 'pomodoro', executionMode: 'independent',
+          chapters: [{ id: 'c1', title: '晨读' }] },
+      ],
+      logs: [],
+    },
+  }).focus.plans;
+  assert.strictEqual(legacy[0].chapters[0].mode, 'checkin');
+  assert.strictEqual(legacy[0].chapters[1].mode, 'checkin');
+  assert.strictEqual(legacy[1].chapters[0].mode, 'pomodoro');
+
+  // 顺序执行只有整门功法一个单元，章节不单独带模式，传了也以功法为准。
+  const seq = game.savePlan(s, {
+    name: '顺序打卡', mode: 'checkin', executionMode: 'sequential',
+    schedule: { kind: 'daily' },
+    measure: { type: 'count', unit: '次', recordMode: 'count', target: 2 },
+    chapters: [{ id: 's1', title: '第一', mode: 'pomodoro' }],
+  }, t0 + 60000).plan;
+  assert.strictEqual(seq.chapters[0].mode, null);
+  assert.strictEqual(game.scheduleUnits(seq)[0].mode, 'checkin');
+  assert.strictEqual(game.checkIn(s, seq.id, at(2026, 12, 21, 10, 0)).ok, true);
+});
+
 console.log('自创功法（番茄钟与打卡）断言全部通过：' + passed + ' 项');

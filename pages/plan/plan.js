@@ -184,7 +184,7 @@ function defaultDraft() {
     breakMin: LIMITS.breakDefault,
     executionMode: 'sequential',
     measure: measureToDraft({ type: 'count', recordMode: 'count', target: 1 }),
-    chapters: [{ id: 'ch_new_1', title: '第 1 章', tomatoes: 1, sched: null, measure: null, paused: false }],
+    chapters: [{ id: 'ch_new_1', title: '第 1 章', tomatoes: 1, mode: 'pomodoro', sched: null, measure: null, paused: false }],
     schedKind: 'any',
     schedDays: [],
     schedStart: '00:00',
@@ -200,6 +200,7 @@ function sanitizeDraft(raw, editingId) {
   const src = raw || {};
   const own = engine.EXECUTION_MODES.indexOf(src.executionMode) >= 0
     ? src.executionMode === 'independent' : false;
+  const baseMode = engine.PLAN_MODES.indexOf(src.mode) >= 0 ? src.mode : base.mode;
   const measure = engine.normalizeMeasure(src.measure, src.target);
   const chapters = [];
   const list = Array.isArray(src.chapters) ? src.chapters : [];
@@ -209,6 +210,7 @@ function sanitizeDraft(raw, editingId) {
       id: typeof c.id === 'string' && c.id ? c.id.slice(0, 32) : 'ch_new_' + (i + 1),
       title: String(c.title === undefined || c.title === null ? '' : c.title).slice(0, LIMITS.chapterTitleMax),
       tomatoes: clampInt(c.tomatoes, LIMITS.tomatoesMin, LIMITS.tomatoesMax, 1),
+      mode: own ? (engine.PLAN_MODES.indexOf(c.mode) >= 0 ? c.mode : baseMode) : null,
       sched: own && c.sched && typeof c.sched === 'object' ? sanitizeChapterSched(c.sched) : null,
       measure: own ? measureToDraft(c.measure && typeof c.measure === 'object' ? c.measure : measure) : null,
       paused: own ? !!c.paused : false,
@@ -216,7 +218,7 @@ function sanitizeDraft(raw, editingId) {
   }
   if (!chapters.length) {
     chapters.push({
-      id: 'ch_new_1', title: '第 1 章', tomatoes: 1, sched: null,
+      id: 'ch_new_1', title: '第 1 章', tomatoes: 1, mode: own ? baseMode : null, sched: null,
       measure: own ? measureToDraft(measure) : null,
       paused: false,
     });
@@ -233,7 +235,7 @@ function sanitizeDraft(raw, editingId) {
   return {
     editingId: editingId || '',
     name: String(src.name === undefined || src.name === null ? '' : src.name).slice(0, LIMITS.nameMax),
-    mode: engine.PLAN_MODES.indexOf(src.mode) >= 0 ? src.mode : base.mode,
+    mode: baseMode,
     paused: !!src.paused,
     focusMin: snapFocus(src.focusMin !== undefined ? src.focusMin : base.focusMin),
     breakMin: clampInt(src.breakMin, LIMITS.breakMin, LIMITS.breakMax, LIMITS.breakDefault),
@@ -258,6 +260,7 @@ function planToDraft(plan) {
       id: c.id,
       title: c.title,
       tomatoes: c.tomatoes,
+      mode: own ? (engine.PLAN_MODES.indexOf(c.mode) >= 0 ? c.mode : plan.mode) : null,
       sched: own && c.schedule ? scheduleToDraft(c.schedule) : null,
       measure: own ? measureToDraft(c.measure || planMeasure) : null,
       paused: !!c.paused,
@@ -300,6 +303,9 @@ Page({
     mode: 'pomodoro',
     paused: false,
     isCheckin: false,
+    showFocus: true,
+    canStart: true,
+    startChapterId: '',
     modes: [],
     executionMode: 'sequential',
     isIndependent: false,
@@ -433,19 +439,34 @@ Page({
     const normMeasure = measureOfDraft(d.measure);
     const isIndependent = d.executionMode === 'independent';
     const isCheckin = d.mode === 'checkin';
+    const modeView = function (cur) {
+      return MODES_VIEW.map(function (m) {
+        return { key: m.key, label: m.label, on: m.key === cur };
+      });
+    };
     let totalTomatoes = 0;
     let totalChapterTimes = 0;
+    let timedChapterId = '';
     const chapters = d.chapters.map(function (c, i) {
-      totalTomatoes += c.tomatoes;
+      const cMode = isIndependent
+        ? (engine.PLAN_MODES.indexOf(c.mode) >= 0 ? c.mode : d.mode) : d.mode;
+      const cCheckin = cMode === 'checkin';
+      if (!cCheckin) {
+        totalTomatoes += c.tomatoes;
+        if (!timedChapterId) timedChapterId = c.id;
+      }
       const cs = isIndependent && c.sched ? sanitizeChapterSched(c.sched) : null;
       const norm = cs ? scheduleOfDraft(cs) : normSched;
       totalChapterTimes += norm.times.length;
       const prev = self.data.chapters && self.data.chapters[i];
-      const cMeasure = isIndependent && isCheckin ? (c.measure || d.measure) : null;
+      const cMeasure = isIndependent && cCheckin ? (c.measure || d.measure) : null;
       return {
         id: c.id,
         title: c.title,
         tomatoes: c.tomatoes,
+        mode: cMode,
+        modes: modeView(cMode),
+        isCheckin: cCheckin,
         estText: engine.formatEstimate(c.tomatoes * d.focusMin),
         schedText: engine.scheduleText(norm),
         schedKind: cs ? cs.schedKind : d.schedKind,
@@ -464,20 +485,22 @@ Page({
       };
     });
     const totalMinutes = engine.estimateMinutes(totalTomatoes, d.focusMin, d.breakMin, true);
+    const canStart = isIndependent ? !!timedChapterId : !isCheckin;
     const scheduleText = engine.scheduleText(normSched);
     const timeChips = normSched.times.map(function (t) {
       return { min: t, label: hhmm(t) };
     });
     this.setData({
-      modes: MODES_VIEW.map(function (m) {
-        return { key: m.key, label: m.label, on: m.key === d.mode };
-      }),
+      modes: modeView(d.mode),
       execModes: EXEC_VIEW.map(function (m) {
         return { key: m.key, label: m.label, on: m.key === d.executionMode };
       }),
       executionMode: d.executionMode,
       isIndependent: isIndependent,
       isCheckin: isCheckin,
+      showFocus: isIndependent || !isCheckin,
+      canStart: canStart,
+      startChapterId: timedChapterId,
       mode: d.mode,
       paused: !!d.paused,
       measure: toMeasureView(d.measure, ''),
@@ -500,11 +523,11 @@ Page({
       timeChips: timeChips,
       timePick: this.data.timePick || '09:00',
       scheduleText: scheduleText,
-      summary: isCheckin
-        ? (isIndependent
-          ? '共 ' + chapters.length + ' 章 · 共 ' + totalChapterTimes + ' 个时刻'
-          : engine.measureText(normMeasure) + ' · ' + scheduleText)
-        : '共 ' + chapters.length + ' 章 · ' + totalTomatoes + ' 个番茄 · 预计' + engine.formatEstimate(totalMinutes),
+      summary: isIndependent
+        ? '共 ' + chapters.length + ' 章 · 共 ' + totalChapterTimes + ' 个时刻'
+        : (isCheckin
+          ? engine.measureText(normMeasure) + ' · ' + scheduleText
+          : '共 ' + chapters.length + ' 章 · ' + totalTomatoes + ' 个番茄 · 预计' + engine.formatEstimate(totalMinutes)),
     });
   },
 
@@ -522,6 +545,18 @@ Page({
     const mode = event.currentTarget.dataset.key;
     if (engine.PLAN_MODES.indexOf(mode) < 0 || mode === this.draft.mode) return;
     this.draft.mode = mode;
+    this.changed();
+  },
+
+  // 模式归章节：独立执行时每章各自选打卡或番茄，顺序执行跟随功法模式，章节不再单独选。
+  onChapterMode: function (event) {
+    if (this.draft.executionMode !== 'independent') return;
+    const idx = Number(event.currentTarget.dataset.idx);
+    const c = this.draft.chapters[idx];
+    const mode = event.currentTarget.dataset.key;
+    if (!c || engine.PLAN_MODES.indexOf(mode) < 0 || mode === c.mode) return;
+    c.mode = mode;
+    if (!c.measure) c.measure = measureToDraft(this.draft.measure);
     this.changed();
   },
 
@@ -669,6 +704,7 @@ Page({
       id: 'ch_new_' + Date.now().toString(36) + this.nextChapterNo,
       title: '第 ' + (this.draft.chapters.length + 1) + ' 章',
       tomatoes: 1,
+      mode: this.draft.executionMode === 'independent' ? this.draft.mode : null,
       sched: this.draft.executionMode === 'independent'
         ? scheduleToDraft(scheduleOfDraft(this.draft)) : null,
       measure: this.draft.executionMode === 'independent'
@@ -793,6 +829,9 @@ Page({
     this.draft.executionMode = execMode;
     if (execMode === 'independent') {
       for (let i = 0; i < this.draft.chapters.length; i += 1) {
+        if (engine.PLAN_MODES.indexOf(this.draft.chapters[i].mode) < 0) {
+          this.draft.chapters[i].mode = this.draft.mode;
+        }
         if (!this.draft.chapters[i].sched) {
           this.draft.chapters[i].sched = scheduleToDraft(scheduleOfDraft(this.draft));
         }
@@ -802,6 +841,7 @@ Page({
       }
     } else {
       for (let i = 0; i < this.draft.chapters.length; i += 1) {
+        this.draft.chapters[i].mode = null;
         this.draft.chapters[i].sched = null;
         this.draft.chapters[i].measure = null;
         this.draft.chapters[i].paused = false;
@@ -911,12 +951,17 @@ Page({
   },
 
   doSave: function (andStart) {
-    const self = this;
     const measure = measureOfDraft(this.draft.measure);
+    const independent = this.draft.executionMode === 'independent';
+    // 独立执行时模式归各章，功法层的 mode 只留首章模式作缺省与校验入口。
+    const firstMode = independent && this.draft.chapters[0]
+      ? (engine.PLAN_MODES.indexOf(this.draft.chapters[0].mode) >= 0
+        ? this.draft.chapters[0].mode : this.draft.mode)
+      : this.draft.mode;
     const raw = {
       id: this.planId,
       name: String(this.draft.name || '').trim(),
-      mode: this.draft.mode,
+      mode: firstMode,
       measure: measure,
       target: measure.target,
       focusMin: this.draft.focusMin,
@@ -928,11 +973,13 @@ Page({
           id: c.id,
           title: String(c.title || '').trim() || ('第 ' + (i + 1) + ' 章'),
           tomatoes: c.tomatoes,
-          schedule: self.draft.executionMode === 'independent' && c.sched
+          mode: independent
+            ? (engine.PLAN_MODES.indexOf(c.mode) >= 0 ? c.mode : firstMode) : null,
+          schedule: independent && c.sched
             ? scheduleOfDraft(c.sched) : null,
-          measure: self.draft.executionMode === 'independent' && c.measure
+          measure: independent && c.measure
             ? measureOfDraft(c.measure) : null,
-          paused: self.draft.executionMode === 'independent' ? !!c.paused : false,
+          paused: independent ? !!c.paused : false,
         };
       }),
       schedule: scheduleOfDraft(this.draft),
@@ -949,8 +996,11 @@ Page({
     }
     this.saved = true;
     clearDraft();
-    if (!this.editing && andStart && res.plan.mode !== 'checkin') {
-      wx.redirectTo({ url: '/pages/focus/focus?id=' + encodeURIComponent(res.plan.id) });
+    const startId = this.data.startChapterId || '';
+    if (!this.editing && andStart && this.data.canStart) {
+      let url = '/pages/focus/focus?id=' + encodeURIComponent(res.plan.id);
+      if (independent && startId) url += '&chapterId=' + encodeURIComponent(startId);
+      wx.redirectTo({ url: url });
       return;
     }
     if (this.editing) wx.showToast({ title: copy.UI.plan.saved, icon: 'none', duration: 800 });

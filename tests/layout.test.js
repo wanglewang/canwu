@@ -3618,18 +3618,21 @@ check('计量规则：编辑页可配计量方式、单位、记录方式与目�
   assert.ok(/engine\.PLAN_MODES/.test(planJs) && /engine\.MEASURE_TYPES/.test(planJs)
     && /engine\.MEASURE_UNITS/.test(planJs) && /engine\.measureRecordModes/.test(planJs),
   '模式或计量规则没取引擎真源');
-  for (const fn of ['onMode', 'onMeasureType', 'onMeasureUnit', 'onMeasureRecordMode', 'onMeasureTargetInput']) {
+  for (const fn of ['onMode', 'onChapterMode', 'onMeasureType', 'onMeasureUnit', 'onMeasureRecordMode', 'onMeasureTargetInput']) {
     assert.ok(new RegExp(fn + ':').test(planJs), '编辑页缺 ' + fn);
   }
-  assert.ok(/bindtap="onMode"/.test(planWxml) && /bindtap="onMeasureType"/.test(planWxml)
+  assert.ok(/bindtap="onMode"/.test(planWxml) && /bindtap="onChapterMode"/.test(planWxml)
+    && /bindtap="onMeasureType"/.test(planWxml)
     && /bindtap="onMeasureUnit"/.test(planWxml) && /bindtap="onMeasureRecordMode"/.test(planWxml)
     && /bindinput="onMeasureTargetInput"/.test(planWxml), '编辑页计量规则控件没接线');
-  assert.ok(/wx:if="\{\{!isCheckin\}\}"/.test(planWxml)
+  assert.ok(/wx:if="\{\{showFocus\}\}"/.test(planWxml)
     && /wx:if="\{\{isCheckin && !isIndependent\}\}"/.test(planWxml)
-    && /wx:if="\{\{isIndependent && isCheckin\}\}"/.test(planWxml),
-  '番茄钟时长卡与计量规则卡没有按模式和执行方式切换');
+    && /wx:if="\{\{isIndependent && ch\.isCheckin\}\}"/.test(planWxml)
+    && /wx:if="\{\{!ch\.isCheckin\}\}"/.test(planWxml)
+    && /wx:if="\{\{!isIndependent\}\}"[\s\S]{0,500}?bindtap="onMode"/.test(planWxml),
+  '模式、番茄钟时长卡与计量规则卡没有按章节与执行方式切换');
   assert.ok(/measure:\s*measure/.test(planJs)
-    && /measure:\s*self\.draft\.executionMode === 'independent' && c\.measure/.test(planJs)
+    && /measure:\s*independent && c\.measure/.test(planJs)
     && /schedule:\s*scheduleOfDraft\(this\.draft\)/.test(planJs), '保存或草稿没带计量规则');
   assert.ok(/copy\.UI\.plan\.modeCheckin/.test(planJs) && /copy\.plan\.measureTitle/.test(planWxml),
     '打卡与计量规则文案没走真源');
@@ -3645,13 +3648,13 @@ check('计量规则：编辑页可配计量方式、单位、记录方式与目�
     && /engine\.checkIn\(s, planId, now, chapterId, value\)/.test(skillsJs)
     && /editable:\s*true/.test(skillsJs), '背包自创列表没接计量进度与输入记录');
   assert.ok(/l\.kind === 'checkin'/.test(logJs) && /l\.actualValue/.test(logJs), '专注记录没显示打卡实际值');
-  assert.ok(/plan\.mode === 'checkin'/.test(read('pages/focus/focus.js'))
+  assert.ok(/unit\.mode === 'checkin'/.test(read('pages/focus/focus.js'))
     && /copy\.UI\.focus\.checkinOnly/.test(read('pages/focus/focus.js')),
-  '番茄钟页没拦住误入的打卡功法');
+  '番茄钟页没拦住误入的打卡章节');
   const planText = help.plan.sections.map(function (s) { return s.lines.join(' '); }).join(' ');
   assert.ok(/计量方式决定量什么/.test(planText) && /记录方式有三种/.test(planText),
     '说明页没讲清计量规则');
-  assert.ok(/打卡功法按计量规则记录/.test(help.pick.sections[2].lines[1]), '说明页没讲清打卡记录方式');
+  assert.ok(/打卡事项按计量规则记录/.test(help.pick.sections[2].lines[1]), '说明页没讲清打卡记录方式');
 });
 
 check('每日时刻：编辑页可加删时刻与按次数均分，推荐与背包按槽位显示', function () {
@@ -3713,10 +3716,21 @@ check('功法执行方式：按单元推荐与页面接线', function () {
     && /onChapterAddTime/.test(planWxml) && /onChapterEvenTimes/.test(planWxml),
     '功法执行方式没有切换按钮，或章节频率控件没按独立执行收起');
   assert.ok(/executionMode: this\.draft\.executionMode/.test(planJs)
-    && /schedule: self\.draft\.executionMode === 'independent' && c\.sched/.test(planJs),
-    '功法执行方式与章节频率没写进存档');
+    && /schedule:\s*independent && c\.sched/.test(planJs)
+    && /mode:\s*independent\s*\n?\s*\? \(engine\.PLAN_MODES\.indexOf\(c\.mode\)/.test(planJs),
+    '功法执行方式、章节频率或章节模式没写进存档');
   assert.ok(/engine\.scheduleUnits/.test(pickJs) && /engine\.scheduleUnits/.test(skillsJs),
     '今日修行与背包没按调度单元展开');
+  // 模式归章节：独立执行时每章可切换打卡或番茄，页面与推荐都按单元模式分流。
+  assert.ok(/onChapterMode:/.test(planJs) && /mode:\s*own \? \(engine\.PLAN_MODES/.test(planJs)
+    && /ch\.modes/.test(planWxml) && /bindtap="onChapterMode"/.test(planWxml),
+    '独立执行的章节缺模式切换或没写进草稿');
+  assert.ok(/u && u\.mode === 'checkin'/.test(pickJs) && /u && u\.mode === 'checkin'/.test(skillsJs),
+    '今日修行与背包没按单元模式分流打卡与番茄');
+  assert.ok(/chapterModeOf\(c, plan\)/.test(read('utils/game/focus.js')),
+    '引擎调度单元没按章节取模式');
+  assert.ok(/模式归每个事项/.test(help) && /每章各自选打卡或番茄/.test(help),
+    '说明页没讲清模式归章节');
   assert.ok(/engine\.checkIn\(s, planId, now, chapterId, value\)/.test(pickJs)
     && /engine\.checkIn\(s, planId, now, chapterId, value\)/.test(skillsJs),
     '打卡没把章节号与实际值带进引擎');
@@ -3780,7 +3794,7 @@ check('修行推荐：停用与严格约束落到引擎、编辑页、推荐页�
     assert.ok(new RegExp(fn + ':').test(planJs), '编辑页缺 ' + fn);
   }
   assert.ok(/strict: !!d\.schedStrict/.test(planJs) && /paused: !!this\.draft\.paused/.test(planJs)
-    && /paused: self\.draft\.executionMode === 'independent' \? !!c\.paused : false/.test(planJs),
+    && /paused: independent \? !!c\.paused : false/.test(planJs),
   '编辑页保存没带停用或严格约束');
   assert.ok(/bindtap="onTogglePaused"/.test(planWxml) && /bindtap="onSchedStrict"/.test(planWxml)
     && /bindtap="onChapterPaused"/.test(planWxml) && /bindtap="onChapterSchedStrict"/.test(planWxml),

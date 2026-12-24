@@ -349,7 +349,8 @@ Page({
     const chapterId = ds.chapterId || '';
     if (!planId) return;
     const plan = engine.focusPlanOf(store.get(), planId);
-    if (plan && plan.mode === 'checkin') {
+    const u = plan ? engine.unitOf(plan, chapterId || '') : null;
+    if (u && u.mode === 'checkin') {
       this.recordOwn(planId, chapterId);
       return;
     }

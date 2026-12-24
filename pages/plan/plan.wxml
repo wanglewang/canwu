@@ -5,7 +5,7 @@
   </view>
 
   <view class="pl-card">
-    <view class="pl-mode">
+    <view wx:if="{{!isIndependent}}" class="pl-mode">
       <text class="pl-mode__title">{{copy.plan.modeLabel}}</text>
       <view class="pl-chips">
         <view wx:for="{{modes}}" wx:key="key"
@@ -30,7 +30,7 @@
     </view>
   </view>
 
-  <view wx:if="{{!isCheckin}}" class="pl-card">
+  <view wx:if="{{showFocus}}" class="pl-card">
     <view class="pl-mode">
       <text class="pl-mode__title">{{copy.plan.modeTitle}}</text>
       <text class="pl-mode__sub">{{modeLine}}</text>
@@ -170,7 +170,15 @@
           <view class="pl-op pl-op--del pressable {{chapters.length <= 1 ? 'pl-op--off' : ''}}" hover-class="pressable--on" data-idx="{{ci}}" bindtap="onRemoveChapter">删</view>
         </view>
       </view>
-      <view wx:if="{{!isCheckin}}" class="pl-chapter__bottom">
+      <view wx:if="{{isIndependent}}" class="pl-mode pl-mode--sub">
+        <text class="pl-mode__title">{{copy.plan.modeLabel}}</text>
+        <view class="pl-chips">
+          <view wx:for="{{ch.modes}}" wx:key="key"
+                class="pl-chip {{item.on ? 'pl-chip--on' : ''}} pressable"
+                hover-class="pressable--on" data-idx="{{ci}}" data-key="{{item.key}}" bindtap="onChapterMode">{{item.label}}</view>
+        </view>
+      </view>
+      <view wx:if="{{!ch.isCheckin}}" class="pl-chapter__bottom">
         <view class="pl-stepper">
           <view class="pl-step pressable" hover-class="pressable--on" data-idx="{{ci}}" bindtap="onTomatoDec">−</view>
           <text class="pl-step__value">{{ch.tomatoes}} 个番茄</text>
@@ -179,7 +187,7 @@
         <text class="pl-chapter__est">{{ch.estText}}</text>
       </view>
 
-      <view wx:if="{{isIndependent && isCheckin}}" class="pl-cmeasure">
+      <view wx:if="{{isIndependent && ch.isCheckin}}" class="pl-cmeasure">
         <view class="pl-csched__head">
           <text class="pl-csched__label">{{copy.plan.measureTitle}}</text>
           <text class="pl-csched__text">{{ch.measureSummary}}</text>
@@ -256,7 +264,7 @@
                     class="pl-chip pl-chip--time pressable"
                     hover-class="pressable--on" data-idx="{{ci}}" data-min="{{item.min}}" bindtap="onChapterRemoveTime">{{item.label}} ×</view>
             </view>
-            <view wx:if="{{isCheckin || ch.timeChips.length}}" class="pl-even pressable" hover-class="pressable--on" data-idx="{{ci}}" bindtap="onChapterEvenTimes">{{copy.plan.evenTimes}}</view>
+            <view wx:if="{{ch.isCheckin || ch.timeChips.length}}" class="pl-even pressable" hover-class="pressable--on" data-idx="{{ci}}" bindtap="onChapterEvenTimes">{{copy.plan.evenTimes}}</view>
           </view>
           <view class="pl-row">
             <text class="pl-row__label">{{copy.plan.strictLabel}}</text>
@@ -286,8 +294,8 @@
   <view class="pl-summary">{{summary}}</view>
 
   <view class="pl-actions">
-    <button wx:if="{{!editing && !isCheckin}}" class="imm-btn imm-btn--block" bindtap="onSaveAndStart">{{copy.plan.createAndStart}}</button>
-    <button wx:if="{{!editing && isCheckin}}" class="imm-btn imm-btn--block" bindtap="onSaveOnly">{{copy.plan.createAndSave}}</button>
+    <button wx:if="{{!editing && canStart}}" class="imm-btn imm-btn--block" bindtap="onSaveAndStart">{{copy.plan.createAndStart}}</button>
+    <button wx:if="{{!editing && !canStart}}" class="imm-btn imm-btn--block" bindtap="onSaveOnly">{{copy.plan.createAndSave}}</button>
     <button wx:if="{{editing}}" class="imm-btn imm-btn--block" bindtap="onSaveOnly">{{copy.plan.saveAndBack}}</button>
     <button wx:if="{{!editing}}" class="imm-btn--ghost imm-btn--block pl-sub-btn" bindtap="onSaveOnly">{{copy.plan.saveOnly}}</button>
     <button wx:if="{{editing}}" class="imm-btn imm-btn--danger imm-btn--block pl-sub-btn" bindtap="onDelete">{{copy.plan.deletePlan}}</button>
