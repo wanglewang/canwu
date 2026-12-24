@@ -1,4 +1,4 @@
-<view class="tb tb--{{themeTone}} {{home ? 'tb--home' : ''}}">
+<view class="tb tb--{{themeTone}}">
   <image class="tb__wave" src="{{waveUrl}}" mode="scaleToFill" />
   <view
     class="tb__item {{selected === index ? 'tb__item--on' : ''}}"

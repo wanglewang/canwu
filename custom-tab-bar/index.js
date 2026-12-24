@@ -10,7 +10,6 @@ const ICONS = { profile: 'tab-home', skills: 'tab-bag', index: 'tab-sect' };
 Component({
     data: {
         selected: 0,
-        home: false,
         themeTone: 'light',
         waveUrl: assetHost.bag('tab-wave'),
         list: nav.TAB_ORDER.map(function (key) {
