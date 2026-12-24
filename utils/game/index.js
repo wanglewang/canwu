@@ -142,6 +142,7 @@ module.exports = {
   startBreakRuntime: M.startBreakRuntime,
   reconcileFocus: M.reconcileFocus,
   abandonFocusLog: M.abandonFocusLog,
+  makeupFocusLog: M.makeupFocusLog,
   daoItems: require('./sect.js').daoItems,
   daoScore: require('./sect.js').daoScore,
   readStorage: base.readStorage,

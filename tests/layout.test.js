@@ -3742,6 +3742,28 @@ check('番茄钟按来源回任务推荐，一轮收尾回到任务推荐领下�
     '番茄钟模板没接任务推荐的可变按钮与返回链接');
 });
 
+check('补记本轮：待开始页入口、确认后落完成日志，记录页标出补记', function () {
+  const js = read('pages/focus/focus.js');
+  const wxml = read('pages/focus/focus.wxml');
+  const wxss = read('pages/focus/focus.wxss');
+  const logJs = read('pages/focus-log/focus-log.js');
+  const engineSrc = read('utils/game/focus.js');
+  const help = read('data/help.js');
+  assert.ok(/function makeupFocusLog/.test(engineSrc) && /makeup: true/.test(engineSrc)
+    && /makeup: !!raw\.makeup/.test(engineSrc) && /makeupFocusLog: makeupFocusLog/.test(engineSrc),
+    '引擎缺补记日志或 makeup 标记没进归一化');
+  assert.ok(/onMakeup: function/.test(js) && /doMakeup: function/.test(js)
+    && /engine\.makeupFocusLog\(/.test(js) && /engine\.appendFocusLog\(s, log\)/.test(js)
+    && /wx\.showModal\(\{[\s\S]{0,240}copy\.UI\.focus\.makeupTitle/.test(js),
+    '番茄钟待开始页没接补记入口或没弹确认');
+  assert.ok(/onMakeup/.test(wxml) && /\{\{copy\.focus\.makeup\}\}/.test(wxml)
+    && /mode === 'ready'/.test(wxml.split('onMakeup')[0].slice(-600)),
+    '补记入口只该出现在待开始状态');
+  assert.ok(/\.fc-makeup\s*\{/.test(wxss), '补记入口缺样式');
+  assert.ok(/l\.makeup \? copy\.UI\.focusLog\.makeupDone/.test(logJs), '专注记录没标出补记轮次');
+  assert.ok(/已经做过，补记本轮/.test(help) && /已完成 · 补记/.test(help), '说明页没写清补记入口与记录标记');
+});
+
 check('功法执行方式：按单元推荐与页面接线', function () {
   const planJs = read('pages/plan/plan.js');
   const planWxml = read('pages/plan/plan.wxml');

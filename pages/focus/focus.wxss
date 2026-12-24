@@ -206,6 +206,13 @@
     font-size: var(--fs-body);
 }
 
+.fc-makeup {
+    padding: var(--sp-3) var(--sp-6);
+    color: var(--c-imm-text-2);
+    font-size: var(--fs-body-sm);
+    text-decoration: underline;
+}
+
 .fc-links {
     display: flex;
     align-items: center;

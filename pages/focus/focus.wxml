@@ -47,6 +47,7 @@
   <view class="fc-actions">
     <block wx:if="{{mode === 'ready'}}">
       <button class="imm-btn imm-btn--block fc-main" bindtap="onStart">{{copy.focus.start}}</button>
+      <text class="fc-makeup pressable" hover-class="pressable--on" bindtap="onMakeup">{{copy.focus.makeup}}</text>
     </block>
     <block wx:elif="{{mode === 'focusing'}}">
       <button class="imm-btn--ghost imm-btn--block fc-sub" bindtap="onPause">{{copy.focus.pause}}</button>

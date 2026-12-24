@@ -121,7 +121,9 @@ Page({
           ? copy.UI.focusLog.checkinPrefix + checkinValue
           : minutesText(l.focusedSec),
         done: l.result === 'done',
-        resultText: l.result === 'done' ? copy.UI.focusLog.done : copy.UI.focusLog.abandoned,
+        resultText: l.result === 'done'
+          ? (l.makeup ? copy.UI.focusLog.makeupDone : copy.UI.focusLog.done)
+          : copy.UI.focusLog.abandoned,
         theme: l.theme || '',
         note: l.note || '',
       });

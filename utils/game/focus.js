@@ -1171,6 +1171,7 @@ function normalizeLog(raw) {
     plannedSec: plannedSec,
     focusedSec: clampInt(raw.focusedSec, 0, plannedSec, plannedSec),
     result: result,
+    makeup: !!raw.makeup,
     dayKey: typeof raw.dayKey === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(raw.dayKey)
       ? raw.dayKey : todayKey(startedAt),
   };
@@ -1520,6 +1521,49 @@ function abandonFocusLog(rt, state, now) {
   };
 }
 
+// 补记一轮：事情已经做过、当时没开计时，按这一轮的计划时长直接记一条完成日志。
+// 日志带 makeup: true 与计时到点完成的轮次区分；章节推进、今日已做、专注分钟与推荐都按普通完成轮处理。
+// 只能补记番茄钟单元；打卡单元走 checkIn，功法或章节已删除时返回 null。
+function makeupFocusLog(state, planId, opts, now) {
+  const ts = now || Date.now();
+  const o = opts || {};
+  const plan = focusPlanOf(state, planId);
+  if (!plan) return null;
+  const logs = state && state.focus && Array.isArray(state.focus.logs) ? state.focus.logs : [];
+  let chapter = null;
+  if (o.chapterId) {
+    chapter = chapterOf(plan, o.chapterId);
+    if (!chapter) return null;
+  } else {
+    const cur = currentChapter(plan, logs);
+    chapter = cur ? cur.chapter : plan.chapters[plan.chapters.length - 1];
+  }
+  if (!chapter) return null;
+  const u = unitOf(plan, chapter.id);
+  const mode = u ? u.mode : modeOf(plan);
+  if (mode !== 'pomodoro') return null;
+  const min = Number(plan.focusMin) || FOCUS_LIMITS.focusDefault;
+  const plannedSec = Math.max(60, Math.floor(min * 60));
+  return {
+    id: uid('mkp', ts),
+    planId: plan.id,
+    planName: plan.name,
+    kind: 'pomodoro',
+    chapterId: chapter.id,
+    chapterTitle: chapter.title,
+    scene: sceneOf(o.scene),
+    theme: text(o.theme, FOCUS_LIMITS.themeMax) || chapter.title,
+    note: '',
+    startedAt: Math.floor(ts),
+    endedAt: Math.floor(ts),
+    plannedSec: plannedSec,
+    focusedSec: plannedSec,
+    result: 'done',
+    makeup: true,
+    dayKey: todayKey(ts),
+  };
+}
+
 module.exports = {
   FOCUS_LIMITS: FOCUS_LIMITS,
   FOCUS_SCENES: FOCUS_SCENES,
@@ -1568,4 +1612,5 @@ module.exports = {
   startBreakRuntime: startBreakRuntime,
   reconcileFocus: reconcileFocus,
   abandonFocusLog: abandonFocusLog,
+  makeupFocusLog: makeupFocusLog,
 };

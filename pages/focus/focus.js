@@ -182,10 +182,12 @@ Page({
   },
 
   // 任务推荐的一轮收尾：完成或休息结束后回到任务推荐页，那里会给出下一件。
+  // 只清本功法的运行态：补记时本机可能正挂着另一门功法的计时。
   finishPickRound: function () {
     this.commitNote();
     this.stopTimer();
-    runtimeStore.clear();
+    const rt = runtimeStore.read();
+    if (!rt || rt.planId === this.planId) runtimeStore.clear();
     setKeepScreen(false);
     this.runtime = null;
     this.settleLog = null;
@@ -417,6 +419,12 @@ Page({
     this.setData({ themeText: String(event.detail.value || '').slice(0, engine.FOCUS_LIMITS.themeMax) });
   },
 
+  // 本轮主题的回落规则：优先用输入框内容，未填时取章节名；加练轮记「加练」。
+  resolveTheme: function (chapter, cur) {
+    return String(this.data.themeText || '').trim()
+      || (this.chapter || !cur || !cur.overtime ? chapter.title : copy.UI.focus.chapterOvertime);
+  },
+
   onStart: function () {
     if (this.mode !== 'ready') return;
     const st = store.get();
@@ -429,8 +437,7 @@ Page({
     const cur = engine.currentChapter(plan, st.focus.logs);
     const chapter = this.chapter || (cur && cur.chapter);
     if (!chapter) return;
-    const theme = String(this.data.themeText || '').trim()
-      || (this.chapter || !cur || !cur.overtime ? chapter.title : copy.UI.focus.chapterOvertime);
+    const theme = this.resolveTheme(chapter, cur);
     const rt = engine.createFocusRuntime(plan, chapter, {
       scene: this.data.scene,
       theme: theme,
@@ -441,6 +448,52 @@ Page({
     this.setData({ themeText: theme });
     setKeepScreen(true);
     this.startTimer();
+    this.applyView();
+  },
+
+  // 补记本轮：事情已经做过但当时没开计时，按这一轮的计划时长记一条完成日志，先弹确认再落盘。
+  onMakeup: function () {
+    if (this.mode !== 'ready') return;
+    const self = this;
+    wx.showModal({
+      title: copy.UI.focus.makeupTitle,
+      content: copy.UI.focus.makeupBody,
+      confirmText: copy.UI.focus.makeupConfirm,
+      cancelText: copy.UI.focus.makeupCancel,
+      success: function (res) {
+        if (res.confirm) self.doMakeup();
+      },
+    });
+  },
+
+  // 补记不创建专注运行态、不进休息：从任务推荐进来的回今日修行领下一件，其余留在待开始页刷新数字。
+  doMakeup: function () {
+    if (this.mode !== 'ready') return;
+    const st = store.get();
+    const plan = engine.focusPlanOf(st, this.planId);
+    if (!plan) {
+      toast(copy.UI.focus.deleted);
+      return;
+    }
+    const cur = engine.currentChapter(plan, st.focus.logs);
+    const chapter = this.chapter || (cur && cur.chapter);
+    if (!chapter) return;
+    const log = engine.makeupFocusLog(st, this.planId, {
+      chapterId: chapter.id,
+      scene: this.data.scene,
+      theme: this.resolveTheme(chapter, cur),
+    }, Date.now());
+    if (!log) {
+      toast(copy.UI.focus.makeupFail);
+      return;
+    }
+    const res = store.commit(function (s) { return engine.appendFocusLog(s, log); });
+    if (!res || !res.ok) {
+      toast(copy.UI.focus.makeupFail);
+      return;
+    }
+    toast(copy.UI.focus.makeupDone);
+    if (this.fromPick) { this.finishPickRound(); return; }
     this.applyView();
   },
 

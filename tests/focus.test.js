@@ -204,6 +204,67 @@ check('放弃轮：已坐下的时间计入今日专注，但不计完成', func
   assert.strictEqual(stats.streak, 0);
 });
 
+check('补记轮次：按计划时长记完成，计入专注与累计番茄，推荐里沉为继续修行', function () {
+  const fixed = function () { return 0.5; };
+  const o = planState([
+    { name: '洗澡', focusMin: 25, schedule: { kind: 'any' } },
+    { name: '晨读', schedule: { kind: 'daily', startMin: 540, endMin: 660 } },
+  ], at(2026, 12, 1, 9, 0));
+  const s = o.s;
+  const bath = o.plans[0];
+  const read = o.plans[1];
+  const now = at(2026, 12, 24, 10, 0);
+  const log = game.makeupFocusLog(s, bath.id, { scene: 'read', theme: '' }, now);
+  assert.ok(log, '番茄钟单元应能补记');
+  assert.strictEqual(log.kind, 'pomodoro');
+  assert.strictEqual(log.result, 'done');
+  assert.strictEqual(log.makeup, true);
+  assert.strictEqual(log.plannedSec, 1500);
+  assert.strictEqual(log.focusedSec, 1500, '补记按这一轮的计划时长入账');
+  assert.strictEqual(log.startedAt, now);
+  assert.strictEqual(log.endedAt, now);
+  assert.strictEqual(log.dayKey, '2026-12-24');
+  assert.strictEqual(log.scene, 'read');
+  assert.strictEqual(log.theme, '第 1 章', '未填主题时回落当前章节名');
+  assert.strictEqual(log.chapterId, bath.chapters[0].id);
+  assert.strictEqual(game.makeupFocusLog(s, 'own_missing', {}, now), null, '功法不存在时不得补记');
+  const ci = game.savePlan(s, { name: '喝水', mode: 'checkin', schedule: { kind: 'any' } }, at(2026, 12, 1, 9, 5)).plan;
+  assert.strictEqual(game.makeupFocusLog(s, ci.id, {}, now), null, '打卡单元不走补记');
+
+  const twoState = planState([{
+    name: '两章', chapters: [{ id: 'c1', title: '上篇', tomatoes: 1 }, { id: 'c2', title: '下篇', tomatoes: 1 }],
+  }], at(2026, 12, 1, 9, 0)).s;
+  const two = twoState.focus.plans[0];
+  const lg2 = game.makeupFocusLog(twoState, two.id, { chapterId: 'c2', theme: '下篇补记' }, now);
+  assert.strictEqual(lg2.chapterId, 'c2');
+  assert.strictEqual(lg2.theme, '下篇补记');
+  assert.strictEqual(game.makeupFocusLog(twoState, two.id, { chapterId: 'nope' }, now), null);
+
+  game.appendFocusLog(s, log);
+  const stats = game.computeFocusStats(s, bath.id, now + 60000);
+  assert.strictEqual(stats.done, 1);
+  assert.strictEqual(stats.todayMin, 25);
+  assert.strictEqual(stats.chapterDone, 1);
+  const today = game.pickToday(s, now + 60000);
+  assert.strictEqual(today.tasks, 1);
+  assert.strictEqual(today.minutes, 25);
+  assert.strictEqual(today.list[0].title, '洗澡');
+  const r = game.recommendPractice(s, { now: now + 120000, rng: fixed });
+  assert.strictEqual(r.primary.planId, read.id, '补记后应让位给还没开始的今日候选');
+  assert.strictEqual(r.primary.tier, 'start');
+  const back = r.others.filter(function (x) { return x.planId === bath.id; })[0];
+  assert.ok(back, '补记过的单元仍留在可尝试事项里');
+  assert.strictEqual(back.tier, 'continue');
+  assert.strictEqual(back.reason, 'pomoAgain');
+  assert.strictEqual(back.doneToday, true);
+
+  const norm = game.normalizeState(s);
+  const saved = norm.focus.logs.filter(function (l) { return l.id === log.id; })[0];
+  assert.strictEqual(saved.makeup, true, '归一化应保留补记标记');
+  const oldLog = game.appendFocusLog(s, mkLog(bath, now, 1500, 'done')).log;
+  assert.strictEqual(oldLog.makeup, false, '计时完成的日志补记标记为 false');
+});
+
 check('统计口径：连续天数从今天或昨天起数，断一天即断', function () {
   const o = stateWithPlan();
   const s = o.s;
