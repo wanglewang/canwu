@@ -1257,28 +1257,28 @@
 }
 
 /* ================= 主页复刻（对照设计图）：整页山水底图 + 描金卡片 =================
-   版式按 750×1668 设计坐标摆放：底图铺满，页头题字、资源铭牌、身份卡、修行动态横幅、
+   版式按裁掉顶部 60rpx 天空后的 750×1608 画屏摆放：底图铺满、资源铭牌、身份卡、修行动态横幅、
    属性四格与功能栏共用同一张山水画；卡片与横幅的美术图取自设计稿并擦去活文字，
    页面只负责把存档里的名字、境界、战力、灵力与属性值按原位画上去。 */
 
-/* 根容器按 750×1668 设计稿满宽排版，不随窗口等比缩放；高度装不下时页面自然滚动，
-   .pg.pg--tab 的 padding-bottom 留给普通流式 tab 页，这里画屏底部本就压在吸底底栏下面。 */
+/* 根容器按 750×1608 画屏满宽排版，不随窗口等比缩放；画屏尾部留出底栏占位，
+   页面滚到底时功能栏与说明入口完整露在吸底底栏上方。 */
 .pg.pg--profile {
     --fs-display: 96rpx;
     position: relative;
     width: 750rpx;
     height: auto;
     min-height: 0;
-    padding: 0;
+    padding: 0 0 calc(20rpx + var(--safe-bottom));
     overflow: hidden;
     background-color: var(--c-imm-bg);
 }
 
-/* 画屏盒子高固定为底图整高 1668rpx，宽恒 750rpx；页面滚到底时底栏水波叠在底部 200rpx 上。 */
+/* 画屏盒子高固定为底图整高 1608rpx，宽恒 750rpx。 */
 .home-view {
     position: relative;
     width: 750rpx;
-    height: 1668rpx;
+    height: 1608rpx;
     overflow: hidden;
     background-color: var(--c-imm-bg);
 }
@@ -1286,7 +1286,7 @@
 .home-stage {
     position: relative;
     width: 750rpx;
-    height: 1668rpx;
+    height: 1608rpx;
     overflow: hidden;
     z-index: 1;
 }
@@ -1296,7 +1296,7 @@
     left: 0;
     top: 0;
     width: 750rpx;
-    height: 1668rpx;
+    height: 1608rpx;
     z-index: 0;
 }
 
@@ -1351,8 +1351,8 @@
 
 .pg--profile .pg-mast__daily {
     position: absolute;
-    right: 0;
-    top: 62rpx;
+    left: 538rpx;
+    top: 2rpx;
     width: 182rpx;
     height: 74rpx;
     box-sizing: border-box;
@@ -1404,7 +1404,7 @@
 
 .pg--profile .mast-res__chip {
     position: absolute;
-    top: 234rpx;
+    top: 174rpx;
     height: 66rpx;
     box-sizing: border-box;
     display: flex;
@@ -1459,7 +1459,7 @@
     position: absolute;
     left: 26rpx;
     right: 26rpx;
-    top: 310rpx;
+    top: 250rpx;
     margin: 0;
     z-index: 6;
 }
@@ -1468,7 +1468,7 @@
 .pg--profile .imm-idcard {
     position: absolute;
     left: 21rpx;
-    top: 321rpx;
+    top: 261rpx;
     width: 710rpx;
     height: 346rpx;
     box-sizing: border-box;
@@ -1632,7 +1632,7 @@
 .pg--profile .home-goal {
     position: absolute;
     left: 21rpx;
-    top: 684rpx;
+    top: 624rpx;
     width: 708rpx;
     height: 186rpx;
     box-sizing: border-box;
@@ -1703,8 +1703,8 @@
 
 .pg--profile .home-goal__cta {
     position: absolute;
-    left: 519rpx;
-    top: 62rpx;
+    left: 520rpx;
+    top: 77rpx;
     width: 168rpx;
     height: 68rpx;
     padding: 0;
@@ -1733,7 +1733,7 @@
 .pg--profile .imm-attrs {
     position: absolute;
     left: 0;
-    top: 900rpx;
+    top: 840rpx;
     width: 750rpx;
     height: 356rpx;
     margin: 0;
@@ -1835,7 +1835,7 @@
 .pg--profile .imm-rail {
     position: absolute;
     left: 0;
-    top: 1296rpx;
+    top: 1236rpx;
     width: 750rpx;
     height: 116rpx;
     margin: 0;
@@ -1889,7 +1889,7 @@
     position: absolute;
     left: 0;
     right: 0;
-    top: 1414rpx;
+    top: 1354rpx;
     margin: 0;
     z-index: 2;
     opacity: 0.35;

@@ -3507,8 +3507,14 @@ check('人物页图形化：战力主视觉、属性方章、进度条与成就�
   assert.ok(!/pg-mast__art|art\.head/.test(wxml + js), '主页页头又画回底图题字');
   assert.ok(!/homeFit|homeScale|homeStageH|homeViewH/.test(wxml + js + wxss),
     '主页又回到整幅缩放，宽度应恒为 750rpx、高度不足交给页面滚动');
-  assert.ok(/\.home-view\s*\{[\s\S]*?width:\s*750rpx;[\s\S]*?height:\s*1668rpx;/.test(wxss),
-    '主页画屏不是 750×1668 固定尺寸');
+  assert.ok(/\.home-view\s*\{[\s\S]*?width:\s*750rpx;[\s\S]*?height:\s*1608rpx;/.test(wxss),
+    '主页画屏不是 750×1608 固定尺寸');
+  assert.ok(/\.pg--profile\s+\.pg-mast__daily\s*\{[\s\S]*?left:\s*538rpx;\s*\n\s*top:\s*2rpx;/.test(wxss),
+    '主页日常胶囊没回到与底图重合的原位（566,34），会露矩形补丁');
+  assert.ok(/\.pg\.pg--profile\s*\{[\s\S]*?padding:\s*0 0 calc\(20rpx \+ var\(--safe-bottom\)\)/.test(wxss),
+    '主页画屏底部没给吸底底栏留占位，功能栏与说明入口会被压在底栏下');
+  assert.ok(/\.pg--profile\s+\.home-goal__cta\s*\{[\s\S]*?left:\s*520rpx;\s*\n\s*top:\s*77rpx;/.test(wxss),
+    '修行动态按钮文字没对齐金匾中心');
   assert.ok(/padding:\s*0 var\(--page-x\) calc\(var\(--tabbar-clear\) \+ var\(--page-bottom\)/.test(skillsWxss),
     '背包左右与底部留白没有统一到公共栅格令牌');
 });

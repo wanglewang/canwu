@@ -21,8 +21,8 @@ const SFX_LABEL = { low: '轻', mid: '中', off: '关' };
 // 值对应 wxss 里的 sig--* 类，都是 CSS 画的形状，不接图片、不用彩色 emoji。
 const ACH_SIG = { '修行': 'scroll', '切磋': 'sword', '收藏': 'casket', '境界': 'cauldron' };
 
-// 主页画屏是一整幅 750×1668 的设计稿，宽度始终满屏，不做等比缩放：
-// 高度装不下时由页面自然滚动，底图底部 200rpx 的山水延展区本来就是压在吸底底栏下面的。
+// 主页画屏是一整幅 750×1608 的画屏（顶图已裁去顶部 60rpx 天空），宽度始终满屏，不做等比缩放：
+// 高度装不下时由页面自然滚动；页面底部另留出吸底底栏的占位，滚到底时功能栏与说明入口不被压在浪里。
 
 function toast(title) {
   wx.showToast({ title: title, icon: 'none', duration: 1800 });
