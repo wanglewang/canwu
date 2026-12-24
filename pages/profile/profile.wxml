@@ -5,28 +5,27 @@
   </view>
 
   <block wx:if="{{ov}}">
+    <!-- 整页山水底图：只此一张，走云主机；各卡片与文字压在它上面。 -->
+    <image class="home-bg" src="{{art.bg}}" mode="scaleToFill" />
+
+    <!-- 页头：题字画面上置（人物道曆 / 主页 / 朱印），右上角是「日常」胶囊入口。 -->
     <view class="pg-mast">
-      <view class="pg-mast__text">
-        <text class="pg-mast__kicker">{{copy.mast.profileKicker}}</text>
-        <text class="pg-mast__title">{{copy.mast.profileTitle}}</text>
-      </view>
-      <!-- 日常入口收进右上角：机缘 / 打坐 / 份例 / 三课都在点开的弹层里，首屏不再铺三格与三课。 -->
-      <view class="pg-mast__daily pressable" hover-class="pressable--on" bindtap="openDaily">
-        <image class="pg-mast__daily-ico" src="/assets/ui/daily{{themeTone === 'night' ? '-night' : ''}}.png" mode="aspectFit" />
-        <text class="pg-mast__daily-label">{{copy.daily.entry}}</text>
+      <image class="pg-mast__art" src="{{art.head}}" mode="scaleToFill" />
+      <text class="sr-only">{{copy.mast.profileKicker}} {{copy.mast.profileTitle}}</text>
+      <view class="pg-mast__daily pressable" style="background-image:url({{art.daily}})" hover-class="pressable--on" bindtap="openDaily">
+        <text class="pg-mast__daily-label">{{copy.daily.entry}} ›</text>
         <text wx:if="{{dailyDot}}" class="pg-mast__daily-dot"></text>
       </view>
     </view>
 
-    <!-- 顶部资源条：灵力与灵石收成两枚小图标胶囊，贴在页头下方；
-         数值常驻、点开各自详情弹层，不在页面上铺解释。 -->
+    <!-- 顶部资源条：灵力与灵石两块描金铭牌，数值常驻、点开各自详情弹层。 -->
     <view class="mast-res">
-      <view class="mast-res__chip mast-res__chip--qi pressable" hover-class="pressable--on" bindtap="openQiDetail">
-        <image class="mast-res__ico" src="/assets/ui/qi{{themeTone === 'night' ? '-night' : ''}}.png" mode="aspectFit" />
+      <view class="mast-res__chip mast-res__chip--qi pressable" style="background-image:url({{art.chipQi}})" hover-class="pressable--on" bindtap="openQiDetail">
+        <text class="mast-res__label">灵力</text>
         <text class="mast-res__num">{{ov.qi}}<text class="mast-res__cap">/{{ov.qiMax}}</text></text>
       </view>
-      <view class="mast-res__chip mast-res__chip--stone pressable" hover-class="pressable--on" bindtap="openStoneDetail">
-        <image class="mast-res__ico" src="/assets/ui/stone{{themeTone === 'night' ? '-night' : ''}}.png" mode="aspectFit" />
+      <view class="mast-res__chip mast-res__chip--stone pressable" style="background-image:url({{art.chipStone}})" hover-class="pressable--on" bindtap="openStoneDetail">
+        <text class="mast-res__label">灵石</text>
         <text class="mast-res__num">{{ov.stone}}</text>
       </view>
     </view>
@@ -36,35 +35,31 @@
       <text class="sync-bar__text">{{syncLabel}}</text>
     </view>
 
-    <!-- 身份卡：道相与战力做成主视觉——数字用 display 字号，进度用凹槽条，
-         称号与道号退成角标。战力仍是一个数，但一眼就能看出处在什么位置。 -->
-    <view class="imm-idcard">
-      <!-- 道相即换头像入口：点头像开「换道相」弹层；名字另开「立道号」弹层。 -->
+    <!-- 身份卡：左侧大幅道相嵌入描金圆环，右侧道号 / 境界签 / 战力 / 称号签四层压在卡面上。 -->
+    <view class="imm-idcard" style="background-image:url({{art.idcard}})">
       <view class="imm-idcard__crest pressable" hover-class="pressable--on" bindtap="openPortraitEditor">
-        <portrait variant="{{ov.portrait}}" realm="{{ov.realmIndex}}" size="large" />
+        <portrait variant="{{ov.portrait}}" realm="{{ov.realmIndex}}" size="large" hero="{{true}}" />
       </view>
       <view class="imm-idcard__text">
         <view class="imm-idcard__top">
           <text class="imm-idcard__name pressable" hover-class="pressable--on" bindtap="openNameEditor">{{ov.roleName}} ›</text>
-          <text class="imm-chip imm-chip--gold pressable" hover-class="pressable--on" bindtap="openBreak">{{ov.realmName}} ›</text>
+          <text class="imm-chip imm-chip--gold pressable" hover-class="pressable--on" bindtap="openBreak">{{ov.realmName}}</text>
         </view>
         <view class="imm-idcard__power">
           <text class="imm-idcard__power-num">{{ov.power}}</text>
           <text class="imm-idcard__power-label">战力</text>
         </view>
         <view class="imm-bar imm-idcard__power-bar"><view class="imm-bar__fill" style="width:{{powerPct}}%"></view></view>
-        <!-- 称号与境界同一套金边胶囊：两枚都是点开弹层的入口，不把称号压成一行小字。 -->
         <view class="imm-idcard__foot">
           <text class="imm-chip imm-chip--gold pressable" hover-class="pressable--on" bindtap="openTitles">称号 · {{ov.equippedTitleName}} ›</text>
         </view>
       </view>
     </view>
 
-    <!-- 修行动态：一句当前目标带按钮，点了就去对应的下一步；不做成任务列表。 -->
-    <view wx:if="{{goal}}" class="home-goal pressable" hover-class="pressable--on" bindtap="onGoalTap">
-      <view class="home-goal__seal"><text class="home-goal__glyph">行</text></view>
+    <!-- 修行动态：一幅青绿描金横幅，左侧宝卷图，右侧「去参悟」金键；标题与去处由引擎按现状给出。 -->
+    <view wx:if="{{goal}}" class="home-goal pressable" style="background-image:url({{art.goal}})" hover-class="pressable--on" bindtap="onGoalTap">
+      <text class="home-goal__kicker">{{goal.kicker}}</text>
       <view class="home-goal__body">
-        <text class="home-goal__kicker">{{goal.kicker}}</text>
         <text class="home-goal__title">{{goal.title}}</text>
         <text class="home-goal__sub">{{goal.sub}}</text>
       </view>
@@ -74,8 +69,9 @@
       </view>
     </view>
 
+    <!-- 属性四格：每格一张独立的描金纸牌，圆徽象形图标在左，数值压在右下。 -->
     <view class="imm-attrs">
-      <view class="imm-attr imm-attr--{{item.key}}" wx:for="{{ov.attrs}}" wx:key="key">
+      <view class="imm-attr imm-attr--{{item.key}}" style="background-image:url({{item.art}})" wx:for="{{ov.attrs}}" wx:key="key">
         <view class="imm-attr__head">
           <view class="imm-attr__seal"><view class="sig sig--attr-{{item.key}}"></view></view>
           <view class="imm-attr__caption">
@@ -87,18 +83,18 @@
       </view>
     </view>
 
-    <!-- 低频功能收进一条工具栏：常驻只占一行，点开哪项都各自弹层展示。 -->
+    <!-- 底部功能栏：三枚圆徽图标与文案，各自点开弹层；图标在底图里，这里只放命中区与文字。 -->
     <view class="imm-rail">
-      <view class="imm-rail__item pressable" hover-class="pressable--on" bindtap="openAch">
+      <view class="imm-rail__item imm-rail__item--ach pressable" hover-class="pressable--on" bindtap="openAch">
         <image class="imm-rail__ico" src="/assets/ui/trophy{{themeTone === 'night' ? '-night' : ''}}.png" mode="aspectFit" />
         <text class="imm-rail__label">成就</text>
         <text class="imm-rail__meta">{{achievementUnlocked}} / {{achievementTotal}}</text>
       </view>
-      <view class="imm-rail__item pressable" hover-class="pressable--on" bindtap="openSettings">
+      <view class="imm-rail__item imm-rail__item--settings pressable" hover-class="pressable--on" bindtap="openSettings">
         <image class="imm-rail__ico" src="/assets/ui/gear{{themeTone === 'night' ? '-night' : ''}}.png" mode="aspectFit" />
         <text class="imm-rail__label">设置</text>
       </view>
-      <view class="imm-rail__item pressable" hover-class="pressable--on" bindtap="openWorld">
+      <view class="imm-rail__item imm-rail__item--world pressable" hover-class="pressable--on" bindtap="openWorld">
         <image class="imm-rail__ico" src="/assets/ui/world{{themeTone === 'night' ? '-night' : ''}}.png" mode="aspectFit" />
         <text class="imm-rail__label">诸界</text>
       </view>

@@ -41,6 +41,19 @@
     border-radius: 50%;
 }
 
+/* 主页身份卡主视觉：整幅道相自带描金圆环，组件只按原位摆图，不另套奶白圈与光环。 */
+.portrait--hero {
+    width: 12em;
+    height: 12em;
+}
+.portrait--hero .portrait__badge {
+    border: 0;
+    animation: none;
+}
+.portrait--hero .portrait__img {
+    object-fit: cover;
+}
+
 @keyframes portraitIn {
     from { transform: scale(0.84) rotate(-5deg); }
     to { transform: scale(1) rotate(0deg); }

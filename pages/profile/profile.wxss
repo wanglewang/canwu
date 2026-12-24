@@ -1255,3 +1255,610 @@
     border-bottom: 3rpx solid var(--c-imm-panel);
     transform: rotate(45deg);
 }
+
+/* ================= 主页复刻（对照设计图）：整页山水底图 + 描金卡片 =================
+   版式按 750×1668 设计坐标摆放：底图铺满，页头题字、资源铭牌、身份卡、修行动态横幅、
+   属性四格与功能栏共用同一张山水画；卡片与横幅的美术图取自设计稿并擦去活文字，
+   页面只负责把存档里的名字、境界、战力、灵力与属性值按原位画上去。 */
+
+.pg--profile {
+    --fs-display: 96rpx;
+    position: relative;
+    width: 750rpx;
+    height: 1668rpx;
+    min-height: 1668rpx;
+    padding: 0;
+    overflow: hidden;
+    background-color: var(--c-imm-bg);
+}
+
+.home-bg {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 750rpx;
+    height: 1668rpx;
+    z-index: 0;
+}
+
+.sr-only {
+    position: absolute;
+    left: -9999rpx;
+    width: 1rpx;
+    height: 1rpx;
+    overflow: hidden;
+    font-size: 0;
+    color: transparent;
+}
+
+/* ---------- 页头：题字画面 + 右上角日常胶囊 ---------- */
+.pg--profile .pg-mast {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 750rpx;
+    height: 0;
+    margin: 0;
+    padding: 0;
+    display: block;
+    z-index: 2;
+}
+
+.pg--profile .pg-mast__art {
+    position: absolute;
+    left: 36rpx;
+    top: 56rpx;
+    width: 214rpx;
+    height: 164rpx;
+}
+
+.pg--profile .pg-mast__daily {
+    position: absolute;
+    left: 566rpx;
+    top: 94rpx;
+    width: 182rpx;
+    height: 74rpx;
+    box-sizing: border-box;
+    padding: 0 0 0 56rpx;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border: 0;
+    border-radius: 0;
+    background-color: transparent;
+    background-size: 100% 100%;
+    background-repeat: no-repeat;
+    box-shadow: none;
+}
+
+.pg--profile .pg-mast__daily-label {
+    color: var(--c-home-ink);
+    font-family: "STKaiti", "KaiTi", "Noto Serif SC", "Songti SC", serif;
+    font-size: 30rpx;
+    font-weight: 800;
+    letter-spacing: 1rpx;
+    line-height: 1;
+    white-space: nowrap;
+}
+
+.pg--profile .pg-mast__daily-dot {
+    position: absolute;
+    top: 6rpx;
+    right: 14rpx;
+    width: 16rpx;
+    height: 16rpx;
+    border: 2rpx solid var(--c-imm-panel);
+    border-radius: 50%;
+    background: var(--c-imm-primary);
+    box-shadow: 0 0 0 2rpx var(--c-imm-primary-soft);
+}
+
+/* ---------- 资源条：两块描金铭牌 ---------- */
+.pg--profile .mast-res {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 750rpx;
+    height: 0;
+    margin: 0;
+    display: block;
+    z-index: 2;
+}
+
+.pg--profile .mast-res__chip {
+    position: absolute;
+    top: 234rpx;
+    height: 66rpx;
+    box-sizing: border-box;
+    display: flex;
+    align-items: center;
+    border: 0;
+    border-radius: 0;
+    background-color: transparent;
+    background-size: 100% 100%;
+    background-repeat: no-repeat;
+    box-shadow: none;
+}
+
+.pg--profile .mast-res__chip--qi {
+    left: 26rpx;
+    width: 305rpx;
+    padding-left: 86rpx;
+}
+
+.pg--profile .mast-res__chip--stone {
+    left: 345rpx;
+    width: 303rpx;
+    padding-left: 66rpx;
+}
+
+.mast-res__label {
+    margin-right: 10rpx;
+    color: var(--c-home-ink);
+    font-family: "STKaiti", "KaiTi", "Noto Serif SC", "Songti SC", serif;
+    font-size: 27rpx;
+    font-weight: 800;
+    letter-spacing: 2rpx;
+    line-height: 1;
+    white-space: nowrap;
+}
+
+.mast-res__num {
+    color: var(--c-home-ink);
+    font-family: Georgia, "Noto Serif SC", "Times New Roman", serif;
+    font-size: 27rpx;
+    font-weight: 800;
+    line-height: 1;
+    white-space: nowrap;
+}
+
+.mast-res__cap {
+    color: var(--c-home-ink-2);
+    font-size: 23rpx;
+    font-weight: 700;
+}
+
+.pg--profile .sync-bar {
+    position: absolute;
+    left: 26rpx;
+    right: 26rpx;
+    top: 310rpx;
+    margin: 0;
+    z-index: 6;
+}
+
+/* ---------- 身份卡 ---------- */
+.pg--profile .imm-idcard {
+    position: absolute;
+    left: 21rpx;
+    top: 321rpx;
+    width: 710rpx;
+    height: 346rpx;
+    box-sizing: border-box;
+    padding: 0;
+    display: block;
+    border: 0;
+    border-radius: 0;
+    background-color: transparent;
+    background-size: 100% 100%;
+    background-repeat: no-repeat;
+    box-shadow: none;
+    z-index: 2;
+    overflow: visible;
+}
+
+.pg--profile .imm-idcard__crest {
+    position: absolute;
+    left: 34rpx;
+    top: 28rpx;
+    width: 288rpx;
+    height: 288rpx;
+    padding: 0;
+    display: block;
+    border-radius: 50%;
+    background: none;
+    z-index: 1;
+}
+
+.pg--profile .imm-idcard__text {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 710rpx;
+    height: 346rpx;
+    display: block;
+}
+
+.pg--profile .imm-idcard__top {
+    display: block;
+}
+
+.pg--profile .imm-idcard__name {
+    position: absolute;
+    left: 360rpx;
+    top: 40rpx;
+    width: 320rpx;
+    color: var(--c-home-ink);
+    font-family: "STKaiti", "KaiTi", "Noto Serif SC", "Songti SC", serif;
+    font-size: 43rpx;
+    font-weight: 900;
+    line-height: 58rpx;
+    letter-spacing: 1rpx;
+    text-shadow: 0 2rpx 0 var(--c-imm-paper-hi);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+/* 境界签：金匾底图已画在卡面里，这里只托一行朱金文字并压住原字位置。 */
+.pg--profile .imm-idcard__top .imm-chip--gold {
+    position: absolute;
+    left: 361rpx;
+    top: 106rpx;
+    width: 146rpx;
+    height: 42rpx;
+    box-sizing: border-box;
+    padding: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border: 0;
+    border-radius: 0;
+    background: none;
+    box-shadow: none;
+    color: var(--c-home-cream);
+    font-family: "STKaiti", "KaiTi", "Noto Serif SC", "Songti SC", serif;
+    font-size: 27rpx;
+    font-weight: 800;
+    letter-spacing: 4rpx;
+    line-height: 1;
+    text-shadow: none;
+    z-index: 2;
+}
+
+.pg--profile .imm-idcard__power {
+    position: absolute;
+    left: 360rpx;
+    top: 146rpx;
+    margin: 0;
+    display: flex;
+    align-items: baseline;
+    gap: 12rpx;
+}
+
+.pg--profile .imm-idcard__power-num {
+    color: var(--c-home-power);
+    font-family: "Noto Serif SC", Georgia, "Times New Roman", serif;
+    font-size: var(--fs-display);
+    font-weight: 900;
+    line-height: 1;
+    letter-spacing: 0;
+    text-shadow: 0 3rpx 0 var(--c-imm-paper-hi);
+}
+
+.pg--profile .imm-idcard__power-label {
+    color: var(--c-home-ink);
+    font-family: "STKaiti", "KaiTi", "Noto Serif SC", "Songti SC", serif;
+    font-size: 28rpx;
+    font-weight: 800;
+    letter-spacing: 2rpx;
+    line-height: 1;
+}
+
+/* 战力条在复刻版里不占卡面，仅保留节点供通用进度语义使用。 */
+.pg--profile .imm-idcard__power-bar {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 1rpx;
+    height: 1rpx;
+    margin: 0;
+    overflow: hidden;
+    opacity: 0;
+}
+
+.pg--profile .imm-idcard__foot {
+    display: block;
+}
+
+/* 称号签：奶油描金匾框已画在卡面里，活文字居中压在原位。 */
+.pg--profile .imm-idcard__foot .imm-chip--gold {
+    position: absolute;
+    left: 367rpx;
+    top: 259rpx;
+    width: 280rpx;
+    height: 60rpx;
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    max-width: none;
+    border: 0;
+    border-radius: 0;
+    background: none;
+    box-shadow: none;
+    color: var(--c-home-ink);
+    font-family: "STKaiti", "KaiTi", "Noto Serif SC", "Songti SC", serif;
+    font-size: 27rpx;
+    font-weight: 800;
+    letter-spacing: 1rpx;
+    line-height: 1;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    z-index: 2;
+}
+
+/* ---------- 修行动态横幅 ---------- */
+.pg--profile .home-goal {
+    position: absolute;
+    left: 21rpx;
+    top: 684rpx;
+    width: 708rpx;
+    height: 186rpx;
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+    display: block;
+    border: 0;
+    border-radius: 0;
+    background-color: transparent;
+    background-size: 100% 100%;
+    background-repeat: no-repeat;
+    box-shadow: none;
+    z-index: 2;
+}
+
+/* 匾额上的「修行动态」四字画在横幅里，这里只留同文案的活字锚点供读屏。 */
+.pg--profile .home-goal__kicker {
+    position: absolute;
+    left: 270rpx;
+    top: 22rpx;
+    width: 168rpx;
+    height: 40rpx;
+    line-height: 40rpx;
+    text-align: center;
+    opacity: 0;
+    color: var(--c-home-cream);
+    font-family: "STKaiti", "KaiTi", "Noto Serif SC", "Songti SC", serif;
+    font-size: 29rpx;
+    font-weight: 800;
+    letter-spacing: 4rpx;
+    white-space: nowrap;
+}
+
+.pg--profile .home-goal__body {
+    position: absolute;
+    left: 152rpx;
+    top: 68rpx;
+    width: 378rpx;
+    min-width: 0;
+}
+
+.pg--profile .home-goal__title {
+    display: block;
+    margin: 0;
+    color: var(--c-home-ink);
+    font-family: "Noto Serif SC", "Songti SC", "SimSun", serif;
+    font-size: 37rpx;
+    font-weight: 900;
+    letter-spacing: 1rpx;
+    line-height: 48rpx;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.pg--profile .home-goal__sub {
+    display: block;
+    margin-top: 6rpx;
+    color: var(--c-home-ink-2);
+    font-family: "Noto Sans SC", "PingFang SC", "Microsoft YaHei", sans-serif;
+    font-size: 23rpx;
+    font-weight: 500;
+    line-height: 32rpx;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.pg--profile .home-goal__cta {
+    position: absolute;
+    left: 519rpx;
+    top: 62rpx;
+    width: 168rpx;
+    height: 68rpx;
+    padding: 0;
+    box-sizing: border-box;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 4rpx;
+    color: var(--c-home-cream);
+    font-family: "STKaiti", "KaiTi", "Noto Serif SC", "Songti SC", serif;
+    font-size: 31rpx;
+    font-weight: 800;
+    letter-spacing: 1rpx;
+    line-height: 1;
+    white-space: nowrap;
+    z-index: 2;
+}
+
+.pg--profile .home-goal__arrow {
+    font-family: Georgia, "Times New Roman", serif;
+    font-size: 32rpx;
+    line-height: 1;
+}
+
+/* ---------- 属性四格 ---------- */
+.pg--profile .imm-attrs {
+    position: absolute;
+    left: 0;
+    top: 900rpx;
+    width: 750rpx;
+    height: 356rpx;
+    margin: 0;
+    padding: 0;
+    display: block;
+    border: 0;
+    background: none;
+    box-shadow: none;
+    overflow: visible;
+    z-index: 2;
+}
+
+.pg--profile .imm-attr,
+.pg--profile .imm-attr:nth-child(odd),
+.pg--profile .imm-attr:nth-last-child(-n + 2) {
+    position: absolute;
+    width: 344rpx;
+    height: 164rpx;
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+    display: block;
+    border: 0;
+    border-radius: 0;
+    background-color: transparent;
+    background-size: 100% 100%;
+    background-repeat: no-repeat;
+    box-shadow: none;
+    overflow: visible;
+}
+
+.pg--profile .imm-attr:nth-child(1) { left: 22rpx; top: 0; }
+.pg--profile .imm-attr:nth-child(2) { left: 383rpx; top: 0; width: 346rpx; }
+.pg--profile .imm-attr:nth-child(3) { left: 22rpx; top: 192rpx; }
+.pg--profile .imm-attr:nth-child(4) { left: 383rpx; top: 192rpx; width: 346rpx; }
+
+/* 圆徽图标已烘进每格纸牌图，活节点只保留语义与通用 sig 形状，不重复上色。 */
+.pg--profile .imm-attr__head {
+    display: block;
+}
+
+.pg--profile .imm-attr__seal {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 1rpx;
+    height: 1rpx;
+    padding: 0;
+    border: 0;
+    opacity: 0;
+    overflow: hidden;
+    pointer-events: none;
+}
+
+.pg--profile .imm-attr__caption {
+    position: absolute;
+    left: 136rpx;
+    top: 22rpx;
+    display: block;
+}
+
+.pg--profile .imm-attr__name {
+    display: block;
+    color: var(--c-home-ink);
+    font-family: "STKaiti", "KaiTi", "Noto Serif SC", "Songti SC", serif;
+    font-size: 30rpx;
+    font-weight: 900;
+    line-height: 36rpx;
+    letter-spacing: 2rpx;
+}
+
+.pg--profile .imm-attr__caption .imm-attr__role {
+    display: block;
+    margin-top: 4rpx;
+    color: var(--c-home-ink-2);
+    font-family: "Noto Sans SC", "PingFang SC", "Microsoft YaHei", sans-serif;
+    font-size: 21rpx;
+    font-weight: 500;
+    line-height: 28rpx;
+    letter-spacing: 1rpx;
+    white-space: nowrap;
+}
+
+.pg--profile .imm-attr__value {
+    position: absolute;
+    right: 28rpx;
+    bottom: 8rpx;
+    align-self: auto;
+    color: var(--c-home-ink);
+    font-family: Georgia, "Noto Serif SC", "Times New Roman", serif;
+    font-size: 44rpx;
+    font-weight: 800;
+    line-height: 1;
+    letter-spacing: 1rpx;
+    text-shadow: none;
+}
+
+/* ---------- 底部功能栏：图标在底图里，活层是命中区与文字 ---------- */
+.pg--profile .imm-rail {
+    position: absolute;
+    left: 0;
+    top: 1296rpx;
+    width: 750rpx;
+    height: 116rpx;
+    margin: 0;
+    padding: 0;
+    display: block;
+    border: 0;
+    border-radius: 0;
+    background: none;
+    box-shadow: none;
+    z-index: 2;
+}
+
+.pg--profile .imm-rail__item {
+    position: absolute;
+    top: 0;
+    width: 112rpx;
+    height: 114rpx;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: flex-end;
+    border: 0;
+    border-radius: 0;
+}
+
+.pg--profile .imm-rail__item--ach { left: 110rpx; }
+.pg--profile .imm-rail__item--settings { left: 319rpx; }
+.pg--profile .imm-rail__item--world { left: 528rpx; }
+
+.pg--profile .imm-rail__ico,
+.pg--profile .imm-rail__meta {
+    display: none;
+}
+
+.pg--profile .imm-rail__label {
+    display: block;
+    padding-bottom: 2rpx;
+    color: var(--c-home-ink);
+    font-family: "STKaiti", "KaiTi", "Noto Serif SC", "Songti SC", serif;
+    font-size: 29rpx;
+    font-weight: 800;
+    letter-spacing: 2rpx;
+    line-height: 1;
+    text-shadow: 0 1rpx 0 var(--c-imm-paper-hi);
+    white-space: nowrap;
+}
+
+/* 说明入口留在页尾，压得很轻，不抢画面。 */
+.pg--profile .pg__foot {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 1414rpx;
+    margin: 0;
+    z-index: 2;
+    opacity: 0.35;
+}
+
+.pg--profile .pg__foot .text-link {
+    font-size: 18rpx;
+    color: var(--c-home-ink-2);
+}

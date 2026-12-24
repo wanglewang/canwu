@@ -15,6 +15,11 @@ function portrait(index) {
   return ASSET_HOST + '/portrait/p' + index + '.png';
 }
 
+// 主页整套美术：底图、身份卡、横幅、属性格与资源条，按名字取。
+function home(name) {
+  return ASSET_HOST + '/home/' + name + '.png';
+}
+
 // 宗门驻地场景图：宽幅插画，jpeg 更省流量
 function sect(name) {
   return ASSET_HOST + '/sect/' + name + '.jpg';
@@ -23,6 +28,7 @@ function sect(name) {
 module.exports = {
   ASSET_HOST: ASSET_HOST,
   bag: bag,
+  home: home,
   portrait: portrait,
   sect: sect,
 };

@@ -20,6 +20,8 @@ Component({
     properties: {
         variant: { type: Number, value: 0, observer: 'refresh' },
         realm: { type: Number, value: 0, observer: 'refresh' },
+        // 主页身份卡用的大幅主视觉道相：图源走 home 目录，不带徽章边与境界环。
+        hero: { type: Boolean, value: false, observer: 'refresh' },
         size: { type: String, value: 'normal' },
     },
 
@@ -38,13 +40,16 @@ Component({
             const v = Math.floor(Number(this.data.variant)) || 0;
             const i = ((v % PALETTES.length) + PALETTES.length) % PALETTES.length;
             const r = Math.max(0, Math.min(3, Math.floor(Number(this.data.realm)) || 0));
+            const hero = !!this.data.hero;
             const rings = [];
-            for (let k = 0; k < r; k += 1) {
-                rings.push({ scale: 1 + k * 0.09, opacity: 0.8 - k * 0.18 });
+            if (!hero) {
+                for (let k = 0; k < r; k += 1) {
+                    rings.push({ scale: 1 + k * 0.09, opacity: 0.8 - k * 0.18 });
+                }
             }
             this.setData({
                 p: PALETTES[i],
-                src: assetHost.portrait(i),
+                src: hero ? assetHost.home('hero') : assetHost.portrait(i),
                 rings: rings,
             });
         },

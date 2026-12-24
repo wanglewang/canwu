@@ -1,11 +1,11 @@
-<view class="portrait portrait--{{size}}">
+<view class="portrait portrait--{{size}} {{hero ? 'portrait--hero' : ''}}">
   <view
     class="portrait__halo"
     wx:for="{{rings}}"
     wx:key="scale"
     style="border-color:{{p.aura}};opacity:{{item.opacity}};transform:translate(-50%,-50%) scale({{item.scale}})"
   ></view>
-  <view class="portrait__badge" style="box-shadow:0 10rpx 22rpx {{p.glow}}">
+  <view class="portrait__badge" style="box-shadow:0 10rpx 22rpx {{hero ? 'transparent' : p.glow}}">
     <image class="portrait__img" src="{{src}}" mode="aspectFit" />
   </view>
 </view>

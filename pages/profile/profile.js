@@ -13,6 +13,7 @@ const copy = require('../../data/copy.js');
 const skillsData = require('../../data/skills.js');
 const privacy = require('../../utils/privacy.js');
 const nav = require('../../data/navigation.js');
+const assetHost = require('../../utils/asset-host.js');
 
 const SFX_LABEL = { low: '轻', mid: '中', off: '关' };
 
@@ -134,6 +135,21 @@ Page({
     showGift: false,
     gift: null,
     copy: copy.UI,
+    // 主页美术全部寄存在云主机（utils/asset-host.js 的 home 目录），主包不带大图。
+    art: {
+      bg: assetHost.home('bg'),
+      head: assetHost.home('head'),
+      daily: assetHost.home('daily'),
+      chipQi: assetHost.home('chip-qi'),
+      chipStone: assetHost.home('chip-stone'),
+      idcard: assetHost.home('idcard'),
+      goal: assetHost.home('goal'),
+      tileTi: assetHost.home('tile-ti'),
+      tileLing: assetHost.home('tile-ling'),
+      tileWu: assetHost.home('tile-wu'),
+      tileShen: assetHost.home('tile-shen'),
+      hero: assetHost.home('hero'),
+    },
   },
 
   onLoad: function () {
@@ -334,7 +350,9 @@ Page({
     this.setData({
       breakList: breakList,
       titleItems: titleItems,
-      ov: ov,
+      ov: Object.assign({}, ov, {
+        attrs: ov.attrs.map(function (a) { return Object.assign({}, a, { art: assetHost.home('tile-' + a.key) }); }),
+      }),
       worlds: worlds,
       syncLabel: sync.label,
       syncTone: sync.tone,
