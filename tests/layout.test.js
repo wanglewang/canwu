@@ -3634,6 +3634,9 @@ check('今日修行页：候选取自自创功法，分三档给一件主推荐�
   assert.ok(/group:\s*true/.test(bagJs) && !/chapters:\s*children/.test(bagJs)
     && !/item\.chapters/.test(bagWxml) && !/bag-plan--group/.test(bagWxml)
     && /data-group="\{\{item\.group/.test(bagWxml), '背包清单不该铺独立执行的章节');
+  assert.ok(!/us\.length\s*===\s*1/.test(bagJs) && /engine\.executionModeOf\(p\)/.test(bagJs)
+    && /engine\.executionModeOf\(plan\)/.test(bagJs),
+    '背包清单没统一成组卡，或目录抬头没按执行方式写');
   // 章节目录用页内底部面板（跟随背包暖纸卡片），不用原生 action sheet。
   assert.ok(/onPickChapter:\s*function/.test(bagJs) && /chapterSheet/.test(bagJs)
     && !/wx\.showActionSheet\(/.test(bagJs) && /onCloseChapterSheet:\s*function/.test(bagJs)

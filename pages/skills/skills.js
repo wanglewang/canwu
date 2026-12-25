@@ -11,8 +11,6 @@ const share = require('../../utils/share.js');
 const navParams = require('../../utils/nav-params.js');
 const assetHost = require('../../utils/asset-host.js');
 
-function pad2(n) { return n < 10 ? '0' + n : '' + n; }
-
 // 本页是「洞天宝库」：顶栏山水、功法收藏与自创传承两张读数卡、正在参悟主卡、
 // 功法典藏双列卡、自创功法横幅与快捷功能。已持功法整张卡可点，点哪门进哪门静室。
 //
@@ -143,7 +141,6 @@ Page({
       const at = Number(l.endedAt) || Number(l.startedAt) || 0;
       if (!lastRunAt[l.planId] || at > lastRunAt[l.planId]) lastRunAt[l.planId] = at;
     }
-    const now = Date.now();
     const lastUnitAt = {};
     for (let i = 0; i < focusLogs.length; i += 1) {
       const l = focusLogs[i];
@@ -154,57 +151,22 @@ Page({
       const at = Number(l.endedAt) || Number(l.startedAt) || 0;
       if (!lastUnitAt[u.unitId] || at > lastUnitAt[u.unitId]) lastUnitAt[u.unitId] = at;
     }
-    // 列表按功法成组：一门功法一行，独立执行的章节收在功法行里当子项，
-    // 不再把同一门功法的章节拆成互不相干的平级卡片。
-    function unitView(u) {
-      const p = u.plan;
-      const isCheckin = u.mode === 'checkin';
-      const st = engine.computeFocusStats(state, p.id, now);
-      const chapterText = st.chapterCount > 0 && !u.chapterId
-        ? '第 ' + (st.chapterIndex + 1) + ' / ' + st.chapterCount + ' 章 · '
-        : '';
-      const slotFilter = u.strictChapter ? u.chapterId : undefined;
-      const measure = isCheckin ? engine.normalizeMeasure(u.measure) : null;
-      const prog = isCheckin
-        ? engine.measureProgress(measure, focusLogs, now, p.id, slotFilter) : null;
-      const slots = isCheckin
-        ? engine.scheduleSlots(u.schedule, focusLogs, now, p.id, slotFilter) : null;
-      const nextText = slots && !slots.complete && slots.nextTime >= 0
-        ? ' · 下一次 ' + pad2(Math.floor(slots.nextTime / 60)) + ':' + pad2(slots.nextTime % 60)
-        : '';
-      const meta = isCheckin
-        ? engine.measureProgressText(prog) + nextText
-        : chapterText + '累计 ' + st.done + ' 个番茄';
-      return {
-        id: u.unitId,
-        planId: p.id,
-        chapterId: u.chapterId,
-        name: u.chapter ? u.chapter.title : u.label,
-        metaText: (u.paused ? copy.UI.pick.pausedTag + ' · ' : '') + engine.scheduleText(u.schedule) + ' · ' + meta,
-        paused: !!u.paused,
-        lastAt: lastUnitAt[u.unitId] || lastRunAt[p.id] || 0,
-      };
-    }
+    // 列表按功法成组：一门功法一行，不再把同一门功法的章节拆成互不相干的平级卡片。
     const ownViews = [];
     for (let i = 0; i < focusPlans.length; i += 1) {
       const p = focusPlans[i];
       const us = engine.scheduleUnits(p);
       if (!us.length) continue;
       const createdAt = Number(p.createdAt) || 0;
-      if (us.length === 1) {
-        const v = unitView(us[0]);
-        v.name = us[0].label;
-        v.createdAt = createdAt;
-        ownViews.push(v);
-        continue;
-      }
-      // 独立执行多章：背包里只显示功法卡本身，和其他功法同款，章节不铺进列表；
-      // 点卡弹出章节目录，章节明细与列表在今日修行页的自创功法清单里看。
+      // 背包清单统一成组卡：所有功法都只显示功法卡本身，点卡弹出事项目录，
+      // 不再对单项功法跳过目录直接记一笔或计时；章节明细与列表在今日修行页的自创功法清单里看。
       let lastAt = lastRunAt[p.id] || 0;
       for (let j = 0; j < us.length; j += 1) {
         const at = lastUnitAt[us[j].unitId] || 0;
         if (at > lastAt) lastAt = at;
       }
+      const execLabel = engine.executionModeOf(p) === 'independent'
+        ? copy.UI.plan.execIndependent : copy.UI.plan.execSequential;
       ownViews.push({
         id: p.id,
         planId: p.id,
@@ -213,7 +175,7 @@ Page({
         name: p.name,
         paused: !!p.paused,
         metaText: (p.paused ? copy.UI.pick.pausedTag + ' · ' : '')
-          + copy.UI.plan.execIndependent + ' · '
+          + execLabel + ' · '
           + copy.UI.pick.groupCountPrefix + us.length + copy.UI.pick.groupCountSuffix,
         lastAt: lastAt,
         createdAt: createdAt,
@@ -404,23 +366,34 @@ Page({
         const measure = engine.normalizeMeasure(u.measure);
         const prog = engine.measureProgress(measure, logs, now, plan.id,
           u.strictChapter ? u.chapterId : undefined);
-        meta = engine.measureProgressText(prog);
+        const slots = engine.scheduleSlots(u.schedule, logs, now, plan.id,
+          u.strictChapter ? u.chapterId : undefined);
+        const nextText = slots && !slots.complete && slots.nextTime >= 0
+          ? ' · 下一次 ' + Math.floor(slots.nextTime / 60) + ':' + ('0' + slots.nextTime % 60).slice(-2)
+          : '';
+        meta = engine.measureProgressText(prog) + nextText;
       } else {
         meta = plan.focusMin + copy.UI.pick.minUnit;
       }
+      // 顺序执行只有一个单元且单元名就是功法名，取当前章标题避免与面板标题重复。
+      const cur = engine.currentChapter(plan, logs);
+      const itemName = u.chapter ? u.chapter.title
+        : (cur && cur.chapter ? cur.chapter.title : u.label);
       return {
         id: u.unitId,
         chapterId: u.chapterId || '',
-        name: u.chapter ? u.chapter.title : u.label,
+        name: itemName,
         metaText: (u.paused ? copy.UI.pick.pausedTag + ' · ' : '')
           + engine.scheduleText(u.schedule) + ' · ' + meta,
       };
     });
+    const execLabel = engine.executionModeOf(plan) === 'independent'
+      ? copy.UI.plan.execIndependent : copy.UI.plan.execSequential;
     this.setData({
       chapterSheet: {
         planId: plan.id,
         name: plan.name,
-        metaText: copy.UI.plan.execIndependent + ' · '
+        metaText: execLabel + ' · '
           + copy.UI.pick.groupCountPrefix + us.length + copy.UI.pick.groupCountSuffix,
         items: items,
       },
