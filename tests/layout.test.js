@@ -3620,12 +3620,15 @@ check('今日修行页：候选取自自创功法，分三档给一件主推荐�
     && /bindtap="onStartTask"/.test(wxml), '主卡两个动作没摆在一起');
   assert.ok(/catchtap="onEditPlan"/.test(wxml) && /catchtap="onGoPlan"/.test(wxml),
     '自创功法清单缺编辑或直接去练入口');
-  // 自创功法清单按功法成组：今日修行页把独立执行的章节在功法行下按列表逐行列出；
-  // 背包只显示功法卡本身，不铺章节，点卡弹出章节目录。
+  // 自创功法清单统一成组卡：今日修行页把调度单元在功法行下按列表逐行列出，
+  // 只有一个单元的功法也走组卡（不再有单项形态）；背包只显示功法卡本身，不铺章节，点卡弹出章节目录。
   assert.ok(/buildPlanView:\s*function/.test(js) && /group:\s*true/.test(js)
     && /chapters:\s*children/.test(js)
+    && !/us\.length\s*===\s*1/.test(js) && !/!item\.group/.test(wxml)
     && /wx:for="\{\{item\.chapters\}\}"/.test(wxml)
     && /pk-task__sub/.test(wxml), '今日修行页清单没把独立执行的章节列在功法行下');
+  assert.ok(/engine\.executionModeOf\(plan\)/.test(js) && /copy\.UI\.plan\.execSequential/.test(js),
+    '单一单元的组卡没按执行方式写对抬头');
   const bagWxml = read('pages/skills/skills.wxml');
   const bagJs = read('pages/skills/skills.js');
   assert.ok(/group:\s*true/.test(bagJs) && !/chapters:\s*children/.test(bagJs)

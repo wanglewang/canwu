@@ -150,17 +150,20 @@ Page({
     };
   },
 
-  // 自创功法清单按功法成组：一门功法一行，独立执行多章的功法在行下把章节列成子列表，
-  // 点章节才去记录或计时；章节设置仍到编辑页里改。
-  buildPlanView: function (plan, prog) {
+  // 自创功法清单统一成组卡：功法一行，调度单元在行下按列表逐行列出，
+  // 只有一个单元的功法也占一条子项，点子项才去记录或计时；章节设置仍到编辑页里改。
+  buildPlanView: function (plan, prog, logs) {
     const us = engine.scheduleUnits(plan);
     const self = this;
-    if (us.length === 1) return self.buildUnitView(us[0], prog);
+    const cur = engine.currentChapter(plan, logs || []);
     const children = us.map(function (u) {
       const v = self.buildUnitView(u, prog);
-      v.title = u.chapter ? u.chapter.title : u.label;
+      v.title = u.chapter ? u.chapter.title
+        : (cur && cur.chapter ? cur.chapter.title : u.label);
       return v;
     });
+    const execLabel = engine.executionModeOf(plan) === 'independent'
+      ? copy.UI.plan.execIndependent : copy.UI.plan.execSequential;
     return {
       id: plan.id,
       planId: plan.id,
@@ -168,7 +171,7 @@ Page({
       group: true,
       title: plan.name,
       paused: !!plan.paused,
-      metaText: copy.UI.plan.execIndependent + ' · '
+      metaText: execLabel + ' · '
         + copy.UI.pick.groupCountPrefix + us.length + copy.UI.pick.groupCountSuffix,
       chapters: children,
     };
@@ -235,7 +238,7 @@ Page({
       todayText += copy.UI.pick.todayCheckinPrefix + today.checkins + copy.UI.pick.todayCheckinSuffix;
     }
     this.setData({
-      plans: rawPlans.map(function (p) { return self.buildPlanView(p, prog); }),
+      plans: rawPlans.map(function (p) { return self.buildPlanView(p, prog, state.focus.logs); }),
       planCount: rawPlans.length,
       pick: pick,
       others: others,
