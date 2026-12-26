@@ -93,7 +93,7 @@
   border-radius: 8rpx;
   color: var(--c-imm-gold-text);
   /* 印面用衬线，跟盘面上的数字是同一套气息。 */
-  font-family: "Songti SC", "STSong", serif;
+  font-family: var(--font-display);
   font-size: 28rpx;
   line-height: 1;
 }

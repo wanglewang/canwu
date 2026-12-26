@@ -72,27 +72,38 @@ function insideFill(px, py, s) {
 function coverage(size, shapes) {
   const SS = 4;
   const alpha = new Uint8Array(size * size);
+  // 描金勾线：inner 是「笔画内部」的覆盖率（距笔画边界深于 rimW），
+  // alpha 是整笔覆盖率。两者相减留下的边缘带就是那一线金。
+  const inner = new Uint8Array(size * size);
+  const RIM = 0.012;
   for (let y = 0; y < size; y += 1) {
     for (let x = 0; x < size; x += 1) {
       let hit = 0;
+      let hitIn = 0;
       for (let sy = 0; sy < SS; sy += 1) {
         for (let sx = 0; sx < SS; sx += 1) {
           const px = (x + (sx + 0.5) / SS) / size;
           const py = (y + (sy + 0.5) / SS) / size;
           let inside = false;
+          let deep = false;
           for (let i = 0; i < shapes.length; i += 1) {
             const s = shapes[i];
             if (s.t === 'fill') {
-              if (insideFill(px, py, s)) { inside = true; break; }
-            } else if (distShape(px, py, s) <= 0) { inside = true; break; }
+              if (insideFill(px, py, s)) { inside = true; deep = true; break; }
+              continue;
+            }
+            const d = distShape(px, py, s);
+            if (d <= 0) { inside = true; if (d < -RIM) deep = true; break; }
           }
           if (inside) hit += 1;
+          if (deep) hitIn += 1;
         }
       }
       alpha[y * size + x] = Math.round(hit / (SS * SS) * 255);
+      inner[y * size + x] = Math.round(hitIn / (SS * SS) * 255);
     }
   }
-  return alpha;
+  return { alpha: alpha, inner: inner };
 }
 
 // ---------- 形状助手 ----------
@@ -310,6 +321,71 @@ function encodePng(alpha, size, rgb) {
   ]);
 }
 
+// 描金两色版：alpha 是整笔覆盖率，inner 是笔画内部。内部上墨，外沿那一线露出金
+// ——工笔勾线的金边。金色取 --c-gold-bright（#d8bd78，tokens 注明「明暗通用」），
+// 夜档底色深、这支亮金同样成立，所以昼夜同值。
+function encodeTwoTone(cov, size, inkRgb, goldRgb) {
+  const stride = size * 4 + 1;
+  const raw = Buffer.alloc(stride * size);
+  for (let y = 0; y < size; y += 1) {
+    raw[y * stride] = 0;
+    for (let x = 0; x < size; x += 1) {
+      const i = y * size + x;
+      const dst = y * stride + 1 + x * 4;
+      const aInk = cov.inner[i];
+      raw[dst] = aInk > 0 ? inkRgb[0] : goldRgb[0];
+      raw[dst + 1] = aInk > 0 ? inkRgb[1] : goldRgb[1];
+      raw[dst + 2] = aInk > 0 ? inkRgb[2] : goldRgb[2];
+      raw[dst + 3] = cov.alpha[i];
+    }
+  }
+  const ihdr = Buffer.alloc(13);
+  ihdr.writeUInt32BE(size, 0);
+  ihdr.writeUInt32BE(size, 4);
+  ihdr[8] = 8;
+  ihdr[9] = 6;
+  return Buffer.concat([
+    Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+    chunk('IHDR', ihdr),
+    chunk('IDAT', zlib.deflateSync(raw, { level: 9 })),
+    chunk('IEND', Buffer.alloc(0)),
+  ]);
+}
+
+// 圆徽描金：外环整笔金，内线稿走「金边 + 墨芯」。环与线稿同一 PNG 分像素合成。
+function encodeRingGlyph(ring, glyph, size, inkRgb, goldRgb) {
+  const stride = size * 4 + 1;
+  const raw = Buffer.alloc(stride * size);
+  for (let y = 0; y < size; y += 1) {
+    raw[y * stride] = 0;
+    for (let x = 0; x < size; x += 1) {
+      const i = y * size + x;
+      const dst = y * stride + 1 + x * 4;
+      const aRing = ring.alpha[i];
+      const aInk = glyph.inner[i];
+      const aGlyph = glyph.alpha[i];
+      const a = Math.max(aRing, aGlyph);
+      let rgb = goldRgb;
+      if (aRing === 0 && aInk > 0) rgb = inkRgb;
+      raw[dst] = rgb[0];
+      raw[dst + 1] = rgb[1];
+      raw[dst + 2] = rgb[2];
+      raw[dst + 3] = a;
+    }
+  }
+  const ihdr = Buffer.alloc(13);
+  ihdr.writeUInt32BE(size, 0);
+  ihdr.writeUInt32BE(size, 4);
+  ihdr[8] = 8;
+  ihdr[9] = 6;
+  return Buffer.concat([
+    Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+    chunk('IHDR', ihdr),
+    chunk('IDAT', zlib.deflateSync(raw, { level: 9 })),
+    chunk('IEND', Buffer.alloc(0)),
+  ]);
+}
+
 function hexToRgb(hex) {
   const s = hex.replace('#', '');
   return [parseInt(s.slice(0, 2), 16), parseInt(s.slice(2, 4), 16), parseInt(s.slice(4, 6), 16)];
@@ -329,26 +405,27 @@ function main() {
     { suffix: '-night', mode: 'dark' },
   ];
 
-  // tab 图标：81x81，无外圈；用与圆徽同一组线稿。
+  // tab 图标：81x81，无外圈；用与圆徽同一组线稿。描金勾线：墨芯 + 外沿一线金。
+  const GOLD = hexToRgb('#d8bd78'); /* --c-gold-bright，明暗通用（tokens.wxss） */
   let count = 0;
   for (const key of Object.keys(TAB)) {
-    const alpha = coverage(81, GLYPHS[TAB[key]]);
+    const cov = coverage(81, GLYPHS[TAB[key]]);
     for (const set of SETS) {
       const normal = hexToRgb(theme[set.mode].tabColor);
       const active = hexToRgb(theme[set.mode].tabSelectedColor);
-      fs.writeFileSync(path.join(tabDir, key + set.suffix + '.png'), encodePng(alpha, 81, normal));
-      fs.writeFileSync(path.join(tabDir, key + set.suffix + '-on.png'), encodePng(alpha, 81, active));
+      fs.writeFileSync(path.join(tabDir, key + set.suffix + '.png'), encodeTwoTone(cov, 81, normal, GOLD));
+      fs.writeFileSync(path.join(tabDir, key + set.suffix + '-on.png'), encodeTwoTone(cov, 81, active, GOLD));
       count += 1;
     }
   }
 
-  // 圆徽图标：96x96，外圈 + 线稿；每个符号昼 / 夜各一份。
+  // 圆徽图标：96x96，外环整笔描金 + 内线稿金边墨芯；每个符号昼 / 夜各一份。
   for (const name of UI_NAMES) {
-    const shapes = [RING].concat(GLYPHS[name]);
-    const alpha = coverage(96, shapes);
+    const covRing = coverage(96, [RING]);
+    const covGlyph = coverage(96, GLYPHS[name]);
     for (const set of SETS) {
       const rgb = hexToRgb(theme[set.mode].tabColor);
-      fs.writeFileSync(path.join(uiDir, name + set.suffix + '.png'), encodePng(alpha, 96, rgb));
+      fs.writeFileSync(path.join(uiDir, name + set.suffix + '.png'), encodeRingGlyph(covRing, covGlyph, 96, rgb, GOLD));
       count += 1;
     }
   }

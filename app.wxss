@@ -70,7 +70,7 @@ button::after {
 
 /* ---------- 文字层级 ---------- */
 .serif {
-    font-family: "Songti SC", "STSong", "SimSun", serif;
+    font-family: var(--font-display);
 }
 
 .eyebrow {
@@ -221,7 +221,7 @@ button::after {
 
 .pressable--on {
     opacity: 0.86;
-    transform: scale(0.995);
+    transform: scale(0.98);
 }
 
 /* ---------- 统一状态占位：加载 / 空 / 错误，不让页面白屏 ---------- */

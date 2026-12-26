@@ -10,9 +10,18 @@
 .pg--imm .alert-bar__text { color: var(--c-imm-text); }
 .pg--imm .alert-bar__action { color: var(--c-imm-gold-text); }
 
+/* 页头下只保留一段间距，避免与首个小节的上边距叠加。 */
+.pg--index .pg-mast {
+    margin-bottom: 0;
+}
+
+.pg--index .pg-mast + .sect-sec {
+    margin-top: 24rpx;
+}
+
 /* ---------- 宗门驻地卡：整幅全景插画，六门匾额热区直接浮在建筑上 ---------- */
 .sect-hero {
-    margin-top: 16rpx;
+    margin-top: 22rpx;
     padding: 14rpx 14rpx 0;
     border: 1rpx solid var(--c-imm-line);
     border-radius: 30rpx;
@@ -145,7 +154,7 @@
 
 /* ---------- 宗门事务 ---------- */
 .sect-tasks {
-    margin-top: 14rpx;
+    margin-top: 22rpx;
 }
 
 .sect-task__mark {
@@ -159,7 +168,7 @@
     border-radius: var(--r-sm);
     background-image: radial-gradient(circle at 50% 42%, var(--c-imm-gold-soft), transparent 62%);
     color: var(--c-imm-text-2);
-    font-family: "Songti SC", "STSong", "SimSun", serif;
+    font-family: var(--font-display);
     font-size: 30rpx;
     font-weight: 700;
     line-height: 1;
@@ -168,7 +177,7 @@
 .sect-task__arrow {
     flex: none;
     color: var(--c-imm-text-3);
-    font-family: Georgia, serif;
+    font-family: var(--font-display);
     font-size: 34rpx;
     line-height: 1;
 }

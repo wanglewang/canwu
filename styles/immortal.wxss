@@ -70,11 +70,27 @@
    原生导航栏只留返回与系统胶囊，内容区用一组「眉标 + 衬线大标题 + 朱砂方印」
    把这一页的题眼立住，四页同一套尺度。标题不承担导航，也不写规则句。 */
 .pg-mast {
+    position: relative;
     display: flex;
     align-items: flex-end;
     justify-content: space-between;
     gap: var(--sp-4);
     margin: 4rpx 0 var(--sp-5);
+}
+
+/* 右上说明入口：与方印同排的一枚轻文字链，替代页尾「本页说明」小字。
+   游戏主界面不逐页挂解释文字，需要时从这一处进说明页。 */
+.pg-mast__help {
+    position: absolute;
+    right: 96rpx;
+    bottom: 14rpx;
+    z-index: 2;
+    color: var(--c-imm-text-2);
+    font-size: 24rpx;
+    font-weight: 700;
+    letter-spacing: 1rpx;
+    line-height: 1;
+    white-space: nowrap;
 }
 
 .pg-mast__kicker {
@@ -90,7 +106,7 @@
     display: block;
     margin-top: 8rpx;
     color: var(--c-imm-text);
-    font-family: "Songti SC", "STSong", "SimSun", serif;
+    font-family: var(--font-display);
     font-size: 56rpx;
     font-weight: 800;
     line-height: 1.1;
@@ -112,7 +128,7 @@
     background-image: linear-gradient(155deg, var(--c-imm-paper-hi), transparent 55%);
     box-shadow: inset 0 2rpx 0 var(--c-imm-paper-hi), 0 6rpx 14rpx var(--c-imm-primary-soft);
     color: var(--c-imm-primary);
-    font-family: "Songti SC", "STSong", "SimSun", serif;
+    font-family: var(--font-display);
     font-size: 34rpx;
     font-weight: 800;
     line-height: 1;
@@ -892,3 +908,20 @@
 /* 阶段只分三档，颜色全由语义令牌给：未入门弱化、大成以上旧金，常规仍是青玉。 */
 .imm-bar--dim .imm-bar__fill { background: var(--c-imm-text-3); }
 .imm-bar--gold .imm-bar__fill { background: var(--c-imm-gold); }
+
+/* ---------- 入场编排与弹层动效（阶段三 · 生动档低预算） ----------
+   铁律：只动 transform，禁 opacity 起跳；时长全部走 --dur-* 令牌。
+   .enter 挂在页面主要块上，顺序用 --enter-i（0 起，每档 60ms）排，
+   同屏编排序号 ≤3，低端机不重排、不增节点。 */
+@keyframes riseIn {
+    from { transform: translateY(16rpx) scale(0.98); }
+    to { transform: translateY(0) scale(1); }
+}
+
+.enter {
+    animation: riseIn var(--dur-mid) var(--ease-out) backwards;
+    animation-delay: calc(var(--enter-i, 0) * 60ms);
+}
+
+/* 弹层：mask 出现时面板从下方 16rpx 就位，不做遮罩淡入。 */
+.pg--imm .modal { animation: riseIn var(--dur-fast) var(--ease-out) backwards; }

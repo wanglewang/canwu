@@ -20,8 +20,8 @@ function portrait(index) {
 // 所以带一个版本号，重画素材时把 HOME_VER 加一，地址一变就重新拉取。
 // 底图与身份卡是整幅实底大图，改走 JPEG：底图由 1.5 MB 压到 190 KB 左右，
 // 手机首次打开不再长时间停在半张脸上；其余贴片仍是 PNG，保持无损。
-const HOME_VER = '5';
-const HOME_JPG = { bg: true, idcard: true };
+const HOME_VER = '9';
+const HOME_JPG = { bg: true };
 function home(name) {
     return ASSET_HOST + '/home/' + name + (HOME_JPG[name] ? '.jpg' : '.png') + '?v=' + HOME_VER;
 }
@@ -31,10 +31,18 @@ function sect(name) {
   return ASSET_HOST + '/sect/' + name + '.jpg';
 }
 
+// 云端字体：标题与数字用的霞鹜文楷屏显版子集（scripts/gen-font.js 生成）。
+// 与 home() 同一套版本号策略：重传子集时把 FONT_VER 加一，地址一变就重新拉取。
+const FONT_VER = '1';
+function font(name) {
+  return ASSET_HOST + '/font/' + name + '.woff2?v=' + FONT_VER;
+}
+
 module.exports = {
   ASSET_HOST: ASSET_HOST,
   bag: bag,
   home: home,
   portrait: portrait,
   sect: sect,
+  font: font,
 };

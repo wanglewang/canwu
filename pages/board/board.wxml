@@ -1,10 +1,10 @@
-<view class="pg pg--imm pg--t-{{themeTone}}">
-  <view class="imm-panel">
+<view class="pg pg--imm pg--board pg--t-{{themeTone}}">
+  <view class="imm-panel enter" style="--enter-i:0">
     <view class="imm-panel__head">
       <text class="imm-panel__label">{{copy.sections.myPower}}</text>
       <text class="imm-chip">{{rankText}}</text>
     </view>
-    <text class="imm-realm">{{ov ? ov.power : 0}}</text>
+    <count-up class="imm-realm" value="{{ov ? ov.power : 0}}" />
     <view class="imm-strip">
       <text>{{ov ? ov.realmName : ''}}</text>
       <text class="imm-strip__value">{{ov ? ov.equippedTitleName : ''}}</text>
@@ -16,7 +16,7 @@
   </view>
 
   <!-- 三档排名共用一批战绩行，切档只重排，不发第二次请求。 -->
-  <view class="imm-tabs">
+  <view class="imm-tabs enter" style="--enter-i:1">
     <view wx:for="{{dims}}" wx:key="key" class="imm-tab {{dim === item.key ? 'imm-tab--on' : ''}}" data-dim="{{item.key}}" bindtap="onDim">{{item.name}}</view>
   </view>
 
@@ -40,7 +40,13 @@
     </view>
   </view>
 
-  <view class="imm-sec-title">前 十 · {{metricName}}</view>
+  <!-- 金榜卷轴头：一条描金横梁两端收进轴头，榜文标题压在梁上的纸签里。
+       装饰全走令牌色与 CSS 画，不新增素材（docs/reviews/070 方案甲）。 -->
+  <view class="board-scroll enter" style="--enter-i:2">
+    <view class="board-scroll__beam">
+      <text class="board-scroll__title">前 十 · {{metricName}}</text>
+    </view>
+  </view>
 
   <view wx:if="{{loading}}" class="state state--inline">
     <text class="state__desc">{{copy.loading}}</text>
@@ -55,7 +61,7 @@
     <text class="state__desc">{{copy.emptyBoard}}</text>
   </view>
 
-  <view wx:else class="imm-list">
+  <view wx:else class="imm-list enter" style="--enter-i:3">
     <view class="imm-row {{item.isMe ? 'imm-row--on' : ''}}" wx:for="{{rows}}" wx:key="uid">
       <text class="imm-row__rank {{item.rank <= 3 ? 'imm-row__rank--top' : ''}}">{{item.rank}}</text>
       <view class="imm-row__body">

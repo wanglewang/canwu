@@ -5,6 +5,7 @@
     "pages/index/index",
     "pages/library/library",
     "pages/pick/pick",
+    "pages/own/own",
     "pages/battle/battle",
     "pages/secret/secret",
     "pages/board/board",

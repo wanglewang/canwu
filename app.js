@@ -3,6 +3,7 @@
 const store = require('./utils/store.js');
 const cloudSave = require('./utils/cloud-save.js');
 const theme = require('./utils/theme.js');
+const font = require('./utils/font.js');
 const { cloud } = require('./utils/cloud.js');
 
 function toast(title) {
@@ -61,6 +62,8 @@ App({
         this.awaitingLogin = false;
         this.bootstrapPromise = null;
         this.watchNetwork();
+        // 云端标题字体：晚到自然生效，失败回落系统字体，见 utils/font.js。
+        font.load();
         // 皮肤跟着设置走：系统切深浅时只影响「跟随系统」那一档，见 utils/theme.js。
         theme.watch();
         this.checkUpdate();

@@ -17,12 +17,53 @@ const assetHost = require('../../utils/asset-host.js');
 
 const SFX_LABEL = { low: '轻', mid: '中', off: '关' };
 
+// 自创功法浮标：位置存本地，单位为 rpx。下界贴着底栏波浪上沿上方 16rpx，
+// 左右与上沿各留 16rpx，保证拖到任何位置都不会滑出屏幕或压住导航。
+const FLOAT_KEY = 'canwu.home.float';
+const FLOAT_SIZE = 104;
+const FLOAT_EDGE = 16;
+const FLOAT_BOTTOM_CLEAR = 180;
+const FLOAT_TAP_SLOP = 6;
+
+function clamp(n, lo, hi) {
+  return Math.min(hi, Math.max(lo, n));
+}
+
+function floatBounds() {
+  let info = null;
+  try { info = wx.getWindowInfo ? wx.getWindowInfo() : wx.getSystemInfoSync(); } catch (e) { info = null; }
+  const winW = (info && info.windowWidth) || 375;
+  const winH = (info && info.windowHeight) || 667;
+  const safe = info && info.safeArea;
+  const safeBottom = safe ? Math.max(0, winH - safe.bottom) : 0;
+  const rpx = winW / 750;
+  return {
+    rpx: rpx,
+    minX: FLOAT_EDGE,
+    maxX: 750 - FLOAT_SIZE - FLOAT_EDGE,
+    minY: FLOAT_EDGE,
+    maxY: Math.max(FLOAT_EDGE, Math.round(winH / rpx - (FLOAT_BOTTOM_CLEAR + safeBottom / rpx) - FLOAT_SIZE)),
+  };
+}
+
+function floatPos() {
+  const b = floatBounds();
+  const fallback = { x: 750 - 21 - FLOAT_SIZE, y: b.maxY };
+  let saved = null;
+  try { saved = wx.getStorageSync(FLOAT_KEY); } catch (e) { saved = null; }
+  if (!saved || !isFinite(saved.x) || !isFinite(saved.y)) return fallback;
+  return {
+    x: Math.round(clamp(saved.x, b.minX, b.maxX)),
+    y: Math.round(clamp(saved.y, b.minY, b.maxY)),
+  };
+}
+
 // 成就徽章按分组共用一枚象形图标，形状认组、文字认具体条目。
 // 值对应 wxss 里的 sig--* 类，都是 CSS 画的形状，不接图片、不用彩色 emoji。
 const ACH_SIG = { '修行': 'scroll', '切磋': 'sword', '收藏': 'casket', '境界': 'cauldron' };
 
-// 主页画屏是一整幅 750×1608 的画屏（顶图已裁去顶部 60rpx 天空），宽度始终满屏，不做等比缩放：
-// 高度装不下时由页面自然滚动；页面底部另留出吸底底栏的占位，滚到底时功能栏与说明入口不被压在浪里。
+// 主页画屏宽恒 750rpx、高为一屏视口；底图按 750×1608 原比例从顶部铺开，
+// 超出部分由画屏裁去，前景收进首屏，页面不产生纵向滚动。
 
 function toast(title) {
   wx.showToast({ title: title, icon: 'none', duration: 1800 });
@@ -138,26 +179,19 @@ Page({
     showGift: false,
     gift: null,
     copy: copy.UI,
-    // 主页美术全部寄存在云主机（utils/asset-host.js 的 home 目录），主包不带大图。
-    // 页头已改成文字节点（与另外两页共用 .pg-mast），底图不再需要 back/head 两张图。
+    // 山水底图与日常匾额走云端；其余前景牌面由本页 CSS 绘制，避免不透明贴片形成方块边界。
     art: {
       bg: assetHost.home('bg'),
-      daily: assetHost.home('daily'),
-      chipQi: assetHost.home('chip-qi'),
-      chipStone: assetHost.home('chip-stone'),
-      idcard: assetHost.home('idcard'),
-      goal: assetHost.home('goal'),
-      tileTi: assetHost.home('tile-ti'),
-      tileLing: assetHost.home('tile-ling'),
-      tileWu: assetHost.home('tile-wu'),
-      tileShen: assetHost.home('tile-shen'),
-      hero: assetHost.home('hero'),
     },
+    // 自创功法浮标的实时位置样式，初始留空由 wxss 兜底；同步过主题与窗口后转为内联坐标。
+    floatStyle: '',
+    floatDragging: false,
   },
 
   onLoad: function () {
     pageTheme.syncPage(this);
     tabBar.sync(this, 0);
+    this.initFloat();
     this.listener = this.refresh.bind(this);
     store.subscribe(this.listener);
     this.setData({ sfxLabel: SFX_LABEL[sfx.level()] || '轻', versionLabel: appVersion() });
@@ -168,6 +202,7 @@ Page({
   onShow: function () {
     pageTheme.syncPage(this);
     tabBar.sync(this, 0);
+    this.initFloat();
     this.refresh();
     this.loadAccount();
     // 仙榜只在宗门六宫格的「战力仙榜」子页，主页不再摆名次带或榜单弹层；
@@ -354,7 +389,7 @@ Page({
       breakList: breakList,
       titleItems: titleItems,
       ov: Object.assign({}, ov, {
-        attrs: ov.attrs.map(function (a) { return Object.assign({}, a, { art: assetHost.home('tile-' + a.key) }); }),
+        attrs: ov.attrs,
       }),
       worlds: worlds,
       syncLabel: sync.label,
@@ -588,6 +623,62 @@ Page({
   },
 
   onGoHelp: function () { wx.navigateTo({ url: nav.helpUrl('profile') }); },
+
+  // 自创功法悬浮入口：读回上次拖到的位置，转屏或换机时夹回当前视口的可拖区域。
+  initFloat: function () {
+    if (typeof wx === 'undefined' || !wx.getStorageSync) return;
+    this.floatBounds = floatBounds();
+    this.ownPos = floatPos();
+    const p = this.ownPos;
+    this.setData({
+      floatStyle: 'left:' + p.x + 'rpx;top:' + p.y + 'rpx;right:auto;bottom:auto;',
+      floatDragging: false,
+    });
+  },
+
+  onOwnTouchStart: function (event) {
+    const t = event.touches && event.touches[0];
+    if (!t) return;
+    this.floatBounds = floatBounds();
+    const p = this.ownPos || floatPos();
+    this.ownDrag = { sx: t.clientX, sy: t.clientY, x: p.x, y: p.y, moved: false };
+  },
+
+  onOwnTouchMove: function (event) {
+    const d = this.ownDrag;
+    const t = event.touches && event.touches[0];
+    if (!d || !t) return;
+    const dx = t.clientX - d.sx;
+    const dy = t.clientY - d.sy;
+    if (!d.moved && Math.abs(dx) < FLOAT_TAP_SLOP && Math.abs(dy) < FLOAT_TAP_SLOP) return;
+    const b = this.floatBounds || floatBounds();
+    const x = Math.round(clamp(d.x + dx / b.rpx, b.minX, b.maxX));
+    const y = Math.round(clamp(d.y + dy / b.rpx, b.minY, b.maxY));
+    d.moved = true;
+    d.x = x;
+    d.y = y;
+    this.ownPos = { x: x, y: y };
+    this.setData({
+      floatStyle: 'left:' + x + 'rpx;top:' + y + 'rpx;right:auto;bottom:auto;',
+      floatDragging: true,
+    });
+  },
+
+  onOwnTouchEnd: function () {
+    const d = this.ownDrag;
+    this.ownDrag = null;
+    this.setData({ floatDragging: false });
+    if (!d) return;
+    if (!d.moved) {
+      this.openOwn();
+      return;
+    }
+    this.ownPos = { x: d.x, y: d.y };
+    try { wx.setStorageSync(FLOAT_KEY, this.ownPos); } catch (e) {}
+  },
+
+  // 自创功法悬浮入口：轻点跳往独立的自创功法页，不再借背包中转。
+  openOwn: function () { wx.navigateTo({ url: '/pages/own/own' }); },
 
   // 头像是换道相入口：弹层里六尊道相平铺，点中一尊先只看样，定下才写存档。
   openPortraitEditor: function () {

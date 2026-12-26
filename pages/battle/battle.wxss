@@ -1,6 +1,48 @@
-/* 仙门切磋页私有样式：只剩战力码这一块。
-   对手行（.riv-*）切磋与秘境都在用，已收进 styles/immortal.wxss；
-   结算卡在 components/duel-result 里，两页共用一份，也不在这里。 */
+/* 仙门切磋 · 演武场（docs/reviews/070 方案甲）：
+   页头是一方墨褐演武台，对手行首挂姓名首字的圆徽印记。
+   全部装饰走令牌，作用域收在 .pg--battle 内；对手行（.riv-*）仍住公共层。 */
+
+/* 演武台：墨褐深底反差块，盖掉白纸面板的受光渐层与投影——台是沉的。 */
+.battle-dais {
+    background-color: var(--c-surface-ink);
+    background-image: none;
+    border-color: transparent;
+    box-shadow: none;
+}
+
+.battle-dais .imm-panel__label { color: var(--c-on-ink-2); }
+
+.battle-dais .imm-realm {
+    color: var(--c-on-ink);
+    font-family: var(--font-display);
+}
+
+.battle-dais .imm-strip { color: var(--c-on-ink-2); }
+
+.battle-dais .imm-strip__value { color: var(--c-on-ink); }
+
+.battle-dais .imm-chip {
+    border-color: var(--c-ink-track);
+    background-color: var(--c-ink-track);
+    color: var(--c-on-ink);
+}
+
+/* 对手圆徽：姓名首字，纸底墨字，像台上挂的名牌。 */
+.battle-sig {
+    width: 56rpx;
+    height: 56rpx;
+    flex: none;
+    margin-right: var(--sp-3);
+    border: 1rpx solid var(--c-imm-line);
+    border-radius: 50%;
+    background: var(--c-imm-tile);
+    color: var(--c-imm-text-2);
+    font-family: var(--font-display);
+    font-size: var(--fs-h3);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
 
 /* 战力码是一整串不能断的字符（CW1-XX-X-XXXXXX-XXX），小屏上必须允许任意位置折行，
    否则会把 code-box 撑出横向滚动。 */

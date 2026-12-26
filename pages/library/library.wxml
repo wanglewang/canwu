@@ -1,4 +1,4 @@
-<view class="pg pg--imm pg--t-{{themeTone}}">
+<view class="pg pg--imm pg--library pg--t-{{themeTone}}">
   <view class="pg-mast">
     <view class="pg-mast__text">
       <text class="pg-mast__kicker">{{copy.mast.libraryKicker}}</text>
@@ -8,7 +8,7 @@
   </view>
 
   <!-- 先报身家：藏经阁只收灵石，灵力不参与交易。 -->
-  <view wx:if="{{ov}}" class="imm-panel sk-wallet">
+  <view wx:if="{{ov}}" class="imm-panel sk-wallet enter" style="--enter-i:0">
     <view class="imm-stats">
       <view class="imm-stat">
         <text class="imm-stat__label">灵 力</text>
@@ -34,7 +34,7 @@
     <text class="imm-empty">{{copy.emptySkills}}</text>
   </view>
 
-  <view wx:else class="sk-grid">
+  <view wx:else class="sk-grid enter" style="--enter-i:1">
     <view class="sk-card pressable" hover-class="pressable--on" wx:for="{{cards}}" wx:key="id" data-id="{{item.id}}" bindtap="openDetail">
       <view class="sk-card__head">
         <text class="sk-name">{{item.cardName}}</text>

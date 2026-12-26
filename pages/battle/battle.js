@@ -55,7 +55,7 @@ Page({
     const all = engine.getChallengeList(state, board.ids);
     const npcs = [];
     for (let i = 0; i < all.length; i += 1) {
-      if (all[i].kind === 'npc') npcs.push(all[i]);
+      if (all[i].kind === 'npc') npcs.push(Object.assign({ sig: String(all[i].name || '').slice(0, 1) }, all[i]));
     }
     this.setData({
       moveSlots: board.entries,

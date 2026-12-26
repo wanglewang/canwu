@@ -173,8 +173,8 @@ const UI = {
         skipTeach: '跳过指引',
     },
 
-    // 洞天宝库（背包）：功法收藏、正在参悟、功法典藏、自创功法与快捷功能。
-    // 已持功法与自创功法都在这一屏；「其他物品」分区已撤，资源与称号在主页与宗门子页各归其位。
+    // 洞天宝库（背包）：功法收藏、正在参悟与功法典藏。
+    // 自创功法与相关快捷入口已迁至独立页面，入口落在主页悬浮图标与背包第二格读数卡。
     bagPage: {
         statOwned: '功法收藏',
         statOwn: '自创传承',
@@ -187,7 +187,6 @@ const UI = {
         filterAll: '全部品阶',
         ownSub: '你的独门传承与修行任务',
         create: '创造',
-        dailyTitle: '日常修行',
         quickPickSub: '自创功法',
         quickFocusLog: '专注记录',
         quickFocusLogSub: '回看专注',
@@ -198,6 +197,7 @@ const UI = {
     // 自创功法（番茄钟）：用现代白话，不套修仙口吻。规则只讲一遍在说明页，页面只留数字与按钮。
     own: {
         title: '自创功法',
+        floatLabel: '自创',
     },
 
     // 新建 / 编辑功法页。
@@ -518,7 +518,7 @@ const UI = {
 const TOURS = {
     home: [
         { anchor: 'home-tiles', tip: '点山门里的建筑，直接进对应去处' },
-        { anchor: 'home-help', tip: '有疑问，点这里看本页说明' },
+        { anchor: 'home-help', tip: '有疑问，点这里看说明' },
     ],
     practice: [
         { anchor: 'practice-start', tip: '选好关卡，点这里开局' },

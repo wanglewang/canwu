@@ -1,6 +1,7 @@
 {
   "navigationBarTitleText": "战力仙榜",
   "usingComponents": {
-    "info": "../../components/info/info"
+    "info": "../../components/info/info",
+    "count-up": "../../components/count-up/count-up"
   }
 }

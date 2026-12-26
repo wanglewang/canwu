@@ -11,7 +11,9 @@ Component({
     data: {
         selected: 0,
         themeTone: 'light',
-        waveUrl: assetHost.bag('tab-wave'),
+        // 波图在服务端整体换过一版（旧合成图烤着整套旧底栏），bag() 没有版本
+        // 参数，真机会一直吃旧缓存——这里单独带 v=2 击穿，以后换波图记得升版本。
+        waveUrl: assetHost.bag('tab-wave') + '?v=2',
         list: nav.TAB_ORDER.map(function (key) {
             return {
                 pagePath: '/pages/' + key + '/' + key,

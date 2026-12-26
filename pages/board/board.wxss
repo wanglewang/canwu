@@ -1,9 +1,68 @@
-/* 仙榜：一张我的卡 + 三档榜单，破记录入口挂在行尾。 */
-.pg--imm .imm-row--on .imm-row__name { color: var(--c-imm-primary); }
+/* 仙榜 · 金榜（docs/reviews/070 方案甲）：卷轴榜头、金底「我」行、前三名金徽。
+   装饰全部走令牌色，作用域收在 .pg--board 内，不碰公共样式。 */
 
-/* 行尾「破记录」：一个轻链接，不做按钮的实心块，免得十行摆满十个按钮。
-   只动颜色给一个可点的信号，字号 follows imm-row__value。 */
-.pg--imm .duel-link {
+/* 页头战力大数字：金榜的门面，换楷体与整套标题字体同源。 */
+.pg--board .imm-realm { font-family: var(--font-display); }
+
+/* 卷轴头：横梁是一根描金线，两端各一枚轴头圆卷（CSS 伪元素画）；
+   标题压在梁心的金底纸签上，像展开的榜文卷首。 */
+.board-scroll { margin: var(--sp-5) 0 var(--sp-3); }
+
+.board-scroll__beam {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-top: 2rpx solid var(--c-imm-gold);
+    border-bottom: 1rpx solid var(--c-imm-line);
+}
+
+.board-scroll__beam::before,
+.board-scroll__beam::after {
+    content: '';
+    position: absolute;
+    top: -10rpx;
+    width: 12rpx;
+    height: 28rpx;
+    border-radius: 6rpx;
+    background: var(--c-imm-gold);
+}
+
+.board-scroll__beam::before { left: var(--sp-3); }
+.board-scroll__beam::after { right: var(--sp-3); }
+
+.board-scroll__title {
+    margin: 0 var(--sp-4);
+    padding: var(--sp-1) var(--sp-4);
+    background: var(--c-imm-gold-soft);
+    color: var(--c-imm-gold-text);
+    font-family: var(--font-display);
+    font-size: var(--fs-caption);
+    letter-spacing: 4rpx;
+}
+
+/* 「我」这一行：金底加金边，把原来的朱砂当前项换成金榜的「题名」感。
+   只在本页作用域内覆盖，其余页面的 imm-row--on 不受影响。 */
+.pg--board .imm-row--on {
+    background: var(--c-imm-gold-soft);
+    box-shadow: inset 4rpx 0 0 var(--c-imm-gold);
+}
+
+.pg--board .imm-row--on .imm-row__name { color: var(--c-imm-gold-text); }
+
+/* 前三名：名次数字收进描金圆徽，徽里是金字，徽外不占地。 */
+.pg--board .imm-row__rank--top {
+    width: 40rpx;
+    height: 40rpx;
+    margin: 0 var(--sp-1);
+    border: 1.5rpx solid var(--c-imm-gold);
+    border-radius: 50%;
+    line-height: 38rpx;
+    padding: 0;
+}
+
+/* 行尾「破记录」：保持轻链接，不做按钮的实心块，免得十行摆满十个按钮。 */
+.pg--board .duel-link {
     color: var(--c-imm-primary);
     font-size: var(--fs-body-sm);
     margin-left: var(--sp-2);

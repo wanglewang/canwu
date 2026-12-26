@@ -22,6 +22,7 @@
         <text class="pg-mast__title">{{copy.mast.indexTitle}}</text>
       </view>
       <view class="pg-mast__seal">{{copy.mast.indexSeal}}</view>
+      <text class="pg-mast__help text-link text-link--muted pressable" hover-class="pressable--on" data-tour="home-help" bindtap="onGoHelp">说明 ›</text>
     </view>
 
     <!-- 宗门驻地：整幅全景插画，六门就是图上六座建筑，点建筑进对应页，不叠牌子 -->
@@ -82,10 +83,6 @@
       </view>
     </view>
   </block>
-
-  <view class="pg__foot">
-    <text class="text-link text-link--muted pressable" hover-class="pressable--on" data-tour="home-help" bindtap="onGoHelp">本页说明 ›</text>
-  </view>
 
   <guide-tour tour-key="home" steps="{{tourSteps}}" />
 </view>

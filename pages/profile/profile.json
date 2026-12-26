@@ -3,6 +3,7 @@
   "usingComponents": {
     "portrait": "../../components/portrait/portrait",
     "term": "../../components/term/term",
-    "info": "../../components/info/info"
+    "info": "../../components/info/info",
+    "count-up": "../../components/count-up/count-up"
   }
 }

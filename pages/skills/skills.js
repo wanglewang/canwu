@@ -11,8 +11,8 @@ const share = require('../../utils/share.js');
 const navParams = require('../../utils/nav-params.js');
 const assetHost = require('../../utils/asset-host.js');
 
-// 本页是「洞天宝库」：顶栏山水、功法收藏与自创传承两张读数卡、正在参悟主卡、
-// 功法典藏双列卡、自创功法横幅与快捷功能。已持功法整张卡可点，点哪门进哪门静室。
+// 本页是「洞天宝库」：顶栏山水、功法收藏与自创传承两张读数卡、正在参悟主卡与功法典藏双列卡。
+// 已持功法整张卡可点，点哪门进哪门静室；自创传承读数卡跳往独立的自创功法页。
 //
 // 书封只是视觉外衣，不是数据：同一门功法的书封与色调按 id 固定映射，
 // 不随最近练过的顺序漂移（排序只动位置，不动这本书长什么样）。
@@ -56,21 +56,17 @@ Page({
     art: {
       landscape: assetHost.bag('landscape'),
       heroBook: assetHost.bag('hero-book'),
-      meditate: assetHost.bag('meditate'),
     },
     ov: null,
     cards: [],
     pinned: null,
     learnedCount: 0,
     ownCount: 0,
-    ownPlans: [],
-    chapterSheet: null,
     allLabel: '',
     showAll: false,
     filterTier: 'all',
     showFilter: false,
     filterOptions: [],
-    quickItems: [],
     copy: copy.UI,
   },
 
@@ -130,61 +126,8 @@ Page({
       if (counts[k]) filterOptions.push({ key: k, label: labels[k], count: counts[k] });
     });
 
-    // 自创功法（番茄钟与打卡）：最近练过的在前，没练过的按创建时间倒序。
     const focus = state.focus || { plans: [], logs: [] };
-    const focusPlans = Array.isArray(focus.plans) ? focus.plans : [];
-    const focusLogs = Array.isArray(focus.logs) ? focus.logs : [];
-    const lastRunAt = {};
-    for (let i = 0; i < focusLogs.length; i += 1) {
-      const l = focusLogs[i];
-      if (!l || !l.planId) continue;
-      const at = Number(l.endedAt) || Number(l.startedAt) || 0;
-      if (!lastRunAt[l.planId] || at > lastRunAt[l.planId]) lastRunAt[l.planId] = at;
-    }
-    const lastUnitAt = {};
-    for (let i = 0; i < focusLogs.length; i += 1) {
-      const l = focusLogs[i];
-      if (!l || !l.planId) continue;
-      const owner = engine.focusPlanOf(state, l.planId);
-      const u = owner ? engine.unitOf(owner, l.chapterId || '') : null;
-      if (!u) continue;
-      const at = Number(l.endedAt) || Number(l.startedAt) || 0;
-      if (!lastUnitAt[u.unitId] || at > lastUnitAt[u.unitId]) lastUnitAt[u.unitId] = at;
-    }
-    // 列表按功法成组：一门功法一行，不再把同一门功法的章节拆成互不相干的平级卡片。
-    const ownViews = [];
-    for (let i = 0; i < focusPlans.length; i += 1) {
-      const p = focusPlans[i];
-      const us = engine.scheduleUnits(p);
-      if (!us.length) continue;
-      const createdAt = Number(p.createdAt) || 0;
-      // 背包清单统一成组卡：所有功法都只显示功法卡本身，点卡弹出事项目录，
-      // 不再对单项功法跳过目录直接记一笔或计时；章节明细与列表在今日修行页的自创功法清单里看。
-      let lastAt = lastRunAt[p.id] || 0;
-      for (let j = 0; j < us.length; j += 1) {
-        const at = lastUnitAt[us[j].unitId] || 0;
-        if (at > lastAt) lastAt = at;
-      }
-      const execLabel = engine.executionModeOf(p) === 'independent'
-        ? copy.UI.plan.execIndependent : copy.UI.plan.execSequential;
-      ownViews.push({
-        id: p.id,
-        planId: p.id,
-        chapterId: '',
-        group: true,
-        name: p.name,
-        paused: !!p.paused,
-        metaText: (p.paused ? copy.UI.pick.pausedTag + ' · ' : '')
-          + execLabel + ' · '
-          + copy.UI.pick.groupCountPrefix + us.length + copy.UI.pick.groupCountSuffix,
-        lastAt: lastAt,
-        createdAt: createdAt,
-      });
-    }
-    ownViews.sort(function (a, b) {
-      if (a.lastAt !== b.lastAt) return b.lastAt - a.lastAt;
-      return b.createdAt - a.createdAt;
-    });
+    const ownCount = Array.isArray(focus.plans) ? focus.plans.length : 0;
 
     // 置顶在练卡：认「最近真练过的那一门」。learned 已按 orderLearned 排好，
     // 首位带时间戳的就是刚碰过的那门；只有从没练过任何一门（lastAt 全 0）时才退回
@@ -206,34 +149,16 @@ Page({
       allCards.forEach(function (c) { c.current = c.id === pinned.id; });
     }
 
-    // 快捷功能三格：任务推荐有可做功法时亮红点；另两格直达专注记录与修行日志。
-    const quickItems = [
-      {
-        key: 'pick', icon: 'icon-quest', name: copy.UI.pick.name,
-        sub: copy.UI.bagPage.quickPickSub, dot: focusPlans.length > 0,
-      },
-      {
-        key: 'focusLog', icon: 'icon-focus', name: copy.UI.bagPage.quickFocusLog,
-        sub: copy.UI.bagPage.quickFocusLogSub, dot: false,
-      },
-      {
-        key: 'log', icon: 'icon-log', name: copy.UI.bagPage.quickLog,
-        sub: copy.UI.bagPage.quickLogSub, dot: false,
-      },
-    ];
-
     this._allCards = allCards;
     let tier = this.data.filterTier;
     if (!filterOptions.some(function (o) { return o.key === tier; })) tier = 'all';
     this.setData({
       ov: ov,
       pinned: pinned,
-      ownPlans: ownViews,
       learnedCount: learned.length,
-      ownCount: focusPlans.length,
+      ownCount: ownCount,
       filterOptions: filterOptions,
       filterTier: tier,
-      quickItems: quickItems,
     });
     this.syncCards();
   },
@@ -254,9 +179,12 @@ Page({
   },
 
   onStat: function (event) {
-    const target = event.currentTarget.dataset.target === 'own' ? '#bag-own' : '#bag-tomes';
+    if (event.currentTarget.dataset.target === 'own') {
+      wx.navigateTo({ url: '/pages/own/own' });
+      return;
+    }
     if (wx.pageScrollTo) {
-      wx.pageScrollTo({ selector: target, duration: 220, fail: function () {} });
+      wx.pageScrollTo({ selector: '#bag-tomes', duration: 220, fail: function () {} });
     }
   },
 
@@ -288,156 +216,6 @@ Page({
   },
 
   onGoHelp: function () { wx.navigateTo({ url: nav.helpUrl('skills') }); },
-
-  // 自创功法横幅：新建进编辑页；番茄钟进倒计时，打卡点一行直接记一次。
-  onNewPlan: function () { wx.navigateTo({ url: '/pages/plan/plan' }); },
-  // 背包自创列表点打卡类功法：计数打卡直接记 1，按实际量或只记数值的先弹框填数量。
-  recordOwn: function (planId, chapterId) {
-    const plan = engine.focusPlanOf(store.get(), planId);
-    if (!plan) return;
-    const u = engine.unitOf(plan, chapterId);
-    const measure = u ? u.measure : engine.normalizeMeasure(plan.measure);
-    if (measure.recordMode === 'count') {
-      this.commitOwn(planId, chapterId, 1);
-      return;
-    }
-    const self = this;
-    wx.showModal({
-      title: copy.UI.pick.recordDialogTitle,
-      editable: true,
-      content: '',
-      placeholderText: copy.UI.pick.recordPlaceholderPrefix + measure.unit + copy.UI.pick.recordPlaceholderSuffix,
-      confirmText: copy.UI.pick.recordConfirm,
-      cancelText: copy.UI.pick.recordCancel,
-      success: function (r) {
-        if (!r.confirm) return;
-        const v = Number(String(r.content || '').trim());
-        if (!isFinite(v) || v <= 0) {
-          wx.showToast({ title: copy.UI.pick.recordInvalid, icon: 'none' });
-          return;
-        }
-        self.commitOwn(planId, chapterId, v);
-      },
-    });
-  },
-
-  commitOwn: function (planId, chapterId, value) {
-    const now = Date.now();
-    const res = store.commit(function (s) { return engine.checkIn(s, planId, now, chapterId, value); });
-    if (!res || !res.ok) {
-      wx.showToast({ title: (res && res.msg) || copy.UI.pick.needTask, icon: 'none' });
-      return;
-    }
-    wx.showToast({
-      title: copy.UI.pick.checkinToastPrefix + res.log.actualValue + ' ' + res.unit
-        + copy.UI.pick.checkinToastMid + engine.measureProgressText(res.progress),
-      icon: 'none',
-    });
-    this.refresh();
-  },
-
-  // 点某一件去记录或计时：打卡单元直接记一笔，番茄单元进倒计时页。
-  openUnit: function (planId, chapterId) {
-    const plan = engine.focusPlanOf(store.get(), planId);
-    const u = plan ? engine.unitOf(plan, chapterId || '') : null;
-    if (u && u.mode === 'checkin') {
-      this.recordOwn(planId, chapterId);
-      return;
-    }
-    let url = '/pages/focus/focus?id=' + encodeURIComponent(planId);
-    if (chapterId) url += '&chapterId=' + encodeURIComponent(chapterId);
-    wx.navigateTo({ url: url });
-  },
-
-  // 独立执行多章的功法没有唯一的一件可做：在页内弹出底部面板列出各章，
-  // 点一章直接去记录或计时，末项留给编辑功法，不直接跳编辑页。
-  onPickChapter: function (planId) {
-    const state = store.get();
-    const plan = engine.focusPlanOf(state, planId);
-    if (!plan) return;
-    const us = engine.scheduleUnits(plan);
-    if (!us.length) return;
-    const logs = state && state.focus && Array.isArray(state.focus.logs) ? state.focus.logs : [];
-    const now = Date.now();
-    const items = us.map(function (u) {
-      const isCheckin = u.mode === 'checkin';
-      let meta = '';
-      if (isCheckin) {
-        const measure = engine.normalizeMeasure(u.measure);
-        const prog = engine.measureProgress(measure, logs, now, plan.id,
-          u.strictChapter ? u.chapterId : undefined);
-        const slots = engine.scheduleSlots(u.schedule, logs, now, plan.id,
-          u.strictChapter ? u.chapterId : undefined);
-        const nextText = slots && !slots.complete && slots.nextTime >= 0
-          ? ' · 下一次 ' + Math.floor(slots.nextTime / 60) + ':' + ('0' + slots.nextTime % 60).slice(-2)
-          : '';
-        meta = engine.measureProgressText(prog) + nextText;
-      } else {
-        meta = plan.focusMin + copy.UI.pick.minUnit;
-      }
-      // 顺序执行只有一个单元且单元名就是功法名，取当前章标题避免与面板标题重复。
-      const cur = engine.currentChapter(plan, logs);
-      const itemName = u.chapter ? u.chapter.title
-        : (cur && cur.chapter ? cur.chapter.title : u.label);
-      return {
-        id: u.unitId,
-        chapterId: u.chapterId || '',
-        name: itemName,
-        metaText: (u.paused ? copy.UI.pick.pausedTag + ' · ' : '')
-          + engine.scheduleText(u.schedule) + ' · ' + meta,
-      };
-    });
-    const execLabel = engine.executionModeOf(plan) === 'independent'
-      ? copy.UI.plan.execIndependent : copy.UI.plan.execSequential;
-    this.setData({
-      chapterSheet: {
-        planId: plan.id,
-        name: plan.name,
-        metaText: execLabel + ' · '
-          + copy.UI.pick.groupCountPrefix + us.length + copy.UI.pick.groupCountSuffix,
-        items: items,
-      },
-    });
-  },
-
-  onCloseChapterSheet: function () {
-    if (!this.data.chapterSheet) return;
-    this.setData({ chapterSheet: null });
-  },
-
-  onSheetPick: function (event) {
-    const sheet = this.data.chapterSheet;
-    if (!sheet) return;
-    const chapterId = event.currentTarget.dataset.id || '';
-    this.setData({ chapterSheet: null });
-    this.openUnit(sheet.planId, chapterId);
-  },
-
-  onSheetEdit: function () {
-    const sheet = this.data.chapterSheet;
-    if (!sheet) return;
-    this.setData({ chapterSheet: null });
-    wx.navigateTo({ url: '/pages/plan/plan?id=' + encodeURIComponent(sheet.planId) });
-  },
-
-  onOpenPlan: function (event) {
-    const ds = event.currentTarget.dataset;
-    const planId = ds.planId || ds.id;
-    const chapterId = ds.chapterId || '';
-    if (!planId) return;
-    if (ds.group) {
-      this.onPickChapter(planId);
-      return;
-    }
-    this.openUnit(planId, chapterId);
-  },
-
-  onOpenQuick: function (event) {
-    const key = event.currentTarget.dataset.key;
-    if (key === 'pick') { wx.navigateTo({ url: '/pages/pick/pick' }); return; }
-    if (key === 'focusLog') { wx.navigateTo({ url: '/pages/focus-log/focus-log' }); return; }
-    if (key === 'log') { wx.navigateTo({ url: '/pages/log/log' }); }
-  },
 
   // 分享落在背包页本身：接住的人第一眼看到的就是自己手上有哪些功法。
   onShareAppMessage: function () { return share.page(copy.SHARE.skills, '/pages/skills/skills'); },

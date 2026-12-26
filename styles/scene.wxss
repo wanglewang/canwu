@@ -404,7 +404,7 @@
 
 .scene-hud__incense {
     margin-top: 6rpx;
-    font-family: "Songti SC", "STSong", serif;
+    font-family: var(--font-display);
     font-size: 38rpx;
     color: #e3f1f8;
 }
@@ -510,7 +510,7 @@
 .scene-hud__score { gap: 12rpx; margin-top: 16rpx; }
 
 .scene-hud__score-num {
-    font-family: "Songti SC", "STSong", serif;
+    font-family: var(--font-display);
     font-size: 40rpx;
     color: #e3f1f8;
     line-height: 1;
@@ -618,7 +618,7 @@
 .settle__title {
     display: block;
     text-align: center;
-    font-family: "Songti SC", "STSong", serif;
+    font-family: var(--font-display);
     font-size: 38rpx;
     letter-spacing: 4rpx;
     color: #e3f1f8;
@@ -641,7 +641,7 @@
 }
 
 .settle__gain-num {
-    font-family: "Songti SC", "STSong", serif;
+    font-family: var(--font-display);
     font-size: 58rpx;
     color: #e8c46a;
     animation: countPop 560ms ease-out both;

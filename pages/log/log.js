@@ -34,7 +34,17 @@ Page({
 
     refresh: function () {
         const state = store.get();
-        this.setData({ logs: (state.log || []).slice(0, 30) });
+        // 落款时间只在展示层格式化一次，存档里仍是原始时间戳，不另存字段。
+        const pad = function (n) { return n < 10 ? '0' + n : '' + n; };
+        const seal = function (at) {
+            if (!at) return '';
+            const d = new Date(at);
+            return (d.getMonth() + 1) + '月' + d.getDate() + '日 · ' + pad(d.getHours()) + ':' + pad(d.getMinutes());
+        };
+        const logs = (state.log || []).slice(0, 30).map(function (l) {
+            return { text: l.text, at: l.at, time: seal(l.at) };
+        });
+        this.setData({ logs: logs });
     },
 
     onToggleWorld: function () { this.setData({ worldOpen: !this.data.worldOpen }); },

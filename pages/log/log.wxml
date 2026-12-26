@@ -1,16 +1,18 @@
 <view class="pg pg--imm pg--t-{{themeTone}}">
-  <view wx:if="{{logs.length > 0}}" class="imm-panel">
+  <view wx:if="{{logs.length > 0}}" class="imm-panel log-book enter" style="--enter-i:0">
     <view class="imm-panel__label">近期动静</view>
     <view class="log-line" wx:for="{{logs}}" wx:key="at">
-      <text class="log-line__dot">◆</text>
-      <text class="log-line__text grow">{{item.text}}</text>
+      <view class="log-line__body">
+        <text class="log-line__text">{{item.text}}</text>
+        <text wx:if="{{item.time}}" class="log-line__time">{{item.time}}</text>
+      </view>
     </view>
   </view>
   <view wx:else class="imm-panel">
     <text class="imm-empty">{{copy.emptyLog}}</text>
   </view>
 
-  <view class="help-sec">
+  <view class="help-sec enter" style="--enter-i:1">
     <view class="help-sec__head pressable" hover-class="pressable--on" bindtap="onToggleWorld">
       <text class="help-sec__idx">◇</text>
       <text class="help-sec__title grow">诸界</text>

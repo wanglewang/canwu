@@ -80,7 +80,7 @@
     border: 1rpx solid var(--c-imm-gold-dim);
     border-radius: 6rpx;
     color: var(--c-imm-gold-text);
-    font-family: "Songti SC", "STSong", serif;
+    font-family: var(--font-display);
     font-size: 26rpx;
     line-height: 1;
 }

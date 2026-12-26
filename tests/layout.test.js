@@ -891,19 +891,27 @@ check('连 S 那套已从页面上撤干净：不摆层数、不留回执、指�
 });
 
 check('页面骨架统一：三 tab + 子页用仙箓皮肤，导航只留原生一层', function () {
-  const main = ['index', 'skills', 'library', 'profile', 'battle', 'board', 'titles', 'guide', 'help', 'log'];
-  // 说明页是解释本身；指南页是整本手册，它的「本页说明」指向的那一册只讲
-  // 「怎么读这本手册」，2026-11-18 随文案盘点一起删了，两页都不再挂页尾入口。
-  const noHelpFoot = ['help', 'guide'];
+  const main = ['index', 'skills', 'library', 'profile', 'battle', 'board', 'titles', 'guide', 'help', 'log', 'own'];
+  // 说明页是解释本身，指南页是整本手册，两页不挂说明入口；
+  // 三个 tab 页把「说明 ›」收进页头右上，页尾不再摆解释文字，子页沿用页尾一行。
+  const mastHelp = ['index', 'skills', 'profile'];
+  const noHelpEntry = ['help', 'guide'];
   for (const name of main) {
     const wxml = read('pages/' + name + '/' + name + '.wxml');
     assert.ok(/^<view class="pg pg--imm/m.test(wxml), name + ' 根节点不是 .pg--imm');
     // 返回箭头与标题都由小程序原生导航栏承担。
     // 页面里再画一遍就是两层导航：用户看到两个返回，点哪个、回到哪一层都说不清。
     assert.ok(!/imm-head/.test(wxml), name + ' 又在顶部留了一条只放「说明」的空行');
-    if (noHelpFoot.indexOf(name) < 0) {
-      assert.ok(/class="pg__foot"[\s\S]*本页说明/.test(wxml), name + ' 页尾缺「说明」入口');
+    if (noHelpEntry.indexOf(name) < 0) {
       assert.ok(/bindtap="onGoHelp"/.test(wxml), name + ' 缺「说明」入口');
+      if (mastHelp.indexOf(name) >= 0) {
+        assert.ok(/class="pg-mast__help[^"]*"[^>]*bindtap="onGoHelp"/.test(wxml),
+          name + ' 的说明入口没收进页头右上');
+        assert.ok(!/class="pg__foot"[\s\S]*本页说明/.test(wxml),
+          name + ' 页尾还留着「本页说明」');
+      } else {
+        assert.ok(/class="pg__foot"[\s\S]*本页说明/.test(wxml), name + ' 页尾缺「说明」入口');
+      }
     }
     assert.ok(!/class="pg__head"|class="muted mt8"/.test(wxml),
       name + ' 又把「大标题 + 说明句」印回首屏');
@@ -911,7 +919,7 @@ check('页面骨架统一：三 tab + 子页用仙箓皮肤，导航只留原生
   // 每个页面只有一个说明入口，不再有重复的页脚口号。
   for (const name of main) {
     const wxml = read('pages/' + name + '/' + name + '.wxml');
-    assert.strictEqual((wxml.match(/bindtap="onGoHelp"/g) || []).length, noHelpFoot.indexOf(name) < 0 ? 1 : 0,
+    assert.strictEqual((wxml.match(/bindtap="onGoHelp"/g) || []).length, noHelpEntry.indexOf(name) < 0 ? 1 : 0,
       name + ' 的说明入口不唯一');
     assert.ok(!/copy\.footHint|BRAND\.slogan/.test(wxml), name + ' 还留着重复页脚口号');
   }
@@ -939,7 +947,7 @@ check('加载 / 空 / 错误状态统一用 .state 占位，不再白屏', funct
   }
 });
 
-check('洞天宝库：山水页头、正在参悟主卡、功法典藏与筛选都在本页收口', function () {
+check('洞天宝库：山水页头、正在参悟主卡、功法典藏与自创入口都在本页收口', function () {
   const wxml = read('pages/skills/skills.wxml');
   const wxss = read('pages/skills/skills.wxss');
   const js = read('pages/skills/skills.js');
@@ -954,6 +962,10 @@ check('洞天宝库：山水页头、正在参悟主卡、功法典藏与筛选�
     && /bindtap="onOpenFilter"/.test(wxml), '功法典藏的「全部」折叠或「筛选」入口丢了');
   assert.ok(!/sk-tabs-bar|imm-tabs/.test(wxml) && !/bindtap="onTab"/.test(wxml + js),
     '又回到旧的「功法 / 其他物品」分区页签');
+  assert.ok(!/bag-own|bag-plans|bag-quick|bag-sheet/.test(wxml)
+    && /data-target="own"[\s\S]{0,400}bindtap="onStat"/.test(wxml)
+    && /wx\.navigateTo\(\{ url: '\/pages\/own\/own' \}\)/.test(js),
+    '自创内容没从背包迁出，或自创传承读数卡没跳往独立页');
   assert.ok(/\.bag-pin\s*\{[\s\S]*?border-radius:\s*26rpx/.test(wxss)
     && /\.bag-card\s*\{[\s\S]*?width:\s*calc\(50% - 8rpx\)/.test(wxss), '主卡或双列书卡的版式没落地');
   // 书封只做外衣：同一门功法的书封与色调由固定映射给出，不随最近练习顺序漂移。
@@ -969,8 +981,9 @@ check('远端素材：插画与道相走 asset-host 的 https 直链，主包不
   assert.strictEqual(host.portrait(2), 'https://aiteacherpro.cn/canwu/portrait/p2.png',
     '道相地址拼法变了');
   const js = read('pages/skills/skills.js');
+  const ownJs = read('pages/own/own.js');
   assert.ok(/assetHost\.bag\('landscape'\)/.test(js) && /assetHost\.bag\('hero-book'\)/.test(js)
-    && /assetHost\.bag\('meditate'\)/.test(js), '背包页三张插画没从 asset-host 取地址');
+    && /assetHost\.bag\('meditate'\)/.test(ownJs), '背包与自创页插画没从 asset-host 取地址');
   assert.ok(/assetHost\.bag\('tab-wave'\)/.test(read('custom-tab-bar/index.js')),
     '底栏水波没从 asset-host 取地址');
   const portrait = read('components/portrait/portrait.js');
@@ -980,6 +993,13 @@ check('远端素材：插画与道相走 asset-host 的 https 直链，主包不
   ['assets/bag/landscape.png', 'assets/bag/hero-book.png', 'assets/bag/meditate.png',
     'assets/bag/tab-wave.png', 'assets/bag/cover-jade.png', 'assets/portrait/p0.png'].forEach(function (rel) {
     assert.ok(!fs.existsSync(path.join(ROOT, rel)), rel + ' 又回到主包了，会把包体顶回 2MB 上限');
+  });
+  // 生成中间产物（底图源图、字体子集）只留在本地或云主机，不打进小程序代码包。
+  const cfg = JSON.parse(read('project.config.json'));
+  ['assets/generated', 'dist', 'generated-images'].forEach(function (dir) {
+    assert.ok(cfg.packOptions.ignore.some(function (x) {
+      return x.type === 'folder' && x.value === dir;
+    }), dir + ' 没排除出打包，中间产物会把代码包顶爆');
   });
 });
 
@@ -3460,6 +3480,22 @@ check('人物页图形化：战力主视觉、属性方章、进度条与成就�
   // 战力主视觉：display 字号只给战力一处，且道相放大成 large。
   assert.ok(/imm-idcard__power-num/.test(wxml), '战力没有独立的主视觉数字');
   assert.ok(/size="large"/.test(wxml), '道相没放大，身份卡仍是小头像配文字');
+  assert.ok(/imm-idcard__top \.imm-chip--gold/.test(wxss)
+    && /border-radius:\s*999rpx/.test(wxss), '境界签没有独立胶囊边界');
+  assert.ok(/imm-idcard__foot \.imm-chip--gold/.test(wxss)
+    && /background-color:\s*var\(--c-home-panel\)/.test(wxss), '称号签没有回到活层牌面');
+  assert.ok(/\.pg--profile \.imm-attr__seal\s*\{[\s\S]*?opacity:\s*1/.test(wxss),
+    '属性图章被隐藏，牌面会只剩四块空卡');
+  assert.ok(/imm-idcard__power-bar/.test(wxss)
+    && /width:\s*280rpx/.test(wxss), '身份卡战力条没有可见轨道');
+  assert.ok(/\.pg\.pg--profile\s*\{[\s\S]*?--fs-display:\s*76rpx;/.test(wxss)
+    && /\.imm-idcard__power-bar\s*\{[\s\S]*?top:\s*240rpx;/.test(wxss),
+    '战力数字与进度条挤在一起或重新过大');
+  assert.ok(/\.pg--profile \.imm-attr::before\s*\{[\s\S]*?top:\s*110rpx;/.test(wxss),
+    '属性格分隔线没有让开读数');
+  const attrVal = wxss.match(/\.pg--profile \.imm-attr__value\s*\{([^}]*)\}/);
+  assert.ok(attrVal && /font-size:\s*36rpx/.test(attrVal[1]) && /bottom:\s*4rpx/.test(attrVal[1]),
+    '属性格读数过大或离分隔线太近');
   assert.ok(/imm-idcard__power-num\s*\{[^}]*font-size:\s*var\(--fs-display\)/.test(wxss),
     '战力没走 display 字号，整页没有主次');
   // 属性方章：用 CSS 象形图标（按 item.key 取形），不再是方框里搁汉字，也不上彩色。
@@ -3496,7 +3532,7 @@ check('人物页图形化：战力主视觉、属性方章、进度条与成就�
   assert.ok(!/\{\{intro|\{\{guide|\{\{ruleText|\{\{decayTip/.test(wxml), '规则文字借图形化之名铺回人物页');
 
   // 三页统一：宗门、背包、主页共用 .pg-mast 页头（眉标 + 56rpx 宋体标题 + 朱砂方印）；
-  // 主页底图上的画内题字已改回文字节点，画屏按 750 满宽固定排布，不再整幅缩放；
+  // 主页底图上的画内题字已改回文字节点，画屏按 750 满宽跟随一屏视口，不再整幅缩放；
   // 背包左右与底部留白统一到公共栅格令牌。
   const skillsWxml = read('pages/skills/skills.wxml');
   const skillsWxss = read('pages/skills/skills.wxss');
@@ -3506,26 +3542,67 @@ check('人物页图形化：战力主视觉、属性方章、进度条与成就�
   assert.ok(!/bag-head__title|BagTitle/.test(skillsWxml + skillsWxss), '背包又挂回专属书法标题字体');
   assert.ok(!/pg-mast__art|art\.head/.test(wxml + js), '主页页头又画回底图题字');
   assert.ok(!/homeFit|homeScale|homeStageH|homeViewH/.test(wxml + js + wxss),
-    '主页又回到整幅缩放，宽度应恒为 750rpx、高度不足交给页面滚动');
-  assert.ok(/\.home-view\s*\{[\s\S]*?width:\s*750rpx;[\s\S]*?height:\s*1608rpx;/.test(wxss),
-    '主页画屏不是 750×1608 固定尺寸');
-  assert.ok(/\.pg--profile\s+\.pg-mast__daily\s*\{[\s\S]*?left:\s*538rpx;\s*\n\s*top:\s*2rpx;/.test(wxss),
-    '主页日常胶囊没回到与底图重合的原位（566,34），会露矩形补丁');
-  assert.ok(/\.pg\.pg--profile\s*\{[\s\S]*?padding:\s*0 0 calc\(20rpx \+ var\(--safe-bottom\)\)/.test(wxss),
-    '主页画屏底部没给吸底底栏留占位，功能栏与说明入口会被压在底栏下');
-  assert.ok(/\.pg--profile\s+\.home-goal__cta\s*\{[\s\S]*?left:\s*520rpx;\s*\n\s*top:\s*80rpx;/.test(wxss),
-    '修行动态按钮文字没对齐金匾中心');
+    '主页又回到整幅缩放，宽度应恒为 750rpx、高度应跟随一屏视口');
+  assert.ok(/\.home-view\s*\{[\s\S]*?width:\s*750rpx;[\s\S]*?height:\s*100vh;/.test(wxss),
+    '主页画屏没有跟随一屏视口，固定高度会撑出纵向滚动');
+  assert.ok(/\.home-bg\s*\{[\s\S]*?width:\s*750rpx;[\s\S]*?height:\s*1608rpx;/.test(wxss),
+    '主页底图不是 750×1608 原比例，纵向裁切会拉伸画面');
+  assert.ok(/\.pg--profile\s+\.pg-mast__daily\s*\{[\s\S]*?left:\s*536rpx;\s*\n\s*top:\s*-6rpx;/.test(wxss),
+    '主页日常入口没有与主体右缘对齐并与快捷入口错开');
+  assert.ok(/\.pg--profile\s+\.imm-rail\s*\{[\s\S]*?position:\s*fixed;[\s\S]*?right:\s*19rpx;[\s\S]*?top:\s*88rpx;/.test(wxss),
+    '主页快捷入口没有固定在首屏可触达的天空带');
+  assert.ok(/\.pg\.pg--profile\s*\{[\s\S]*?height:\s*100vh;[\s\S]*?padding:\s*0;/.test(wxss),
+    '主页根容器没有锁定一屏高度，页面会产生纵向滚动');
+  assert.ok(/\.pg--profile\s+\.pg-mast__help\s*\{[\s\S]*?right:\s*213rpx;[\s\S]*?top:\s*8rpx;/.test(wxss),
+    '主页说明入口没有收进页头右上，与日常胶囊错开');
+  // 右上角三层（日常 14-76、快捷栏 88-136、资源铭牌 150）互不叠压；
+  // 四块主体左右齐平到 21-731，纵向主间距统一为 14rpx。
+  assert.ok(/\.pg--profile\s+\.mast-res__chip\s*\{[\s\S]*?top:\s*150rpx;/.test(wxss)
+    && /\.pg--profile\s+\.imm-idcard\s*\{[\s\S]*?left:\s*21rpx;\s*\n\s*top:\s*230rpx;/.test(wxss)
+    && /\.pg--profile\s+\.home-goal\s*\{[\s\S]*?left:\s*21rpx;\s*\n\s*top:\s*590rpx;\s*\n\s*width:\s*710rpx;/.test(wxss)
+    && /\.pg--profile\s+\.imm-attrs\s*\{[\s\S]*?top:\s*792rpx;[\s\S]*?height:\s*352rpx;/.test(wxss),
+    '主页主区块没有按统一节奏重排位置');
+  assert.ok(/\.pg--profile\s+\.mast-res__chip--qi\s*\{\s*left:\s*21rpx;\s*\n\s*width:\s*343rpx;/.test(wxss)
+    && /\.pg--profile\s+\.mast-res__chip--stone\s*\{\s*left:\s*388rpx;\s*\n\s*width:\s*343rpx;/.test(wxss)
+    && /\.pg--profile\s+\.imm-attr:nth-child\(1\)\s*\{\s*left:\s*21rpx;\s*top:\s*0;[\s\S]*?nth-child\(2\)\s*\{\s*left:\s*388rpx;\s*top:\s*0;[\s\S]*?nth-child\(3\)\s*\{\s*left:\s*21rpx;\s*top:\s*188rpx;[\s\S]*?nth-child\(4\)\s*\{\s*left:\s*388rpx;\s*top:\s*188rpx;/.test(wxss),
+    '资源两牌与属性四格没有共用同一套两列对齐基准与 24rpx 行列间距');
+  // 主页前景不放旋转与斜对角异形圆角，内圈圆角同心内缩，避免边角歪斜或挤出外框。
+  assert.ok(/\.pg--profile \.pg-mast__seal\s*\{[\s\S]*?transform:\s*none;/.test(wxss),
+    '主页朱砂方印还带着旧样式的歪斜旋转');
+  for (const panel of ['pg-mast__daily', 'mast-res__chip', 'imm-idcard', 'home-goal']) {
+    const block = wxss.match(new RegExp('\\.pg--profile \\.' + panel + '\\s*\\{([^}]*)\\}'));
+    assert.ok(block && /border-radius:\s*\d+rpx;/.test(block[1]), panel + ' 没用统一的对称圆角');
+  }
+  assert.ok(/\.pg--profile \.imm-attr,\s*\.pg--profile \.imm-attr:nth-child\(odd\)[\s\S]*?\{([^}]*)\}/.test(wxss)
+    && /\.pg--profile \.imm-attr,\s*\.pg--profile \.imm-attr:nth-child\(odd\)[\s\S]*?border-radius:\s*24rpx;/.test(wxss),
+    '属性四格没用统一的对称圆角');
+  assert.ok(/\.pg--profile \.imm-idcard::before\s*\{[\s\S]*?border-radius:\s*16rpx;/.test(wxss)
+    && !/\.pg--profile \.home-goal::after/.test(wxss),
+    '身份卡承托区或修行横幅还留着不同心的内嵌圆角');
+  // 波浪保持舒展高度以与主页背景自然衔接，选中金徽只比普通图标略大并沉在浪里；
+  // --tabbar-h 必须与底栏实际盒高同步，--tabbar-clear 按波浪与微凸金徽留出余量。
+  const tbWxss = read('custom-tab-bar/index.wxss');
+  const tbTokens = read('styles/tokens.wxss');
+  assert.ok(/\.tb__wave\s*\{[\s\S]*?height:\s*164rpx;/.test(tbWxss)
+    && /\.tb\s*\{[\s\S]*?height:\s*calc\(96rpx \+ env\(safe-area-inset-bottom\)\);/.test(tbWxss)
+    && /\.tb__item--on \.tb__badge\s*\{[\s\S]*?width:\s*80rpx;\s*\n\s*height:\s*80rpx;\s*\n\s*margin-bottom:\s*2rpx;/.test(tbWxss)
+    && /--tabbar-h:\s*96rpx;/.test(tbTokens)
+    && /--tabbar-clear:\s*280rpx;/.test(tbTokens),
+    '底栏波浪与金徽占高、页面留白令牌没同步，底部会出现接缝或金徽过度凸出');
+  assert.ok(!/\.pg--profile\s+\.pg__foot/.test(wxss), '主页页尾说明样式没清干净');
+  assert.ok(/\.pg--profile\s+\.home-goal__cta\s*\{[\s\S]*?left:\s*556rpx;\s*\n\s*top:\s*82rpx;/.test(wxss),
+    '修行动态按钮没有给标题留出完整宽度');
   assert.ok(/padding:\s*0 var\(--page-x\) calc\(var\(--tabbar-clear\) \+ var\(--page-bottom\)/.test(skillsWxss),
     '背包左右与底部留白没有统一到公共栅格令牌');
 });
 
 // 今日修行从自创功法里取候选，频率在新建/编辑功法页设置。
 // 入口在背包，页面在 pages/pick，说明是 help 的 pick / plan 主题；规则只讲在说明页。
-check('今日修行挂在背包自创小节，页面注册、标题与说明主题对齐', function () {
+check('今日修行入口挂在自创功法页，页面注册、标题与说明主题对齐', function () {
   const appCfg = require('../app.json');
   const nav = require('../data/navigation.js');
-  const skillsWxml = read('pages/skills/skills.wxml');
-  const skillsJs = read('pages/skills/skills.js');
+  const skillsWxml = read('pages/own/own.wxml');
+  const skillsJs = read('pages/own/own.js');
   const help = read('data/help.js');
   assert.ok(appCfg.pages.indexOf('pages/pick/pick') >= 0, 'app.json 没有注册今日修行页');
   assert.ok(nav.PAGE_TITLES.indexOf('今日修行') >= 0, '导航标题表缺「今日修行」');
@@ -3539,7 +3616,7 @@ check('今日修行挂在背包自创小节，页面注册、标题与说明主�
     '说明页缺频率设置一节');
   assert.ok(/key:\s*'constraint'/.test(help.slice(help.indexOf('plan: {'))),
     '说明页缺停用与严格执行一节');
-  // 入口挂在洞天宝库的「快捷功能」三格里，图标走 assets/bag，红点表示已有可做的自创功法。
+  // 入口挂在自创功法页的「快捷功能」三格里，图标走 assets/bag，红点表示已有可做的自创功法。
   assert.ok(/class="bag-quick__item[\s\S]{0,500}?bindtap="onOpenQuick"/.test(skillsWxml),
     '洞天宝库的快捷功能没有挂今日修行入口');
   assert.ok(/src="\/assets\/bag\/\{\{item\.icon\}\}\.png"/.test(skillsWxml),
@@ -3621,7 +3698,7 @@ check('今日修行页：候选取自自创功法，分三档给一件主推荐�
   assert.ok(/catchtap="onEditPlan"/.test(wxml) && /catchtap="onGoPlan"/.test(wxml),
     '自创功法清单缺编辑或直接去练入口');
   // 自创功法清单统一成组卡：今日修行页把调度单元在功法行下按列表逐行列出，
-  // 只有一个单元的功法也走组卡（不再有单项形态）；背包只显示功法卡本身，不铺章节，点卡弹出章节目录。
+  // 只有一个单元的功法也走组卡（不再有单项形态）；自创页只显示功法卡本身，不铺章节，点卡弹出章节目录。
   assert.ok(/buildPlanView:\s*function/.test(js) && /group:\s*true/.test(js)
     && /chapters:\s*children/.test(js)
     && !/us\.length\s*===\s*1/.test(js) && !/!item\.group/.test(wxml)
@@ -3629,15 +3706,15 @@ check('今日修行页：候选取自自创功法，分三档给一件主推荐�
     && /pk-task__sub/.test(wxml), '今日修行页清单没把独立执行的章节列在功法行下');
   assert.ok(/engine\.executionModeOf\(plan\)/.test(js) && /copy\.UI\.plan\.execSequential/.test(js),
     '单一单元的组卡没按执行方式写对抬头');
-  const bagWxml = read('pages/skills/skills.wxml');
-  const bagJs = read('pages/skills/skills.js');
+  const bagWxml = read('pages/own/own.wxml');
+  const bagJs = read('pages/own/own.js');
   assert.ok(/group:\s*true/.test(bagJs) && !/chapters:\s*children/.test(bagJs)
     && !/item\.chapters/.test(bagWxml) && !/bag-plan--group/.test(bagWxml)
-    && /data-group="\{\{item\.group/.test(bagWxml), '背包清单不该铺独立执行的章节');
+    && /data-group="\{\{item\.group/.test(bagWxml), '自创页清单不该铺独立执行的章节');
   assert.ok(!/us\.length\s*===\s*1/.test(bagJs) && /engine\.executionModeOf\(p\)/.test(bagJs)
     && /engine\.executionModeOf\(plan\)/.test(bagJs),
-    '背包清单没统一成组卡，或目录抬头没按执行方式写');
-  // 章节目录用页内底部面板（跟随背包暖纸卡片），不用原生 action sheet。
+    '自创页清单没统一成组卡，或目录抬头没按执行方式写');
+  // 章节目录用页内底部面板（跟随暖纸卡片），不用原生 action sheet。
   assert.ok(/onPickChapter:\s*function/.test(bagJs) && /chapterSheet/.test(bagJs)
     && !/wx\.showActionSheet\(/.test(bagJs) && /onCloseChapterSheet:\s*function/.test(bagJs)
     && /onSheetPick:\s*function/.test(bagJs) && /onSheetEdit:\s*function/.test(bagJs)
@@ -3653,13 +3730,13 @@ check('今日修行页：候选取自自创功法，分三档给一件主推荐�
   assert.ok(/var\(--/.test(wxss), '今日修行页样式没走令牌');
 });
 
-check('计量规则：编辑页可配计量方式、单位、记录方式与目标值，推荐与背包按计量进度记录', function () {
+check('计量规则：编辑页可配计量方式、单位、记录方式与目标值，推荐与自创页按计量进度记录', function () {
   const planJs = read('pages/plan/plan.js');
   const planWxml = read('pages/plan/plan.wxml');
   const planWxss = read('pages/plan/plan.wxss');
   const pickJs = read('pages/pick/pick.js');
   const pickWxml = read('pages/pick/pick.wxml');
-  const skillsJs = read('pages/skills/skills.js');
+  const skillsJs = read('pages/own/own.js');
   const logJs = read('pages/focus-log/focus-log.js');
   const help = require('../data/help.js').TOPICS;
   assert.ok(/engine\.PLAN_MODES/.test(planJs) && /engine\.MEASURE_TYPES/.test(planJs)
@@ -3693,7 +3770,7 @@ check('计量规则：编辑页可配计量方式、单位、记录方式与目�
     && /copy\.UI\.pick\.reasonInProgressPrefix/.test(pickJs), '推荐按钮与进度理由没走真源');
   assert.ok(/engine\.measureProgress\(/.test(skillsJs)
     && /engine\.checkIn\(s, planId, now, chapterId, value\)/.test(skillsJs)
-    && /editable:\s*true/.test(skillsJs), '背包自创列表没接计量进度与输入记录');
+    && /editable:\s*true/.test(skillsJs), '自创功法列表没接计量进度与输入记录');
   assert.ok(/l\.kind === 'checkin'/.test(logJs) && /l\.actualValue/.test(logJs), '专注记录没显示打卡实际值');
   assert.ok(/unit\.mode === 'checkin'/.test(read('pages/focus/focus.js'))
     && /copy\.UI\.focus\.checkinOnly/.test(read('pages/focus/focus.js')),
@@ -3704,13 +3781,13 @@ check('计量规则：编辑页可配计量方式、单位、记录方式与目�
   assert.ok(/打卡事项按计量规则记录/.test(help.pick.sections[2].lines[1]), '说明页没讲清打卡记录方式');
 });
 
-check('每日时刻：编辑页可加删时刻与按次数均分，推荐与背包按槽位显示', function () {
+check('每日时刻：编辑页可加删时刻与按次数均分，推荐与自创页按槽位显示', function () {
   const focusJs = read('utils/game/focus.js');
   const planJs = read('pages/plan/plan.js');
   const planWxml = read('pages/plan/plan.wxml');
   const planWxss = read('pages/plan/plan.wxss');
   const pickJs = read('pages/pick/pick.js');
-  const skillsJs = read('pages/skills/skills.js');
+  const skillsJs = read('pages/own/own.js');
   const help = require('../data/help.js').TOPICS;
   assert.ok(/timesMax/.test(focusJs) && /function evenTimes/.test(focusJs)
     && /function scheduleSlots/.test(focusJs), '引擎缺时刻点归一、均分或槽位对账');
@@ -3725,7 +3802,7 @@ check('每日时刻：编辑页可加删时刻与按次数均分，推荐与背�
   assert.ok(!/#[0-9a-fA-F]{6}\b|rgba?\(/.test(planWxss), '时刻点样式写了裸色值');
   assert.ok(/engine\.scheduleSlots\(/.test(pickJs) && /rec\.slotTime/.test(pickJs)
     && /copy\.UI\.pick\.reasonDueTimePrefix/.test(pickJs), '今日修行没接时刻点槽位与到点理由');
-  assert.ok(/engine\.scheduleSlots\(/.test(skillsJs), '背包自创列表没接时刻点进度');
+  assert.ok(/engine\.scheduleSlots\(/.test(skillsJs), '自创功法列表没接时刻点进度');
   const planText = help.plan.sections.map(function (s) { return s.lines.join(' '); }).join(' ');
   const pickText = help.pick.sections.map(function (s) { return s.lines.join(' '); }).join(' ');
   assert.ok(/多个具体时刻/.test(planText) && /每记一次就认领一个时刻/.test(pickText)
@@ -3775,7 +3852,7 @@ check('功法执行方式：按单元推荐与页面接线', function () {
   const planWxml = read('pages/plan/plan.wxml');
   const pickJs = read('pages/pick/pick.js');
   const pickWxml = read('pages/pick/pick.wxml');
-  const skillsJs = read('pages/skills/skills.js');
+  const skillsJs = read('pages/own/own.js');
   const focusJs = read('pages/focus/focus.js');
   const logJs = read('pages/focus-log/focus-log.js');
   const help = read('data/help.js');
@@ -3789,24 +3866,24 @@ check('功法执行方式：按单元推荐与页面接线', function () {
     && /mode:\s*independent\s*\n?\s*\? \(engine\.PLAN_MODES\.indexOf\(c\.mode\)/.test(planJs),
     '功法执行方式、章节频率或章节模式没写进存档');
   assert.ok(/engine\.scheduleUnits/.test(pickJs) && /engine\.scheduleUnits/.test(skillsJs),
-    '今日修行与背包没按调度单元展开');
+    '今日修行与自创页没按调度单元展开');
   // 模式归章节：独立执行时每章可切换打卡或番茄，页面与推荐都按单元模式分流。
   assert.ok(/onChapterMode:/.test(planJs) && /mode:\s*own \? \(engine\.PLAN_MODES/.test(planJs)
     && /ch\.modes/.test(planWxml) && /bindtap="onChapterMode"/.test(planWxml),
     '独立执行的章节缺模式切换或没写进草稿');
   assert.ok(/u && u\.mode === 'checkin'/.test(pickJs) && /u && u\.mode === 'checkin'/.test(skillsJs),
-    '今日修行与背包没按单元模式分流打卡与番茄');
+    '今日修行与自创页没按单元模式分流打卡与番茄');
   assert.ok(/chapterModeOf\(c, plan\)/.test(read('utils/game/focus.js')),
     '引擎调度单元没按章节取模式');
   assert.ok(/模式归每个事项/.test(help) && /每章各自选打卡或番茄/.test(help),
     '说明页没讲清模式归章节');
   assert.ok(/engine\.checkIn\(s, planId, now, chapterId, value\)/.test(pickJs)
     && /engine\.checkIn\(s, planId, now, chapterId, value\)/.test(skillsJs),
-    '打卡没把章节号与实际值带进引擎');
+    '自创页打卡没把章节号与实际值带进引擎');
   assert.ok(/&chapterId=/.test(pickJs) && /query\.chapterId/.test(focusJs),
     '章节级番茄钟没把章节号传到专注页');
-  assert.ok(/data-chapter-id/.test(pickWxml) && /data-chapter-id/.test(read('pages/skills/skills.wxml')),
-    '清单与背包行没带章节号');
+  assert.ok(/data-chapter-id/.test(pickWxml) && /data-chapter-id/.test(read('pages/own/own.wxml')),
+    '清单与自创页行没带章节号');
   assert.ok(/engine\.executionModeOf\(plan\) === 'independent'/.test(logJs),
     '专注记录没按功法执行方式认独立章节');
   assert.ok(/创建功法时先选定整门功法的执行方式/.test(help)
@@ -3873,7 +3950,7 @@ check('修行推荐：停用与严格约束落到引擎、编辑页、推荐页�
   assert.ok(/planStatusOff: '已停用'/.test(copySrc) && /strictOn: '严格按时刻'/.test(copySrc),
     '停用与严格约束文案没进真源');
   assert.ok(/copy\.pick\.pausedTag/.test(pickWxml), '今日修行清单没标出已停用');
-  assert.ok(/copy\.UI\.pick\.pausedTag/.test(read('pages/skills/skills.js')), '背包自创列表没标出已停用');
+  assert.ok(/copy\.UI\.pick\.pausedTag/.test(read('pages/own/own.js')), '自创功法列表没标出已停用');
   assert.ok(!/#[0-9a-fA-F]{6}\b|rgba?\(/.test(planWxss), '编辑页样式写了裸色值');
   const pickText = require('../data/help.js').TOPICS.pick.sections
     .map(function (s) { return s.lines.join(' '); }).join(' ');
@@ -3885,6 +3962,143 @@ check('修行推荐：停用与严格约束落到引擎、编辑页、推荐页�
   assert.ok(/不统计逾期、不记欠账/.test(pickText), '说明页没讲清不制造逾期压力');
   assert.ok(/严格按时刻/.test(pickText) && /已停用后不再进入今日修行/.test(planText),
     '说明页没讲清停用与严格约束');
+});
+
+// ---------- 云端标题字体（案 A · 霞鹜文楷，见 docs/reviews/070） ----------
+// --font-display 是标题与数字字体的单一真源：页面 wxss 不再写裸字体字面量，
+// 加载器只认 asset-host 的地址、全局加载一次、失败静默回落。
+
+const WXSS_SCAN_DIRS = ['styles', 'pages', 'components'];
+
+function collectWxss() {
+  const files = ['app.wxss'];
+  WXSS_SCAN_DIRS.forEach(function (d) {
+    const base = path.join(ROOT, d);
+    const walk = function (dir) {
+      fs.readdirSync(dir).forEach(function (name) {
+        const full = path.join(dir, name);
+        if (fs.statSync(full).isDirectory()) { walk(full); return; }
+        if (name.endsWith('.wxss')) files.push(path.relative(ROOT, full));
+      });
+    };
+    walk(base);
+  });
+  return files;
+}
+
+check('标题字体声明单一真源', function () {
+  const tokens = read('styles/tokens.wxss');
+  const display = /--font-display:\s*'([^']+)'/g;
+  const first = display.exec(tokens);
+  assert.ok(first, 'tokens.wxss 里没有 --font-display');
+  assert.strictEqual(first[1], 'WenKai Screen',
+    '--font-display 第一支必须是与 utils/font.js 的 FAMILY 同名的 WenKai Screen');
+  // 裸字体字面量只许留在 --font-display 的回落链里，页面一律走令牌。
+  // 特意用回无衬线的正文恢复（含系统黑体）不受字体工程管，同样放行；
+  // serif 系字面量（宋体 / Georgia / 裸 serif）是标题字体散落的旧写法，一律报红。
+  collectWxss().forEach(function (f) {
+    const src = read(f);
+    src.split('\n').forEach(function (line, i) {
+      if (!/font-family\s*:/.test(line)) return;
+      const v = line.trim();
+      if (/font-family\s*:\s*var\(--font-display\)/.test(v)) return;
+      if (/font-family\s*:\s*inherit/.test(v)) return;
+      if (/sans-serif/.test(v)) return;
+      assert.ok(false, f + ':' + (i + 1) + ' 的 font-family 没走 --font-display：' + v);
+    });
+  });
+});
+
+check('云字体加载器守卫', function () {
+  const src = read('utils/font.js');
+  assert.ok(/global:\s*true/.test(src), 'loadFontFace 没开 global，页面级字体进不了后续页面');
+  assert.ok(/assetHost\.font\(/.test(src), '字体地址没走 asset-host 真源');
+  assert.ok(/fail:\s*function\s*\(\)\s*\{\s*resolve\(false\)/.test(src),
+    '加载失败必须静默回落，不许把断网玩成报错');
+  const appSrc = read('app.js');
+  assert.ok(/font\.load\(\)/.test(appSrc), 'app.js 冷启动没有接入云端字体');
+});
+
+check('云字体地址真源', function () {
+  const assetHost = require('../utils/asset-host.js');
+  assert.strictEqual(assetHost.font('wenkai-screen'),
+    'https://aiteacherpro.cn/canwu/font/wenkai-screen.woff2?v=1',
+    'font() 地址与版本号口径漂了');
+});
+
+// ---------- 阶段三动效守卫（生动档低预算，见 docs/reviews/070 §十一之后） ----------
+// 铁律的落点：入场与弹层只动 transform、时长走令牌、数字滚动的预算有上限。
+// 参悟页舞台特效（scene/practice 的盘面演出）不在入场铁律范围，这里不扫它们。
+
+check('入场编排只动 transform 且时长走令牌', function () {
+  const immortal = read('styles/immortal.wxss');
+  const riseIn = /@keyframes riseIn \{[\s\S]*?\n\}/.exec(immortal);
+  assert.ok(riseIn, 'immortal.wxss 里没有 riseIn 关键帧');
+  assert.ok(!/opacity|width|height|color/.test(riseIn[0]), 'riseIn 里动了 transform 以外的属性');
+  const tab = read('custom-tab-bar/index.wxss');
+  const tbPop = /@keyframes tbPop \{[\s\S]*?\n\}/.exec(tab);
+  assert.ok(tbPop, 'custom-tab-bar 里没有 tbPop 关键帧');
+  assert.ok(!/opacity|width|height|color/.test(tbPop[0]), 'tbPop 里动了 transform 以外的属性');
+  // .enter 与弹层的时长必须走令牌（tab 栏脱离页面令牌树，有本文件先例白名单）。
+  const enterDecl = /\.enter \{[\s\S]*?animation: riseIn ([^;]+);/.exec(immortal);
+  assert.ok(enterDecl && /var\(--dur-/.test(enterDecl[1]), '.enter 的时长没走 --dur-* 令牌');
+  const modalDecl = /\.pg--imm \.modal \{[\s\S]*?animation: riseIn ([^;]+);/.exec(immortal);
+  assert.ok(modalDecl && /var\(--dur-/.test(modalDecl[1]), '弹层入场的时长没走 --dur-* 令牌');
+  // 换装页必须挂着编排：页面重写时不许把入场悄悄丢掉。
+  ['pages/board/board.wxml', 'pages/log/log.wxml', 'pages/battle/battle.wxml',
+    'pages/secret/secret.wxml', 'pages/titles/titles.wxml', 'pages/library/library.wxml']
+    .forEach(function (f) {
+      assert.ok(/class="[^"]*\benter\b/.test(read(f)), f + ' 没挂入场编排');
+    });
+});
+
+check('数字滚动组件预算守卫', function () {
+  const cu = read('components/count-up/count-up.js');
+  assert.ok(/Math\.min\(24/.test(cu), '滚动步数上限超过 24 步，低端机预算会顶穿');
+  assert.ok(/clearInterval/.test(cu), '滚动结束必须清定时器，不许挂常驻轮询');
+  assert.ok(/detached/.test(cu), '组件卸载必须清定时器');
+  // 全项目 count-up 实例 ≤3：同屏滚动的 setData 压力按页收口。
+  let instances = 0;
+  const wxmlFiles = [];
+  ['pages'].forEach(function (d) {
+    const base = path.join(ROOT, d);
+    const walk = function (dir) {
+      fs.readdirSync(dir).forEach(function (name) {
+        const full = path.join(dir, name);
+        if (fs.statSync(full).isDirectory()) { walk(full); return; }
+        if (name.endsWith('.wxml')) wxmlFiles.push(path.relative(ROOT, full));
+      });
+    };
+    walk(base);
+  });
+  wxmlFiles.forEach(function (f) {
+    instances += (read(f).match(/<count-up/g) || []).length;
+  });
+  assert.ok(instances > 0 && instances <= 3,
+    'count-up 实例数 ' + instances + ' 超出预算（应为 1–3）');
+  const profileJson = JSON.parse(read('pages/profile/profile.json'));
+  const boardJson = JSON.parse(read('pages/board/board.json'));
+  assert.ok(profileJson.usingComponents['count-up'], '主页没注册 count-up');
+  assert.ok(boardJson.usingComponents['count-up'], '仙榜没注册 count-up');
+});
+
+// ---------- 素材层守卫（工笔描金图标 + 宣纸纹理，见 docs/reviews/070 §十三） ----------
+
+check('图标描金管线与宣纸纹理守卫', function () {
+  // 图标一律由脚本生成：描金两色编码（墨芯 + 外沿一线金）与圆徽描金合成必须存在，
+  // 距离场的边缘带宽度是描金粗细的唯一旋钮。
+  const gen = read('scripts/gen-icons.js');
+  assert.ok(/function encodeTwoTone/.test(gen), '图标生成器没有描金两色编码');
+  assert.ok(/function encodeRingGlyph/.test(gen), '圆徽的描金环合成没有挂上');
+  assert.ok(/const RIM = 0\.012/.test(gen), '描金边缘带宽度 RIM 漂移或缺失');
+  assert.ok(/d8bd78/i.test(gen), '描金必须取 --c-gold-bright 的同值（#d8bd78，明暗通用）');
+  // 宣纸纤维层是 .pg--imm 的最上层背景，摘掉它页面就退化成纯色渐层。
+  const paper = read('styles/paper.wxss');
+  assert.ok(/--paper-tex:\s*url\("data:image\/png;base64/.test(paper),
+    'paper.wxss 的 --paper-tex 纹理缺失');
+  const immortal = read('styles/immortal.wxss');
+  assert.ok(/background-image:\s*\n?\s*var\(--paper-tex\)/.test(immortal),
+    '.pg--imm 的背景第一层不再是宣纸纤维');
 });
 
 // README 里抄了本文件的项数，抄错不红就等于文档可以随便漂移。
@@ -3901,3 +4115,59 @@ check('README 里的布局断言项数与本文件实际条数一致', function 
 });
 
 console.log('\n布局断言全部通过：' + passed + ' 项');
+
+check('主页自创悬浮入口：独立页注册、导航与说明主题对齐，画屏浮标不挤占主区块', function () {
+  const cfg = require('../app.json');
+  const nav = require('../data/navigation.js');
+  const profileWxml = read('pages/profile/profile.wxml');
+  const profileWxss = read('pages/profile/profile.wxss');
+  const profileJs = read('pages/profile/profile.js');
+  const ownWxml = read('pages/own/own.wxml');
+  const ownWxss = read('pages/own/own.wxss');
+  const ownJs = read('pages/own/own.js');
+  assert.ok(cfg.pages.indexOf('pages/own/own') >= 0, 'app.json 没注册自创功法页');
+  assert.ok(nav.PAGE_TITLES.indexOf('自创功法') >= 0, '导航标题表缺「自创功法」');
+  assert.strictEqual(nav.HELP_TOPICS.own, 'plan', '自创页说明主题没接上 plan');
+  assert.ok(/class="home-own pressable\{\{floatDragging \? ' home-own--drag' : ''\}\}"[\s\S]{0,400}style="\{\{floatStyle\}\}"[\s\S]{0,120}bindtouchstart="onOwnTouchStart"[\s\S]{0,160}catchtouchmove="onOwnTouchMove"[\s\S]{0,160}bindtouchend="onOwnTouchEnd"[\s\S]{0,120}bindtouchcancel="onOwnTouchEnd"/.test(profileWxml)
+    && !/bindtap="openOwn"/.test(profileWxml)
+    && /\{\{copy\.own\.floatLabel\}\}/.test(profileWxml)
+    && /src="\/assets\/bag\/icon-focus\.png"/.test(profileWxml),
+  '主页自创悬浮入口、拖拽手势或图标标签没接上');
+  assert.ok(/openOwn:\s*function[\s\S]{0,120}\/pages\/own\/own/.test(profileJs),
+    '主页悬浮入口没跳往自创功法页');
+  assert.ok(/\.pg--profile \.home-own\s*\{[\s\S]*?position:\s*absolute;[\s\S]*?right:\s*21rpx;[\s\S]*?bottom:\s*calc\(180rpx \+ env\(safe-area-inset-bottom\)\);[\s\S]*?width:\s*104rpx;[\s\S]*?height:\s*104rpx;[\s\S]*?border-radius:\s*50%;/.test(profileWxss),
+    '自创悬浮入口没落在属性四格下方的山水过渡带，或没用对称圆浮标');
+  assert.ok(/\{\{copy\.own\.title\}\}/.test(ownWxml)
+    && /id="bag-own"/.test(ownWxml) && /bindtap="onNewPlan"/.test(ownWxml),
+  '自创页横幅或新建入口丢了');
+  assert.ok(/\.bag-own\s*\{[\s\S]*?border-radius:\s*22rpx/.test(ownWxss)
+    && /\.bag-quick\s*\{[\s\S]*?margin-top:\s*28rpx/.test(ownWxss)
+    && /\.bag-sheet-mask\s*\{/.test(ownWxss)
+    && !/#[0-9a-fA-F]{3,8}/.test(ownWxss), '自创页卡片材质或页内目录样式没落地，或写了裸色值');
+  assert.ok(/onGoHelp:\s*function[\s\S]{0,120}nav\.helpUrl\('own'\)/.test(ownJs)
+    && /class="pg__foot"[\s\S]*本页说明/.test(ownWxml)
+    && (ownWxml.match(/bindtap="onGoHelp"/g) || []).length === 1,
+  '自创页说明入口不唯一或没接 nav 真源');
+  assert.ok(/pageTheme\.syncPage\(this\)/.test(ownJs)
+    && /store\.subscribe\(this\.listener\)/.test(ownJs),
+  '自创页没接主题同步或存档订阅');
+  assert.ok(/const FLOAT_KEY = 'canwu\.home\.float'/.test(profileJs)
+    && /const FLOAT_BOTTOM_CLEAR = 180/.test(profileJs)
+    && /function floatBounds\(\)/.test(profileJs)
+    && /function floatPos\(\)/.test(profileJs)
+    && /initFloat:\s*function/.test(profileJs)
+    && /wx\.getStorageSync\(FLOAT_KEY\)/.test(profileJs)
+    && /wx\.setStorageSync\(FLOAT_KEY/.test(profileJs),
+  '主页浮标没接本地位置读写或视口边界');
+  assert.ok(/onOwnTouchStart:\s*function/.test(profileJs)
+    && /onOwnTouchMove:\s*function/.test(profileJs)
+    && /onOwnTouchEnd:\s*function/.test(profileJs)
+    && /Math\.abs\(dx\) < FLOAT_TAP_SLOP && Math\.abs\(dy\) < FLOAT_TAP_SLOP/.test(profileJs)
+    && /clamp\(d\.x \+ dx \/ b\.rpx, b\.minX, b\.maxX\)/.test(profileJs)
+    && /clamp\(d\.y \+ dy \/ b\.rpx, b\.minY, b\.maxY\)/.test(profileJs)
+    && /if \(!d\.moved\)[\s\S]{0,60}this\.openOwn\(\)/.test(profileJs),
+  '主页浮标拖拽的轻点阈值、边界夹取或点击分流没落地');
+  assert.ok(/\.pg--profile \.home-own--drag\s*\{[\s\S]*?transform:\s*scale\(1\.06\);/.test(profileWxss)
+    && /\.pg--profile \.home-own\s*\{[\s\S]*?position:\s*absolute;/.test(profileWxss),
+  '主页浮标缺拖拽跟手反馈态或绝对定位');
+});

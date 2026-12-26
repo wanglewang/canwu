@@ -1,0 +1,355 @@
+/* 自创功法页：承接原洞天宝库的自创横幅、已建清单、快捷入口与章节目录。
+   暖纸底与卡片材质沿用 --c-bag-* 令牌（夜档同键换值），页面 wxss 不写裸色值。 */
+.ownp {
+    box-sizing: border-box;
+    padding: 28rpx var(--page-x) calc(var(--page-bottom) + var(--safe-bottom));
+    background-color: var(--c-bag-bg);
+    background-image:
+        var(--paper-tex),
+        radial-gradient(ellipse 92% 34% at 50% 0%, var(--c-bag-gold-soft), transparent 72%),
+        linear-gradient(to bottom, var(--c-bag-bg-2), var(--c-bag-bg) 520rpx);
+    color: var(--c-bag-ink);
+    overflow-x: hidden;
+}
+
+/* ---------- 自创功法横幅：打坐金像 + 新建入口 ---------- */
+.bag-own {
+    position: relative;
+    box-sizing: border-box;
+    height: 132rpx;
+    margin: 0;
+    padding: 0 18rpx 0 0;
+    display: flex;
+    align-items: center;
+    border: 2rpx solid var(--c-bag-line);
+    border-radius: 22rpx;
+    background-color: var(--c-bag-card);
+    background-image:
+        radial-gradient(ellipse 46% 110% at 20% 50%, var(--c-bag-gold-soft), transparent 72%),
+        linear-gradient(100deg, var(--c-bag-tone-gold) 0%, var(--c-bag-tone-gold) 48%, var(--c-bag-card) 100%);
+    box-shadow: 0 6rpx 16rpx var(--c-bag-shadow), inset 0 1rpx 0 var(--c-bag-white), inset 0 -2rpx 0 var(--c-bag-gold-soft);
+    overflow: hidden;
+}
+
+.bag-own__art {
+    flex: none;
+    width: 142rpx;
+    height: 132rpx;
+}
+
+.bag-own__body {
+    flex: 1;
+    min-width: 0;
+    margin-left: 2rpx;
+    display: flex;
+    flex-direction: column;
+}
+
+.bag-own__title {
+    color: var(--c-bag-ink);
+    font-family: var(--font-display);
+    font-size: 32rpx;
+    font-weight: 800;
+    line-height: 1.2;
+    letter-spacing: 2rpx;
+}
+
+.bag-own__sub {
+    margin-top: 4rpx;
+    color: var(--c-bag-ink-2);
+    font-size: 21rpx;
+    line-height: 1.25;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.bag-own__btn {
+    flex: none;
+    box-sizing: border-box;
+    height: 64rpx;
+    margin: 0;
+    padding: 0 26rpx;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border: 2rpx solid var(--c-bag-orange-hi);
+    border-radius: var(--r-pill);
+    background-color: var(--c-bag-orange);
+    background-image: linear-gradient(180deg, var(--c-bag-orange) 0%, var(--c-bag-orange-mid) 55%, var(--c-bag-orange-deep) 100%);
+    box-shadow: 0 4rpx 10rpx var(--c-bag-orange-shadow), inset 0 2rpx 0 var(--c-bag-orange-hi), inset 0 10rpx 14rpx -9rpx var(--c-bag-orange-hi);
+    color: var(--c-bag-white);
+    font-size: 28rpx;
+    font-weight: 700;
+    line-height: 1;
+    white-space: nowrap;
+}
+
+.bag-own__btn::after {
+    border: none;
+}
+
+.bag-own__plus {
+    margin-right: 6rpx;
+    font-size: 28rpx;
+    font-weight: 400;
+    line-height: 1;
+    transform: translateY(-1rpx);
+}
+
+/* ---------- 已建功法：两列小卡 ---------- */
+.bag-plans {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    row-gap: 12rpx;
+    margin: 20rpx 0 0;
+}
+
+.bag-plan {
+    box-sizing: border-box;
+    width: calc(50% - 6rpx);
+    display: flex;
+    align-items: center;
+    height: 84rpx;
+    padding: 0 12rpx;
+    border: 1rpx solid var(--c-bag-line-soft);
+    border-radius: 16rpx;
+    background-color: var(--c-bag-card);
+    box-shadow: 0 3rpx 8rpx var(--c-bag-shadow);
+}
+
+.bag-plan__ico {
+    flex: none;
+    width: 44rpx;
+    height: 44rpx;
+}
+
+.bag-plan__body {
+    flex: 1;
+    min-width: 0;
+    margin-left: 8rpx;
+    display: flex;
+    flex-direction: column;
+}
+
+.bag-plan__name {
+    color: var(--c-bag-ink);
+    font-size: 26rpx;
+    font-weight: 700;
+    line-height: 1.2;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.bag-plan__meta {
+    margin-top: 4rpx;
+    color: var(--c-bag-ink-3);
+    font-size: 19rpx;
+    line-height: 1.2;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.bag-plan__chev {
+    flex: none;
+    margin-left: 4rpx;
+    color: var(--c-bag-ink-3);
+    font-family: var(--font-display);
+    font-size: 28rpx;
+    line-height: 1;
+}
+
+/* ---------- 快捷功能三格 ---------- */
+.bag-quick {
+    display: flex;
+    gap: 12rpx;
+    margin-top: 28rpx;
+    padding: 0;
+}
+
+.bag-quick__item {
+    position: relative;
+    flex: 1;
+    min-width: 0;
+    box-sizing: border-box;
+    height: 108rpx;
+    display: flex;
+    align-items: center;
+    padding: 0 8rpx 0 10rpx;
+    border: 2rpx solid var(--c-bag-line-soft);
+    border-radius: 18rpx;
+    background-color: var(--c-bag-card);
+    background-image: linear-gradient(180deg, var(--c-bag-white) 0%, var(--c-bag-card-2) 100%);
+    box-shadow: 0 5rpx 12rpx var(--c-bag-shadow), inset 0 1rpx 0 var(--c-bag-white);
+}
+
+.bag-quick__ico {
+    flex: none;
+    width: 56rpx;
+    height: 56rpx;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.bag-quick__img {
+    width: 50rpx;
+    height: 50rpx;
+}
+
+.bag-quick__body {
+    flex: 1;
+    min-width: 0;
+    margin-left: 6rpx;
+    display: flex;
+    flex-direction: column;
+}
+
+.bag-quick__name {
+    color: var(--c-bag-ink);
+    font-size: 24rpx;
+    font-weight: 700;
+    line-height: 1.25;
+    letter-spacing: 1rpx;
+    white-space: nowrap;
+}
+
+.bag-quick__sub {
+    margin-top: 4rpx;
+    color: var(--c-bag-ink-3);
+    font-size: 19rpx;
+    line-height: 1.2;
+    white-space: nowrap;
+}
+
+.bag-quick__dot {
+    position: absolute;
+    top: 8rpx;
+    right: 10rpx;
+    width: 16rpx;
+    height: 16rpx;
+    border: 2rpx solid var(--c-bag-white);
+    border-radius: 50%;
+    background-color: var(--c-bag-dot);
+}
+
+/* ---------- 章节目录：页内底部面板，跟随暖纸卡片，不用原生 action sheet ---------- */
+.bag-sheet-mask {
+    position: fixed;
+    left: 0;
+    right: 0;
+    top: 0;
+    bottom: 0;
+    z-index: var(--z-mask);
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+    background-color: var(--c-bag-shadow-deep);
+}
+
+.bag-sheet {
+    box-sizing: border-box;
+    padding: 24rpx 24rpx calc(24rpx + env(safe-area-inset-bottom));
+    border: 2rpx solid var(--c-bag-line);
+    border-bottom: none;
+    border-radius: 28rpx 28rpx 0 0;
+    background-color: var(--c-bag-card);
+    background-image: linear-gradient(180deg, var(--c-bag-white), var(--c-bag-card));
+    box-shadow: 0 -10rpx 30rpx var(--c-bag-shadow-deep);
+}
+
+.bag-sheet__head {
+    display: flex;
+    flex-direction: column;
+    padding: 0 12rpx 16rpx;
+}
+
+.bag-sheet__title {
+    color: var(--c-bag-ink);
+    font-size: 32rpx;
+    font-weight: 700;
+    line-height: 1.3;
+}
+
+.bag-sheet__sub {
+    margin-top: 4rpx;
+    color: var(--c-bag-ink-3);
+    font-size: 22rpx;
+    line-height: 1.3;
+}
+
+.bag-sheet__list {
+    border-top: 1rpx solid var(--c-bag-line-soft);
+}
+
+.bag-sheet__item {
+    display: flex;
+    align-items: center;
+    padding: 20rpx 12rpx;
+    border-bottom: 1rpx solid var(--c-bag-line-soft);
+}
+
+.bag-sheet__item-body {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+}
+
+.bag-sheet__item-name {
+    color: var(--c-bag-ink);
+    font-size: 28rpx;
+    font-weight: 600;
+    line-height: 1.3;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.bag-sheet__item-meta {
+    margin-top: 4rpx;
+    color: var(--c-bag-ink-3);
+    font-size: 22rpx;
+    line-height: 1.3;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.bag-sheet__chev {
+    flex: none;
+    margin-left: 12rpx;
+    color: var(--c-bag-ink-3);
+    font-family: var(--font-display);
+    font-size: 30rpx;
+    line-height: 1;
+}
+
+.bag-sheet__edit {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    height: 76rpx;
+    margin-top: 20rpx;
+    border: 2rpx solid var(--c-bag-line);
+    border-radius: 16rpx;
+    background-color: var(--c-bag-tile);
+    color: var(--c-bag-gold-deep);
+    font-size: 27rpx;
+    font-weight: 600;
+    line-height: 1;
+}
+
+.bag-sheet__cancel {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    height: 68rpx;
+    margin-top: 8rpx;
+    color: var(--c-bag-ink-3);
+    font-size: 26rpx;
+    line-height: 1;
+}

@@ -1,5 +1,5 @@
-<view class="pg pg--imm pg--t-{{themeTone}}">
-  <view wx:if="{{ov}}" class="imm-panel">
+<view class="pg pg--imm pg--battle pg--t-{{themeTone}}">
+  <view wx:if="{{ov}}" class="imm-panel battle-dais enter" style="--enter-i:0">
     <view class="imm-panel__head">
       <text class="imm-panel__label">{{copy.sections.myPower}}</text>
       <text class="imm-chip">{{ov.equippedTitleName}}</text>
@@ -21,9 +21,10 @@
        前置决定（所有对手共用同一套运功），不是某一场的附加选项。 -->
   <move-picker slots="{{moveSlots}}" pool="{{movePool}}" max="{{moveMax}}" cost="{{moveCost}}" power="{{movePower}}" bind:pick="onPickMove" />
 
-  <view class="imm-sec-title">{{copy.sections.rivals}}</view>
-  <view class="imm-list">
+  <view class="imm-sec-title enter" style="--enter-i:1">{{copy.sections.rivals}}</view>
+  <view class="imm-list enter" style="--enter-i:1">
     <view class="imm-row" wx:for="{{npcs}}" wx:key="id">
+      <view class="battle-sig">{{item.sig}}</view>
       <view class="imm-row__body">
         <view class="riv-head">
           <text class="imm-row__name">{{item.name}}</text>

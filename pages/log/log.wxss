@@ -1,22 +1,33 @@
-/* 修行日志：低频信息独立成页，默认只有一列日志，诸界要展开才出现。 */
+/* 修行日志 · 册页手记（docs/reviews/070 方案甲）：
+   每条日志是一道折痕——左侧竖线连续贯穿成卷脊，正文是楷体手记，
+   时间像落在手记末尾的小字款识。纯 CSS，零新增素材。 */
+
+/* 卷脊：每条左侧同一根竖线，条目上下不留缝，读起来是一整卷册页。 */
 .log-line {
-    display: flex;
-    align-items: flex-start;
     margin-top: var(--sp-4);
+    padding-left: var(--sp-4);
+    border-left: 2rpx solid var(--c-imm-line);
 }
 
-.log-line__dot {
-    width: var(--sp-8);
-    color: var(--c-imm-gold-text);
-    font-size: var(--fs-caption);
-}
-
+/* 手记正文：楷体是日志这一页的母题字体，正文短句用展示字体不伤可读性。 */
 .log-line__text {
-    color: var(--c-imm-text-2);
-    font-size: var(--fs-body-sm);
+    display: block;
+    color: var(--c-imm-text);
+    font-family: var(--font-display);
+    font-size: var(--fs-body);
     line-height: var(--lh-body);
 }
 
+/* 落款：比正文小一档、压成注脚色，右对齐靠在册页右缘。 */
+.log-line__time {
+    display: block;
+    margin-top: var(--sp-1);
+    text-align: right;
+    color: var(--c-imm-text-3);
+    font-size: var(--fs-note);
+}
+
+/* 诸界展开行：保持原结构，只把「暂未开放」的弱状态统一成注脚色。 */
 .world-row {
     display: flex;
     align-items: center;
@@ -30,6 +41,6 @@
 }
 
 .world-row__state {
-    color: var(--c-imm-gold-text);
+    color: var(--c-imm-text-3);
     font-size: var(--fs-note);
 }

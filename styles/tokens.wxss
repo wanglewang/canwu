@@ -61,6 +61,13 @@
    ========================================================================== */
 
 page {
+    /* ---------- 字体族：标题与数字 ---------- */
+    /* 唯一真源。第一支 'WenKai Screen' 是霞鹜文楷屏显版云端子集（utils/font.js 冷启动
+       经 wx.loadFontFace 全局加载，scripts/gen-font.js 生成、上传 /opt/apps/canwu/font/）；
+       后面几支是它没到手时的回落链，与旧声明同值——字体晚到或加载失败时观感不塌。
+       正文仍走 app.wxss 的系统无衬线，只有标题、页头、数字换楷。 */
+    --font-display:      'WenKai Screen', 'Songti SC', 'STSong', 'SimSun', serif;
+
     /* ---------- 颜色：表面与文字 ---------- */
     /* 纸与墨两档，色温偏暖：纯白 + 纯黑是印刷品，不是宣纸。 */
     --c-bg:              #f2e9d6;   /* 页面底色：宣纸 */
@@ -145,6 +152,17 @@ page {
     --c-home-ink-2:      #5b4c3b;
     --c-home-cream:      #fbf3df;
     --c-home-power:      #a63d1f;
+    --c-home-panel:      rgba(248, 241, 222, 0.86);
+    --c-home-panel-soft: rgba(220, 211, 184, 0.22);
+    --c-home-panel-hi:   rgba(255, 253, 243, 0.76);
+    --c-home-panel-line: rgba(111, 91, 58, 0.28);
+    --c-home-panel-shadow: rgba(34, 46, 38, 0.18);
+    --c-home-panel-shadow-soft: rgba(34, 46, 38, 0.11);
+    --c-home-panel-jade: rgba(83, 121, 92, 0.16);
+    --c-home-panel-jade-soft: rgba(193, 208, 178, 0.42);
+    --c-home-action: #4f7055;
+    --c-home-action-hi: #6f8c68;
+    --c-home-foot-fill: #8c8c79;   /* 画屏之外的页面底色：接住底图下沿的山水灰绿，避免大屏露亮色断层 */
     /* 精工宣纸材质层：面板顶边 1rpx 受光线、朱砂按钮上沿亮线、按压水痕、凹槽内影。
        四个都只是「明度差」，不带新色相——这是纸压纸的语言，不是加装饰。 */
     --c-imm-paper-hi:    rgba(255, 255, 255, 0.55);   /* 白纸受光边（纸面上叠白） */
@@ -303,8 +321,8 @@ page {
     --page-x:            28rpx;     /* 页面左右留白 */
     --page-top:          28rpx;
     --page-bottom:       60rpx;     /* 页面底部留白（不含安全区） */
-    --tabbar-h:          112rpx;    /* 自绘底栏内容高度（不含底部安全区） */
-    --tabbar-clear:      200rpx;    /* 底栏山水波与凸出金徽的实际占高：tab 页底部要留出来，别让内容压在浪里 */
+    --tabbar-h:          96rpx;     /* 自绘底栏内容高度（不含底部安全区），与 custom-tab-bar/index.wxss 同步 */
+    --tabbar-clear:      280rpx;    /* 底栏山水波（164rpx）+ 安全区 + 金徽微凸 + 机型余量：2026-12-26 恢复波浪舒展高度、收敛金徽凸出 */
     --card-pad:          28rpx;     /* 卡片内边距 */
     --card-gap:          24rpx;     /* 卡片间距 */
     --section-gap:       40rpx;     /* 区块间距 */
@@ -339,8 +357,11 @@ page {
 
     /* ---------- 动效 ---------- */
     --dur-fast:          120ms;
+    --dur-mid:           200ms;   /* 阶段三补的中速档：入场编排、弹层、数字滚动统一走它 */
     --dur-slow:          320ms;
     --ease:              cubic-bezier(0.2, 0.8, 0.2, 1);
+    --ease-out:          cubic-bezier(0.22, 1, 0.36, 1);   /* 入场就位：快去缓回，不反弹 */
+    --ease-spring:       cubic-bezier(0.34, 1.56, 0.64, 1); /* 回弹：只给徽章弹开这类小物件 */
 
     /* ---------- 安全区 ---------- */
     /* ---------- 注入：洞天宝库（背包）页 · 暖纸、鎏金、青墨主卡 ----------

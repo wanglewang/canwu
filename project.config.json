@@ -16,7 +16,10 @@
       { "type": "file", "value": "eslint.config.js" },
       { "type": "file", "value": "package-lock.json" },
       { "type": "file", "value": "assets/crest.png" },
-      { "type": "file", "value": "assets/emblems.png" }
+      { "type": "file", "value": "assets/emblems.png" },
+      { "type": "folder", "value": "assets/generated" },
+      { "type": "folder", "value": "dist" },
+      { "type": "folder", "value": "generated-images" }
     ],
     "include": []
   },

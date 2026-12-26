@@ -1,3 +1,33 @@
-/* 称号簿：进度条只在未解锁的行里出现，且比页面主进度条更细。 */
+/* 称号簿 · 印玺墙（docs/reviews/070 方案甲）：
+   每枚称号一方印——已得是钤实的朱砂印，未得是待钤的虚印位。
+   进度条只在未解锁的行里出现，且比页面主进度条更细。 */
+
+.pg--titles .imm-realm { font-family: var(--font-display); }
+
+/* 实印：朱砂底、纸白印文、内嵌一圈朱砂下沿，像印泥压进纸里。 */
+.title-seal {
+    width: 56rpx;
+    height: 56rpx;
+    flex: none;
+    margin-right: var(--sp-3);
+    border-radius: 10rpx;
+    background: var(--c-imm-primary);
+    color: var(--c-imm-panel);
+    font-family: var(--font-display);
+    font-size: var(--fs-h3);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-shadow: inset 0 0 0 2rpx var(--c-imm-primary-deep);
+}
+
+/* 虚印：待钤的位，虚线框加注脚字。 */
+.title-seal--dim {
+    background: transparent;
+    box-shadow: none;
+    border: 1.5rpx dashed var(--c-imm-line);
+    color: var(--c-imm-text-3);
+}
+
 .imm-bar--thin { height: 4rpx; margin-top: var(--sp-3); }
 .imm-row__sub + .imm-bar { margin-top: var(--sp-3); }

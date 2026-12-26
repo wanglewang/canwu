@@ -8,6 +8,9 @@
 node_modules/
 miniprogram_npm/
 
+# 本地构建产物：字体子集由 scripts/gen-font.js 生成后上传云主机，不进仓库
+dist/
+
 # 临时校验脚本 / 日志
 .tmp-*
 *.log

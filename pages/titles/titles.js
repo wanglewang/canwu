@@ -44,6 +44,8 @@ Page({
       return {
         id: t.id,
         name: t.name,
+        // 印文取称号首字：实印是已钤的章，虚印是待钤的位，见 titles.wxss。
+        sig: String(t.name || '').slice(0, 1),
         desc: t.desc,
         unlocked: t.unlocked,
         equipped: t.equipped,

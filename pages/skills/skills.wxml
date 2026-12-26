@@ -15,6 +15,7 @@
           <text class="pg-mast__title">{{copy.mast.bagTitle}}</text>
         </view>
         <view class="pg-mast__seal">{{copy.mast.bagSeal}}</view>
+        <text class="pg-mast__help text-link text-link--muted pressable" hover-class="pressable--on" bindtap="onGoHelp">说明 ›</text>
       </view>
 
       <view class="bag-stats">
@@ -100,57 +101,7 @@
       </view>
     </view>
 
-    <!-- 日常修行：自创功法横幅、已建功法与快捷入口收在同一节里 -->
-    <view class="bag-sec bag-sec--daily">
-      <view class="bag-sec__title">
-        <view class="bag-sec__dia"></view>
-        <text>{{copy.bagPage.dailyTitle}}</text>
-      </view>
-    </view>
-
-    <!-- 自创功法横幅：打坐金像 + 新建入口 -->
-    <view class="bag-own" id="bag-own">
-      <image class="bag-own__art" src="{{art.meditate}}" mode="aspectFit" />
-      <view class="bag-own__body">
-        <text class="bag-own__title">{{copy.own.title}}</text>
-        <text class="bag-own__sub">{{copy.bagPage.ownSub}}</text>
-      </view>
-      <button class="bag-own__btn" bindtap="onNewPlan">
-        <text class="bag-own__plus">+</text>
-        <text>{{copy.bagPage.create}}</text>
-      </button>
-    </view>
-
-    <!-- 已建的自创功法：有才出现，没建时不占位；独立执行多章的功法只显示功法卡，章节在今日修行页列出 -->
-    <view wx:if="{{ownPlans.length}}" class="bag-plans">
-      <view class="bag-plan pressable" hover-class="pressable--on" wx:for="{{ownPlans}}" wx:key="id" data-id="{{item.id}}" data-plan-id="{{item.planId}}" data-chapter-id="{{item.chapterId}}" data-group="{{item.group ? '1' : ''}}" bindtap="onOpenPlan">
-        <image class="bag-plan__ico" src="/assets/bag/icon-focus.png" mode="aspectFit" />
-        <view class="bag-plan__body">
-          <text class="bag-plan__name">{{item.name}}</text>
-          <text class="bag-plan__meta">{{item.metaText}}</text>
-        </view>
-        <text class="bag-plan__chev">›</text>
-      </view>
-    </view>
-
-    <!-- 快捷功能三格 -->
-    <view class="bag-quick">
-      <view class="bag-quick__item pressable" hover-class="pressable--on" wx:for="{{quickItems}}" wx:key="key" data-key="{{item.key}}" bindtap="onOpenQuick">
-        <view class="bag-quick__ico">
-          <image class="bag-quick__img" src="/assets/bag/{{item.icon}}.png" mode="aspectFit" />
-        </view>
-        <view class="bag-quick__body">
-          <text class="bag-quick__name">{{item.name}}</text>
-          <text class="bag-quick__sub">{{item.sub}}</text>
-        </view>
-        <view wx:if="{{item.dot}}" class="bag-quick__dot"></view>
-      </view>
-    </view>
   </block>
-
-  <view class="pg__foot">
-    <text class="text-link text-link--muted pressable" hover-class="pressable--on" bindtap="onGoHelp">本页说明 ›</text>
-  </view>
 
   <!-- 筛选弹层：全部 / 各品阶，数量现算 -->
   <view wx:if="{{showFilter}}" class="bag-filter-mask" bindtap="onCloseFilter"></view>
@@ -161,24 +112,4 @@
     </view>
   </view>
 
-  <!-- 章节目录：独立执行多章的功法卡点开后从底部弹出，样式跟随背包暖纸卡片 -->
-  <view wx:if="{{chapterSheet}}" class="bag-sheet-mask" bindtap="onCloseChapterSheet" catchtouchmove="noop">
-    <view class="bag-sheet" catchtap="noop">
-      <view class="bag-sheet__head">
-        <text class="bag-sheet__title">{{chapterSheet.name}}</text>
-        <text class="bag-sheet__sub">{{chapterSheet.metaText}}</text>
-      </view>
-      <view class="bag-sheet__list">
-        <view class="bag-sheet__item pressable" hover-class="pressable--on" wx:for="{{chapterSheet.items}}" wx:key="id" data-id="{{item.chapterId}}" bindtap="onSheetPick">
-          <view class="bag-sheet__item-body">
-            <text class="bag-sheet__item-name">{{item.name}}</text>
-            <text class="bag-sheet__item-meta">{{item.metaText}}</text>
-          </view>
-          <text class="bag-sheet__chev">›</text>
-        </view>
-      </view>
-      <view class="bag-sheet__edit pressable" hover-class="pressable--on" bindtap="onSheetEdit">{{copy.pick.groupEdit}}</view>
-      <view class="bag-sheet__cancel pressable" hover-class="pressable--on" bindtap="onCloseChapterSheet">{{copy.pick.sheetCancel}}</view>
-    </view>
-  </view>
 </view>

@@ -1,0 +1,10 @@
+/* 数字滚动：字号与颜色继承宿主节点的样式（count-up 只管数字本身），不自带外观。
+   宿主默认显示模式与原 text 一致，避免把战力行顶成块级。 */
+:host {
+    display: inline;
+}
+
+.cu {
+    font: inherit;
+    color: inherit;
+}

@@ -290,7 +290,7 @@
 
 .play-head .scene-hud__incense {
     margin-top: 0;
-    font-family: "Songti SC", "STSong", serif;
+    font-family: var(--font-display);
     font-size: 44rpx;
     font-weight: 700;
     line-height: 1;
@@ -368,7 +368,7 @@
     margin-right: 6rpx;
     color: var(--c-imm-text);
     /* 计时是这一屏最该有「器物感」的数字：衬线 + 等宽，读起来像香炷而不是标题。 */
-    font-family: "Songti SC", "STSong", serif;
+    font-family: var(--font-display);
     font-size: 44rpx;
     font-weight: 700;
     line-height: 1;
@@ -843,7 +843,7 @@
     border: 8rpx solid var(--acc, #3d8c74);
     border-radius: 50%;
     background: var(--bg, #efe9db);
-    font-family: serif;
+    font-family: var(--font-display);
     font-size: 48rpx;
     box-shadow: 0 12rpx 26rpx rgba(0, 0, 0, 0.18), inset 0 4rpx 0 rgba(255, 255, 255, 0.55);
 }
@@ -918,7 +918,7 @@
     transform: translateY(-50%);
     text-align: center;
     /* 衬线 + 大字距：这是「听」这个动作本身，不是一个标签，别做成角标。 */
-    font-family: "Songti SC", "STSong", serif;
+    font-family: var(--font-display);
     font-size: 88rpx;
     letter-spacing: 10rpx;
     color: rgba(255, 243, 214, 0.46);
@@ -1427,7 +1427,7 @@
     background-color: #2b3a34;
     background-image: linear-gradient(180deg, rgba(255, 253, 246, 0.14), rgba(255, 253, 246, 0) 56%);
     color: var(--c-imm-gold, #cfae6d);
-    font-family: serif;
+    font-family: var(--font-display);
     font-size: 38rpx;
     box-shadow: 0 4rpx 0 rgba(0, 0, 0, 0.34), inset 0 0 0 1rpx rgba(207, 174, 109, 0.45);
 }
@@ -1436,7 +1436,7 @@
     background-color: var(--jade-paper, #e6d3ac);
     background-image: linear-gradient(180deg, rgba(120, 88, 46, 0.22), rgba(120, 88, 46, 0) 58%);
     color: var(--jade-ink, #3c382a);
-    font-family: serif;
+    font-family: var(--font-display);
     font-size: 38rpx;
     box-shadow: inset 0 6rpx 12rpx rgba(78, 58, 30, 0.38), inset 0 -2rpx 0 rgba(255, 255, 255, 0.42);
     animation: litPop 0.28s ease-out;
@@ -1489,7 +1489,7 @@
 }
 
 .orbit__glyph {
-    font-family: serif;
+    font-family: var(--font-display);
     font-size: 62rpx;
     line-height: 1.2;
 }
@@ -1510,7 +1510,7 @@
         radial-gradient(124% 96% at 50% -22%, rgba(255, 255, 255, 0.98), rgba(255, 255, 255, 0) 56%),
         linear-gradient(180deg, rgba(255, 253, 244, 0) 46%, rgba(176, 142, 90, 0.2));
     color: var(--ink, #5d6358);
-    font-family: serif;
+    font-family: var(--font-display);
     font-size: 38rpx;
     box-shadow: 0 5rpx 0 rgba(0, 0, 0, 0.34), 0 8rpx 16rpx rgba(0, 0, 0, 0.28),
         inset 0 2rpx 0 rgba(255, 255, 255, 0.9);

@@ -437,7 +437,7 @@
     color: var(--c-imm-gold-text);
     font-size: var(--fs-h3);
     line-height: 1;
-    font-family: serif;
+    font-family: var(--font-display);
 }
 
 .imm-attr--ling .imm-attr__seal {
@@ -541,7 +541,7 @@
     border-radius: 22rpx;
     color: var(--c-imm-text-3);
     font-size: var(--fs-body-sm);
-    font-family: serif;
+    font-family: var(--font-display);
 }
 
 .ach-wall__seal--on {
@@ -920,7 +920,7 @@
     flex: 1;
     min-width: 0;
     color: var(--c-imm-text);
-    font-family: Georgia, 'Times New Roman', serif;
+    font-family: var(--font-display);
     font-size: 30rpx;
     font-weight: 700;
     line-height: 1.2;
@@ -992,7 +992,7 @@
     background-image: linear-gradient(155deg, var(--c-imm-paper-hi), transparent 55%);
     box-shadow: inset 0 2rpx 0 var(--c-imm-paper-hi), 0 4rpx 10rpx var(--c-imm-primary-soft);
     color: var(--c-imm-primary);
-    font-family: "Songti SC", "STSong", "SimSun", serif;
+    font-family: var(--font-display);
     font-size: 32rpx;
     font-weight: 800;
     line-height: 1;
@@ -1049,7 +1049,7 @@
 }
 
 .home-goal__arrow {
-    font-family: Georgia, serif;
+    font-family: var(--font-display);
     font-size: 30rpx;
     line-height: 1;
 }
@@ -1256,29 +1256,30 @@
     transform: rotate(45deg);
 }
 
-/* ================= 主页复刻（对照设计图）：整页山水底图 + 描金卡片 =================
-   版式按裁掉顶部 60rpx 天空后的 750×1608 画屏摆放：底图铺满、资源铭牌、身份卡、修行动态横幅、
-   属性四格与功能栏共用同一张山水画；卡片与横幅的美术图取自设计稿并擦去活文字，
-   页面只负责把存档里的名字、境界、战力、灵力与属性值按原位画上去。 */
+/* ================= 主页山水画屏与前景牌面 =================
+   山水底图按 750×1608 原比例从画屏顶部铺开，画屏高度跟随一屏视口；
+   资源、身份、修行和属性牌面由 CSS 绘制并收进首屏可见区，
+   暖纸透底、细金边与柔光采用同一套主页令牌。文字、图章和交互均由活节点承载。 */
 
-/* 根容器按 750×1608 画屏满宽排版，不随窗口等比缩放；画屏尾部留出底栏占位，
-   页面滚到底时功能栏与说明入口完整露在吸底底栏上方。 */
+/* 根容器按 750 满宽排版，不随窗口等比缩放；画屏高度跟随一屏视口，
+   所有前景内容收进首屏可见区，页面不产生纵向滚动。 */
 .pg.pg--profile {
-    --fs-display: 96rpx;
+    --fs-display: 76rpx;
     position: relative;
     width: 750rpx;
-    height: auto;
+    height: 100vh;
     min-height: 0;
-    padding: 0 0 calc(20rpx + var(--safe-bottom));
+    padding: 0;
     overflow: hidden;
-    background-color: var(--c-imm-bg);
+    background-color: var(--c-home-foot-fill);
 }
 
-/* 画屏盒子高固定为底图整高 1608rpx，宽恒 750rpx。 */
+/* 画屏盒子宽恒 750rpx，高跟随一屏视口；底图仍按 750×1608 原比例从顶部铺开，
+   超出的底部山水由画屏自然裁去，不压缩底图也不缩放前景元素。 */
 .home-view {
     position: relative;
     width: 750rpx;
-    height: 1608rpx;
+    height: 100vh;
     overflow: hidden;
     background-color: var(--c-imm-bg);
 }
@@ -1286,7 +1287,7 @@
 .home-stage {
     position: relative;
     width: 750rpx;
-    height: 1608rpx;
+    height: 100vh;
     overflow: hidden;
     z-index: 1;
 }
@@ -1314,9 +1315,9 @@
    画屏是固定暖色山水底，文字与方印走不随昼夜翻转的 --c-home-* 色，夜里也读得清。 */
 .pg--profile .pg-mast {
     position: absolute;
-    left: var(--page-x);
-    right: var(--page-x);
-    top: 32rpx;
+    left: 21rpx;
+    right: 21rpx;
+    top: 20rpx;
     margin: 0;
     padding: 0;
     display: flex;
@@ -1347,31 +1348,40 @@
     background-image: none;
     box-shadow: none;
     color: var(--c-home-power);
+    transform: none;
 }
 
 .pg--profile .pg-mast__daily {
     position: absolute;
-    left: 538rpx;
-    top: 2rpx;
-    width: 182rpx;
-    height: 74rpx;
+    left: 536rpx;
+    top: -6rpx;
+    width: 174rpx;
+    height: 62rpx;
     box-sizing: border-box;
-    padding: 0 0 0 56rpx;
+    padding: 0 0 0 34rpx;
     display: flex;
     align-items: center;
     justify-content: center;
-    border: 0;
-    border-radius: 0;
-    background-color: transparent;
-    background-size: 100% 100%;
-    background-repeat: no-repeat;
-    box-shadow: none;
+    border: 1rpx solid var(--c-home-panel-line);
+    border-radius: 22rpx;
+    background-color: var(--c-home-panel);
+    background-image: linear-gradient(145deg, var(--c-home-panel-hi), transparent 62%);
+    box-shadow: inset 0 1rpx 0 var(--c-imm-paper-hi), 0 3rpx 8rpx var(--c-home-panel-shadow-soft);
+}
+
+.pg--profile .pg-mast__daily::after {
+    content: '';
+    position: absolute;
+    inset: 5rpx;
+    border: 1rpx solid var(--c-home-panel-line);
+    border-radius: 17rpx;
+    pointer-events: none;
 }
 
 .pg--profile .pg-mast__daily-label {
     color: var(--c-home-ink);
-    font-family: "STKaiti", "KaiTi", "Noto Serif SC", "Songti SC", serif;
-    font-size: 30rpx;
+    font-family: var(--font-display);
+    font-size: 28rpx;
     font-weight: 800;
     letter-spacing: 1rpx;
     line-height: 1;
@@ -1380,8 +1390,8 @@
 
 .pg--profile .pg-mast__daily-dot {
     position: absolute;
-    top: 6rpx;
-    right: 14rpx;
+    top: 15rpx;
+    right: 15rpx;
     width: 16rpx;
     height: 16rpx;
     border: 2rpx solid var(--c-imm-panel);
@@ -1404,36 +1414,48 @@
 
 .pg--profile .mast-res__chip {
     position: absolute;
-    top: 174rpx;
+    top: 150rpx;
     height: 66rpx;
     box-sizing: border-box;
     display: flex;
     align-items: center;
-    border: 0;
-    border-radius: 0;
-    background-color: transparent;
-    background-size: 100% 100%;
-    background-repeat: no-repeat;
-    box-shadow: none;
+    border: 1rpx solid var(--c-home-panel-line);
+    border-radius: 20rpx;
+    background-color: var(--c-home-panel);
+    background-image: linear-gradient(115deg, var(--c-home-panel-hi), transparent 72%);
+    box-shadow: inset 0 1rpx 0 var(--c-imm-paper-hi), 0 3rpx 8rpx var(--c-home-panel-shadow-soft);
 }
 
 .pg--profile .mast-res__chip--qi {
-    left: 26rpx;
-    width: 305rpx;
+    left: 21rpx;
+    width: 343rpx;
     padding-left: 86rpx;
 }
 
 .pg--profile .mast-res__chip--stone {
-    left: 345rpx;
-    width: 303rpx;
-    padding-left: 66rpx;
+    left: 388rpx;
+    width: 343rpx;
+    padding-left: 86rpx;
+}
+
+.mast-res__ico {
+    position: absolute;
+    left: 16rpx;
+    top: 6rpx;
+    width: 54rpx;
+    height: 54rpx;
+    box-sizing: border-box;
+    padding: 8rpx;
+    border: 1rpx solid var(--c-home-panel-line);
+    border-radius: 50%;
+    background-color: var(--c-home-panel-hi);
 }
 
 .mast-res__label {
     margin-right: 10rpx;
     color: var(--c-home-ink);
-    font-family: "STKaiti", "KaiTi", "Noto Serif SC", "Songti SC", serif;
-    font-size: 27rpx;
+    font-family: var(--font-display);
+    font-size: 26rpx;
     font-weight: 800;
     letter-spacing: 2rpx;
     line-height: 1;
@@ -1442,7 +1464,7 @@
 
 .mast-res__num {
     color: var(--c-home-ink);
-    font-family: Georgia, "Noto Serif SC", "Times New Roman", serif;
+    font-family: var(--font-display);
     font-size: 27rpx;
     font-weight: 800;
     line-height: 1;
@@ -1451,7 +1473,7 @@
 
 .mast-res__cap {
     color: var(--c-home-ink-2);
-    font-size: 23rpx;
+    font-size: 22rpx;
     font-weight: 700;
 }
 
@@ -1459,7 +1481,7 @@
     position: absolute;
     left: 26rpx;
     right: 26rpx;
-    top: 250rpx;
+    top: 222rpx;
     margin: 0;
     z-index: 6;
 }
@@ -1468,25 +1490,50 @@
 .pg--profile .imm-idcard {
     position: absolute;
     left: 21rpx;
-    top: 261rpx;
+    top: 230rpx;
     width: 710rpx;
     height: 346rpx;
     box-sizing: border-box;
     padding: 0;
     display: block;
-    border: 0;
-    border-radius: 0;
-    background-color: transparent;
-    background-size: 100% 100%;
-    background-repeat: no-repeat;
-    box-shadow: none;
+    border: 1rpx solid var(--c-home-panel-line);
+    border-radius: 28rpx;
+    background-color: var(--c-home-panel);
+    background-image:
+        radial-gradient(ellipse at 18% 46%, var(--c-home-panel-jade-soft), transparent 42%),
+        linear-gradient(112deg, var(--c-home-panel-hi), transparent 58%),
+        linear-gradient(180deg, var(--c-home-panel), var(--c-home-panel-soft));
+    box-shadow: inset 0 1rpx 0 var(--c-imm-paper-hi), 0 10rpx 25rpx var(--c-home-panel-shadow);
     z-index: 2;
-    overflow: visible;
+    overflow: hidden;
+}
+
+.pg--profile .imm-idcard::before {
+    content: '';
+    position: absolute;
+    left: 12rpx;
+    top: 12rpx;
+    bottom: 12rpx;
+    width: 306rpx;
+    border-radius: 16rpx;
+    background-image: linear-gradient(155deg, var(--c-home-panel-hi), var(--c-home-panel-jade-soft));
+    box-shadow: inset 0 1rpx 0 var(--c-imm-paper-hi);
+}
+
+.pg--profile .imm-idcard::after {
+    content: '';
+    position: absolute;
+    left: 330rpx;
+    top: 28rpx;
+    bottom: 28rpx;
+    width: 1rpx;
+    background: var(--c-home-panel-line);
+    pointer-events: none;
 }
 
 .pg--profile .imm-idcard__crest {
     position: absolute;
-    left: 34rpx;
+    left: 28rpx;
     top: 28rpx;
     width: 288rpx;
     height: 288rpx;
@@ -1514,12 +1561,12 @@
     position: absolute;
     left: 360rpx;
     top: 40rpx;
-    width: 320rpx;
+    width: 340rpx;
     color: var(--c-home-ink);
-    font-family: "STKaiti", "KaiTi", "Noto Serif SC", "Songti SC", serif;
-    font-size: 43rpx;
-    font-weight: 900;
-    line-height: 58rpx;
+    font-family: var(--font-display);
+    font-size: 40rpx;
+    font-weight: 800;
+    line-height: 54rpx;
     letter-spacing: 1rpx;
     text-shadow: 0 2rpx 0 var(--c-imm-paper-hi);
     white-space: nowrap;
@@ -1540,14 +1587,15 @@
     align-items: center;
     justify-content: center;
     border: 0;
-    border-radius: 0;
-    background: none;
-    box-shadow: none;
-    color: var(--c-home-cream);
-    font-family: "STKaiti", "KaiTi", "Noto Serif SC", "Songti SC", serif;
-    font-size: 27rpx;
+    border-radius: 999rpx;
+    background-color: var(--c-home-panel-jade);
+    background-image: linear-gradient(90deg, var(--c-home-panel-jade-soft), transparent 78%);
+    box-shadow: inset 2rpx 0 0 var(--c-imm-gold-dim);
+    color: var(--c-home-ink);
+    font-family: var(--font-display);
+    font-size: 24rpx;
     font-weight: 800;
-    letter-spacing: 4rpx;
+    letter-spacing: 3rpx;
     line-height: 1;
     text-shadow: none;
     z-index: 2;
@@ -1556,7 +1604,7 @@
 .pg--profile .imm-idcard__power {
     position: absolute;
     left: 360rpx;
-    top: 146rpx;
+    top: 154rpx;
     margin: 0;
     display: flex;
     align-items: baseline;
@@ -1565,7 +1613,7 @@
 
 .pg--profile .imm-idcard__power-num {
     color: var(--c-home-power);
-    font-family: "Noto Serif SC", Georgia, "Times New Roman", serif;
+    font-family: var(--font-display);
     font-size: var(--fs-display);
     font-weight: 900;
     line-height: 1;
@@ -1575,50 +1623,62 @@
 
 .pg--profile .imm-idcard__power-label {
     color: var(--c-home-ink);
-    font-family: "STKaiti", "KaiTi", "Noto Serif SC", "Songti SC", serif;
-    font-size: 28rpx;
+    font-family: var(--font-display);
+    font-size: 26rpx;
     font-weight: 800;
     letter-spacing: 2rpx;
     line-height: 1;
 }
 
-/* 战力条在复刻版里不占卡面，仅保留节点供通用进度语义使用。 */
+/* 战力条保留为信息层，避免身份卡右侧出现一整块无节奏空白。 */
 .pg--profile .imm-idcard__power-bar {
     position: absolute;
-    left: 0;
-    top: 0;
-    width: 1rpx;
-    height: 1rpx;
+    left: 360rpx;
+    top: 240rpx;
+    width: 280rpx;
+    height: 8rpx;
     margin: 0;
     overflow: hidden;
-    opacity: 0;
+    border: 1rpx solid var(--c-home-panel-line);
+    border-radius: 999rpx;
+    background: var(--c-home-panel-soft);
+}
+
+.pg--profile .imm-idcard__power-bar .imm-bar__fill {
+    height: 100%;
+    border-radius: inherit;
+    background: var(--c-home-power);
 }
 
 .pg--profile .imm-idcard__foot {
     display: block;
 }
 
-/* 称号签：奶油描金匾框已画在卡面里，活文字居中压在原位。 */
+/* 称号签是独立胶囊交互，不依赖卡面贴图提供边框。 */
 .pg--profile .imm-idcard__foot .imm-chip--gold {
     position: absolute;
-    left: 367rpx;
-    top: 259rpx;
-    width: 280rpx;
-    height: 60rpx;
+    left: 360rpx;
+    top: 270rpx;
+    width: auto;
+    min-width: 240rpx;
+    max-width: 330rpx;
+    height: 52rpx;
     box-sizing: border-box;
     margin: 0;
     padding: 0;
     display: flex;
     align-items: center;
-    justify-content: center;
-    max-width: none;
-    border: 0;
-    border-radius: 0;
-    background: none;
-    box-shadow: none;
+    justify-content: flex-start;
+    padding: 0 24rpx;
+    max-width: 330rpx;
+    border: 1rpx solid var(--c-home-panel-line);
+    border-radius: 999rpx;
+    background-color: var(--c-home-panel);
+    background-image: linear-gradient(180deg, var(--c-home-panel-hi), var(--c-home-panel-soft));
+    box-shadow: inset 0 1rpx 0 var(--c-imm-paper-hi), 0 3rpx 8rpx var(--c-home-panel-shadow-soft);
     color: var(--c-home-ink);
-    font-family: "STKaiti", "KaiTi", "Noto Serif SC", "Songti SC", serif;
-    font-size: 27rpx;
+    font-family: var(--font-display);
+    font-size: 25rpx;
     font-weight: 800;
     letter-spacing: 1rpx;
     line-height: 1;
@@ -1632,23 +1692,24 @@
 .pg--profile .home-goal {
     position: absolute;
     left: 21rpx;
-    top: 624rpx;
-    width: 708rpx;
+    top: 590rpx;
+    width: 710rpx;
     height: 186rpx;
     box-sizing: border-box;
     margin: 0;
     padding: 0;
     display: block;
-    border: 0;
-    border-radius: 0;
-    background-color: transparent;
-    background-size: 100% 100%;
-    background-repeat: no-repeat;
-    box-shadow: none;
+    border: 1rpx solid var(--c-home-panel-line);
+    border-radius: 28rpx;
+    background-color: var(--c-home-panel);
+    background-image:
+        radial-gradient(ellipse at 7% 54%, var(--c-home-panel-jade-soft), transparent 43%),
+        linear-gradient(110deg, var(--c-home-panel-hi), transparent 64%);
+    box-shadow: inset 0 1rpx 0 var(--c-imm-paper-hi), 0 7rpx 18rpx var(--c-home-panel-shadow-soft);
     z-index: 2;
 }
 
-/* 匾额上的「修行动态」四字画在横幅里，这里只留同文案的活字锚点供读屏。 */
+/* 匾额以活文字呈现，两侧细线把「修行动态」托成卷首题签。 */
 .pg--profile .home-goal__kicker {
     position: absolute;
     left: 270rpx;
@@ -1657,20 +1718,41 @@
     height: 40rpx;
     line-height: 40rpx;
     text-align: center;
-    opacity: 0;
-    color: var(--c-home-cream);
-    font-family: "STKaiti", "KaiTi", "Noto Serif SC", "Songti SC", serif;
-    font-size: 29rpx;
+    color: var(--c-home-ink-2);
+    font-family: var(--font-display);
+    font-size: 26rpx;
     font-weight: 800;
-    letter-spacing: 4rpx;
+    letter-spacing: 3rpx;
     white-space: nowrap;
+}
+
+.pg--profile .home-goal__kicker::before,
+.pg--profile .home-goal__kicker::after {
+    content: '';
+    position: absolute;
+    top: 50%;
+    width: 88rpx;
+    height: 1rpx;
+    background: var(--c-home-panel-line);
+}
+
+.pg--profile .home-goal__kicker::before { right: 186rpx; }
+.pg--profile .home-goal__kicker::after { left: 186rpx; }
+
+.pg--profile .home-goal__seal {
+    position: absolute;
+    left: 26rpx;
+    top: 56rpx;
+    width: 104rpx;
+    height: 104rpx;
+    z-index: 1;
 }
 
 .pg--profile .home-goal__body {
     position: absolute;
-    left: 152rpx;
+    left: 142rpx;
     top: 68rpx;
-    width: 378rpx;
+    width: 394rpx;
     min-width: 0;
 }
 
@@ -1678,11 +1760,11 @@
     display: block;
     margin: 0;
     color: var(--c-home-ink);
-    font-family: "Noto Serif SC", "Songti SC", "SimSun", serif;
-    font-size: 37rpx;
-    font-weight: 900;
-    letter-spacing: 1rpx;
-    line-height: 48rpx;
+    font-family: var(--font-display);
+    font-size: 30rpx;
+    font-weight: 800;
+    letter-spacing: 0;
+    line-height: 46rpx;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -1693,7 +1775,7 @@
     margin-top: 6rpx;
     color: var(--c-home-ink-2);
     font-family: "Noto Sans SC", "PingFang SC", "Microsoft YaHei", sans-serif;
-    font-size: 23rpx;
+    font-size: 21rpx;
     font-weight: 500;
     line-height: 32rpx;
     white-space: nowrap;
@@ -1703,19 +1785,24 @@
 
 .pg--profile .home-goal__cta {
     position: absolute;
-    left: 520rpx;
-    top: 80rpx;
-    width: 168rpx;
-    height: 68rpx;
+    left: 556rpx;
+    top: 82rpx;
+    width: 132rpx;
+    height: 66rpx;
     padding: 0;
     box-sizing: border-box;
     display: flex;
     align-items: center;
     justify-content: center;
     gap: 4rpx;
+    border: 1rpx solid var(--c-home-panel-line);
+    border-radius: 16rpx;
+    background-color: var(--c-home-action);
+    background-image: linear-gradient(155deg, var(--c-home-action-hi), var(--c-home-action));
+    box-shadow: inset 0 1rpx 0 var(--c-home-panel-hi), 0 4rpx 10rpx var(--c-home-panel-shadow-soft);
     color: var(--c-home-cream);
-    font-family: "STKaiti", "KaiTi", "Noto Serif SC", "Songti SC", serif;
-    font-size: 31rpx;
+    font-family: var(--font-display);
+    font-size: 28rpx;
     font-weight: 800;
     letter-spacing: 1rpx;
     line-height: 1;
@@ -1724,7 +1811,7 @@
 }
 
 .pg--profile .home-goal__arrow {
-    font-family: Georgia, "Times New Roman", serif;
+    font-family: var(--font-display);
     font-size: 32rpx;
     line-height: 1;
 }
@@ -1733,9 +1820,9 @@
 .pg--profile .imm-attrs {
     position: absolute;
     left: 0;
-    top: 840rpx;
+    top: 792rpx;
     width: 750rpx;
-    height: 356rpx;
+    height: 352rpx;
     margin: 0;
     padding: 0;
     display: block;
@@ -1750,25 +1837,34 @@
 .pg--profile .imm-attr:nth-child(odd),
 .pg--profile .imm-attr:nth-last-child(-n + 2) {
     position: absolute;
-    width: 344rpx;
+    width: 343rpx;
     height: 164rpx;
     box-sizing: border-box;
     margin: 0;
     padding: 0;
     display: block;
-    border: 0;
-    border-radius: 0;
-    background-color: transparent;
-    background-size: 100% 100%;
-    background-repeat: no-repeat;
-    box-shadow: none;
-    overflow: visible;
+    border: 1rpx solid var(--c-home-panel-line);
+    border-radius: 24rpx;
+    background-color: var(--c-home-panel);
+    background-image: linear-gradient(128deg, var(--c-home-panel-hi), transparent 64%);
+    box-shadow: inset 0 1rpx 0 var(--c-imm-paper-hi), 0 4rpx 10rpx var(--c-home-panel-shadow-soft);
+    overflow: hidden;
 }
 
-.pg--profile .imm-attr:nth-child(1) { left: 22rpx; top: 0; }
-.pg--profile .imm-attr:nth-child(2) { left: 383rpx; top: 0; width: 346rpx; }
-.pg--profile .imm-attr:nth-child(3) { left: 22rpx; top: 192rpx; }
-.pg--profile .imm-attr:nth-child(4) { left: 383rpx; top: 192rpx; width: 346rpx; }
+.pg--profile .imm-attr::before {
+    content: '';
+    position: absolute;
+    left: 26rpx;
+    right: 26rpx;
+    top: 110rpx;
+    height: 1rpx;
+    background: var(--c-home-panel-line);
+}
+
+.pg--profile .imm-attr:nth-child(1) { left: 21rpx; top: 0; }
+.pg--profile .imm-attr:nth-child(2) { left: 388rpx; top: 0; }
+.pg--profile .imm-attr:nth-child(3) { left: 21rpx; top: 188rpx; }
+.pg--profile .imm-attr:nth-child(4) { left: 388rpx; top: 188rpx; }
 
 /* 圆徽图标已烘进每格纸牌图，活节点只保留语义与通用 sig 形状，不重复上色。 */
 .pg--profile .imm-attr__head {
@@ -1777,15 +1873,34 @@
 
 .pg--profile .imm-attr__seal {
     position: absolute;
-    left: 0;
-    top: 0;
-    width: 1rpx;
-    height: 1rpx;
-    padding: 0;
-    border: 0;
-    opacity: 0;
+    left: 26rpx;
+    top: 26rpx;
+    width: 80rpx;
+    height: 80rpx;
+    padding: 16rpx;
+    border: 1rpx solid var(--c-home-panel-line);
+    border-radius: 50%;
+    background-color: var(--c-home-panel-hi);
+    background-image: radial-gradient(circle at 34% 28%, var(--c-home-panel-hi), var(--c-home-panel-jade-soft));
+    box-shadow: inset 0 1rpx 0 var(--c-imm-paper-hi), 0 2rpx 6rpx var(--c-home-panel-shadow-soft);
+    color: var(--c-imm-gold-text);
+    opacity: 1;
     overflow: hidden;
-    pointer-events: none;
+}
+
+.pg--profile .imm-attr--ling .imm-attr__seal {
+    background-image: radial-gradient(circle at 34% 28%, var(--c-home-panel-hi), var(--c-imm-azure-soft));
+    color: var(--c-imm-azure);
+}
+
+.pg--profile .imm-attr--wu .imm-attr__seal {
+    background-image: radial-gradient(circle at 34% 28%, var(--c-home-panel-hi), var(--c-imm-jade-soft));
+    color: var(--c-imm-jade);
+}
+
+.pg--profile .imm-attr--shen .imm-attr__seal {
+    background-image: radial-gradient(circle at 34% 28%, var(--c-home-panel-hi), var(--c-imm-violet-soft));
+    color: var(--c-imm-violet);
 }
 
 .pg--profile .imm-attr__caption {
@@ -1798,9 +1913,9 @@
 .pg--profile .imm-attr__name {
     display: block;
     color: var(--c-home-ink);
-    font-family: "STKaiti", "KaiTi", "Noto Serif SC", "Songti SC", serif;
-    font-size: 30rpx;
-    font-weight: 900;
+    font-family: var(--font-display);
+    font-size: 28rpx;
+    font-weight: 800;
     line-height: 36rpx;
     letter-spacing: 2rpx;
 }
@@ -1820,82 +1935,124 @@
 .pg--profile .imm-attr__value {
     position: absolute;
     right: 28rpx;
-    bottom: 8rpx;
+    bottom: 4rpx;
     align-self: auto;
     color: var(--c-home-ink);
-    font-family: Georgia, "Noto Serif SC", "Times New Roman", serif;
-    font-size: 44rpx;
+    font-family: var(--font-display);
+    font-size: 36rpx;
     font-weight: 800;
     line-height: 1;
     letter-spacing: 1rpx;
     text-shadow: none;
 }
 
-/* ---------- 底部功能栏：图标在底图里，活层是命中区与文字 ---------- */
+/* ---------- 功能快捷栏：固定在右上天空带，与「日常」胶囊和下方铭牌错开 ----------
+   一排三枚奶油圆徽落在「日常」胶囊正下方（y 88-136，与「日常」底 76 留 12rpx、
+   铭牌 150 留 14rpx），用不随昼夜的 --c-home-* 常量压在山水上；底图山谷不再留 rail 段。 */
 .pg--profile .imm-rail {
-    position: absolute;
-    left: 0;
-    top: 1236rpx;
-    width: 750rpx;
-    height: 116rpx;
+    position: fixed;
+    right: 19rpx;
+    top: 88rpx;
+    width: 202rpx;
+    height: 48rpx;
     margin: 0;
     padding: 0;
-    display: block;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
     border: 0;
     border-radius: 0;
     background: none;
     box-shadow: none;
-    z-index: 2;
+    z-index: 6;
 }
 
 .pg--profile .imm-rail__item {
-    position: absolute;
-    top: 0;
-    width: 112rpx;
-    height: 114rpx;
+    position: static;
+    left: auto;
+    width: 48rpx;
+    height: 48rpx;
     padding: 0;
     display: flex;
     flex-direction: column;
     align-items: center;
-    justify-content: flex-end;
-    border: 0;
-    border-radius: 0;
+    justify-content: center;
+    box-sizing: border-box;
+    border: 2rpx solid var(--c-imm-gold-dim);
+    border-radius: 50%;
+    background-color: var(--c-home-cream);
+    background-image: linear-gradient(180deg, var(--c-imm-paper-hi), transparent 62%);
+    box-shadow: var(--sh-card-hi);
 }
 
-.pg--profile .imm-rail__item--ach { left: 110rpx; }
-.pg--profile .imm-rail__item--settings { left: 319rpx; }
-.pg--profile .imm-rail__item--world { left: 528rpx; }
+/* 图标用本地描金线性图（assets/ui），昼夜各一版由 wxml 按 themeTone 取；
+   图标式快捷栏不带文字，成就的 n/m 计数同样不进画屏。 */
+.pg--profile .imm-rail__ico {
+    display: block;
+    width: 30rpx;
+    height: 30rpx;
+    margin: 0;
+}
 
-.pg--profile .imm-rail__ico,
 .pg--profile .imm-rail__meta {
     display: none;
 }
 
 .pg--profile .imm-rail__label {
-    display: block;
-    padding-bottom: 2rpx;
-    color: var(--c-home-ink);
-    font-family: "STKaiti", "KaiTi", "Noto Serif SC", "Songti SC", serif;
-    font-size: 29rpx;
-    font-weight: 800;
-    letter-spacing: 2rpx;
-    line-height: 1;
-    text-shadow: 0 1rpx 0 var(--c-imm-paper-hi);
-    white-space: nowrap;
+    display: none;
 }
 
-/* 说明入口留在页尾，压得很轻，不抢画面。 */
-.pg--profile .pg__foot {
-    position: absolute;
-    left: 0;
-    right: 0;
-    top: 1354rpx;
-    margin: 0;
-    z-index: 2;
-    opacity: 0.35;
-}
-
-.pg--profile .pg__foot .text-link {
-    font-size: 18rpx;
+/* 说明入口收进页头右侧，与「日常」胶囊同排居中对齐，首屏页尾不再留解释文字。 */
+.pg--profile .pg-mast__help {
+    right: 213rpx;
+    top: 8rpx;
+    bottom: auto;
     color: var(--c-home-ink-2);
+    font-size: 24rpx;
+    font-weight: 800;
+}
+
+/* 自创功法悬浮入口：一枚圆形暖纸浮标默认落在属性四格下方、底栏波浪上沿之上的山水过渡带。
+   距属性四格底 1144rpx 留 20rpx，距波浪上沿留 16rpx（375×724 等效视口）；
+   可拖到画面任意顺手处，位置内联在节点上，下面是 JS 未启动时的默认落点。
+   不挤占主区块，也不与底栏金徽碰面，颜色全走主页令牌。 */
+.pg--profile .home-own {
+    position: absolute;
+    right: 21rpx;
+    bottom: calc(180rpx + env(safe-area-inset-bottom));
+    z-index: 5;
+    width: 104rpx;
+    height: 104rpx;
+    box-sizing: border-box;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    border: 2rpx solid var(--c-home-panel-line);
+    border-radius: 50%;
+    background-color: var(--c-home-panel);
+    background-image: linear-gradient(145deg, var(--c-home-panel-hi), transparent 62%);
+    box-shadow: 0 6rpx 16rpx var(--c-home-panel-shadow), inset 0 1rpx 0 var(--c-imm-paper-hi);
+}
+
+/* 拖拽中只放大一档作跟手反馈，不引入入场透明度动画。 */
+.pg--profile .home-own--drag {
+    transform: scale(1.06);
+}
+
+.pg--profile .home-own__ico {
+    display: block;
+    width: 48rpx;
+    height: 48rpx;
+}
+
+.pg--profile .home-own__label {
+    margin-top: 2rpx;
+    color: var(--c-home-ink);
+    font-family: var(--font-display);
+    font-size: 22rpx;
+    font-weight: 800;
+    line-height: 1;
+    letter-spacing: 1rpx;
+    white-space: nowrap;
 }
