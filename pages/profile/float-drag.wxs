@@ -1,7 +1,7 @@
 // 自创功法浮标的视图层手势：触摸全程在 WXS 里改写 transform，不跨线程 setData，
 // 所以拖动贴着手指走；轻点走 openOwn，拖动结束由页面写盘。边界由 JS 算好放进 dataset。
 function finite(n) {
-  return typeof n === 'number' && n === n && n !== Infinity && n !== -Infinity;
+  return n === n && n >= -999999 && n <= 999999;
 }
 
 function clamp(n, lo, hi) {
@@ -16,12 +16,12 @@ function onStart(event, ownerInstance) {
   var el = ownerInstance.selectComponent('#home-own');
   if (!el) return;
   var d = el.getDataset();
-  var x = Number(d.x);
-  var y = Number(d.y);
-  var minX = Number(d.minX);
-  var maxX = Number(d.maxX);
-  var minY = Number(d.minY);
-  var maxY = Number(d.maxY);
+  var x = +d.x;
+  var y = +d.y;
+  var minX = +d.minX;
+  var maxX = +d.maxX;
+  var minY = +d.minY;
+  var maxY = +d.maxY;
   if (!finite(x) || !finite(y) || !finite(minX) || !finite(maxX) || !finite(minY) || !finite(maxY)) return;
   drag = {
     sx: t.clientX,
@@ -35,7 +35,7 @@ function onStart(event, ownerInstance) {
     minY: minY,
     maxY: maxY,
     moved: false,
-    el: el,
+    el: el
   };
 }
 
