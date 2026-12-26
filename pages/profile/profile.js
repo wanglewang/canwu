@@ -17,12 +17,13 @@ const assetHost = require('../../utils/asset-host.js');
 
 const SFX_LABEL = { low: '轻', mid: '中', off: '关' };
 
-// 自创功法浮标：位置存本地，单位为 rpx。下界贴着底栏波浪上沿上方 16rpx，
+// 自创功法浮标：动态内联 style 只写 px，避免小程序运行时把 rpx 当 1px 解析导致浮标飞出屏幕。
+// 边界按 750rpx 设计稿比例折算成 px，下界贴着底栏波浪上沿上方 16rpx，
 // 左右与上沿各留 16rpx，保证拖到任何位置都不会滑出屏幕或压住导航。
 const FLOAT_KEY = 'canwu.home.float';
-const FLOAT_SIZE = 104;
-const FLOAT_EDGE = 16;
-const FLOAT_BOTTOM_CLEAR = 180;
+const FLOAT_SIZE_RPX = 104;
+const FLOAT_EDGE_RPX = 16;
+const FLOAT_BOTTOM_RPX = 180;
 const FLOAT_TAP_SLOP = 6;
 
 function clamp(n, lo, hi) {
@@ -36,25 +37,38 @@ function floatBounds() {
   const winH = (info && info.windowHeight) || 667;
   const safe = info && info.safeArea;
   const safeBottom = safe ? Math.max(0, winH - safe.bottom) : 0;
-  const rpx = winW / 750;
+  const ratio = winW / 750;
+  const size = FLOAT_SIZE_RPX * ratio;
+  const edge = FLOAT_EDGE_RPX * ratio;
+  const bottomClear = FLOAT_BOTTOM_RPX * ratio + safeBottom;
   return {
-    rpx: rpx,
-    minX: FLOAT_EDGE,
-    maxX: 750 - FLOAT_SIZE - FLOAT_EDGE,
-    minY: FLOAT_EDGE,
-    maxY: Math.max(FLOAT_EDGE, Math.round(winH / rpx - (FLOAT_BOTTOM_CLEAR + safeBottom / rpx) - FLOAT_SIZE)),
+    ratio: ratio,
+    size: size,
+    minX: edge,
+    maxX: Math.max(edge, winW - size - edge),
+    minY: edge,
+    maxY: Math.max(edge, winH - bottomClear - size),
+    defaultX: winW - 21 * ratio - size,
   };
+}
+
+function floatStyle(p) {
+  const x = isFinite(p.x) ? p.x : 0;
+  const y = isFinite(p.y) ? p.y : 0;
+  return 'left:' + x + 'px;top:' + y + 'px;right:auto;bottom:auto;';
 }
 
 function floatPos() {
   const b = floatBounds();
-  const fallback = { x: 750 - 21 - FLOAT_SIZE, y: b.maxY };
+  const fallback = { x: b.defaultX, y: b.maxY };
   let saved = null;
   try { saved = wx.getStorageSync(FLOAT_KEY); } catch (e) { saved = null; }
   if (!saved || !isFinite(saved.x) || !isFinite(saved.y)) return fallback;
+  // 兼容早期按 rpx 写下的坐标，带 unit:'px' 的新存档直接沿用。
+  const factor = saved.unit === 'px' ? 1 : b.ratio;
   return {
-    x: Math.round(clamp(saved.x, b.minX, b.maxX)),
-    y: Math.round(clamp(saved.y, b.minY, b.maxY)),
+    x: Math.round(clamp(saved.x * factor, b.minX, b.maxX)),
+    y: Math.round(clamp(saved.y * factor, b.minY, b.maxY)),
   };
 }
 
@@ -629,52 +643,53 @@ Page({
     if (typeof wx === 'undefined' || !wx.getStorageSync) return;
     this.floatBounds = floatBounds();
     this.ownPos = floatPos();
-    const p = this.ownPos;
-    this.setData({
-      floatStyle: 'left:' + p.x + 'rpx;top:' + p.y + 'rpx;right:auto;bottom:auto;',
-      floatDragging: false,
-    });
+    this.setData({ floatStyle: floatStyle(this.ownPos), floatDragging: false });
   },
 
   onOwnTouchStart: function (event) {
     const t = event.touches && event.touches[0];
-    if (!t) return;
+    if (!t || !isFinite(t.clientX) || !isFinite(t.clientY)) return;
     this.floatBounds = floatBounds();
     const p = this.ownPos || floatPos();
-    this.ownDrag = { sx: t.clientX, sy: t.clientY, x: p.x, y: p.y, moved: false };
+    this.ownDrag = { sx: t.clientX, sy: t.clientY, x: p.x, y: p.y, moved: false, origin: { x: p.x, y: p.y } };
   },
 
   onOwnTouchMove: function (event) {
     const d = this.ownDrag;
     const t = event.touches && event.touches[0];
-    if (!d || !t) return;
+    if (!d || !t || !isFinite(t.clientX) || !isFinite(t.clientY)) return;
     const dx = t.clientX - d.sx;
     const dy = t.clientY - d.sy;
     if (!d.moved && Math.abs(dx) < FLOAT_TAP_SLOP && Math.abs(dy) < FLOAT_TAP_SLOP) return;
     const b = this.floatBounds || floatBounds();
-    const x = Math.round(clamp(d.x + dx / b.rpx, b.minX, b.maxX));
-    const y = Math.round(clamp(d.y + dy / b.rpx, b.minY, b.maxY));
+    const x = Math.round(clamp(d.x + dx, b.minX, b.maxX));
+    const y = Math.round(clamp(d.y + dy, b.minY, b.maxY));
     d.moved = true;
     d.x = x;
     d.y = y;
     this.ownPos = { x: x, y: y };
-    this.setData({
-      floatStyle: 'left:' + x + 'rpx;top:' + y + 'rpx;right:auto;bottom:auto;',
-      floatDragging: true,
-    });
+    this.setData({ floatStyle: floatStyle(this.ownPos), floatDragging: true });
   },
 
   onOwnTouchEnd: function () {
     const d = this.ownDrag;
     this.ownDrag = null;
-    this.setData({ floatDragging: false });
     if (!d) return;
+    this.ownPos = { x: d.x, y: d.y };
+    this.setData({ floatStyle: floatStyle(this.ownPos), floatDragging: false });
     if (!d.moved) {
       this.openOwn();
       return;
     }
-    this.ownPos = { x: d.x, y: d.y };
-    try { wx.setStorageSync(FLOAT_KEY, this.ownPos); } catch (e) {}
+    try { wx.setStorageSync(FLOAT_KEY, { x: d.x, y: d.y, unit: 'px' }); } catch (e) {}
+  },
+
+  onOwnTouchCancel: function () {
+    const d = this.ownDrag;
+    this.ownDrag = null;
+    const p = (d && d.origin) || this.ownPos || floatPos();
+    this.ownPos = p;
+    this.setData({ floatStyle: floatStyle(p), floatDragging: false });
   },
 
   // 自创功法悬浮入口：轻点跳往独立的自创功法页，不再借背包中转。

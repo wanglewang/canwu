@@ -115,7 +115,7 @@
     </view>
 
     <!-- 自创功法悬浮入口：浮在山水过渡带，可拖到顺手的位置，轻点进独立的自创功法页。 -->
-    <view class="home-own pressable{{floatDragging ? ' home-own--drag' : ''}}" hover-class="pressable--on" style="{{floatStyle}}" bindtouchstart="onOwnTouchStart" catchtouchmove="onOwnTouchMove" bindtouchend="onOwnTouchEnd" bindtouchcancel="onOwnTouchEnd">
+    <view class="home-own pressable{{floatDragging ? ' home-own--drag' : ''}}" hover-class="{{floatDragging ? 'none' : 'pressable--on'}}" style="{{floatStyle}}" catchtouchstart="onOwnTouchStart" catchtouchmove="onOwnTouchMove" bindtouchend="onOwnTouchEnd" bindtouchcancel="onOwnTouchCancel">
       <image class="home-own__ico" src="/assets/bag/icon-focus.png" mode="aspectFit" />
       <text class="home-own__label">{{copy.own.floatLabel}}</text>
     </view>
