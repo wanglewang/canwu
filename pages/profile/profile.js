@@ -17,9 +17,8 @@ const assetHost = require('../../utils/asset-host.js');
 
 const SFX_LABEL = { low: '轻', mid: '中', off: '关' };
 
-// 自创功法浮标：movable-view 的 x/y 是相对 movable-area 左上角的 px 偏移，
-// 由视图层原生跟手驱动，不走逻辑层 setData 逐帧回写；松手才把绝对 px 坐标存本地。
-// area 的留白与底栏波浪上沿在 wxss 里给定，这里只负责把存档折算成相对偏移并夹住。
+// 自创功法浮标：位置以页面绝对 px 记录，WXS 在视图层直接改写浮标的 translate3d 跟手拖动，
+// 不走逻辑层逐帧 setData；四边留 16rpx，底边停在底栏波浪上沿上方 16rpx。
 const FLOAT_KEY = 'canwu.home.float';
 const FLOAT_SIZE_RPX = 104;
 const FLOAT_EDGE_RPX = 16;
@@ -40,17 +39,19 @@ function floatGeom() {
   const size = FLOAT_SIZE_RPX * ratio;
   const edge = FLOAT_EDGE_RPX * ratio;
   const bottomClear = FLOAT_BOTTOM_RPX * ratio + safeBottom;
-  const areaW = Math.max(size, winW - edge * 2);
-  const areaH = Math.max(size, winH - edge - bottomClear);
+  const minX = edge;
+  const maxX = Math.max(edge, winW - size - edge);
+  const minY = edge;
+  const maxY = Math.max(edge, winH - bottomClear - size - edge);
   return {
     ratio: ratio,
     size: size,
-    areaLeft: edge,
-    areaTop: edge,
-    maxX: Math.max(0, areaW - size),
-    maxY: Math.max(0, areaH - size),
-    defaultX: Math.round(clamp(winW - 21 * ratio - size - edge, 0, Math.max(0, areaW - size))),
-    defaultY: Math.max(0, Math.round(areaH - size)),
+    minX: minX,
+    maxX: maxX,
+    minY: minY,
+    maxY: maxY,
+    defaultX: Math.round(clamp(winW - 21 * ratio - size, minX, maxX)),
+    defaultY: Math.round(maxY),
   };
 }
 
@@ -60,11 +61,11 @@ function floatPos() {
   let saved = null;
   try { saved = wx.getStorageSync(FLOAT_KEY); } catch (e) { saved = null; }
   if (!saved || !isFinite(saved.x) || !isFinite(saved.y)) return fallback;
-  // 存档记的是浮标在页面里的绝对位置；带 unit:'px' 直接用，旧档按 rpx 比例折算。
+  // 存档记的是浮标在页面里的绝对位置；带 unit:'px' 直接用，早期 rpx 档按屏宽比例折算。
   const factor = saved.unit === 'px' ? 1 : g.ratio;
   return {
-    x: Math.round(clamp(saved.x * factor - g.areaLeft, 0, g.maxX)),
-    y: Math.round(clamp(saved.y * factor - g.areaTop, 0, g.maxY)),
+    x: Math.round(clamp(saved.x * factor, g.minX, g.maxX)),
+    y: Math.round(clamp(saved.y * factor, g.minY, g.maxY)),
   };
 }
 
@@ -193,9 +194,14 @@ Page({
     art: {
       bg: assetHost.home('bg'),
     },
-    // 自创功法浮标相对可拖区的位移（px），由 movable-view 原生驱动；onLoad/onShow 同步存档位置。
+    // 自创功法浮标在页面里的绝对位置（px）与可拖边界，由 WXS 视图层手势驱动。
     floatX: 0,
     floatY: 0,
+    floatReady: false,
+    floatMinX: 8,
+    floatMaxX: 307,
+    floatMinY: 8,
+    floatMaxY: 574,
   },
 
   onLoad: function () {
@@ -634,32 +640,33 @@ Page({
 
   onGoHelp: function () { wx.navigateTo({ url: nav.helpUrl('profile') }); },
 
-  // 自创功法悬浮入口：movable-view 由视图层原生跟手，这里只给初始 x/y，
-  // 转屏或换机时按当前视口把存档夹回可拖区域，拖动中不回写坐标以免打断手势。
+  // 自创功法悬浮入口：把存档位置与当前视口边界写进 data，供 WXS 手势在视图层夹取与跟手。
   initFloat: function () {
     if (typeof wx === 'undefined' || !wx.getStorageSync) return;
+    const g = floatGeom();
     const p = floatPos();
-    this.setData({ floatX: p.x, floatY: p.y });
+    this.ownPos = p;
+    this.setData({
+      floatX: p.x,
+      floatY: p.y,
+      floatMinX: g.minX,
+      floatMaxX: g.maxX,
+      floatMinY: g.minY,
+      floatMaxY: g.maxY,
+      floatReady: true,
+    });
   },
 
-  // 手势结束时同步受控 x/y 并记下绝对位置；只认 touch 来源，避免 data 回写引发的重渲染把浮标弹回原位。
-  onOwnMove: function (event) {
-    const d = event.detail || {};
-    if (d.source && d.source !== 'touch') return;
+  // WXS 手势结束时才跨一次线程：松手同步位置并存盘，轻点已在 WXS 侧分流给 openOwn。
+  onOwnDrop: function (event) {
+    const d = (event && event.detail) || event || {};
     if (!isFinite(d.x) || !isFinite(d.y)) return;
     const g = floatGeom();
-    const x = Math.round(clamp(d.x, 0, g.maxX));
-    const y = Math.round(clamp(d.y, 0, g.maxY));
-    if (this.data.floatX !== x || this.data.floatY !== y) {
-      this.setData({ floatX: x, floatY: y });
-    }
-    try {
-      wx.setStorageSync(FLOAT_KEY, {
-        x: Math.round(x + g.areaLeft),
-        y: Math.round(y + g.areaTop),
-        unit: 'px',
-      });
-    } catch (e) {}
+    const x = Math.round(clamp(d.x, g.minX, g.maxX));
+    const y = Math.round(clamp(d.y, g.minY, g.maxY));
+    this.ownPos = { x: x, y: y };
+    this.setData({ floatX: x, floatY: y });
+    try { wx.setStorageSync(FLOAT_KEY, { x: x, y: y, unit: 'px' }); } catch (e) {}
   },
 
   // 自创功法悬浮入口：轻点跳往独立的自创功法页，不再借背包中转。

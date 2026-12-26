@@ -1,0 +1,78 @@
+// 自创功法浮标的视图层手势：触摸全程在 WXS 里改写 transform，不跨线程 setData，
+// 所以拖动贴着手指走；轻点走 openOwn，拖动结束由页面写盘。边界由 JS 算好放进 dataset。
+function finite(n) {
+  return typeof n === 'number' && n === n && n !== Infinity && n !== -Infinity;
+}
+
+function clamp(n, lo, hi) {
+  return Math.min(hi, Math.max(lo, n));
+}
+
+var drag = null;
+
+function onStart(event, ownerInstance) {
+  var t = event.touches && event.touches[0];
+  if (!t || !finite(t.clientX) || !finite(t.clientY)) return;
+  var el = ownerInstance.selectComponent('#home-own');
+  if (!el) return;
+  var d = el.getDataset();
+  var x = Number(d.x);
+  var y = Number(d.y);
+  var minX = Number(d.minX);
+  var maxX = Number(d.maxX);
+  var minY = Number(d.minY);
+  var maxY = Number(d.maxY);
+  if (!finite(x) || !finite(y) || !finite(minX) || !finite(maxX) || !finite(minY) || !finite(maxY)) return;
+  drag = {
+    sx: t.clientX,
+    sy: t.clientY,
+    ox: x,
+    oy: y,
+    x: x,
+    y: y,
+    minX: minX,
+    maxX: maxX,
+    minY: minY,
+    maxY: maxY,
+    moved: false,
+    el: el,
+  };
+}
+
+function onMove(event, ownerInstance) {
+  var s = drag;
+  var t = event.touches && event.touches[0];
+  if (!s || !t || !finite(t.clientX) || !finite(t.clientY)) return;
+  var dx = t.clientX - s.sx;
+  var dy = t.clientY - s.sy;
+  if (!s.moved && Math.abs(dx) < 6 && Math.abs(dy) < 6) return;
+  s.moved = true;
+  s.x = Math.round(clamp(s.ox + dx, s.minX, s.maxX));
+  s.y = Math.round(clamp(s.oy + dy, s.minY, s.maxY));
+  s.el.setStyle({ transform: 'translate3d(' + s.x + 'px, ' + s.y + 'px, 0)' });
+}
+
+function onEnd(event, ownerInstance) {
+  var s = drag;
+  drag = null;
+  if (!s) return;
+  if (!s.moved) {
+    ownerInstance.callMethod('openOwn');
+    return;
+  }
+  ownerInstance.callMethod('onOwnDrop', { x: s.x, y: s.y, moved: true });
+}
+
+function onCancel(event, ownerInstance) {
+  var s = drag;
+  drag = null;
+  if (!s) return;
+  s.el.setStyle({ transform: 'translate3d(' + s.ox + 'px, ' + s.oy + 'px, 0)' });
+}
+
+module.exports = {
+  onStart: onStart,
+  onMove: onMove,
+  onEnd: onEnd,
+  onCancel: onCancel,
+};

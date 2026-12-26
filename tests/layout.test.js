@@ -4128,15 +4128,24 @@ check('主页自创悬浮入口：独立页注册、导航与说明主题对齐�
   assert.ok(cfg.pages.indexOf('pages/own/own') >= 0, 'app.json 没注册自创功法页');
   assert.ok(nav.PAGE_TITLES.indexOf('自创功法') >= 0, '导航标题表缺「自创功法」');
   assert.strictEqual(nav.HELP_TOPICS.own, 'plan', '自创页说明主题没接上 plan');
-  assert.ok(/<movable-area class="home-own-area">[\s\S]{0,200}<movable-view class="home-own"[\s\S]{0,300}direction="all"[\s\S]{0,120}x="\{\{floatX\}\}" y="\{\{floatY\}\}"[\s\S]{0,120}inertia="\{\{false\}\}"[\s\S]{0,120}animation="\{\{false\}\}"[\s\S]{0,120}bindchange="onOwnMove"[\s\S]{0,120}bindtap="openOwn"/.test(profileWxml)
+  const floatWxs = read('pages/profile/float-drag.wxs');
+  assert.ok(/<wxs module="floatDrag" src="\.\/float-drag\.wxs"><\/wxs>/.test(profileWxml)
+    && /<view id="home-own" class="home-own"[\s\S]{0,180}floatReady[\s\S]{0,160}data-x="\{\{floatX\}\}"[\s\S]{0,220}data-min-y="\{\{floatMinY\}\}"[\s\S]{0,140}bind:touchstart="\{\{floatDrag\.onStart\}\}"[\s\S]{0,160}catch:touchmove="\{\{floatDrag\.onMove\}\}"[\s\S]{0,160}bind:touchend="\{\{floatDrag\.onEnd\}\}"[\s\S]{0,160}bind:touchcancel="\{\{floatDrag\.onCancel\}\}"/.test(profileWxml)
+    && !/movable-area|movable-view/.test(profileWxml)
     && /\{\{copy\.own\.floatLabel\}\}/.test(profileWxml)
     && /src="\/assets\/bag\/icon-focus\.png"/.test(profileWxml),
-  '主页自创悬浮入口或原生跟手拖拽没接上');
+  '主页自创悬浮入口或 WXS 视图层跟手拖拽没接上');
+  assert.ok(/ownerInstance\.selectComponent\('#home-own'\)/.test(floatWxs)
+    && /\.setStyle\(\{ transform: 'translate3d\('/.test(floatWxs)
+    && /Math\.abs\(dx\) < 6 && Math\.abs\(dy\) < 6/.test(floatWxs)
+    && /ownerInstance\.callMethod\('openOwn'\)/.test(floatWxs)
+    && /ownerInstance\.callMethod\('onOwnDrop'/.test(floatWxs),
+  '浮标 WXS 手势没做视图层跟手、轻点分流或丢手存位');
   assert.ok(/openOwn:\s*function[\s\S]{0,120}\/pages\/own\/own/.test(profileJs),
     '主页悬浮入口没跳往自创功法页');
-  assert.ok(/\.pg--profile \.home-own-area\s*\{[\s\S]*?position:\s*absolute;[\s\S]*?left:\s*16rpx;[\s\S]*?right:\s*16rpx;[\s\S]*?top:\s*16rpx;[\s\S]*?bottom:\s*calc\(180rpx \+ env\(safe-area-inset-bottom\)\);[\s\S]*?pointer-events:\s*none;/.test(profileWxss)
-    && /\.pg--profile \.home-own\s*\{[\s\S]*?position:\s*absolute;[\s\S]*?pointer-events:\s*auto;[\s\S]*?width:\s*104rpx;[\s\S]*?height:\s*104rpx;[\s\S]*?border-radius:\s*50%;/.test(profileWxss),
-  '自创悬浮入口的可拖区没避开底栏波浪，或没用对称圆浮标');
+  assert.ok(/\.pg--profile \.home-own\s*\{[\s\S]*?position:\s*absolute;[\s\S]*?z-index:\s*5;[\s\S]*?width:\s*104rpx;[\s\S]*?height:\s*104rpx;[\s\S]*?transform:\s*translate3d\(625rpx, 1164rpx, 0\);[\s\S]*?border-radius:\s*50%;/.test(profileWxss)
+    && !/home-own-area/.test(profileWxss),
+  '自创悬浮入口没用对称圆浮标或残留全屏可拖容器');
   assert.ok(/\{\{copy\.own\.title\}\}/.test(ownWxml)
     && /id="bag-own"/.test(ownWxml) && /bindtap="onNewPlan"/.test(ownWxml),
   '自创页横幅或新建入口丢了');
@@ -4154,18 +4163,18 @@ check('主页自创悬浮入口：独立页注册、导航与说明主题对齐�
   assert.ok(/const FLOAT_KEY = 'canwu\.home\.float'/.test(profileJs)
     && /const FLOAT_SIZE_RPX = 104/.test(profileJs)
     && /function floatGeom\(\)/.test(profileJs)
+    && /minX: minX,[\s\S]{0,80}maxX: maxX,[\s\S]{0,80}minY: minY,[\s\S]{0,80}maxY: maxY/.test(profileJs)
     && /function floatPos\(\)/.test(profileJs)
     && /initFloat:\s*function/.test(profileJs)
-    && /this\.setData\(\{ floatX: p\.x, floatY: p\.y \}\)/.test(profileJs)
+    && /floatMinX: g\.minX,[\s\S]{0,120}floatMaxY: g\.maxY,[\s\S]{0,60}floatReady: true/.test(profileJs)
     && /wx\.getStorageSync\(FLOAT_KEY\)/.test(profileJs)
     && /unit: 'px'/.test(profileJs)
     && /wx\.setStorageSync\(FLOAT_KEY/.test(profileJs),
-  '主页浮标没接原生位移初值、本地位置读写或视口边界');
-  assert.ok(/onOwnMove:\s*function/.test(profileJs)
-    && /d\.source && d\.source !== 'touch'/.test(profileJs)
+  '主页浮标没接位移初值、本地位置读写或视口边界');
+  assert.ok(/onOwnDrop:\s*function/.test(profileJs)
     && /this\.setData\(\{ floatX: x, floatY: y \}\)/.test(profileJs)
-    && /clamp\(d\.x, 0, g\.maxX\)/.test(profileJs)
-    && /clamp\(d\.y, 0, g\.maxY\)/.test(profileJs)
-    && !/onOwnTouchMove/.test(profileJs),
-  '主页浮标松手同步受控坐标、边界夹取或逐帧 setData 残留没落地');
+    && /clamp\(d\.x, g\.minX, g\.maxX\)/.test(profileJs)
+    && /clamp\(d\.y, g\.minY, g\.maxY\)/.test(profileJs)
+    && !/onOwnMove|onOwnTouchMove/.test(profileJs),
+  '主页浮标松手同步位置、边界夹取或逐帧 setData 残留没落地');
 });

@@ -2012,26 +2012,16 @@
     font-weight: 800;
 }
 
-/* 自创功法悬浮入口：movable-area 铺在四边留白与底栏波浪上沿之间的可拖区，
-   透明穿透点击，只让浮标自身接手势；浮标由视图层原生跟手，默认落在属性四格下方、
-   距波浪上沿 16rpx 的山水过渡带，不挤占主区块也不与底栏金徽碰面。 */
-.pg--profile .home-own-area {
-    position: absolute;
-    left: 16rpx;
-    right: 16rpx;
-    top: 16rpx;
-    bottom: calc(180rpx + env(safe-area-inset-bottom));
-    z-index: 5;
-    pointer-events: none;
-}
-
+/* 自创功法悬浮入口：浮标自身接手势，位置由 translate3d 定位；WXS 在视图层改写 transform 跟手，
+   不铺全屏可拖容器，所以不会挡住下层的按钮与卡片。未同步到存档时先落在属性四格下方的山水过渡带。 */
 .pg--profile .home-own {
     position: absolute;
     left: 0;
     top: 0;
-    pointer-events: auto;
+    z-index: 5;
     width: 104rpx;
     height: 104rpx;
+    transform: translate3d(625rpx, 1164rpx, 0);
     box-sizing: border-box;
     display: flex;
     flex-direction: column;

@@ -1,3 +1,4 @@
+<wxs module="floatDrag" src="./float-drag.wxs"></wxs>
 <view class="pg pg--imm pg--tab pg--profile pg--t-{{themeTone}}">
   <view wx:if="{{!ov}}" class="state">
     <text class="state__glyph">◇</text>
@@ -114,13 +115,16 @@
       </view>
     </view>
 
-    <!-- 自创功法悬浮入口：movable-view 由视图层原生跟手拖动，松手记位置，轻点进独立的自创功法页。 -->
-    <movable-area class="home-own-area">
-      <movable-view class="home-own" direction="all" x="{{floatX}}" y="{{floatY}}" inertia="{{false}}" animation="{{false}}" bindchange="onOwnMove" bindtap="openOwn">
-        <image class="home-own__ico" src="/assets/bag/icon-focus.png" mode="aspectFit" />
-        <text class="home-own__label">{{copy.own.floatLabel}}</text>
-      </movable-view>
-    </movable-area>
+    <!-- 自创功法悬浮入口：WXS 在视图层直接改写 transform 跟手拖动，松手记位置，轻点进独立的自创功法页。 -->
+    <view id="home-own" class="home-own" style="{{floatReady ? 'transform:translate3d(' + floatX + 'px,' + floatY + 'px,0)' : ''}}"
+      data-x="{{floatX}}" data-y="{{floatY}}"
+      data-min-x="{{floatMinX}}" data-max-x="{{floatMaxX}}"
+      data-min-y="{{floatMinY}}" data-max-y="{{floatMaxY}}"
+      bind:touchstart="{{floatDrag.onStart}}" catch:touchmove="{{floatDrag.onMove}}"
+      bind:touchend="{{floatDrag.onEnd}}" bind:touchcancel="{{floatDrag.onCancel}}">
+      <image class="home-own__ico" src="/assets/bag/icon-focus.png" mode="aspectFit" />
+      <text class="home-own__label">{{copy.own.floatLabel}}</text>
+    </view>
 
       </view>
     </view>
