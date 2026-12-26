@@ -17,20 +17,19 @@ const assetHost = require('../../utils/asset-host.js');
 
 const SFX_LABEL = { low: '轻', mid: '中', off: '关' };
 
-// 自创功法浮标：动态内联 style 只写 px，避免小程序运行时把 rpx 当 1px 解析导致浮标飞出屏幕。
-// 边界按 750rpx 设计稿比例折算成 px，下界贴着底栏波浪上沿上方 16rpx，
-// 左右与上沿各留 16rpx，保证拖到任何位置都不会滑出屏幕或压住导航。
+// 自创功法浮标：movable-view 的 x/y 是相对 movable-area 左上角的 px 偏移，
+// 由视图层原生跟手驱动，不走逻辑层 setData 逐帧回写；松手才把绝对 px 坐标存本地。
+// area 的留白与底栏波浪上沿在 wxss 里给定，这里只负责把存档折算成相对偏移并夹住。
 const FLOAT_KEY = 'canwu.home.float';
 const FLOAT_SIZE_RPX = 104;
 const FLOAT_EDGE_RPX = 16;
 const FLOAT_BOTTOM_RPX = 180;
-const FLOAT_TAP_SLOP = 6;
 
 function clamp(n, lo, hi) {
   return Math.min(hi, Math.max(lo, n));
 }
 
-function floatBounds() {
+function floatGeom() {
   let info = null;
   try { info = wx.getWindowInfo ? wx.getWindowInfo() : wx.getSystemInfoSync(); } catch (e) { info = null; }
   const winW = (info && info.windowWidth) || 375;
@@ -41,34 +40,31 @@ function floatBounds() {
   const size = FLOAT_SIZE_RPX * ratio;
   const edge = FLOAT_EDGE_RPX * ratio;
   const bottomClear = FLOAT_BOTTOM_RPX * ratio + safeBottom;
+  const areaW = Math.max(size, winW - edge * 2);
+  const areaH = Math.max(size, winH - edge - bottomClear);
   return {
     ratio: ratio,
     size: size,
-    minX: edge,
-    maxX: Math.max(edge, winW - size - edge),
-    minY: edge,
-    maxY: Math.max(edge, winH - bottomClear - size),
-    defaultX: winW - 21 * ratio - size,
+    areaLeft: edge,
+    areaTop: edge,
+    maxX: Math.max(0, areaW - size),
+    maxY: Math.max(0, areaH - size),
+    defaultX: Math.round(clamp(winW - 21 * ratio - size - edge, 0, Math.max(0, areaW - size))),
+    defaultY: Math.max(0, Math.round(areaH - size)),
   };
 }
 
-function floatStyle(p) {
-  const x = isFinite(p.x) ? p.x : 0;
-  const y = isFinite(p.y) ? p.y : 0;
-  return 'left:' + x + 'px;top:' + y + 'px;right:auto;bottom:auto;';
-}
-
 function floatPos() {
-  const b = floatBounds();
-  const fallback = { x: b.defaultX, y: b.maxY };
+  const g = floatGeom();
+  const fallback = { x: g.defaultX, y: g.defaultY };
   let saved = null;
   try { saved = wx.getStorageSync(FLOAT_KEY); } catch (e) { saved = null; }
   if (!saved || !isFinite(saved.x) || !isFinite(saved.y)) return fallback;
-  // 兼容早期按 rpx 写下的坐标，带 unit:'px' 的新存档直接沿用。
-  const factor = saved.unit === 'px' ? 1 : b.ratio;
+  // 存档记的是浮标在页面里的绝对位置；带 unit:'px' 直接用，旧档按 rpx 比例折算。
+  const factor = saved.unit === 'px' ? 1 : g.ratio;
   return {
-    x: Math.round(clamp(saved.x * factor, b.minX, b.maxX)),
-    y: Math.round(clamp(saved.y * factor, b.minY, b.maxY)),
+    x: Math.round(clamp(saved.x * factor - g.areaLeft, 0, g.maxX)),
+    y: Math.round(clamp(saved.y * factor - g.areaTop, 0, g.maxY)),
   };
 }
 
@@ -197,9 +193,9 @@ Page({
     art: {
       bg: assetHost.home('bg'),
     },
-    // 自创功法浮标的实时位置样式，初始留空由 wxss 兜底；同步过主题与窗口后转为内联坐标。
-    floatStyle: '',
-    floatDragging: false,
+    // 自创功法浮标相对可拖区的位移（px），由 movable-view 原生驱动；onLoad/onShow 同步存档位置。
+    floatX: 0,
+    floatY: 0,
   },
 
   onLoad: function () {
@@ -638,58 +634,32 @@ Page({
 
   onGoHelp: function () { wx.navigateTo({ url: nav.helpUrl('profile') }); },
 
-  // 自创功法悬浮入口：读回上次拖到的位置，转屏或换机时夹回当前视口的可拖区域。
+  // 自创功法悬浮入口：movable-view 由视图层原生跟手，这里只给初始 x/y，
+  // 转屏或换机时按当前视口把存档夹回可拖区域，拖动中不回写坐标以免打断手势。
   initFloat: function () {
     if (typeof wx === 'undefined' || !wx.getStorageSync) return;
-    this.floatBounds = floatBounds();
-    this.ownPos = floatPos();
-    this.setData({ floatStyle: floatStyle(this.ownPos), floatDragging: false });
+    const p = floatPos();
+    this.setData({ floatX: p.x, floatY: p.y });
   },
 
-  onOwnTouchStart: function (event) {
-    const t = event.touches && event.touches[0];
-    if (!t || !isFinite(t.clientX) || !isFinite(t.clientY)) return;
-    this.floatBounds = floatBounds();
-    const p = this.ownPos || floatPos();
-    this.ownDrag = { sx: t.clientX, sy: t.clientY, x: p.x, y: p.y, moved: false, origin: { x: p.x, y: p.y } };
-  },
-
-  onOwnTouchMove: function (event) {
-    const d = this.ownDrag;
-    const t = event.touches && event.touches[0];
-    if (!d || !t || !isFinite(t.clientX) || !isFinite(t.clientY)) return;
-    const dx = t.clientX - d.sx;
-    const dy = t.clientY - d.sy;
-    if (!d.moved && Math.abs(dx) < FLOAT_TAP_SLOP && Math.abs(dy) < FLOAT_TAP_SLOP) return;
-    const b = this.floatBounds || floatBounds();
-    const x = Math.round(clamp(d.x + dx, b.minX, b.maxX));
-    const y = Math.round(clamp(d.y + dy, b.minY, b.maxY));
-    d.moved = true;
-    d.x = x;
-    d.y = y;
-    this.ownPos = { x: x, y: y };
-    this.setData({ floatStyle: floatStyle(this.ownPos), floatDragging: true });
-  },
-
-  onOwnTouchEnd: function () {
-    const d = this.ownDrag;
-    this.ownDrag = null;
-    if (!d) return;
-    this.ownPos = { x: d.x, y: d.y };
-    this.setData({ floatStyle: floatStyle(this.ownPos), floatDragging: false });
-    if (!d.moved) {
-      this.openOwn();
-      return;
+  // 手势结束时同步受控 x/y 并记下绝对位置；只认 touch 来源，避免 data 回写引发的重渲染把浮标弹回原位。
+  onOwnMove: function (event) {
+    const d = event.detail || {};
+    if (d.source && d.source !== 'touch') return;
+    if (!isFinite(d.x) || !isFinite(d.y)) return;
+    const g = floatGeom();
+    const x = Math.round(clamp(d.x, 0, g.maxX));
+    const y = Math.round(clamp(d.y, 0, g.maxY));
+    if (this.data.floatX !== x || this.data.floatY !== y) {
+      this.setData({ floatX: x, floatY: y });
     }
-    try { wx.setStorageSync(FLOAT_KEY, { x: d.x, y: d.y, unit: 'px' }); } catch (e) {}
-  },
-
-  onOwnTouchCancel: function () {
-    const d = this.ownDrag;
-    this.ownDrag = null;
-    const p = (d && d.origin) || this.ownPos || floatPos();
-    this.ownPos = p;
-    this.setData({ floatStyle: floatStyle(p), floatDragging: false });
+    try {
+      wx.setStorageSync(FLOAT_KEY, {
+        x: Math.round(x + g.areaLeft),
+        y: Math.round(y + g.areaTop),
+        unit: 'px',
+      });
+    } catch (e) {}
   },
 
   // 自创功法悬浮入口：轻点跳往独立的自创功法页，不再借背包中转。

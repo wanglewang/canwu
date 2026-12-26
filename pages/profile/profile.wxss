@@ -2012,15 +2012,24 @@
     font-weight: 800;
 }
 
-/* 自创功法悬浮入口：一枚圆形暖纸浮标默认落在属性四格下方、底栏波浪上沿之上的山水过渡带。
-   距属性四格底 1144rpx 留 20rpx，距波浪上沿留 16rpx（375×724 等效视口）；
-   可拖到画面任意顺手处，位置内联在节点上，下面是 JS 未启动时的默认落点。
-   不挤占主区块，也不与底栏金徽碰面，颜色全走主页令牌。 */
-.pg--profile .home-own {
+/* 自创功法悬浮入口：movable-area 铺在四边留白与底栏波浪上沿之间的可拖区，
+   透明穿透点击，只让浮标自身接手势；浮标由视图层原生跟手，默认落在属性四格下方、
+   距波浪上沿 16rpx 的山水过渡带，不挤占主区块也不与底栏金徽碰面。 */
+.pg--profile .home-own-area {
     position: absolute;
-    right: 21rpx;
+    left: 16rpx;
+    right: 16rpx;
+    top: 16rpx;
     bottom: calc(180rpx + env(safe-area-inset-bottom));
     z-index: 5;
+    pointer-events: none;
+}
+
+.pg--profile .home-own {
+    position: absolute;
+    left: 0;
+    top: 0;
+    pointer-events: auto;
     width: 104rpx;
     height: 104rpx;
     box-sizing: border-box;
@@ -2033,11 +2042,6 @@
     background-color: var(--c-home-panel);
     background-image: linear-gradient(145deg, var(--c-home-panel-hi), transparent 62%);
     box-shadow: 0 6rpx 16rpx var(--c-home-panel-shadow), inset 0 1rpx 0 var(--c-imm-paper-hi);
-}
-
-/* 拖拽中只放大一档作跟手反馈，不引入入场透明度动画。 */
-.pg--profile .home-own--drag {
-    transform: scale(1.06);
 }
 
 .pg--profile .home-own__ico {
