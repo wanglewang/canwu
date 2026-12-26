@@ -1,4 +1,4 @@
-<view class="pg pg--imm pg--tab pg--t-{{themeTone}} bagp">
+<view class="pg pg--imm pg--tab pg--t-{{themeTone}} bagp{{showAll ? ' bagp--all' : ''}}">
   <view wx:if="{{!ov}}" class="state">
     <text class="state__glyph">◇</text>
     <text class="state__desc">{{copy.loading}}</text>

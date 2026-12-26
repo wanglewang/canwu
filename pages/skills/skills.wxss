@@ -2,8 +2,8 @@
    所有色值取自 styles/tokens.wxss 的 --c-bag-*（夜档同键换值），不写裸色值。 */
 .pg.pg--tab.bagp {
     box-sizing: border-box;
-    /* 左右与底部留白统一走公共栅格令牌：内容宽 = 750 - 2×28 = 694rpx，底部与宗门同为 200+60rpx。 */
-    padding: 0 var(--page-x) calc(var(--tabbar-clear) + var(--page-bottom) + env(safe-area-inset-bottom));
+    /* 默认 6 张书卡收在一屏内，底部按波浪上沿留白，不再额外垫 --page-bottom 造成上下滚动。 */
+    padding: 0 var(--page-x) calc(var(--tabbar-clear) + env(safe-area-inset-bottom));
     background-color: var(--c-bag-bg);
     background-image:
         var(--paper-tex),
@@ -13,6 +13,11 @@
     overflow-x: hidden;
 }
 
+/* 点「全部」展开完整典藏时恢复列表态底留白，让后续书卡自然滚动不被底栏压住。 */
+.pg.pg--tab.bagp.bagp--all {
+    padding-bottom: calc(var(--tabbar-clear) + var(--page-bottom) + env(safe-area-inset-bottom));
+}
+
 .bagp .state {
     padding: 200rpx 0;
 }
@@ -20,7 +25,7 @@
 /* ---------- 页头山水与标题 ---------- */
 .bag-top {
     position: relative;
-    padding-bottom: 4rpx;
+    padding-bottom: 0;
 }
 
 /* 山水头图左右出血到满宽 750rpx，文字与卡片仍坐在 28rpx 栅格内。 */
@@ -40,6 +45,7 @@
     z-index: 1;
     /* 页头起点与宗门保持一致：页面顶垫 28rpx 再加 .pg-mast 自身的 4rpx。 */
     margin-top: calc(var(--page-top) + 4rpx);
+    margin-bottom: 8rpx;
 }
 
 .bag-stats,
@@ -52,14 +58,14 @@
 .bag-stats {
     display: flex;
     gap: 28rpx;
-    padding: 10rpx 0 0;
+    padding: 4rpx 0 0;
 }
 
 .bag-stat {
     flex: 1;
     min-width: 0;
     box-sizing: border-box;
-    height: 110rpx;
+    height: 96rpx;
     display: flex;
     align-items: center;
     padding: 0 8rpx 0 12rpx;
@@ -123,8 +129,8 @@
 .bag-pin {
     position: relative;
     box-sizing: border-box;
-    height: 304rpx;
-    margin: 28rpx 0 0;
+    height: 292rpx;
+    margin: 14rpx 0 0;
     border: 3rpx solid var(--c-bag-hero-line);
     border-radius: 26rpx;
     background-color: var(--c-bag-hero-bg);
@@ -152,8 +158,8 @@
     left: -28rpx;
     top: -20rpx;
     z-index: 1;
-    width: 318rpx;
-    height: 308rpx;
+    width: 306rpx;
+    height: 296rpx;
     pointer-events: none;
 }
 
@@ -344,8 +350,8 @@
     display: flex;
     align-items: center;
     justify-content: space-between;
-    min-height: 52rpx;
-    margin: 30rpx 0 10rpx;
+    min-height: 44rpx;
+    margin: 12rpx 0 6rpx;
 }
 
 .bag-sec__title {
@@ -426,7 +432,7 @@
     display: flex;
     flex-wrap: wrap;
     justify-content: space-between;
-    row-gap: 24rpx;
+    row-gap: 14rpx;
     padding: 0;
 }
 
@@ -434,7 +440,7 @@
     position: relative;
     box-sizing: border-box;
     width: calc(50% - 8rpx);
-    height: 168rpx;
+    height: 160rpx;
     display: flex;
     align-items: center;
     padding: 0 6rpx 0 2rpx;

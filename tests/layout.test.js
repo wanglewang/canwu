@@ -3592,8 +3592,19 @@ check('人物页图形化：战力主视觉、属性方章、进度条与成就�
   assert.ok(!/\.pg--profile\s+\.pg__foot/.test(wxss), '主页页尾说明样式没清干净');
   assert.ok(/\.pg--profile\s+\.home-goal__cta\s*\{[\s\S]*?left:\s*556rpx;\s*\n\s*top:\s*82rpx;/.test(wxss),
     '修行动态按钮没有给标题留出完整宽度');
-  assert.ok(/padding:\s*0 var\(--page-x\) calc\(var\(--tabbar-clear\) \+ var\(--page-bottom\)/.test(skillsWxss),
-    '背包左右与底部留白没有统一到公共栅格令牌');
+  // 默认 6 张书卡收进一屏，底部按 --tabbar-clear 留白；展开「全部」时恢复 --page-bottom 并允许滚动。
+  assert.ok(/class="pg pg--imm pg--tab pg--t-\{\{themeTone\}\} bagp\{\{showAll \? ' bagp--all' : ''\}\}"/.test(read('pages/skills/skills.wxml'))
+    && /\.pg\.pg--tab\.bagp\s*\{[\s\S]*?padding:\s*0 var\(--page-x\) calc\(var\(--tabbar-clear\) \+ env\(safe-area-inset-bottom\)\);/.test(skillsWxss)
+    && /\.pg\.pg--tab\.bagp\.bagp--all\s*\{[\s\S]*?padding-bottom:\s*calc\(var\(--tabbar-clear\) \+ var\(--page-bottom\) \+ env\(safe-area-inset-bottom\)\);/.test(skillsWxss),
+    '背包默认态没有收成一屏底留白，或展开全部时没恢复滚动余量');
+  assert.ok(/\.bag-stats\s*\{[\s\S]*?padding:\s*4rpx 0 0;/.test(skillsWxss)
+    && /\.bag-stat\s*\{[\s\S]*?height:\s*96rpx;/.test(skillsWxss)
+    && /\.bag-pin\s*\{[\s\S]*?height:\s*292rpx;[\s\S]*?margin:\s*14rpx 0 0;/.test(skillsWxss)
+    && /\.bag-pin__art\s*\{[\s\S]*?width:\s*306rpx;\s*\n\s*height:\s*296rpx;/.test(skillsWxss)
+    && /\.bag-sec\s*\{[\s\S]*?min-height:\s*44rpx;[\s\S]*?margin:\s*12rpx 0 6rpx;/.test(skillsWxss)
+    && /\.bag-grid\s*\{[\s\S]*?row-gap:\s*14rpx;/.test(skillsWxss)
+    && /\.bag-card\s*\{[\s\S]*?height:\s*160rpx;/.test(skillsWxss),
+    '背包一屏化的纵向节奏没有落到位，或压坏了主卡与书卡');
 });
 
 // 今日修行从自创功法里取候选，频率在新建/编辑功法页设置。
