@@ -364,7 +364,7 @@
 | 打卡未完成降权 | 最多 300 分 | 按当天已记次数占目标的比例线性扣减 |
 | 每日时刻 | 0–1439 分钟，升序去重，最多 20 个 | 存在 `schedule.times`，仅在「不限」以外的频率生效 |
 | 全天窗口均分范围 | 08:00–22:00 | 仅「按次数均分」在窗口为全天时采用 |
-| 功法执行方式 | `plan.executionMode`：`independent` / `sequential`，默认 `sequential` | 老档按是否全部章节都设了独立频率归一；决定调度单元与顺序推进 |
+| 功法执行方式 | `plan.executionMode`：`independent` / `sequential`，新建默认 `independent` | 老档无此字段时按是否全部章节都设了独立频率归一；决定调度单元与顺序推进 |
 | 章节独立频率 | `chapters[i].schedule` 或 `null` | 仅独立执行功法持有；顺序执行一律归整为 `null` |
 | 一致性校验 | 章节 `execMode` 与功法执行方式冲突时拒收 | 作为数据校验规则，归一后章节不落 `execMode` |
 
@@ -482,7 +482,7 @@
 
 **候选与执行方式粒度。** 候选由 `scheduleUnits(plan)` 给出：独立执行的功法每章一个单元（`unitId = planId:chapterId`），顺序执行的功法以整门功法为一个单元（`unitId = planId`），功法自身不与它的独立章节重复占位，因此不会把同一件事推荐两遍。独立单元使用章节自己的频率与计量规则；顺序单元附带 `chapterText`（「第 N 章 · 章节名」）与 `advanceChapterId`，由 `currentChapter(plan, logs)` 算出当前可推进的一章。停用的功法或章节（`plan.paused` / `chapters[i].paused`）不生成候选。
 
-**第一阶段：资格判断。** 先排除「不允许执行」的单元（停用的功法与章节、严格约束不满足、严格事项的时刻或次数记满），再处理「还没到计划日期 / 今天不是约定日」这类只是优先级低的情况：这些单元保留候选并归入自由探索，不隐藏。`strictScheduleOpen(schedule, now, slots)` 定义严格约束：只对 `schedule.strict === true` 生效，指定日期必须恰好是今天，每周或每月事项只允许落在约定日，设了时刻点的必须 `slots.due`，只设时段的要求当前落在时段内，全天时段则不额外限制。`checkIn` 在写入前用同一判断再拦一次：未到时刻返回「还没到设定的时刻」，时刻记满返回「今天的时刻已经记满了」，次数记满返回「今天的次数已经记满了」。
+**第一阶段：资格判断。** 先排除「不允许执行」的单元（停用的功法与章节、严格约束不满足、严格事项的时刻或次数记满），再处理「还没到计划日期 / 今天不是约定日」这类只是优先级低的情况：这些单元保留候选并归入自由探索，不隐藏。`strictScheduleOpen(schedule, now, slots)` 定义严格约束：只对 `schedule.strict === true` 生效，指定日期必须恰好是今天，每周或每月事项只允许落在约定日，设了时刻点的必须 `slots.due`，只设时段的要求当前落在时段内，全天时段则不额外限制。严格约束只在推荐侧生效：不在约定日、未到点、时刻或次数记满时撤下推荐，但 `checkIn` 不再用同一判断拦住写入，时间范围之外与超额仍可随时手动记录。
 
 **第二阶段：推荐类型与排序。** 先定档再打分：今天已有记录（打卡看当天 `hasRecord`，番茄钟看当天是否已有该单元的完成轮）归「继续修行」；否则今天在计划内（`kind === 'any'`，或 `scheduleMatch` 为 `hit`、`waiting`、`passed`）归「开启修行」；其余归「自由探索」。档基分为 `PRACTICE_TIER_BASE = { continue: 3000, start: 2000, explore: 1000 }`，档间差距大于档内调节。继续修行里打卡未达标最优先（`3000 + 220 + (1 - ratio) * 120`，差得越远加分越多）；已达标的打卡降到 1800，当天已练过的番茄钟 1940，都低于开启修行的基分，让位给今天还没开始的事项，但仍留在可尝试列表里可以继续记录。开启修行按频率具体度 `SCHEDULE_KIND_BONUS * 0.5`、当前时刻与槽位（到点 +80、时段内 +60、稍后 −20、已过 −40）调分；自由探索按从未做过 +60，或做过时 `min(days, 14) * 8`，未来日期再 +20。共同项按近 14 天偏好 `min(10, 次数) * 6`、同类计量今天已做过 −15 与 ±5 随机抖动微调。理由码：`inProgress`、`done`、`pomoAgain`、`dueTime`、`laterTime`、`waiting`、`passedTime`、`any`、`never`、`early`、`offDay`、`expired`、`longAgo`、`free`。完成率不是唯一依据，只作为偏好与进度的辅助。
 
@@ -512,7 +512,7 @@
 
 **为什么日期只作参考而不是硬门槛。** 很多人打开小程序只是想随手做一件，未必是今天计划里的那件。若未到日期直接不推荐，想提前体验的功法就找不到；把日期放进自由探索的排序参考，既保留提前体验，也不会压过今天真正在计划里的事项。
 
-**为什么严格约束必须例外。** 吃药这类事项要守时刻与次数，提前或超额记录会误导玩家。把它们做成显式开关，并在推荐与 `checkIn` 两侧同时拦截，才既保住安全约束，又不误伤普通事项的灵活性。
+**为什么严格约束只管推荐、不拦记录。** 吃药这类事项要守时刻与次数，到点前后是否该被推出来由显式开关决定；但用户打开小程序亲手记一笔时，时间范围之外并不该被拦住，尤其是漏记后想补上或临时提前吃了一次。把约束落在推荐侧，既让按点提醒有意义，又保留「计划是方向，不是债务」的自主性。
 
 **为什么已达标不删除而是让位。** 达标后仍可继续记录，是计量规则已经确定的口径；直接把已达标的单元移出推荐会让「想再喝一杯水」找不到入口。保留在可尝试列表、主卡让位给尚未开始的事项，既保证当前推荐有用，也不阻断继续积累。
 
@@ -523,12 +523,12 @@
 3. 未到计划日期就不推荐。与「允许提前体验」冲突，也会让玩家找不到自己想提前做的事。
 4. 按完成率或连续打卡决定推荐。会诱导刷完成率，并在断档时产生惩罚感，只能作为偏好与进度的参考。
 5. 容器功法与它的独立章节同时作为候选。同一件事会被推荐两遍，候选因此只取调度单元。
-6. 严格约束只写在说明里。只靠文案拦不住提前与超额，必须在推荐与记录两侧同时校验。
+6. 把严格约束同时做成记录硬门槛。只在推荐侧按时刻与次数过滤，记录入口一律放行，才不会把按点提醒变成「迟了就不让记」的惩罚。
 7. 给推荐另建任务池或另一条存储。直接读 `state.focus.plans` 与现有日志，避免两份数据漂移与额外迁移。
 
 ### 代码指路
 
-- 引擎：`utils/game/focus.js` 的 `PRACTICE_TIER_BASE`、`recommendPractice`、`measureAmountText`、`strictScheduleOpen`、`normalizeSchedule` 的 `strict` 字段、`normalizeChapters` 与 `scheduleUnits` 的 `paused` 字段、`checkIn` 的严格校验；经 `utils/game/index.js` 与 `utils/game.js` 导出 `recommendPractice` 与 `measureAmountText`，旧 `recommendPick` 已删除。
+- 引擎：`utils/game/focus.js` 的 `PRACTICE_TIER_BASE`、`recommendPractice`、`measureAmountText`、`strictScheduleOpen`、`normalizeSchedule` 的 `strict` 字段、`normalizeChapters` 与 `scheduleUnits` 的 `paused` 字段；经 `utils/game/index.js` 与 `utils/game.js` 导出 `recommendPractice` 与 `measureAmountText`，旧 `recommendPick` 已删除。
 - 页面：`pages/pick/pick`（页头、主卡、还可以尝试、今日已做、自创功法清单）、`pages/plan/plan`（状态与严格约束芯片、章节停用）、`pages/skills/skills`（已停用标签与进度）、`pages/focus/focus`（`from=pick` 来源与一轮收尾）、`pages/focus-log/focus-log`。
 - 文案与说明：`data/copy.js` 的 `UI.pick`（三档、理由、页头、按钮）与 `UI.plan`（状态、严格约束、章节停用），`data/help.js` 的 `pick` 三节与 `plan` 的「停用与严格执行」一节，`data/navigation.js` 的页面标题「今日修行」。
 - 测试：`tests/focus.test.js` 的三条「修行推荐」断言（三档与让位、严格约束与停用、顺序与独立粒度及换一个）与既有打卡、时刻、计量推荐断言；`tests/layout.test.js` 的今日修行页与停用、严格约束接线断言。
@@ -536,7 +536,7 @@
 ### 待验
 
 - 一天里连续记几次打卡后，主卡与还可以尝试的排序是否符合直觉。
-- 打开严格按时刻后，到点前后记录、时刻记满与次数记满的拦截提示是否清楚。
+- 打开严格按时刻后，时间范围之外是否只撤下推荐、手动记录仍顺畅无拦截感。
 - 停用一个章节后，背包、今日修行与今日已做的显示是否一致。
 
 ## 补记轮次（2026-12-24 增补）
@@ -640,6 +640,36 @@
 
 - 独立执行功法内一章番茄、一章打卡时，今日修行主卡与可尝试事项的按钮与理由是否按章切换。
 - 切换执行方式后章节模式的搬运与清空在编辑页是否即时可见。
+
+## 新建与编辑：基础项与高级设置（2026-12-27 增补）
+
+> 一句话：新建功法时只露出最常用的几项，执行方式与时刻等细项收进「高级设置」，让「想开始」不必先交一份完整配置表。
+
+**页面。** `pages/plan/plan` 默认独立执行、默认展示：名称，以及每章的模式、标题、频率类型与重复日、番茄数及每轮专注时长或打卡的计量方式与目标值、添加章节与保存。「高级设置」折叠入口下集中放：执行方式（含顺序执行）、状态（停用）、计量单位与记录方式、起止时段与每日时刻、推荐约束；各章的轮间休息时长与独立执行时的章节停用、计量细项、时刻与按次数均分随同一个开关展开。
+
+**番茄归章节。** 番茄数（`chapters[i].tomatoes`）、每轮专注时长（`chapters[i].focusMin`）与轮间休息（`chapters[i].breakMin`）都归章节，功法层不再有番茄钟时长卡；顺序与独立执行都按章取时长，不同章节可各设各的。老档章节缺时长时由 `normalizeChapters` 继承功法层 `focusMin` / `breakMin`，功法层这两个字段只作新章缺省与旧档回退，运行时的开轮、休息、补记、推荐文案一律经 `chapterFocusMin` / `chapterBreakMin` 读章节值。
+
+**自动展开。** `hasAdvancedFields(draft)` 判断草稿里是否用过任一高级项（切到非默认的顺序执行、停用、章节非默认休息时长等）；编辑已有功法或恢复草稿时若为 true，`showAdvanced` 初始即为 true，避免曾经的配置被折进收起区而像「消失」。手动展开/收起只改视图，不动草稿与存档。
+
+**依据。** 计划时人清楚要做什么，配置负担主要来自一次铺开的执行方式与时刻细节；把架构级分叉与排程细节后置，默认路径只剩「起个名、选模式、定目标、开始」。番茄归章节则让每一章成为可辨认、可单独配时长的那一卷，独立执行时功法层不再出现套在所有章节上的时长卡。自动展开守住编辑态的可发现性。
+
+**代码指路。** `pages/plan/plan.js` 的 `showAdvanced`、`hasAdvancedFields`、`onToggleAdvanced` 与章节级 `onFocusDec/Inc`、`onBreakDec/Inc`；`pages/plan/plan.wxml` 的 `pl-adv`、章节内时长步进与 `<block wx:if="{{showAdvanced}}">`；`utils/game/focus.js` 的 `normalizeChapters`、`chapterFocusMin`、`chapterBreakMin`、`createFocusRuntime`、`startBreakRuntime`、`makeupFocusLog`；`data/copy.js` 的 `UI.plan.advanced*`；`data/help.js` 的 `plan` 主题。
+
+**测试。** `tests/layout.test.js` 的「新建功法：基础项默认可见，执行方式与时刻等细项收进高级设置」断言，钉住基础区与高级区的绑定划分、默认独立执行及自动展开；`tests/focus.test.js` 的「番茄时长归章节」断言，钉住开轮、休息、补记按章取时长与老档继承。
+
+## 默认独立执行（2026-12-27 增补）
+
+> 一句话：新建功法默认就是独立执行，每章各自成为一件可推荐、可配模式与计量的事；顺序执行退到「高级设置」里由需要 sequential 推进的人主动切换。
+
+**改动。** `pages/plan/plan.js` 的 `defaultDraft()` 与页面初始 `data` 中 `executionMode` 改为 `independent`、`isIndependent` 改为 `true`；`hasAdvancedFields` 的自动展开条件由「用过独立执行」翻转为「用过顺序执行」，使新建页仍保持高级设置收起，而编辑顺序功法时自动展开。`sanitizeDraft` 对缺少 `executionMode` 的旧草稿仍按 `sequential` 恢复，避免把旧草稿里按功法层存的频率与计量误读成章节配置；引擎 `executionModeOf` 的老档推断与测试不变。
+
+**章节频率留在基础区。** 独立执行时每章的频率类型与重复日（含指定日期）放在章节基础区，不受「高级设置」折叠控制；只有每日时刻、起止时段、按次数均分与推荐约束收进高级区。`hasAdvancedFields` 对章节 `schedule` 只检查高级项，不因某章频率类型与功法层不同而自动展开。
+
+**依据。** 计划时人清楚要做什么，而多数自创功法（如「日常生活」下的喝水、晨读、吃药）本来就是几件各自排程的事；让独立执行成为默认，新建时不必先做一个「章节怎么组织」的架构级选择，且每章的模式、计量、频率与时长都遵循同一套单元模型，功法层不再出现套在所有章节上的模式与频率卡。顺序推进是特例而非默认，收进高级设置。
+
+**代码指路。** `pages/plan/plan.js` 的 `defaultDraft`、`data`、`hasAdvancedFields`、`sanitizeDraft`；`data/help.js` 的 `plan` 主题「一门功法就是一件可以反复做的事」。
+
+**测试。** `tests/layout.test.js` 的「新建功法：基础项默认可见，执行方式与时刻等细项收进高级设置」断言钉住默认独立执行与顺序执行才自动展开；`tests/focus.test.js` 的「执行方式归一」断言继续钉住老档缺省为顺序执行。
 
 ## 待验
 

@@ -332,8 +332,8 @@ function scheduleText(schedule) {
   return prefix + win;
 }
 
-// 严格模式（吃药这类需要遵守时刻与次数约束的事项）：只在约定日、到点或时段内可执行，
-// 时刻记满或次数记满后不再接受新的记录；非严格模式随时可以提前体验，时刻只是排序参考。
+// 严格模式（吃药这类需要守时刻与次数的事项）：只控制推荐是否出现，
+// 不在约定日、未到点、时刻或次数记满时从推荐中撤下；记录入口一律放行，随时可手动补记。
 function strictScheduleOpen(schedule, now, slots) {
   const s = normalizeSchedule(schedule);
   if (!s.strict) return true;
@@ -448,10 +448,13 @@ function legacyMeasureTarget(raw, schedule) {
 // 模式、计量规则与频率一样归调度单元：独立执行时每章各带一套，顺序执行时只有功法自身持有。
 // 老档的独立章节没有自己的模式时继承功法模式；若设了时刻点且没有自己的计量规则，
 // 就按该章时刻点个数计次，保持旧口径。
-function normalizeChapters(raw, executionMode, fallbackMeasure, fallbackMode) {
+function normalizeChapters(raw, executionMode, fallbackMeasure, fallbackMode, fallbackFocusMin, fallbackBreakMin) {
   const own = executionMode === 'independent';
   const fallback = normalizeMeasure(fallbackMeasure);
   const baseMode = PLAN_MODES.indexOf(fallbackMode) >= 0 ? fallbackMode : 'pomodoro';
+  // 番茄时长归章节；老档章节没带时长时继承功法层默认值，保证旧档口径不变。
+  const defaultFocusMin = snapFocus(fallbackFocusMin);
+  const defaultBreakMin = clampInt(fallbackBreakMin, FOCUS_LIMITS.breakMin, FOCUS_LIMITS.breakMax, FOCUS_LIMITS.breakDefault);
   const out = [];
   const src = Array.isArray(raw) ? raw : [];
   const seen = {};
@@ -475,6 +478,9 @@ function normalizeChapters(raw, executionMode, fallbackMeasure, fallbackMode) {
       id: id,
       title: text(c.title, FOCUS_LIMITS.chapterTitleMax) || ('第 ' + (out.length + 1) + ' 章'),
       tomatoes: clampInt(c.tomatoes, FOCUS_LIMITS.tomatoesMin, FOCUS_LIMITS.tomatoesMax, 1),
+      focusMin: snapFocus(c.focusMin !== undefined && c.focusMin !== null ? c.focusMin : defaultFocusMin),
+      breakMin: clampInt(c.breakMin !== undefined && c.breakMin !== null ? c.breakMin : defaultBreakMin,
+        FOCUS_LIMITS.breakMin, FOCUS_LIMITS.breakMax, FOCUS_LIMITS.breakDefault),
       // 独立执行才有自己的模式、频率与计量规则；顺序执行一律跟随功法，不残留旧配置。
       mode: own ? (PLAN_MODES.indexOf(c.mode) >= 0 ? c.mode : baseMode) : null,
       schedule: cs,
@@ -485,6 +491,8 @@ function normalizeChapters(raw, executionMode, fallbackMeasure, fallbackMode) {
   if (!out.length) {
     out.push({
       id: 'ch_1', title: '第 1 章', tomatoes: 1,
+      focusMin: defaultFocusMin,
+      breakMin: defaultBreakMin,
       mode: own ? baseMode : null,
       schedule: own ? normalizeSchedule(null) : null,
       measure: own ? normalizeMeasure(fallback) : null,
@@ -492,6 +500,26 @@ function normalizeChapters(raw, executionMode, fallbackMeasure, fallbackMode) {
     });
   }
   return out;
+}
+
+function chapterOf(plan, chapterId) {
+  if (!plan || !Array.isArray(plan.chapters) || !chapterId) return null;
+  for (let i = 0; i < plan.chapters.length; i += 1) {
+    if (plan.chapters[i].id === chapterId) return plan.chapters[i];
+  }
+  return null;
+}
+
+// 番茄时长归章节，老档或草稿缺字段时回退功法层默认值。
+function chapterFocusMin(plan, chapter) {
+  if (chapter && chapter.focusMin !== undefined && chapter.focusMin !== null) return snapFocus(chapter.focusMin);
+  return snapFocus(plan && plan.focusMin);
+}
+
+function chapterBreakMin(plan, chapter) {
+  const raw = (chapter && chapter.breakMin !== undefined && chapter.breakMin !== null)
+    ? chapter.breakMin : (plan && plan.breakMin);
+  return clampInt(raw, FOCUS_LIMITS.breakMin, FOCUS_LIMITS.breakMax, FOCUS_LIMITS.breakDefault);
 }
 
 function modeOf(raw) {
@@ -567,15 +595,17 @@ function createPlan(input, now) {
   const schedule = normalizeSchedule(raw.schedule);
   const measure = normalizeMeasure(raw.measure, legacyMeasureTarget(raw, schedule));
   const baseMode = modeOf(raw);
-  const chapters = normalizeChapters(raw.chapters, execMode, measure, baseMode);
+  const focusMin = snapFocus(raw.focusMin);
+  const breakMin = clampInt(raw.breakMin, FOCUS_LIMITS.breakMin, FOCUS_LIMITS.breakMax, FOCUS_LIMITS.breakDefault);
+  const chapters = normalizeChapters(raw.chapters, execMode, measure, baseMode, focusMin, breakMin);
   return {
     id: uid('own', ts),
     name: text(raw.name, FOCUS_LIMITS.nameMax) || '未命名功法',
     // 顺序执行的模式归功法；独立执行的模式归各章，功法层只留首章模式作缺省。
     mode: execMode === 'independent' ? chapterModeOf(chapters[0], { mode: baseMode }) : baseMode,
     target: measure.target,
-    focusMin: snapFocus(raw.focusMin),
-    breakMin: clampInt(raw.breakMin, FOCUS_LIMITS.breakMin, FOCUS_LIMITS.breakMax, FOCUS_LIMITS.breakDefault),
+    focusMin: focusMin,
+    breakMin: breakMin,
     executionMode: execMode,
     paused: !!raw.paused,
     chapters: chapters,
@@ -892,7 +922,7 @@ function recommendPractice(state, opts) {
         lastAt: last,
         slotTime: slots && slots.nextTime >= 0 ? hhmm(slots.nextTime) : '',
         progressText: isCheckin ? measureProgressText(progress) : '',
-        bigText: isCheckin ? measureAmountText(progress) : (p.focusMin + ' 分钟'),
+        bigText: isCheckin ? measureAmountText(progress) : (chapterFocusMin(p, chapter) + ' 分钟'),
         typeKey: isCheckin ? 'm:' + progress.type : 'pomo',
         score: Math.round(score * 100) / 100,
       });
@@ -1007,7 +1037,7 @@ function savePlan(state, input, now) {
   const focusMin = snapFocus(raw.focusMin);
   const breakMin = clampInt(raw.breakMin, FOCUS_LIMITS.breakMin, FOCUS_LIMITS.breakMax, FOCUS_LIMITS.breakDefault);
   const baseMode = modeOf(raw);
-  const chapters = normalizeChapters(raw.chapters, execMode, measure, baseMode);
+  const chapters = normalizeChapters(raw.chapters, execMode, measure, baseMode, focusMin, breakMin);
   const mode = execMode === 'independent' ? chapterModeOf(chapters[0], { mode: baseMode }) : baseMode;
   const id = typeof raw.id === 'string' && raw.id ? raw.id.slice(0, 48) : '';
   let found = -1;
@@ -1125,7 +1155,9 @@ function normalizePlan(raw) {
   const baseMode = modeOf(raw);
   const schedule = normalizeSchedule(raw.schedule);
   const measure = normalizeMeasure(raw.measure, legacyMeasureTarget({ mode: baseMode, target: raw.target }, schedule));
-  const chapters = normalizeChapters(raw.chapters, execMode, measure, baseMode);
+  const focusMin = snapFocus(raw.focusMin);
+  const breakMin = clampInt(raw.breakMin, FOCUS_LIMITS.breakMin, FOCUS_LIMITS.breakMax, FOCUS_LIMITS.breakDefault);
+  const chapters = normalizeChapters(raw.chapters, execMode, measure, baseMode, focusMin, breakMin);
   return {
     id: raw.id.slice(0, 48),
     name: text(raw.name, FOCUS_LIMITS.nameMax) || '未命名功法',
@@ -1268,17 +1300,6 @@ function checkIn(state, planId, now, chapterId, actualValue) {
     return { ok: false, msg: chapter ? '这一章不是打卡模式' : '这门功法不是打卡模式' };
   }
   const measure = u ? u.measure : normalizeMeasure(plan.measure);
-  const wholeSchedule = u ? u.schedule : scheduleOf(plan);
-  const strictFilter = u && u.strictChapter ? cid : undefined;
-  const beforeSlots = scheduleSlots(wholeSchedule, state.focus.logs, ts, plan.id, strictFilter);
-  if (wholeSchedule.strict) {
-    if (!strictScheduleOpen(wholeSchedule, ts, beforeSlots)) return { ok: false, msg: '还没到设定的时刻' };
-    if (beforeSlots && beforeSlots.complete) return { ok: false, msg: '今天的时刻已经记满了' };
-    if (measure.recordMode === 'count'
-      && todayCheckinCount(state, planId, ts, cid) >= measure.target) {
-      return { ok: false, msg: '今天的次数已经记满了' };
-    }
-  }
   let value = 1;
   if (measure.recordMode === 'count') {
     value = 1;
@@ -1406,8 +1427,8 @@ function computeFocusStats(state, planId, now) {
 function createFocusRuntime(plan, chapter, opts, now) {
   const ts = now || Date.now();
   const o = opts || {};
-  // 每门功法自带时长，任务推荐直接开对应功法的轮，不必另传时长。
-  const min = Number(plan.focusMin) || FOCUS_LIMITS.focusDefault;
+  // 番茄时长归章节，老档缺字段时回退功法默认值。
+  const min = chapterFocusMin(plan, chapter);
   const plannedSec = Math.max(60, Math.floor(min * 60));
   return {
     runId: uid('run', ts),
@@ -1427,7 +1448,7 @@ function createFocusRuntime(plan, chapter, opts, now) {
 function startBreakRuntime(prev, plan, now) {
   const ts = now || Date.now();
   const p = prev || {};
-  const breakMin = clampInt(plan.breakMin, FOCUS_LIMITS.breakMin, FOCUS_LIMITS.breakMax, FOCUS_LIMITS.breakDefault);
+  const breakMin = chapterBreakMin(plan, chapterOf(plan, p.chapterId));
   const plannedSec = breakMin * 60;
   return {
     runId: 'brk_' + Math.floor(ts).toString(36),
@@ -1542,7 +1563,7 @@ function makeupFocusLog(state, planId, opts, now) {
   const u = unitOf(plan, chapter.id);
   const mode = u ? u.mode : modeOf(plan);
   if (mode !== 'pomodoro') return null;
-  const min = Number(plan.focusMin) || FOCUS_LIMITS.focusDefault;
+  const min = chapterFocusMin(plan, chapter);
   const plannedSec = Math.max(60, Math.floor(min * 60));
   return {
     id: uid('mkp', ts),
@@ -1602,6 +1623,9 @@ module.exports = {
   estimateMinutes: estimateMinutes,
   formatEstimate: formatEstimate,
   currentChapter: currentChapter,
+  chapterOf: chapterOf,
+  chapterFocusMin: chapterFocusMin,
+  chapterBreakMin: chapterBreakMin,
   normalizePlan: normalizePlan,
   normalizeLog: normalizeLog,
   normalizeFocus: normalizeFocus,

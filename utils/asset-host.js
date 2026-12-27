@@ -26,9 +26,11 @@ function home(name) {
     return ASSET_HOST + '/home/' + name + (HOME_JPG[name] ? '.jpg' : '.png') + '?v=' + HOME_VER;
 }
 
-// 宗门驻地场景图：宽幅插画，jpeg 更省流量
+// 宗门驻地场景图：宽幅插画，jpeg 更省流量。
+// 与 home() 同一套版本号策略：重画素材时把 SECT_VER 加一，地址一变就重新拉取。
+const SECT_VER = '2';
 function sect(name) {
-  return ASSET_HOST + '/sect/' + name + '.jpg';
+  return ASSET_HOST + '/sect/' + name + '.jpg' + '?v=' + SECT_VER;
 }
 
 // 云端字体：标题与数字用的霞鹜文楷屏显版子集（scripts/gen-font.js 生成）。

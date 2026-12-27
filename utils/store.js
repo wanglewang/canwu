@@ -183,10 +183,12 @@ function commitCritical(mutator) {
   return commit(mutator, { immediate: true });
 }
 
-function settle() {
+// 结算闭关并发放一次性礼包。opts.silent：收益照常入账，只是不弹窗——
+// 切前后台回小程序时用它，弹窗只留给冷启动那次真正的「回来了」。
+function settle(opts) {
   const s = get();
   const report = game.settleOffline(s);
-  if (report) offlineReport = report;
+  if (report && !(opts && opts.silent)) offlineReport = report;
   // 一次性礼包挂在结算这一步：此时 state 已经是最终那份（hydrate 的云端覆盖、
   // 导入存档、冲突处理都走完了），发完立刻落盘，pending 会让云端也拿到记账。
   const gift = game.grantGifts(s);

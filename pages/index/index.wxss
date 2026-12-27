@@ -1,98 +1,67 @@
-/* 宗门：驻地场景卡 + 六格山门去处 + 宗门事务。
+/* 宗门：整幅竖幅全景画屏 + 七座建筑热区 + 执事堂半屏弹层。
    全部走 --c-imm-* 令牌，昼夜随 .pg--t-night 切换，不写裸色值。 */
 
-.pg--imm .alert-bar {
-    border: 1rpx solid var(--c-imm-gold-dim);
-    background: var(--c-imm-gold-soft);
-    color: var(--c-imm-text);
-}
-
-.pg--imm .alert-bar__text { color: var(--c-imm-text); }
-.pg--imm .alert-bar__action { color: var(--c-imm-gold-text); }
-
-/* 页头下只保留一段间距，避免与首个小节的上边距叠加。 */
-.pg--index .pg-mast {
-    margin-bottom: 0;
-}
-
-.pg--index .pg-mast + .sect-sec {
-    margin-top: 24rpx;
-}
-
-/* ---------- 宗门驻地卡：整幅全景插画，六门匾额热区直接浮在建筑上 ---------- */
-.sect-hero {
-    margin-top: 22rpx;
-    padding: 14rpx 14rpx 0;
-    border: 1rpx solid var(--c-imm-line);
-    border-radius: 30rpx;
-    background-color: var(--c-imm-tile);
-    background-image: linear-gradient(180deg, var(--c-imm-panel-2) 0%, var(--c-imm-tile) 100%);
-    box-shadow: var(--sh-card-hi);
-}
-
-.sect-map {
-    position: relative;
-    border-radius: 22rpx;
-    overflow: hidden;
-}
-
-.sect-map__art {
-    display: block;
-    width: 100%;
-    border-radius: 22rpx;
-    background-color: var(--c-imm-azure-soft);
-}
-
-.sect-hero__meta {
+/* 同步异常浮层：压在画屏顶部，正常状态不占任何文字。 */
+.pg--index .alert-bar {
+    position: absolute;
+    left: 21rpx;
+    right: 21rpx;
+    top: 16rpx;
+    z-index: 5;
     display: flex;
     align-items: center;
     justify-content: space-between;
     gap: 16rpx;
-    padding: 20rpx 10rpx 22rpx;
-}
-
-.sect-hero__meta-text {
-    color: var(--c-imm-text-2);
-    font-size: 25rpx;
-    line-height: 1.3;
-    letter-spacing: 1rpx;
-}
-
-/* ---------- 小节标题 ---------- */
-.sect-sec {
-    display: flex;
-    align-items: center;
-    gap: 12rpx;
-    margin: 30rpx 0 0;
-}
-
-.sect-sec__dia {
-    flex: none;
-    width: 16rpx;
-    height: 16rpx;
-    border-radius: 3rpx;
-    background-color: var(--c-imm-primary);
-    box-shadow: 0 0 0 4rpx var(--c-imm-primary-soft);
-    transform: rotate(45deg);
-}
-
-.sect-sec__title {
-    flex: none;
+    padding: 16rpx 22rpx;
+    border: 1rpx solid var(--c-imm-gold-dim);
+    border-radius: var(--r-md);
+    background: var(--c-imm-panel);
     color: var(--c-imm-text);
-    font-size: var(--fs-h2);
-    font-weight: 700;
-    letter-spacing: 2rpx;
-    line-height: 1.2;
 }
 
-.sect-sec__line {
-    flex: 1;
-    height: 1rpx;
-    background-color: var(--c-imm-line-soft);
+.pg--index .alert-bar__text { color: var(--c-imm-text); }
+.pg--index .alert-bar__action { color: var(--c-imm-gold-text); }
+
+/* ---------- 画屏：宽恒 750rpx、高跟随一屏视口，底图按 750×1608 原比例铺开，
+   页面不产生纵向滚动 ---------- */
+.pg.pg--index {
+    position: relative;
+    width: 750rpx;
+    height: 100vh;
+    min-height: 0;
+    padding: 0;
+    overflow: hidden;
+    background-color: var(--c-imm-bg);
 }
 
-/* ---------- 图上的六座建筑就是入口：完全透明的命中区，按下才浮起一片金光 ---------- */
-.sect-map .imm-grid {
+.sect-view {
+    position: relative;
+    width: 750rpx;
+    height: 100vh;
+    overflow: hidden;
+    background-color: var(--c-imm-bg);
+}
+
+.sect-stage {
+    position: relative;
+    width: 750rpx;
+    height: 100vh;
+    overflow: hidden;
+    z-index: 1;
+}
+
+.sect-bg {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 750rpx;
+    height: 1608rpx;
+    z-index: 0;
+    background-color: var(--c-imm-azure-soft);
+}
+
+/* ---------- 七座建筑就是入口：完全透明的命中区，按下才浮起一片金光 ---------- */
+.sect-stage .imm-grid {
     position: absolute;
     left: 0;
     top: 0;
@@ -108,17 +77,14 @@
     overflow: visible;
 }
 
-.sect-map .imm-grid .sect-spot {
+.sect-stage .imm-grid .sect-spot {
     position: absolute;
     width: auto;
     height: auto;
     border: 0;
 }
 
-.sect-map .imm-grid .imm-tile:nth-child(3n) { border-right: 0; }
-.sect-map .imm-grid .imm-tile:nth-last-child(-n + 3) { border-bottom: 0; }
-
-.sect-map .imm-grid .imm-tile__inner {
+.sect-stage .imm-grid .imm-tile__inner {
     box-sizing: border-box;
     display: block;
     width: 100%;
@@ -131,13 +97,13 @@
     transition: background-color var(--dur-fast) var(--ease), box-shadow var(--dur-fast) var(--ease);
 }
 
-.sect-map .imm-grid .imm-tile__inner.sect-spot__hit--on {
+.sect-stage .imm-grid .imm-tile__inner.sect-spot__hit--on {
     background-image: radial-gradient(circle at 50% 55%, var(--c-imm-gold-soft), transparent 74%);
     box-shadow: inset 0 0 0 2rpx var(--c-imm-gold-dim);
 }
 
-/* 建筑脚下的门名：无底无框的落款字，奶白字身 + 深蓝描边，压在画面上也读得清 */
-.sect-map .sect-spot__label {
+/* 建筑脚下的门名：无底无框的落款字，奶白字身 + 深底描边，压在画面上也读得清 */
+.sect-stage .sect-spot__label {
     position: absolute;
     left: 50%;
     bottom: 12rpx;
@@ -152,42 +118,228 @@
     pointer-events: none;
 }
 
-/* ---------- 宗门事务 ---------- */
-.sect-tasks {
-    margin-top: 22rpx;
+/* 执事堂热区的可领红点：三课可领或打坐可收时亮起，样式对齐主页日常胶囊的朱砂点 */
+.sect-spot__dot {
+    position: absolute;
+    top: 10rpx;
+    right: 14rpx;
+    width: 18rpx;
+    height: 18rpx;
+    box-sizing: border-box;
+    border: 2rpx solid var(--c-imm-panel);
+    border-radius: 50%;
+    background: var(--c-imm-primary);
+    box-shadow: 0 0 0 2rpx var(--c-imm-primary-soft);
 }
 
-.sect-task__mark {
+/* ---------- 执事堂弹层：贴底半屏卡，日常四行与最近事迹都在这一层 ---------- */
+.biz-sheet {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    display: flex;
+    flex-direction: column;
+    max-height: 82vh;
+    padding: var(--sp-5) var(--sp-5) calc(var(--sp-4) + env(safe-area-inset-bottom));
+    border: 1rpx solid var(--c-imm-line);
+    border-radius: 36rpx 36rpx 0 0;
+    background: var(--c-imm-panel);
+    box-shadow: var(--sh-card-hi);
+}
+
+.biz-sheet__head {
     flex: none;
-    width: 72rpx;
-    height: 72rpx;
     display: flex;
     align-items: center;
-    justify-content: center;
-    border: 1rpx solid var(--c-imm-gold-dim);
-    border-radius: var(--r-sm);
-    background-image: radial-gradient(circle at 50% 42%, var(--c-imm-gold-soft), transparent 62%);
-    color: var(--c-imm-text-2);
-    font-family: var(--font-display);
-    font-size: 30rpx;
+    justify-content: space-between;
+    margin-bottom: var(--sp-4);
+}
+
+.biz-sheet__title {
+    color: var(--c-imm-text);
+    font-size: var(--fs-h2);
+    font-weight: 700;
+    letter-spacing: 2rpx;
+}
+
+.biz-sheet__help { flex: none; }
+
+.biz-sheet__body {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    gap: var(--sp-4);
+}
+
+.biz-sheet__actions {
+    flex: none;
+    margin-top: var(--sp-4);
+}
+
+/* ---------- 弹层四行：机缘 / 打坐 / 份例 / 三课，样式随行迁自主页日常弹层 ---------- */
+.daily-row {
+    padding: var(--sp-4) var(--sp-5);
+    border: 1rpx solid var(--c-imm-line-soft);
+    border-radius: var(--r-md);
+    background: var(--c-imm-bg-2);
+}
+
+.daily-row__head {
+    display: flex;
+    align-items: center;
+    gap: var(--sp-3);
+}
+
+.daily-row__ico {
+    width: 56rpx;
+    height: 56rpx;
+    flex: none;
+}
+
+.daily-row__body {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 2rpx;
+}
+
+.daily-row__name {
+    color: var(--c-imm-text);
+    font-size: var(--fs-body-sm);
+    font-weight: 700;
+}
+
+.daily-row__sub {
+    color: var(--c-imm-text-3);
+    font-size: var(--fs-caption);
+    line-height: 1.4;
+}
+
+.daily-row__sub--jade { color: var(--c-imm-jade); }
+.daily-row__sub--go { color: var(--c-imm-gold-text); font-weight: 700; }
+
+.daily-row__bar { margin-top: var(--sp-2); }
+
+.daily-row__state { flex: none; }
+
+.daily-row__arrow {
+    flex: none;
+    color: var(--c-imm-gold-text);
+    font-size: var(--fs-h3);
     font-weight: 700;
     line-height: 1;
 }
 
-.sect-task__arrow {
-    flex: none;
+.daily-row__note {
+    display: block;
+    margin-top: var(--sp-3);
     color: var(--c-imm-text-3);
-    font-family: var(--font-display);
-    font-size: 34rpx;
-    line-height: 1;
+    font-size: var(--fs-caption);
 }
 
-.sect-news {
-    padding: 20rpx var(--sp-6) 22rpx;
+/* 行内「领取」按钮压到次级尺寸；选择器带上 .pg--index 才压得过后面的主按钮样式。 */
+.pg--index .daily-row__btn {
+    flex: none;
+    height: 64rpx;
+    padding: 0 var(--sp-5);
+    font-size: var(--fs-body-sm);
+    letter-spacing: 1rpx;
+}
+
+/* 三课的三步小卡：勾叉收进圆徽，完成格换石绿淡底。 */
+.sect-quest__steps {
+    display: flex;
+    gap: var(--sp-2);
+    margin-top: var(--sp-2);
+}
+
+.sect-quest__step {
+    position: relative;
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: var(--sp-2);
+    box-sizing: border-box;
+    padding: var(--sp-4) var(--sp-2) var(--sp-3);
+    border: 1rpx solid var(--c-imm-line-soft);
+    border-radius: var(--r-md);
+    background: var(--c-imm-panel);
+}
+
+.sect-quest__step--done {
+    border-color: var(--c-imm-jade-dim);
+    background: var(--c-imm-jade-soft);
+}
+
+.sect-quest__ico {
+    width: 64rpx;
+    height: 64rpx;
+}
+
+.sect-quest__name {
+    color: var(--c-imm-text-2);
+    font-size: 22rpx;
+    line-height: 1.35;
+    text-align: center;
+}
+
+.sect-quest__step--done .sect-quest__name { color: var(--c-imm-text); }
+
+.sect-quest__step .quest-mark {
+    position: absolute;
+    top: 8rpx;
+    right: 8rpx;
+    width: 28rpx;
+    height: 28rpx;
+    margin-right: 0;
+}
+
+.sect-quest__step .quest-mark--done::after {
+    left: 8rpx;
+    top: 4rpx;
+    width: 7rpx;
+    height: 13rpx;
+}
+
+.quest-mark {
+    width: 32rpx;
+    height: 32rpx;
+    border: 2rpx solid var(--c-imm-line);
+    border-radius: 50%;
+    box-sizing: border-box;
+    flex-shrink: 0;
+}
+
+.quest-mark--done {
+    background: var(--c-imm-jade);
+    border-color: var(--c-imm-jade);
+    position: relative;
+}
+
+.quest-mark--done::after {
+    content: '';
+    position: absolute;
+    left: 9rpx;
+    top: 5rpx;
+    width: 8rpx;
+    height: 15rpx;
+    border-right: 3rpx solid var(--c-imm-panel);
+    border-bottom: 3rpx solid var(--c-imm-panel);
+    transform: rotate(45deg);
+}
+
+/* ---------- 最近事迹：只读存档里的真记录 ---------- */
+.biz-news {
+    padding: var(--sp-3) var(--sp-1);
     border-top: 1rpx solid var(--c-imm-line-soft);
 }
 
-.sect-news__label {
+.biz-news__label {
     display: block;
     margin-bottom: 10rpx;
     color: var(--c-imm-text-3);
@@ -195,37 +347,41 @@
     letter-spacing: 3rpx;
 }
 
-.sect-news__list {
-    display: block;
-}
-
-.sect-news__item {
+.biz-news__item {
     display: flex;
     align-items: flex-start;
     gap: 10rpx;
 }
 
-.sect-news__item + .sect-news__item {
+.biz-news__item + .biz-news__item {
     margin-top: 8rpx;
 }
 
-.sect-news__dot {
+.biz-news__dot {
     flex: none;
     color: var(--c-imm-gold);
     font-size: 14rpx;
     line-height: 2.2;
 }
 
-.sect-news__text {
+.biz-news__text {
     flex: 1;
     color: var(--c-imm-text-2);
     font-size: var(--fs-caption);
     line-height: 1.5;
 }
 
-.sect-news__empty {
+.biz-news__empty {
     display: block;
     color: var(--c-imm-text-3);
     font-size: var(--fs-caption);
     line-height: 1.5;
+}
+
+/* 今日机缘的叙事正文：弹窗里唯一的整段文字，注脚色承托。 */
+.chance-text {
+    display: block;
+    color: var(--c-imm-text-2);
+    font-size: var(--fs-body);
+    line-height: var(--lh-body);
 }

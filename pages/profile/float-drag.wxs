@@ -1,5 +1,5 @@
-// 自创功法浮标的视图层手势：触摸全程在 WXS 里改写 transform，不跨线程 setData，
-// 所以拖动贴着手指走；轻点走 openOwn，拖动结束由页面写盘。边界由 JS 算好放进 dataset。
+// 日常浮标的视图层手势：触摸全程在 WXS 里改写 transform，不跨线程 setData，
+// 所以拖动贴着手指走；轻点走 openToday（直达今日修行页），拖动结束由页面写盘。边界由 JS 算好放进 dataset。
 function finite(n) {
   return n === n && n >= -999999 && n <= 999999;
 }
@@ -57,7 +57,7 @@ function onEnd(event, ownerInstance) {
   drag = null;
   if (!s) return;
   if (!s.moved) {
-    ownerInstance.callMethod('openOwn');
+    ownerInstance.callMethod('openToday');
     return;
   }
   ownerInstance.callMethod('onOwnDrop', { x: s.x, y: s.y, moved: true });

@@ -80,18 +80,6 @@ function toast(title) {
   wx.showToast({ title: title, icon: 'none', duration: 1800 });
 }
 
-// 三课步骤的圆徽图标名：引擎只报 key，图标资源名在这里对上，页面不再各写一套。
-const QUEST_ICON = { practice: 'practice', battle: 'battle', fene: 'daily' };
-
-function questView(q) {
-  if (!q) return null;
-  return Object.assign({}, q, {
-    steps: q.steps.map(function (s) {
-      return Object.assign({}, s, { icon: QUEST_ICON[s.key] || 'daily' });
-    }),
-  });
-}
-
 // 版本号只用来给玩家报「你在哪个版本」，出问题好对账。
 // 开发者工具里 getAccountInfoSync().miniProgram.version 是空串，此时报「开发版」。
 function appVersion() {
@@ -162,21 +150,10 @@ Page({
     showAch: false,
     showSettings: false,
     showWorld: false,
-    // 从宗门页迁来的日常与资源：灵力/灵石胶囊、今日机缘、打坐、份例与三课。
+    // 修行动态与资源详情：灵力 / 灵石胶囊各自点开详情弹层。
+    // 日常四行（机缘 / 打坐 / 份例 / 三课）已迁往宗门执事堂弹层，主页不再摆日常入口。
     goal: null,
-    chance: null,
-    dailyReady: false,
-    dailyGain: '',
-    dailyCount: 0,
-    dailyTarget: 0,
-    dailyLeft: 0,
-    dailyClaimed: false,
-    dailyPct: 0,
-    dailyDot: false,
-    showDaily: false,
-    quest: null,
     idleReady: false,
-    idleText: '',
     idleShort: '',
     exchange: null,
     showExchange: false,
@@ -184,7 +161,6 @@ Page({
     showQiDetail: false,
     showStoneDetail: false,
     qiPct: 0,
-    showChance: false,
     showOffline: false,
     offline: null,
     showGift: false,
@@ -302,7 +278,7 @@ Page({
       };
     });
 
-    // 从宗门页迁来的资源与日常：数值全部读引擎现值，页面不另算一份。
+    // 从宗门页迁走的日常之外，主页仍保留的资源兑换：数值全部读引擎现值，页面不另算一份。
     const quote = engine.exchangeQuote(state);
     const shortName = function (name) { return String(name || '').split(skillsData.NAME_RULE.sep).pop(); };
     const near = engine.getSkillList(state).filter(function (s) { return s.unlocked && !s.maxed && s.percent >= 75; });
@@ -352,18 +328,6 @@ Page({
         action: copy.UI.goal.goBag,
       };
     }
-    const dailyReady = !ov.daily.claimed && ov.daily.count >= ov.daily.target;
-    const dailyWill = Math.min(ov.daily.qi, ov.qiFree);
-    const dailyGain = dailyWill >= ov.daily.qi
-      ? copy.formatGain(dailyWill, 0)
-      : (dailyWill > 0
-        ? '灵力 +' + dailyWill + '（气海只余 ' + ov.qiFree + '）'
-        : '气海满了 · 先练一局再来领');
-    const dailyClaimed = !!ov.daily.claimed;
-    const dailyPct = ov.daily.target ? Math.min(100, Math.round(ov.daily.count / ov.daily.target * 100)) : 0;
-    const questViewData = questView(ov.quest);
-    // 右上角红点：打坐可收 / 份例可领 / 三课可领，任一成立才亮。
-    const dailyDot = dailyReady || !!(questViewData && questViewData.ready) || this.data.idleReady;
     const breakList = [{
       text: '战力 ' + ov.power + ' / ' + (bt.need || ov.power),
       pct: powerPct,
@@ -418,16 +382,6 @@ Page({
       titlePct: titlePct,
       achPct: achPct,
       goal: goal,
-      chance: engine.dailyChance(),
-      dailyReady: dailyReady,
-      quest: questViewData,
-      dailyCount: ov.daily.count,
-      dailyTarget: ov.daily.target,
-      dailyLeft: Math.max(0, ov.daily.target - ov.daily.count),
-      dailyGain: dailyGain,
-      dailyClaimed: dailyClaimed,
-      dailyPct: dailyPct,
-      dailyDot: dailyDot,
       qiPct: qiPct,
       exchange: quote,
     });
@@ -449,44 +403,18 @@ Page({
   },
 
   // 打坐能收多少：只算不写，结算在引擎里（与冷启动那次闭关同一套算法）。
+  // 打坐的领取操作已迁往宗门执事堂，主页灵力详情只报待收数字。
   refreshIdle: function () {
     const state = store.get();
     if (!state) return;
     const pending = engine.idlePending(state);
-    // 一分钟只有 0.5 点，取整后可能还是 0：那一行写着「灵力 +0」比不出现更糟。
     // 闭关只有灵力这一条产出（不推进度），满池就没有可收的东西——不摆一个收不到的入口，
     // 满池这件事由修行动态的「灵力已满」去说。
     const ready = pending.minutes >= 1 && pending.qi >= 1;
-    const text = ready
-      ? '已坐 ' + pending.minutes + ' 分 · 灵力 +' + pending.qi + ' / 上限 ' + pending.qiCap
-      : '';
-    const dailyDot = this.data.dailyReady || !!(this.data.quest && this.data.quest.ready) || ready;
     this.setData({
       idleReady: ready,
-      idleText: text,
       idleShort: ready ? '可收 +' + pending.qi : '',
-      dailyDot: dailyDot,
     });
-  },
-
-  // 日常弹层：右上角按钮点开，四行（机缘 / 打坐 / 份例 / 三课）都在这一层里。
-  openDaily: function () {
-    this.refresh();
-    this.setData({ showDaily: true });
-  },
-  closeDaily: function () { this.setData({ showDaily: false }); },
-
-  onMeditate: function () {
-    const r = store.commitCritical(function (s) { return engine.meditate(s); });
-    if (!r.ok) { toast(r.msg); return false; }
-    toast('打坐 ' + r.minutes + ' 分：灵力 +' + r.qi + '（' + r.qiCap + ' 满）');
-    this.refresh();
-    return true;
-  },
-
-  // 灵力详情弹层里点「领取」：领完顺手收起详情，回主页看新数值。
-  onMeditateDetail: function () {
-    if (this.onMeditate()) this.setData({ showQiDetail: false });
   },
 
   maybeShowOffline: function () {
@@ -524,23 +452,6 @@ Page({
     this.setData({ showGift: false, gift: null });
   },
 
-  onClaimDaily: function () {
-    if (!this.data.dailyReady) return;
-    const r = store.commitCritical(function (s) { return engine.claimDaily(s); });
-    if (!r.ok) { toast(r.msg); this.refresh(); return; }
-    let msg = '份例已领：灵力 +' + r.qi;
-    if (r.lost > 0) msg += '（气海只余 ' + r.room + ' 点，余下 ' + r.lost + ' 散去）';
-    toast(msg);
-    this.refresh();
-  },
-
-  onClaimQuest: function () {
-    const r = store.commitCritical(function (s) { return engine.claimQuest(s); });
-    if (!r.ok) { toast(r.msg); this.refresh(); return; }
-    toast('今日三课全成：灵石 +' + r.stone);
-    this.refresh();
-  },
-
   // 页头两枚资源胶囊：各开各的详情弹层，数值取 refresh 后的现值。
   openQiDetail: function () {
     this.refresh();
@@ -573,20 +484,7 @@ Page({
     this.refresh();
   },
 
-  // 今日机缘分两步：点入口只开弹窗读叙事，点弹窗里的「前往」才落页。
-  // 入口现在在「日常」弹层里，点它顺手把日常收起来。
-  onChance: function () { this.setData({ showDaily: false, showChance: true }); },
-
-  onCloseChance: function () { this.setData({ showChance: false }); },
-
-  onChanceGo: function () {
-    const action = this.data.chance && this.data.chance.action;
-    if (!action || action === 'home') { this.setData({ showChance: false }); return; }
-    this.setData({ showChance: false });
-    if (action === 'skills') { wx.switchTab({ url: '/pages/skills/skills' }); return; }
-    const tile = nav.TILES.filter(function (t) { return t.key === action; })[0];
-    if (tile) nav.openTile(getApp(), tile);
-  },
+  // 今日机缘入口已随日常四行迁往宗门执事堂弹层，主页不再有机缘叙事弹窗。
 
   onToggleAchievements: function () {
     const show = !this.data.showAllAchievements;
@@ -657,7 +555,7 @@ Page({
     });
   },
 
-  // WXS 手势结束时才跨一次线程：松手同步位置并存盘，轻点已在 WXS 侧分流给 openOwn。
+  // WXS 手势结束时才跨一次线程：松手同步位置并存盘，轻点已在 WXS 侧分流给 openToday。
   onOwnDrop: function (event) {
     const d = (event && event.detail) || event || {};
     if (!isFinite(d.x) || !isFinite(d.y)) return;
@@ -669,8 +567,9 @@ Page({
     try { wx.setStorageSync(FLOAT_KEY, { x: x, y: y, unit: 'px' }); } catch (e) {}
   },
 
-  // 自创功法悬浮入口：轻点跳往独立的自创功法页，不再借背包中转。
-  openOwn: function () { wx.navigateTo({ url: '/pages/own/own' }); },
+  // 日常悬浮入口：轻点直达今日修行页——自创功法的日常执行（推荐、记录）都在那里，
+  // 自创的建与管收进背包的「自创传承」页签，浮标不再绕道自创管理页。
+  openToday: function () { wx.navigateTo({ url: '/pages/pick/pick' }); },
 
   // 头像是换道相入口：弹层里六尊道相平铺，点中一尊先只看样，定下才写存档。
   openPortraitEditor: function () {

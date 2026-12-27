@@ -569,7 +569,7 @@ check('修行推荐：先分三档，继续修行优先，未到日期进自由�
   assert.strictEqual(doneWater.reason, 'done');
 });
 
-check('修行推荐：严格约束按时刻与次数放行，停用的功法与章节不进推荐', function () {
+check('修行推荐：严格约束只管推荐、记录不拦时刻与次数，停用的功法与章节不进推荐', function () {
   const fixed = function () { return 0.5; };
   const s = game.createNewState();
   const med = game.savePlan(s, {
@@ -589,21 +589,21 @@ check('修行推荐：严格约束按时刻与次数放行，停用的功法与�
     }
     return null;
   };
-  // 8:00 还没到第一个时刻：严格约束的事项完全不出现在推荐里，也不许提前记录。
-  let r = game.recommendPractice(s, { now: hour(8, 0), rng: fixed });
+  // 7:00 还没到第一个时刻：严格约束的事项不出现在推荐里，但提前仍可手动记录。
+  let r = game.recommendPractice(s, { now: hour(7, 0), rng: fixed });
   assert.strictEqual(find(r, med.id), null);
   assert.ok(find(r, walk.id), '不严格的事项随时可以提前');
-  assert.strictEqual(game.checkIn(s, med.id, hour(8, 0), '', 1).ok, false, '严格约束下不得提前记录');
-  // 9:05 到点：只许记一次，12:00 前不能补第二次。
+  assert.ok(game.checkIn(s, med.id, hour(8, 0), '', 1).ok, '严格约束只管推荐，不拦提前记录');
+  // 9:05 到点：出现在推荐里；记下第二次后当天目标已满。
   r = game.recommendPractice(s, { now: hour(9, 5), rng: fixed });
   assert.ok(find(r, med.id), '到点后严格约束的事项应出现在推荐里');
   assert.ok(game.checkIn(s, med.id, hour(9, 5), '', 1).ok);
-  assert.strictEqual(game.checkIn(s, med.id, hour(10, 0), '', 1).ok, false, '两次之间不得提前再记');
+  // 10:00 不在到点槽位：推荐撤下，但记录仍不拦。
   assert.strictEqual(find(game.recommendPractice(s, { now: hour(10, 0), rng: fixed }), med.id), null);
-  assert.ok(game.checkIn(s, med.id, hour(12, 5), '', 1).ok);
-  // 次数记满（2 片）后当天不再推荐，再记也被拦住，即使 21:00 还有时刻。
+  assert.ok(game.checkIn(s, med.id, hour(10, 0), '', 1).ok, '两次之间也不得拦住记录');
+  // 次数记满（2 片）后当天不再推荐，但超额仍可继续记。
   assert.strictEqual(find(game.recommendPractice(s, { now: hour(21, 5), rng: fixed }), med.id), null);
-  assert.strictEqual(game.checkIn(s, med.id, hour(21, 5), '', 1).ok, false);
+  assert.ok(game.checkIn(s, med.id, hour(21, 5), '', 1).ok, '次数记满后也不得拦住记录');
   // 停用：功法与独立章节都不进推荐，状态落盘并保留。
   const p2 = planState([{ name: '停用工法' }, { name: '照常工法' }], at(2026, 12, 1, 9, 0));
   const off = p2.plans[0];
@@ -1606,6 +1606,39 @@ check('模式归章节：独立执行每章各自选打卡或番茄，顺序执�
   assert.strictEqual(seq.chapters[0].mode, null);
   assert.strictEqual(game.scheduleUnits(seq)[0].mode, 'checkin');
   assert.strictEqual(game.checkIn(s, seq.id, at(2026, 12, 21, 10, 0)).ok, true);
+});
+
+check('番茄时长归章节：每章各设专注与休息，开轮、休息与补记按章取时长', function () {
+  const s = game.createNewState();
+  const t0 = at(2026, 12, 27, 9, 0);
+  const plan = game.savePlan(s, {
+    name: '分章时长', mode: 'pomodoro',
+    chapters: [
+      { id: 'ch_1', title: '第 1 章', tomatoes: 1, focusMin: 25, breakMin: 5 },
+      { id: 'ch_2', title: '第 2 章', tomatoes: 2, focusMin: 40, breakMin: 0 },
+    ],
+  }, t0).plan;
+  assert.strictEqual(plan.chapters[0].focusMin, 25);
+  assert.strictEqual(plan.chapters[1].focusMin, 40);
+  assert.strictEqual(plan.chapters[1].breakMin, 0);
+  // 二次保存（读档后再编辑）不丢章节时长。
+  const norm = game.savePlan(s, JSON.parse(JSON.stringify(plan)), t0).plan;
+  assert.strictEqual(norm.chapters[1].focusMin, 40);
+  assert.strictEqual(norm.chapters[1].breakMin, 0);
+  const rt = game.createFocusRuntime(norm, norm.chapters[1], {}, t0);
+  assert.strictEqual(rt.plannedSec, 40 * 60, '开轮按章节专注时长');
+  const brk = game.startBreakRuntime({ chapterId: norm.chapters[1].id }, norm, at(2026, 12, 27, 9, 40));
+  assert.strictEqual(brk.plannedSec, 0, '休息按章节休息时长');
+  const mk = game.makeupFocusLog(s, norm.id, { chapterId: norm.chapters[1].id }, at(2026, 12, 27, 10, 0));
+  assert.strictEqual(mk.plannedSec, 40 * 60, '补记按章节专注时长');
+  // 老档章节缺时长时继承功法默认值，旧行为不退化。
+  const legacy = game.savePlan(s, {
+    name: '老功法', mode: 'pomodoro', focusMin: 30, breakMin: 8,
+    chapters: [{ id: 'ch_l', title: '第 1 章', tomatoes: 1 }], schedule: { kind: 'any' },
+    measure: { type: 'count', unit: '次', recordMode: 'count', target: 1 },
+  }, t0).plan;
+  assert.strictEqual(legacy.chapters[0].focusMin, 30);
+  assert.strictEqual(legacy.chapters[0].breakMin, 8);
 });
 
 console.log('自创功法（番茄钟与打卡）断言全部通过：' + passed + ' 项');

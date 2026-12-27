@@ -158,6 +158,33 @@
     font-size: var(--fs-note);
 }
 
+/* ---------- 打卡详情态：进度大字占环形钟的位置，记数动作只在详情页发生 ---------- */
+.fc-checkin {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    height: 340rpx;
+}
+
+.fc-checkin__text {
+    color: var(--c-imm-text);
+    font-family: var(--font-display);
+    font-size: 52rpx;
+    font-weight: 700;
+    line-height: 1.2;
+    letter-spacing: 2rpx;
+}
+
+.fc-checkin__hint {
+    margin-top: 16rpx;
+    color: var(--c-imm-text-3);
+    font-size: var(--fs-caption);
+    line-height: 1.5;
+    text-align: center;
+    padding: 0 var(--sp-6);
+}
+
 .fc-stats {
     display: flex;
     margin-top: var(--sp-8);

@@ -1,5 +1,5 @@
 <view class="pg pg--imm pg--t-{{themeTone}} focus-page">
-  <view class="fc-scenes">
+  <view wx:if="{{mode !== 'checkin'}}" class="fc-scenes">
     <view wx:for="{{scenes}}" wx:key="key" class="fc-scene {{scene === item.key ? 'fc-scene--on' : ''}} pressable" hover-class="pressable--on" data-key="{{item.key}}" bindtap="onPickScene">
       <text>{{item.label}}</text>
     </view>
@@ -14,13 +14,13 @@
     <view class="fc-bar"><view class="fc-bar__fill" style="width:{{chapterPercent}}%"></view></view>
   </view>
 
-  <view class="fc-theme">
+  <view wx:if="{{mode !== 'checkin'}}" class="fc-theme">
     <text class="fc-theme__label">{{copy.focus.themeLabel}}</text>
     <input wx:if="{{mode === 'ready'}}" class="fc-theme__input" value="{{themeText}}" maxlength="40" bindinput="onThemeInput" placeholder="{{copy.focus.themePlaceholder}}" placeholder-class="fc-ph" />
     <text wx:else class="fc-theme__text">{{themeText || copy.focus.themeEmpty}}</text>
   </view>
 
-  <view class="fc-ring-wrap">
+  <view wx:if="{{mode !== 'checkin'}}" class="fc-ring-wrap">
     <view class="fc-ring" style="{{ringStyle}}">
       <view class="fc-ring__inner">
         <text class="fc-clock">{{clock}}</text>
@@ -29,7 +29,13 @@
     </view>
   </view>
 
-  <view class="fc-stats">
+  <!-- 打卡详情态：没有计时环，进度大字 + 说明行，记数动作只在详情页发生 -->
+  <view wx:if="{{mode === 'checkin'}}" class="fc-checkin">
+    <text class="fc-checkin__text">{{progressText}}</text>
+    <text class="fc-checkin__hint">{{copy.focus.checkinHint}}</text>
+  </view>
+
+  <view wx:if="{{mode !== 'checkin'}}" class="fc-stats">
     <view class="fc-stat">
       <text class="fc-stat__value">{{todayMin}}</text>
       <text class="fc-stat__label">{{copy.focus.statToday}}</text>
@@ -48,6 +54,10 @@
     <block wx:if="{{mode === 'ready'}}">
       <button class="imm-btn imm-btn--block fc-main" bindtap="onStart">{{copy.focus.start}}</button>
       <text class="fc-makeup pressable" hover-class="pressable--on" bindtap="onMakeup">{{copy.focus.makeup}}</text>
+    </block>
+    <block wx:elif="{{mode === 'checkin'}}">
+      <button wx:if="{{checkinOnce}}" class="imm-btn imm-btn--block fc-main" bindtap="onCheckinOnce">{{copy.focus.checkinOnce}}</button>
+      <button wx:else class="imm-btn imm-btn--block fc-main" bindtap="onCheckinValue">{{copy.focus.checkinValue}}</button>
     </block>
     <block wx:elif="{{mode === 'focusing'}}">
       <button class="imm-btn--ghost imm-btn--block fc-sub" bindtap="onPause">{{copy.focus.pause}}</button>

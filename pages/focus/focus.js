@@ -28,6 +28,16 @@ function mmss(sec) {
   return pad2(Math.floor(s / 60)) + ':' + pad2(s % 60);
 }
 
+// 番茄时长归章节：顺序执行按当前章取，独立执行按传入的章节号取。
+function chapterForPlan(plan, chapterId, state) {
+  let ch = engine.chapterOf(plan, chapterId);
+  if (!ch && state) {
+    const cur = engine.currentChapter(plan, (state.focus && state.focus.logs) || []);
+    ch = cur ? cur.chapter : null;
+  }
+  return ch;
+}
+
 function ringStyleOf(percent, breaking) {
   const color = breaking ? 'var(--c-imm-jade)' : 'var(--c-imm-primary)';
   const p = Math.max(0, Math.min(100, percent));
@@ -85,6 +95,7 @@ Page({
     editLinkText: '',
     skipText: '',
     note: '',
+    checkinOnce: false,
   },
 
   onLoad: function (query) {
@@ -101,7 +112,7 @@ Page({
     this.lastCommittedNote = '';
     this.timer = null;
     if (!this.planId || !this.loadPlan()) {
-      toast(this.plan && this.checkinOnly ? copy.UI.focus.checkinOnly : copy.UI.focus.deleted);
+      toast(copy.UI.focus.deleted);
       goBack();
       return;
     }
@@ -112,6 +123,12 @@ Page({
       scene: stats.lastScene || 'study',
       themeText: this.baseTheme(stats),
     });
+    // 打卡功法没有计时态：进详情直接看进度、手动记一笔，不走运行态对账。
+    if (this.checkinUnit) {
+      this.mode = 'checkin';
+      this.applyView();
+      return;
+    }
     this.syncFromRuntime(true);
     this.applyView();
   },
@@ -120,8 +137,12 @@ Page({
     pageTheme.syncPage(this);
     if (!this.planId) return;
     if (!this.loadPlan()) {
-      toast(this.plan && this.checkinOnly ? copy.UI.focus.checkinOnly : copy.UI.focus.deleted);
+      toast(copy.UI.focus.deleted);
       goBack();
+      return;
+    }
+    if (this.checkinUnit) {
+      this.applyView();
       return;
     }
     this.syncFromRuntime(false);
@@ -143,7 +164,7 @@ Page({
   loadPlan: function () {
     const st = store.get();
     const plan = engine.focusPlanOf(st, this.planId);
-    this.checkinOnly = false;
+    this.checkinUnit = null;
     if (!plan) { this.plan = null; return false; }
     this.state = st;
     this.plan = plan;
@@ -171,7 +192,8 @@ Page({
       }
     }
     if (!unit) return false;
-    if (unit.mode === 'checkin') { this.checkinOnly = true; return false; }
+    // 打卡单元也进详情：进度与记数在这一页完成，不再由清单页一键标记。
+    this.checkinUnit = unit.mode === 'checkin' ? unit : null;
     wx.setNavigationBarTitle({ title: this.chapter ? plan.name + ' · ' + this.chapter.title : plan.name });
     return true;
   },
@@ -229,6 +251,7 @@ Page({
 
   // 进页面与回到前台都跑一次：按运行态与墙上时钟对账。
   syncFromRuntime: function (first) {
+    if (this.mode === 'checkin') return;
     const st = store.get();
     const now = Date.now();
     const rt = runtimeStore.read();
@@ -298,9 +321,33 @@ Page({
     this.state = st;
     this.plan = plan;
     const now = Date.now();
+    if (this.mode === 'checkin' && this.checkinUnit) {
+      const u = this.checkinUnit;
+      const measure = engine.normalizeMeasure(u.measure);
+      const logs = st.focus && Array.isArray(st.focus.logs) ? st.focus.logs : [];
+      const progress = engine.measureProgress(measure, logs, now, plan.id,
+        u.strictChapter ? u.chapterId : undefined);
+      this.setData({
+        mode: 'checkin',
+        planName: plan.name,
+        chapterLabel: this.chapter ? this.chapter.title : (u.chapter ? u.chapter.title : u.label),
+        progressText: engine.measureProgressText(progress),
+        chapterPercent: progress.target > 0
+          ? Math.min(100, Math.round((progress.total / progress.target) * 100))
+          : (progress.complete ? 100 : 0),
+        checkinOnce: measure.recordMode === 'count',
+        themeText: '',
+        stateLabel: '',
+        clock: '',
+        ringStyle: '',
+      });
+      return;
+    }
     const mode = this.mode;
     const stats = engine.computeFocusStats(st, this.planId, now);
-    let totalMs = plan.focusMin * 60 * 1000;
+    const focusChapter = chapterForPlan(plan, this.chapterId, st);
+    const breakMin = engine.chapterBreakMin(plan, focusChapter);
+    let totalMs = engine.chapterFocusMin(plan, focusChapter) * 60 * 1000;
     let remainingMs = totalMs;
     let breaking = false;
     if ((mode === 'focusing' || mode === 'paused' || mode === 'breaking') && this.runtime) {
@@ -337,11 +384,11 @@ Page({
       settleMeta: this.settleLog
         ? (Math.round(this.settleLog.plannedSec / 60) + copy.UI.focus.settleMinute + this.settleLog.chapterTitle)
         : '',
-      breakButtonText: plan.breakMin === 0
+      breakButtonText: breakMin === 0
         ? (this.fromPick ? copy.UI.pick.settleNext : copy.UI.focus.nextRound)
-        : copy.UI.focus.startBreakPrefix + mmss(plan.breakMin * 60) + copy.UI.focus.startBreakSuffix,
+        : copy.UI.focus.startBreakPrefix + mmss(breakMin * 60) + copy.UI.focus.startBreakSuffix,
       editLinkText: this.fromPick ? copy.UI.pick.backLink : copy.UI.focus.editLink,
-      skipText: plan.breakMin === 0 ? ''
+      skipText: breakMin === 0 ? ''
         : (mode === 'settle' && this.fromPick ? copy.UI.pick.settleNext : copy.UI.focus.skipBreak),
     };
     if (this.fromPick) {
@@ -412,6 +459,50 @@ Page({
     const key = event.currentTarget.dataset.key;
     if (!key) return;
     this.setData({ scene: key });
+  },
+
+  // 打卡详情态的两种记法：计数打卡按次记 1；按实际量或只记数值的先弹框填数。
+  // 记录动作只在这一页发生——清单页不再一键标记，点是进来看清楚再记。
+  onCheckinOnce: function () {
+    if (this.mode !== 'checkin') return;
+    this.commitCheckin(1);
+  },
+
+  onCheckinValue: function () {
+    if (this.mode !== 'checkin') return;
+    const self = this;
+    const measure = engine.normalizeMeasure(this.checkinUnit.measure);
+    wx.showModal({
+      title: copy.UI.pick.recordDialogTitle,
+      editable: true,
+      content: '',
+      placeholderText: copy.UI.pick.recordPlaceholderPrefix + measure.unit + copy.UI.pick.recordPlaceholderSuffix,
+      confirmText: copy.UI.pick.recordConfirm,
+      cancelText: copy.UI.pick.recordCancel,
+      success: function (r) {
+        if (!r.confirm) return;
+        const v = Number(String(r.content || '').trim());
+        if (!isFinite(v) || v <= 0) {
+          toast(copy.UI.pick.recordInvalid);
+          return;
+        }
+        self.commitCheckin(v);
+      },
+    });
+  },
+
+  commitCheckin: function (value) {
+    const now = Date.now();
+    const planId = this.planId;
+    const chapterId = this.chapterId || '';
+    const res = store.commit(function (s) { return engine.checkIn(s, planId, now, chapterId, value); });
+    if (!res || !res.ok) {
+      toast((res && res.msg) || copy.UI.pick.needTask);
+      return;
+    }
+    toast(copy.UI.pick.checkinToastPrefix + res.log.actualValue + ' ' + res.unit
+      + copy.UI.pick.checkinToastMid + engine.measureProgressText(res.progress));
+    this.applyView();
   },
 
   onThemeInput: function (event) {
@@ -559,7 +650,9 @@ Page({
       this.applyView();
       return;
     }
-    if (plan.breakMin === 0) { this.onSkipBreak(); return; }
+    const breakChapter = chapterForPlan(plan,
+      (this.settleLog && this.settleLog.chapterId) || this.chapterId, store.get());
+    if (engine.chapterBreakMin(plan, breakChapter) === 0) { this.onSkipBreak(); return; }
     const prev = this.settleLog
       ? { chapterId: this.settleLog.chapterId, scene: this.settleLog.scene, theme: this.settleLog.theme }
       : {};

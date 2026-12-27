@@ -62,7 +62,6 @@ function settleOffline(state) {
   const now = Date.now();
   const last = num(state.lastSeen, now);
   // 时钟倒退（改系统时间，或云端存档来自时间超前的设备）：不结算、也不把回拨值写进存档。
-  // 时钟倒退（改系统时间，或云端存档来自时间超前的设备）：不结算、也不把回拨值写进存档。
   // 跨设备时钟超前会暂时不结算离线收益，这是防改钟刷收益的代价，属口径决策。
   if (last > now) {
     state.lastSeen = last;
@@ -75,8 +74,16 @@ function settleOffline(state) {
   if (r.minutes < 1) return null;
 
   state.resources.qi += r.qi;
-  addLog(state, '闭关 ' + Math.floor(r.minutes / 60) + ' 时 ' + (r.minutes % 60) + ' 分，灵力 +' + r.qi
-    + (r.overflow > 0 ? '（气海已满，散去 ' + r.overflow + '）' : ''), 'idle');
+  // 日志是散去事实的唯一去处：气海满、收益全散的结算也在这里留痕，修行日志页可查。
+  let logText = '闭关 ' + Math.floor(r.minutes / 60) + ' 时 ' + (r.minutes % 60) + ' 分';
+  if (r.qi > 0) logText += '，灵力 +' + r.qi;
+  if (r.overflow > 0) logText += '（气海已满，散去 ' + r.overflow + '）';
+  if (r.qi <= 0 && r.overflow <= 0) logText += '，气海已满，没有进账';
+  addLog(state, logText, 'idle');
+  // 弹窗门槛是「真收到了东西」：气海满、收益为 0 的结算不再返回报告——
+  // 弹一个「灵力 +0」除了挡路没有信息量（此前每次启动都弹，是玩家抱怨「老提醒」的主因）。
+  // 收益去哪了由修行日志与主页灵力详情承载，不占弹窗。
+  if (r.qi < 1) return null;
   return {
     minutes: r.minutes,
     hours: r.hours,

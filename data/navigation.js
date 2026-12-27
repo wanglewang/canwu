@@ -53,7 +53,6 @@ const PAGE_TITLES = [
     '称号簿',
     '藏经阁',
     '今日修行',
-    '自创功法',
     '新建功法',
     '编辑功法',
     '番茄钟',
@@ -74,7 +73,6 @@ const HELP_TOPICS = {
     log: 'log',
     focus: 'focus',
     plan: 'plan',
-    own: 'plan',
     pick: 'pick',
     focusLog: 'focus',
 };

@@ -180,6 +180,16 @@ check('离线收益受 8 小时上限约束', function () {
   assert.ok(report.minutes <= 480);
 });
 
+check('气海满的离线结算静默：收益散去只进日志，不返回弹窗报告', function () {
+  // 弹一个「灵力 +0」除了挡路没有信息量；此前每次启动都弹，是玩家抱怨「老提醒」的主因。
+  const s = game.createNewState();
+  s.resources.qi = 999999;
+  s.lastSeen = Date.now() - 60 * 60000;
+  const report = game.settleOffline(s);
+  assert.strictEqual(report, null, '气海满还返回报告，弹窗会挡在主页');
+  assert.strictEqual(s.resources.qi, 999999, '散去结算不该把灵力加爆上限');
+});
+
 check('打坐：灵力见底时不用退出重进也能补，且不产灵石', function () {
   const economy = require('../data/economy.js');
   const s = game.createNewState();

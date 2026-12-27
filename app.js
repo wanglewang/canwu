@@ -124,7 +124,9 @@ App({
         if (!this.bootstrapped && !this.bootstrapPromise) {
             this.startBootstrap();
         } else if (this.bootstrapped) {
-            store.settle();
+            // 切前后台的结算静默入账：收益直接进灵力，不弹「闭关收获」。
+            // 回条微信、切个屏就弹一窗是玩家抱怨「老提醒」的主因；弹窗只留给冷启动。
+            store.settle({ silent: true });
         }
     },
 

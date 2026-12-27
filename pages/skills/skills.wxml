@@ -18,8 +18,9 @@
         <text class="pg-mast__help text-link text-link--muted pressable" hover-class="pressable--on" bindtap="onGoHelp">说明 ›</text>
       </view>
 
+      <!-- 两枚读数卡就是页签本体：点谁亮谁，功法收藏 / 自创传承内容区跟着换 -->
       <view class="bag-stats">
-        <view class="bag-stat pressable" hover-class="pressable--on" data-target="tomes" bindtap="onStat">
+        <view class="bag-stat {{tab === 'tomes' ? 'bag-stat--on' : ''}} pressable" hover-class="pressable--on" data-tab="tomes" bindtap="onSwitchTab">
           <view class="bag-stat__ico">
             <image class="bag-stat__img" src="/assets/bag/icon-book.png" mode="aspectFit" />
           </view>
@@ -29,7 +30,7 @@
           </view>
           <text class="bag-stat__chev">›</text>
         </view>
-        <view class="bag-stat pressable" hover-class="pressable--on" data-target="own" bindtap="onStat">
+        <view class="bag-stat {{tab === 'own' ? 'bag-stat--on' : ''}} pressable" hover-class="pressable--on" data-tab="own" bindtap="onSwitchTab">
           <view class="bag-stat__ico">
             <image class="bag-stat__img" src="/assets/bag/icon-feather.png" mode="aspectFit" />
           </view>
@@ -41,67 +42,148 @@
         </view>
       </view>
 
-      <view wx:if="{{pinned}}" class="bag-pin pressable" hover-class="pressable--on" data-id="{{pinned.id}}" bindtap="openDetail">
-        <image class="bag-pin__art" src="{{art.heroBook}}" mode="aspectFit" />
-        <view class="bag-pin__body">
-          <view class="bag-pin__tag">{{copy.bagPage.heroTag}}</view>
-          <view class="bag-pin__row">
-            <text class="bag-pin__name">{{pinned.name}}</text>
-            <text class="bag-pin__tier bag-pin__tier--{{pinned.tierKey}}">{{pinned.tierLabel}}</text>
+      <!-- 收藏页签：正在参悟主卡压在山水上，与功法典藏同属一个页签 -->
+      <block wx:if="{{tab === 'tomes'}}">
+        <view wx:if="{{pinned}}" class="bag-pin pressable" hover-class="pressable--on" data-id="{{pinned.id}}" bindtap="openDetail">
+          <image class="bag-pin__art" src="{{art.heroBook}}" mode="aspectFit" />
+          <view class="bag-pin__body">
+            <view class="bag-pin__tag">{{copy.bagPage.heroTag}}</view>
+            <view class="bag-pin__row">
+              <text class="bag-pin__name">{{pinned.name}}</text>
+              <text class="bag-pin__tier bag-pin__tier--{{pinned.tierKey}}">{{pinned.tierLabel}}</text>
+            </view>
+            <text class="bag-pin__meta">{{pinned.stageName}} · {{pinned.percent}}%</text>
+            <view class="bag-pin__bar">
+              <view class="bag-pin__fill bag-pin__fill--{{pinned.tierKey}}" style="width:{{pinned.percent}}%"></view>
+            </view>
+            <view class="bag-pin__cost">
+              <image class="bag-pin__cost-ico" src="/assets/bag/icon-qi.png" mode="aspectFit" />
+              <text class="bag-pin__cost-text">{{copy.bagPage.heroCostPrefix}}{{pinned.qiCost}}</text>
+            </view>
           </view>
-          <text class="bag-pin__meta">{{pinned.stageName}} · {{pinned.percent}}%</text>
-          <view class="bag-pin__bar">
-            <view class="bag-pin__fill bag-pin__fill--{{pinned.tierKey}}" style="width:{{pinned.percent}}%"></view>
-          </view>
-          <view class="bag-pin__cost">
-            <image class="bag-pin__cost-ico" src="/assets/bag/icon-qi.png" mode="aspectFit" />
-            <text class="bag-pin__cost-text">{{copy.bagPage.heroCostPrefix}}{{pinned.qiCost}}</text>
-          </view>
+          <button class="bag-pin__btn" data-id="{{pinned.id}}" catchtap="onCardAction">
+            <text>{{copy.actions.continuePractice}}</text>
+            <text class="bag-pin__btn-go">›</text>
+          </button>
         </view>
-        <button class="bag-pin__btn" data-id="{{pinned.id}}" catchtap="onCardAction">
-          <text>{{copy.actions.continuePractice}}</text>
-          <text class="bag-pin__btn-go">›</text>
-        </button>
-      </view>
+      </block>
+
+      <!-- 自创页签：新建横幅卡压在山水上，接已建清单与快捷功能 -->
+      <block wx:if="{{tab === 'own'}}">
+        <view class="bag-own" id="bag-own">
+          <image class="bag-own__art" src="{{art.meditate}}" mode="aspectFit" />
+          <view class="bag-own__body">
+            <text class="bag-own__title">{{copy.own.title}}</text>
+            <text class="bag-own__sub">{{copy.bagPage.ownSub}}</text>
+          </view>
+          <button class="bag-own__btn" bindtap="onNewPlan">
+            <text class="bag-own__plus">+</text>
+            <text>{{copy.bagPage.create}}</text>
+          </button>
+        </view>
+      </block>
     </view>
 
-    <!-- 功法典藏：标题行（全部 N 折叠 / 筛选）+ 双列书卡 -->
-    <view class="bag-sec" id="bag-tomes">
-      <view class="bag-sec__title">
-        <view class="bag-sec__dia"></view>
-        <text>{{copy.bagPage.sectionTomes}}</text>
-      </view>
-      <view class="bag-sec__tools">
-        <view class="bag-all pressable" hover-class="pressable--on" bindtap="onToggleAll">
-          <text>{{allLabel}}</text>
-          <view class="bag-all__caret {{showAll ? 'bag-all__caret--up' : ''}}"></view>
+    <!-- 收藏页签：功法典藏标题行（全部 N 折叠 / 筛选）+ 双列书卡 -->
+    <block wx:if="{{tab === 'tomes'}}">
+      <view class="bag-sec" id="bag-tomes">
+        <view class="bag-sec__title">
+          <view class="bag-sec__dia"></view>
+          <text>{{copy.bagPage.sectionTomes}}</text>
         </view>
-        <view class="bag-filter pressable" hover-class="pressable--on" bindtap="onOpenFilter">{{copy.bagPage.filter}}</view>
-      </view>
-    </view>
-
-    <view wx:if="{{cards.length === 0}}" class="imm-panel bag-empty">
-      <text class="imm-empty">{{copy.emptySkills}}</text>
-    </view>
-    <view wx:else class="bag-grid">
-      <view class="bag-card bag-card--{{item.tone}} {{item.current ? 'bag-card--current' : ''}} pressable" hover-class="pressable--on" wx:for="{{cards}}" wx:key="id" data-id="{{item.id}}" bindtap="openDetail">
-        <view class="bag-card__art">
-          <image class="bag-card__cover" src="{{item.coverUrl}}" mode="aspectFit" />
-          <text class="bag-tag bag-tag--{{item.tierKey}}">{{item.tierLabel}}</text>
-          <text wx:if="{{item.current}}" class="bag-now">{{copy.bagPage.practicing}}</text>
-        </view>
-        <view class="bag-card__body">
-          <text class="bag-card__name">{{item.cardName}}</text>
-          <text class="bag-card__meta">{{item.metaText}}</text>
-          <view class="bag-card__bar">
-            <view class="bag-card__fill bag-card__fill--{{item.barTone}}" style="width:{{item.percent}}%"></view>
+        <view class="bag-sec__tools">
+          <view class="bag-all pressable" hover-class="pressable--on" bindtap="onToggleAll">
+            <text>{{allLabel}}</text>
+            <view class="bag-all__caret {{showAll ? 'bag-all__caret--up' : ''}}"></view>
           </view>
+          <view class="bag-filter pressable" hover-class="pressable--on" bindtap="onOpenFilter">{{copy.bagPage.filter}}</view>
         </view>
-        <text class="bag-card__chev">›</text>
       </view>
-    </view>
+
+      <view wx:if="{{cards.length === 0}}" class="imm-panel bag-empty">
+        <text class="imm-empty">{{copy.emptySkills}}</text>
+      </view>
+      <view wx:else class="bag-grid">
+        <view class="bag-card bag-card--{{item.tone}} {{item.current ? 'bag-card--current' : ''}} pressable" hover-class="pressable--on" wx:for="{{cards}}" wx:key="id" data-id="{{item.id}}" bindtap="openDetail">
+          <view class="bag-card__art">
+            <image class="bag-card__cover" src="{{item.coverUrl}}" mode="aspectFit" />
+            <text class="bag-tag bag-tag--{{item.tierKey}}">{{item.tierLabel}}</text>
+            <text wx:if="{{item.current}}" class="bag-now">{{copy.bagPage.practicing}}</text>
+          </view>
+          <view class="bag-card__body">
+            <text class="bag-card__name">{{item.cardName}}</text>
+            <text class="bag-card__meta">{{item.metaText}}</text>
+            <view class="bag-card__bar">
+              <view class="bag-card__fill bag-card__fill--{{item.barTone}}" style="width:{{item.percent}}%"></view>
+            </view>
+          </view>
+          <text class="bag-card__chev">›</text>
+        </view>
+      </view>
+    </block>
+
+    <!-- 自创页签：已建清单与快捷功能。清单卡复用功法典藏的瓷片卡面，只是封面换成打坐像 -->
+    <block wx:if="{{tab === 'own'}}">
+      <view wx:if="{{ownPlans.length}}" class="bag-sec">
+        <view class="bag-sec__title">
+          <view class="bag-sec__dia"></view>
+          <text>{{copy.own.listTitle}}</text>
+        </view>
+        <text class="bag-sec__count">共 {{ownPlans.length}} 门</text>
+      </view>
+      <view wx:if="{{ownPlans.length === 0}}" class="imm-panel bag-empty">
+        <text class="imm-empty">{{copy.bagPage.emptyOwn}}</text>
+      </view>
+      <view wx:elif="{{ownPlans.length}}" class="bag-grid">
+        <view class="bag-card bag-card--gold pressable" hover-class="pressable--on" wx:for="{{ownPlans}}" wx:key="id" data-id="{{item.id}}" data-plan-id="{{item.planId}}" data-chapter-id="{{item.chapterId}}" data-group="{{item.group ? '1' : ''}}" bindtap="onOpenPlan">
+          <view class="bag-card__art">
+            <image class="bag-card__cover" src="{{art.meditate}}" mode="aspectFit" />
+            <text wx:if="{{item.paused}}" class="bag-tag bag-tag--dim">{{copy.pick.pausedTag}}</text>
+          </view>
+          <view class="bag-card__body">
+            <text class="bag-card__name">{{item.name}}</text>
+            <text class="bag-card__meta">{{item.metaText}}</text>
+          </view>
+          <text class="bag-card__chev">›</text>
+        </view>
+      </view>
+
+      <view class="bag-quick">
+        <view class="bag-quick__item pressable" hover-class="pressable--on" wx:for="{{quickItems}}" wx:key="key" data-key="{{item.key}}" bindtap="onOpenQuick">
+          <view class="bag-quick__ico">
+            <image class="bag-quick__img" src="/assets/bag/{{item.icon}}.png" mode="aspectFit" />
+          </view>
+          <view class="bag-quick__body">
+            <text class="bag-quick__name">{{item.name}}</text>
+            <text class="bag-quick__sub">{{item.sub}}</text>
+          </view>
+          <view wx:if="{{item.dot}}" class="bag-quick__dot"></view>
+        </view>
+      </view>
+    </block>
 
   </block>
+
+  <!-- 章节目录：自创页签里独立执行多章的功法卡点开后从底部弹出，样式跟随暖纸卡片 -->
+  <view wx:if="{{chapterSheet}}" class="bag-sheet-mask" bindtap="onCloseChapterSheet" catchtouchmove="noop">
+    <view class="bag-sheet" catchtap="noop">
+      <view class="bag-sheet__head">
+        <text class="bag-sheet__title">{{chapterSheet.name}}</text>
+        <text class="bag-sheet__sub">{{chapterSheet.metaText}}</text>
+      </view>
+      <view class="bag-sheet__list">
+        <view class="bag-sheet__item pressable" hover-class="pressable--on" wx:for="{{chapterSheet.items}}" wx:key="id" data-id="{{item.chapterId}}" bindtap="onSheetPick">
+          <view class="bag-sheet__item-body">
+            <text class="bag-sheet__item-name">{{item.name}}</text>
+            <text class="bag-sheet__item-meta">{{item.metaText}}</text>
+          </view>
+          <text class="bag-sheet__chev">›</text>
+        </view>
+      </view>
+      <view class="bag-sheet__edit pressable" hover-class="pressable--on" bindtap="onSheetEdit">{{copy.pick.groupEdit}}</view>
+      <view class="bag-sheet__cancel pressable" hover-class="pressable--on" bindtap="onCloseChapterSheet">{{copy.pick.sheetCancel}}</view>
+    </view>
+  </view>
 
   <!-- 筛选弹层：全部 / 各品阶，数量现算 -->
   <view wx:if="{{showFilter}}" class="bag-filter-mask" bindtap="onCloseFilter"></view>

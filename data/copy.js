@@ -60,10 +60,8 @@ const UI = {
 
     // 首屏标题区：三页各一组楷体大标题 + 朱砂方印，同一套版式。标题只报「这一页是什么」，
     // 不写规则或介绍句；页头仍由原生导航栏留白，这里只是内容区的第一块。
+    // 宗门页画屏化后没有页头：Tab 名即身份，画即门面，indexKicker/indexTitle/indexSeal 已删。
     mast: {
-        indexKicker: '修仙宗门',
-        indexTitle: '青云仙宗',
-        indexSeal: '宗',
         libraryKicker: '灵石换法',
         libraryTitle: '藏经阁',
         librarySeal: '经',
@@ -75,15 +73,10 @@ const UI = {
         profileSeal: '牒',
     },
 
-    // 宗门页：驻地场景卡与宗门事务。名字与栏目名收在这里，页面不再散写。
+    // 宗门页：画屏上只有热区与红点，文字全部收进执事堂弹层。
+    // 宗门等级 / 贡献暂未设定，等宗门成长闭环落地再上，占位词不再进真源。
     sect: {
-        places: '山门去处',
-        affairs: '宗门事务',
-        levelLabel: '宗门等级',
-        contribLabel: '宗门贡献',
-        pending: '待设定',
-        quest: '今日功课',
-        meditate: '闭关吐纳',
+        biz: '执事堂',
         logs: '最近事迹',
         emptyLog: '山门清静，暂无新事。',
     },
@@ -96,10 +89,8 @@ const UI = {
         goBag: '去背包',
     },
 
-    // 主页右上角「日常」入口与点开的弹层：四行都在这儿，首屏不再铺日常三格与三课。
+    // 日常四行的行名（机缘 / 打坐）：整组收在宗门执事堂弹层，主页不再有日常入口。
     daily: {
-        entry: '日常',
-        title: '每日任务',
         chance: '今日机缘',
         meditate: '闭关打坐',
     },
@@ -173,8 +164,8 @@ const UI = {
         skipTeach: '跳过指引',
     },
 
-    // 洞天宝库（背包）：功法收藏、正在参悟与功法典藏。
-    // 自创功法与相关快捷入口已迁至独立页面，入口落在主页悬浮图标与背包第二格读数卡。
+    // 洞天宝库（背包）：功法收藏与自创传承做成两枚页签，正在参悟主卡与功法典藏挂在收藏页签下，
+    // 自创横幅、已建清单与快捷功能挂在自创页签下。
     bagPage: {
         statOwned: '功法收藏',
         statOwn: '自创传承',
@@ -192,12 +183,15 @@ const UI = {
         quickFocusLogSub: '回看专注',
         quickLog: '修行日志',
         quickLogSub: '每日修行',
+        emptyOwn: '还没有自创功法，点上方「创造」开一门',
     },
 
     // 自创功法（番茄钟）：用现代白话，不套修仙口吻。规则只讲一遍在说明页，页面只留数字与按钮。
     own: {
         title: '自创功法',
-        floatLabel: '自创',
+        // 主页悬浮入口现在直达今日修行（自创功法的日常执行处），浮标跟着改叫「日常」。
+        floatLabel: '日常',
+        listTitle: '已建功法',
     },
 
     // 新建 / 编辑功法页。
@@ -206,10 +200,13 @@ const UI = {
         titleEdit: '编辑功法',
         nameLabel: '名称',
         namePlaceholder: '给这门功法起个名',
+        advancedTitle: '高级设置',
+        advancedHint: '执行方式、状态、休息、单位、时刻与推荐约束',
+        advancedExpand: '展开',
+        advancedCollapse: '收起',
         modeLabel: '模式',
         modePomodoro: '番茄钟',
         modeCheckin: '打卡',
-        modeTitle: '番茄钟',
         focusLabel: '专注时长',
         breakLabel: '休息时长',
         noBreak: '不休息',
@@ -237,9 +234,9 @@ const UI = {
         planStatusLabel: '状态',
         planStatusOn: '启用中',
         planStatusOff: '已停用',
-        strictLabel: '执行约束',
+        strictLabel: '推荐约束',
         strictOn: '严格按时刻',
-        strictOff: '可提前体验',
+        strictOff: '不限推荐',
         chapterPause: '停',
         chapterResume: '启',
         addChapter: '添加章节',
@@ -316,7 +313,10 @@ const UI = {
         makeupFail: '补记没有写进去',
         breakOver: '休息结束，可以开始下一轮了',
         deleted: '这门功法已删除',
-        checkinOnly: '打卡功法不计时，请到今日修行或背包里记录',
+        // 打卡详情态：打卡功法与番茄钟一样先进详情页，记数按钮只在这里。
+        checkinOnce: '记一次',
+        checkinValue: '记一笔',
+        checkinHint: '做完随手记一笔，进度就往目标上走一格；不用连续计时。',
         chapterOvertime: '加练',
         progressDone: '本章 ',
         progressUnit: ' 个番茄',
@@ -518,7 +518,6 @@ const UI = {
 const TOURS = {
     home: [
         { anchor: 'home-tiles', tip: '点山门里的建筑，直接进对应去处' },
-        { anchor: 'home-help', tip: '有疑问，点这里看说明' },
     ],
     practice: [
         { anchor: 'practice-start', tip: '选好关卡，点这里开局' },

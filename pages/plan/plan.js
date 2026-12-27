@@ -180,11 +180,13 @@ function defaultDraft() {
     name: '',
     mode: 'pomodoro',
     paused: false,
-    focusMin: LIMITS.focusDefault,
-    breakMin: LIMITS.breakDefault,
-    executionMode: 'sequential',
+    executionMode: 'independent',
     measure: measureToDraft({ type: 'count', recordMode: 'count', target: 1 }),
-    chapters: [{ id: 'ch_new_1', title: '第 1 章', tomatoes: 1, mode: 'pomodoro', sched: null, measure: null, paused: false }],
+    chapters: [{
+      id: 'ch_new_1', title: '第 1 章', tomatoes: 1,
+      focusMin: LIMITS.focusDefault, breakMin: LIMITS.breakDefault,
+      mode: 'pomodoro', sched: null, measure: null, paused: false,
+    }],
     schedKind: 'any',
     schedDays: [],
     schedStart: '00:00',
@@ -202,6 +204,9 @@ function sanitizeDraft(raw, editingId) {
     ? src.executionMode === 'independent' : false;
   const baseMode = engine.PLAN_MODES.indexOf(src.mode) >= 0 ? src.mode : base.mode;
   const measure = engine.normalizeMeasure(src.measure, src.target);
+  // 老草稿的功法层时长只作缺省，归一后一律落到各章。
+  const fallbackFocus = snapFocus(src.focusMin !== undefined ? src.focusMin : LIMITS.focusDefault);
+  const fallbackBreak = clampInt(src.breakMin, LIMITS.breakMin, LIMITS.breakMax, LIMITS.breakDefault);
   const chapters = [];
   const list = Array.isArray(src.chapters) ? src.chapters : [];
   for (let i = 0; i < list.length && chapters.length < LIMITS.chaptersMax; i += 1) {
@@ -210,6 +215,9 @@ function sanitizeDraft(raw, editingId) {
       id: typeof c.id === 'string' && c.id ? c.id.slice(0, 32) : 'ch_new_' + (i + 1),
       title: String(c.title === undefined || c.title === null ? '' : c.title).slice(0, LIMITS.chapterTitleMax),
       tomatoes: clampInt(c.tomatoes, LIMITS.tomatoesMin, LIMITS.tomatoesMax, 1),
+      focusMin: snapFocus(c.focusMin !== undefined ? c.focusMin : fallbackFocus),
+      breakMin: clampInt(c.breakMin !== undefined ? c.breakMin : fallbackBreak,
+        LIMITS.breakMin, LIMITS.breakMax, LIMITS.breakDefault),
       mode: own ? (engine.PLAN_MODES.indexOf(c.mode) >= 0 ? c.mode : baseMode) : null,
       sched: own && c.sched && typeof c.sched === 'object' ? sanitizeChapterSched(c.sched) : null,
       measure: own ? measureToDraft(c.measure && typeof c.measure === 'object' ? c.measure : measure) : null,
@@ -218,7 +226,9 @@ function sanitizeDraft(raw, editingId) {
   }
   if (!chapters.length) {
     chapters.push({
-      id: 'ch_new_1', title: '第 1 章', tomatoes: 1, mode: own ? baseMode : null, sched: null,
+      id: 'ch_new_1', title: '第 1 章', tomatoes: 1,
+      focusMin: fallbackFocus, breakMin: fallbackBreak,
+      mode: own ? baseMode : null, sched: null,
       measure: own ? measureToDraft(measure) : null,
       paused: false,
     });
@@ -237,8 +247,6 @@ function sanitizeDraft(raw, editingId) {
     name: String(src.name === undefined || src.name === null ? '' : src.name).slice(0, LIMITS.nameMax),
     mode: baseMode,
     paused: !!src.paused,
-    focusMin: snapFocus(src.focusMin !== undefined ? src.focusMin : base.focusMin),
-    breakMin: clampInt(src.breakMin, LIMITS.breakMin, LIMITS.breakMax, LIMITS.breakDefault),
     executionMode: own ? 'independent' : 'sequential',
     measure: measureToDraft(measure),
     chapters: chapters,
@@ -252,6 +260,34 @@ function sanitizeDraft(raw, editingId) {
   };
 }
 
+// 新建时默认独立执行、「高级设置」默认收起；编辑已有功法或恢复草稿时，
+// 若用过高级项就自动展开，免得曾经的设置在折叠区里看不出来。
+// 独立执行是默认方式，不算高级；切到顺序执行或用过其它细项才自动展开。
+function hasAdvancedFields(d) {
+  if (d.executionMode === 'sequential' || d.paused) return true;
+  const m = engine.normalizeMeasure(d.measure);
+  const defM = engine.normalizeMeasure({ type: m.type });
+  if (m.unit !== defM.unit || m.recordMode !== defM.recordMode) return true;
+  if (d.schedDays.length || d.schedTimes.length || d.schedStrict) return true;
+  if (d.schedStart !== '00:00' || d.schedEnd !== '24:00') return true;
+  for (let i = 0; i < d.chapters.length; i += 1) {
+    const c = d.chapters[i];
+    if (c.paused) return true;
+    if (c.breakMin !== undefined && c.breakMin !== LIMITS.breakDefault) return true;
+    if (c.sched) {
+      const s = engine.normalizeSchedule(c.sched);
+      // 频率类型、重复日与指定日期都在章节基础区，不算高级项。
+      if (s.times.length || s.strict || s.startMin !== 0 || s.endMin !== 1440) return true;
+    }
+    if (c.measure) {
+      const cm = engine.normalizeMeasure(c.measure);
+      const dm = engine.normalizeMeasure({ type: cm.type });
+      if (cm.unit !== dm.unit || cm.recordMode !== dm.recordMode) return true;
+    }
+  }
+  return false;
+}
+
 function planToDraft(plan) {
   const own = engine.executionModeOf(plan) === 'independent';
   const planMeasure = engine.normalizeMeasure(plan.measure, plan.target);
@@ -260,6 +296,9 @@ function planToDraft(plan) {
       id: c.id,
       title: c.title,
       tomatoes: c.tomatoes,
+      focusMin: snapFocus(c.focusMin !== undefined ? c.focusMin : plan.focusMin),
+      breakMin: clampInt(c.breakMin !== undefined ? c.breakMin : plan.breakMin,
+        LIMITS.breakMin, LIMITS.breakMax, LIMITS.breakDefault),
       mode: own ? (engine.PLAN_MODES.indexOf(c.mode) >= 0 ? c.mode : plan.mode) : null,
       sched: own && c.schedule ? scheduleToDraft(c.schedule) : null,
       measure: own ? measureToDraft(c.measure || planMeasure) : null,
@@ -272,8 +311,6 @@ function planToDraft(plan) {
     name: plan.name,
     mode: plan.mode,
     paused: !!plan.paused,
-    focusMin: plan.focusMin,
-    breakMin: plan.breakMin,
     executionMode: own ? 'independent' : 'sequential',
     measure: measureToDraft(planMeasure),
     chapters: chapters,
@@ -299,24 +336,21 @@ Page({
     copy: copy.UI,
     editing: false,
     planId: '',
+    showAdvanced: false,
     name: '',
     mode: 'pomodoro',
     paused: false,
     isCheckin: false,
-    showFocus: true,
     canStart: true,
     startChapterId: '',
     modes: [],
-    executionMode: 'sequential',
-    isIndependent: false,
+    executionMode: 'independent',
+    isIndependent: true,
     execModes: [],
     measure: { typeChips: [], unitChips: [], recordModeChips: [], target: '1' },
     measureSummary: '',
-    focusMin: LIMITS.focusDefault,
-    breakMin: LIMITS.breakDefault,
     chapters: [],
     summary: '',
-    modeLine: '',
     scheduleKinds: [],
     weekDays: [],
     monthDays: [],
@@ -361,11 +395,10 @@ Page({
     this.setData({
       editing: this.editing,
       planId: this.planId,
+      showAdvanced: hasAdvancedFields(this.draft),
       name: this.draft.name,
       mode: this.draft.mode,
       paused: this.draft.paused,
-      focusMin: this.draft.focusMin,
-      breakMin: this.draft.breakMin,
       executionMode: this.draft.executionMode,
       measure: toMeasureView(this.draft.measure, ''),
       isIndependent: this.draft.executionMode === 'independent',
@@ -395,8 +428,6 @@ Page({
       name: this.draft.name,
       mode: this.draft.mode,
       paused: this.draft.paused,
-      focusMin: this.draft.focusMin,
-      breakMin: this.draft.breakMin,
       executionMode: this.draft.executionMode,
       measure: this.draft.measure,
       chapters: this.draft.chapters,
@@ -446,13 +477,17 @@ Page({
     };
     let totalTomatoes = 0;
     let totalChapterTimes = 0;
+    let totalMinutes = 0;
     let timedChapterId = '';
     const chapters = d.chapters.map(function (c, i) {
       const cMode = isIndependent
         ? (engine.PLAN_MODES.indexOf(c.mode) >= 0 ? c.mode : d.mode) : d.mode;
       const cCheckin = cMode === 'checkin';
+      const cFocus = snapFocus(c.focusMin);
+      const cBreak = clampInt(c.breakMin, LIMITS.breakMin, LIMITS.breakMax, LIMITS.breakDefault);
       if (!cCheckin) {
         totalTomatoes += c.tomatoes;
+        totalMinutes += engine.estimateMinutes(c.tomatoes, cFocus, cBreak, true);
         if (!timedChapterId) timedChapterId = c.id;
       }
       const cs = isIndependent && c.sched ? sanitizeChapterSched(c.sched) : null;
@@ -464,10 +499,13 @@ Page({
         id: c.id,
         title: c.title,
         tomatoes: c.tomatoes,
+        focusMin: cFocus,
+        breakMin: cBreak,
+        breakText: cBreak === 0 ? copy.UI.plan.noBreak : cBreak + ' 分钟',
         mode: cMode,
         modes: modeView(cMode),
         isCheckin: cCheckin,
-        estText: engine.formatEstimate(c.tomatoes * d.focusMin),
+        estText: engine.formatEstimate(c.tomatoes * cFocus),
         schedText: engine.scheduleText(norm),
         schedKind: cs ? cs.schedKind : d.schedKind,
         schedKinds: kindView(cs ? cs.schedKind : d.schedKind),
@@ -484,7 +522,6 @@ Page({
         schedStrict: cs ? !!cs.schedStrict : !!d.schedStrict,
       };
     });
-    const totalMinutes = engine.estimateMinutes(totalTomatoes, d.focusMin, d.breakMin, true);
     const canStart = isIndependent ? !!timedChapterId : !isCheckin;
     const scheduleText = engine.scheduleText(normSched);
     const timeChips = normSched.times.map(function (t) {
@@ -498,7 +535,6 @@ Page({
       executionMode: d.executionMode,
       isIndependent: isIndependent,
       isCheckin: isCheckin,
-      showFocus: isIndependent || !isCheckin,
       canStart: canStart,
       startChapterId: timedChapterId,
       mode: d.mode,
@@ -509,10 +545,6 @@ Page({
       weekDays: weekView(d.schedDays),
       monthDays: monthView(d.schedDays),
       chapters: chapters,
-      focusMin: d.focusMin,
-      breakMin: d.breakMin,
-      modeLine: d.focusMin + ' 分钟专注 + '
-        + (d.breakMin === 0 ? copy.UI.plan.noBreak : d.breakMin + ' 分钟休息'),
       schedKind: d.schedKind,
       schedDays: d.schedDays.slice(),
       schedStart: d.schedStart,
@@ -534,6 +566,10 @@ Page({
   changed: function () {
     this.persistDraft();
     this.syncView();
+  },
+
+  onToggleAdvanced: function () {
+    this.setData({ showAdvanced: !this.data.showAdvanced });
   },
 
   onNameInput: function (event) {
@@ -638,27 +674,32 @@ Page({
     this.changed();
   },
 
-  onFocusDec: function () {
-    this.draft.focusMin = clampInt(
-      this.draft.focusMin - LIMITS.focusStep, LIMITS.focusMin, LIMITS.focusMax, LIMITS.focusDefault);
+  // 番茄时长与轮间休息归章节：每章可以各自配，互不影响。
+  onFocusDec: function (event) {
+    const c = this.draft.chapters[Number(event.currentTarget.dataset.idx)];
+    if (!c) return;
+    c.focusMin = snapFocus(c.focusMin - LIMITS.focusStep);
     this.changed();
   },
 
-  onFocusInc: function () {
-    this.draft.focusMin = clampInt(
-      this.draft.focusMin + LIMITS.focusStep, LIMITS.focusMin, LIMITS.focusMax, LIMITS.focusDefault);
+  onFocusInc: function (event) {
+    const c = this.draft.chapters[Number(event.currentTarget.dataset.idx)];
+    if (!c) return;
+    c.focusMin = snapFocus(c.focusMin + LIMITS.focusStep);
     this.changed();
   },
 
-  onBreakDec: function () {
-    this.draft.breakMin = clampInt(
-      this.draft.breakMin - LIMITS.breakStep, LIMITS.breakMin, LIMITS.breakMax, LIMITS.breakDefault);
+  onBreakDec: function (event) {
+    const c = this.draft.chapters[Number(event.currentTarget.dataset.idx)];
+    if (!c) return;
+    c.breakMin = clampInt(c.breakMin - LIMITS.breakStep, LIMITS.breakMin, LIMITS.breakMax, LIMITS.breakDefault);
     this.changed();
   },
 
-  onBreakInc: function () {
-    this.draft.breakMin = clampInt(
-      this.draft.breakMin + LIMITS.breakStep, LIMITS.breakMin, LIMITS.breakMax, LIMITS.breakDefault);
+  onBreakInc: function (event) {
+    const c = this.draft.chapters[Number(event.currentTarget.dataset.idx)];
+    if (!c) return;
+    c.breakMin = clampInt(c.breakMin + LIMITS.breakStep, LIMITS.breakMin, LIMITS.breakMax, LIMITS.breakDefault);
     this.changed();
   },
 
@@ -700,10 +741,14 @@ Page({
       return;
     }
     this.nextChapterNo += 1;
+    const prev = this.draft.chapters[this.draft.chapters.length - 1];
     this.draft.chapters.push({
       id: 'ch_new_' + Date.now().toString(36) + this.nextChapterNo,
       title: '第 ' + (this.draft.chapters.length + 1) + ' 章',
       tomatoes: 1,
+      focusMin: prev ? snapFocus(prev.focusMin) : LIMITS.focusDefault,
+      breakMin: prev ? clampInt(prev.breakMin, LIMITS.breakMin, LIMITS.breakMax, LIMITS.breakDefault)
+        : LIMITS.breakDefault,
       mode: this.draft.executionMode === 'independent' ? this.draft.mode : null,
       sched: this.draft.executionMode === 'independent'
         ? scheduleToDraft(scheduleOfDraft(this.draft)) : null,
@@ -964,8 +1009,6 @@ Page({
       mode: firstMode,
       measure: measure,
       target: measure.target,
-      focusMin: this.draft.focusMin,
-      breakMin: this.draft.breakMin,
       executionMode: this.draft.executionMode,
       paused: !!this.draft.paused,
       chapters: this.draft.chapters.map(function (c, i) {
@@ -973,6 +1016,8 @@ Page({
           id: c.id,
           title: String(c.title || '').trim() || ('第 ' + (i + 1) + ' 章'),
           tomatoes: c.tomatoes,
+          focusMin: snapFocus(c.focusMin),
+          breakMin: clampInt(c.breakMin, LIMITS.breakMin, LIMITS.breakMax, LIMITS.breakDefault),
           mode: independent
             ? (engine.PLAN_MODES.indexOf(c.mode) >= 0 ? c.mode : firstMode) : null,
           schedule: independent && c.sched

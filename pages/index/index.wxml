@@ -1,5 +1,5 @@
 <view class="pg pg--imm pg--tab pg--index pg--t-{{themeTone}}">
-  <!-- 只在同步出问题时出现，正常状态不占任何文字。 -->
+  <!-- 只在同步出问题时出现，正常状态不占任何文字；画屏化后改为浮层压在画上。 -->
   <view wx:if="{{syncTone !== 'ok'}}" class="alert-bar alert-bar--{{syncTone}} pressable" hover-class="pressable--on" bindtap="onRetrySync">
     <text class="alert-bar__text">{{syncLabel}}</text>
     <text class="alert-bar__action">{{copy.actions.retry}} ›</text>
@@ -16,73 +16,119 @@
   </view>
 
   <block wx:if="{{viewState === 'ready' && ov}}">
-    <view class="pg-mast">
-      <view class="pg-mast__text">
-        <text class="pg-mast__kicker">{{copy.mast.indexKicker}}</text>
-        <text class="pg-mast__title">{{copy.mast.indexTitle}}</text>
-      </view>
-      <view class="pg-mast__seal">{{copy.mast.indexSeal}}</view>
-      <text class="pg-mast__help text-link text-link--muted pressable" hover-class="pressable--on" data-tour="home-help" bindtap="onGoHelp">说明 ›</text>
-    </view>
-
-    <!-- 宗门驻地：整幅全景插画，六门就是图上六座建筑，点建筑进对应页，不叠牌子 -->
-    <view class="sect-sec">
-      <view class="sect-sec__dia"></view>
-      <text class="sect-sec__title">{{copy.sect.places}}</text>
-      <view class="sect-sec__line"></view>
-    </view>
-    <view class="sect-hero">
-      <view class="sect-map">
-        <image class="sect-map__art" src="{{art.sect}}" mode="widthFix" />
+    <!-- 宗门画屏：750×1608 竖幅全景铺满首屏，页面不滚动；图上只有七座建筑热区、
+         落款字与一枚可领红点，说明与事务都收进执事堂弹层。 -->
+    <view class="sect-view">
+      <view class="sect-stage">
+        <image class="sect-bg" src="{{art.sectFull}}" mode="scaleToFill" />
         <view class="imm-grid" data-tour="home-tiles">
           <view class="imm-tile sect-spot" wx:for="{{tiles}}" wx:key="key" style="left:{{item.spot.left}}%;top:{{item.spot.top}}%;width:{{item.spot.width}}%;height:{{item.spot.height}}%;">
             <view class="imm-tile__inner pressable" hover-class="sect-spot__hit--on" hover-stay-time="80" data-key="{{item.key}}" bindtap="onTile" aria-role="button" aria-label="{{item.label}}">
+              <view wx:if="{{item.key === 'biz' && bizDot}}" class="sect-spot__dot"></view>
               <text class="sect-spot__label">{{item.label}}</text>
             </view>
           </view>
         </view>
       </view>
-      <view class="sect-hero__meta">
-        <text class="sect-hero__meta-text">{{copy.sect.levelLabel}}：{{copy.sect.pending}}</text>
-        <text class="sect-hero__meta-text">{{copy.sect.contribLabel}}：{{copy.sect.pending}}</text>
-      </view>
-    </view>
-
-    <!-- 宗门事务：今日功课、闭关吐纳可直达主页领取；最近事迹只读存档里的真记录 -->
-    <view class="sect-sec">
-      <view class="sect-sec__dia"></view>
-      <text class="sect-sec__title">{{copy.sect.affairs}}</text>
-      <view class="sect-sec__line"></view>
-    </view>
-    <view class="imm-list sect-tasks">
-      <view class="imm-row sect-task pressable" hover-class="pressable--on" bindtap="onGoDaily">
-        <view class="sect-task__mark"><text>课</text></view>
-        <view class="imm-row__body">
-          <text class="imm-row__name">{{copy.sect.quest}}</text>
-          <text class="imm-row__sub">{{questText}}</text>
-        </view>
-        <text class="sect-task__arrow">›</text>
-      </view>
-      <view class="imm-row sect-task pressable" hover-class="pressable--on" bindtap="onGoDaily">
-        <view class="sect-task__mark"><text>息</text></view>
-        <view class="imm-row__body">
-          <text class="imm-row__name">{{copy.sect.meditate}}</text>
-          <text class="imm-row__sub">{{idleText}}</text>
-        </view>
-        <text class="sect-task__arrow">›</text>
-      </view>
-      <view class="sect-news">
-        <text class="sect-news__label">{{copy.sect.logs}}</text>
-        <view wx:if="{{logs.length}}" class="sect-news__list">
-          <view wx:for="{{logs}}" wx:key="index" class="sect-news__item">
-            <text class="sect-news__dot">◆</text>
-            <text class="sect-news__text">{{item.text}}</text>
-          </view>
-        </view>
-        <text wx:else class="sect-news__empty">{{copy.sect.emptyLog}}</text>
-      </view>
     </view>
   </block>
 
   <guide-tour tour-key="home" steps="{{tourSteps}}" />
+
+  <!-- 执事堂：点右下石殿开半屏弹层，日常四行与最近事迹都在这一层；
+       宗门等级 / 贡献暂未设定，本期不进弹层，等宗门成长闭环落地再上。 -->
+  <view class="mask" wx:if="{{showBiz}}" bindtap="closeBiz">
+    <view class="biz-sheet" catchtap="noop">
+      <view class="biz-sheet__head">
+        <text class="biz-sheet__title">{{copy.sect.biz}}</text>
+        <text class="biz-sheet__help text-link text-link--muted pressable" hover-class="pressable--on" bindtap="onGoHelp">说明 ›</text>
+      </view>
+      <scroll-view scroll-y class="biz-sheet__body">
+        <view wx:if="{{chance}}" class="daily-row pressable" hover-class="pressable--on" bindtap="onChance">
+          <view class="daily-row__head">
+            <image class="daily-row__ico" src="/assets/ui/chance{{themeTone === 'night' ? '-night' : ''}}.png" mode="aspectFit" />
+            <view class="daily-row__body">
+              <text class="daily-row__name">{{copy.daily.chance}}</text>
+              <text class="daily-row__sub">{{copy.labels.chanceHint}}</text>
+            </view>
+            <text class="daily-row__arrow">›</text>
+          </view>
+        </view>
+
+        <view wx:if="{{idleReady}}" class="daily-row">
+          <view class="daily-row__head">
+            <image class="daily-row__ico" src="/assets/ui/practice{{themeTone === 'night' ? '-night' : ''}}.png" mode="aspectFit" />
+            <view class="daily-row__body">
+              <text class="daily-row__name">{{copy.daily.meditate}}</text>
+              <text class="daily-row__sub daily-row__sub--jade">{{idleText}}</text>
+            </view>
+            <button class="imm-btn imm-btn--sm daily-row__btn" bindtap="onMeditate">{{copy.actions.claim}}</button>
+          </view>
+        </view>
+
+        <view class="daily-row">
+          <view class="daily-row__head">
+            <image class="daily-row__ico" src="/assets/ui/daily{{themeTone === 'night' ? '-night' : ''}}.png" mode="aspectFit" />
+            <view class="daily-row__body">
+              <text class="daily-row__name">{{copy.sections.today}}</text>
+              <text wx:if="{{dailyReady}}" class="daily-row__sub daily-row__sub--go">{{dailyGain}}</text>
+              <text wx:else class="daily-row__sub">{{dailyCount}} / {{dailyTarget}} · {{copy.labels.dailyLeft}} {{dailyLeft}} {{copy.labels.times}}</text>
+              <view class="imm-bar imm-bar--thin daily-row__bar"><view class="imm-bar__fill" style="width:{{dailyPct}}%"></view></view>
+            </view>
+            <text wx:if="{{dailyClaimed}}" class="imm-chip imm-chip--jade daily-row__state">{{copy.states.claimed}}</text>
+            <button wx:elif="{{dailyReady}}" class="imm-btn imm-btn--sm daily-row__btn" bindtap="onClaimDaily">{{copy.actions.claim}}</button>
+          </view>
+        </view>
+
+        <view wx:if="{{quest}}" class="daily-row">
+          <view class="daily-row__head">
+            <view class="daily-row__body">
+              <text class="daily-row__name">{{copy.sections.questTitle}}</text>
+              <text class="daily-row__sub">{{quest.doneCount}} / {{quest.total}} · {{copy.sections.questHint}}</text>
+            </view>
+            <text wx:if="{{quest.claimed}}" class="imm-chip imm-chip--jade daily-row__state">{{copy.states.claimed}}</text>
+            <button wx:elif="{{quest.ready}}" class="imm-btn imm-btn--sm daily-row__btn" bindtap="onClaimQuest">{{copy.actions.claim}}</button>
+          </view>
+          <view class="sect-quest__steps">
+            <view wx:for="{{quest.steps}}" wx:key="key" class="sect-quest__step {{item.done ? 'sect-quest__step--done' : ''}}">
+              <image class="sect-quest__ico" src="/assets/ui/{{item.icon}}{{themeTone === 'night' ? '-night' : ''}}.png" mode="aspectFit" />
+              <text class="sect-quest__name">{{item.label}}</text>
+              <view class="quest-mark {{item.done ? 'quest-mark--done' : ''}}"></view>
+            </view>
+          </view>
+          <text class="daily-row__note">{{copy.sections.questReward}}</text>
+        </view>
+
+        <view class="biz-news">
+          <text class="biz-news__label">{{copy.sect.logs}}</text>
+          <view wx:if="{{logs.length}}" class="biz-news__list">
+            <view wx:for="{{logs}}" wx:key="index" class="biz-news__item">
+              <text class="biz-news__dot">◆</text>
+              <text class="biz-news__text">{{item.text}}</text>
+            </view>
+          </view>
+          <text wx:else class="biz-news__empty">{{copy.sect.emptyLog}}</text>
+        </view>
+      </scroll-view>
+      <view class="biz-sheet__actions">
+        <button class="imm-btn imm-btn--ghost imm-btn--block" bindtap="closeBiz">{{copy.actions.close}}</button>
+      </view>
+    </view>
+  </view>
+
+  <!-- 今日机缘的叙事：点机缘行只开弹窗，读完再决定去不去。 -->
+  <view class="mask" wx:if="{{showChance && chance}}" bindtap="onCloseChance">
+    <view class="modal" catchtap="noop">
+      <text class="modal__title">{{copy.daily.chance}}</text>
+      <text class="modal__sub">{{copy.labels.chanceHint}}</text>
+      <view class="modal__body">
+        <text class="chance-text">{{chance.text}}</text>
+      </view>
+      <view class="modal__actions">
+        <button class="imm-btn imm-btn--ghost" bindtap="onCloseChance">{{copy.actions.collapse}}</button>
+        <button wx:if="{{chance.action !== 'home'}}" class="imm-btn" bindtap="onChanceGo">{{copy.actions.go}} ›</button>
+      </view>
+    </view>
+  </view>
+
 </view>
