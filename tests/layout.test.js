@@ -3200,6 +3200,33 @@ check('内核门面是薄的一层，导出键没有一个是空的', function (
   assert.ok(Object.keys(api).length >= 60, '门面导出面突然变小，页面会大面积 undefined');
 });
 
+check('页面调用的引擎键都在门面里导出', function () {
+  const api = require('../utils/game.js');
+  const missing = [];
+  const dirs = ['pages', 'utils', 'data', 'minigames', 'components'];
+  function walk(d) {
+    if (!fs.existsSync(d)) return;
+    fs.readdirSync(d).forEach(function (n) {
+      const p = path.join(d, n);
+      if (fs.statSync(p).isDirectory()) return walk(p);
+      if (!n.endsWith('.js')) return;
+      const s = fs.readFileSync(p, 'utf8');
+      if (!/require\(['"][^'"]*utils\/game(?:\.js)?['"]\)/.test(s)) return;
+      const re = /\bengine\.([A-Za-z0-9_]+)/g;
+      let m = re.exec(s);
+      while (m) {
+        if (api[m[1]] === undefined || api[m[1]] === null) {
+          missing.push(m[1] + '（' + path.relative(ROOT, p) + '）');
+        }
+        m = re.exec(s);
+      }
+    });
+  }
+  dirs.forEach(walk);
+  assert.strictEqual(missing.length, 0,
+    '页面调用了门面没导出的引擎方法，运行时会抛 xxx is not a function 并停在空态：' + missing.join('、'));
+});
+
 check('上层只许走门面，不许直接 require 内核里的子文件', function () {
   const offenders = [];
   const dirs = ['pages', 'utils', 'data', 'minigames', 'components'];
