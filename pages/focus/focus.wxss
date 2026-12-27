@@ -164,7 +164,8 @@
     flex-direction: column;
     align-items: center;
     justify-content: center;
-    height: 340rpx;
+    min-height: 340rpx;
+    padding: var(--sp-6) 0;
 }
 
 .fc-checkin__text {
@@ -183,6 +184,66 @@
     line-height: 1.5;
     text-align: center;
     padding: 0 var(--sp-6);
+}
+
+.fc-checkin__field {
+    display: flex;
+    align-items: center;
+    gap: var(--sp-3);
+    width: 100%;
+    margin-top: var(--sp-6);
+    padding: 0 var(--sp-6);
+}
+
+.fc-checkin__label {
+    flex: none;
+    color: var(--c-imm-text-3);
+    font-size: var(--fs-body-sm);
+}
+
+.fc-checkin__input {
+    flex: 1;
+    min-width: 0;
+    padding: var(--sp-2) var(--sp-3);
+    border: 1rpx solid var(--c-imm-line);
+    border-radius: var(--r-sm);
+    background: var(--c-imm-bg-2);
+    color: var(--c-imm-text);
+    font-size: var(--fs-body-sm);
+}
+
+.fc-checkin__recent {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--sp-3);
+    width: 100%;
+    margin-top: var(--sp-5);
+    padding: var(--sp-3) var(--sp-5);
+    border: 1rpx solid var(--c-imm-line-soft);
+    border-radius: var(--r-sm);
+}
+
+.fc-checkin__recent-body {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 2rpx;
+}
+
+.fc-checkin__recent-text {
+    color: var(--c-imm-text-2);
+    font-size: var(--fs-caption);
+    line-height: var(--lh-body);
+    word-break: break-all;
+}
+
+.fc-checkin__cancel {
+    flex: none;
+    min-height: var(--touch-xs);
+    color: var(--c-imm-primary);
+    border-color: var(--c-imm-primary);
 }
 
 .fc-stats {
@@ -309,4 +370,55 @@
 
 .fc-settle__skip {
     margin-top: var(--sp-3);
+}
+
+.fc-cmake {
+    display: flex;
+    flex-direction: column;
+    box-sizing: border-box;
+    width: 620rpx;
+    max-width: 88vw;
+    padding: var(--sp-8);
+}
+
+.fc-cmake__title {
+    text-align: center;
+    color: var(--c-imm-text);
+    font-size: var(--fs-h2);
+    font-weight: 700;
+}
+
+.fc-cmake__row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--sp-3);
+    margin-top: var(--sp-5);
+}
+
+.fc-cmake__label {
+    flex: none;
+    color: var(--c-imm-text-3);
+    font-size: var(--fs-body-sm);
+}
+
+.fc-cmake__input,
+.fc-cmake__picker {
+    flex: 1;
+    min-width: 0;
+    text-align: right;
+    color: var(--c-imm-text);
+    font-size: var(--fs-body-sm);
+}
+
+.fc-cmake__input {
+    padding: var(--sp-2) var(--sp-3);
+    border: 1rpx solid var(--c-imm-line);
+    border-radius: var(--r-sm);
+    background: var(--c-imm-bg-2);
+}
+
+.fc-cmake__value {
+    color: var(--c-imm-text);
+    font-size: var(--fs-body-sm);
 }

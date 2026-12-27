@@ -1639,6 +1639,70 @@ check('番茄时长归章节：每章各设专注与休息，开轮、休息与�
   }, t0).plan;
   assert.strictEqual(legacy.chapters[0].focusMin, 30);
   assert.strictEqual(legacy.chapters[0].breakMin, 8);
+  // 老档功法层留着 25 分钟，章节改成 50 后推荐卡也按章节显示。
+  const s2 = game.createNewState();
+  const gym = game.savePlan(s2, {
+    name: '健身', mode: 'pomodoro', focusMin: 25, executionMode: 'independent',
+    chapters: [{ id: 'g1', title: '卧推', tomatoes: 1, focusMin: 50 }],
+  }, t0).plan;
+  assert.strictEqual(gym.focusMin, 25);
+  assert.strictEqual(game.recommendPractice(s2, { now: t0 }).primary.bigText, '50 分钟');
+});
+
+check('打卡补记指定时间与取消：按实际发生日归账，取消后计量与槽位回退', function () {
+  const s = game.createNewState();
+  const now = at(2026, 12, 27, 10, 0);
+  const yesterday = at(2026, 12, 26, 8, 10);
+  const plan = game.savePlan(s, {
+    name: '吃药', mode: 'checkin', executionMode: 'independent',
+    schedule: { kind: 'daily', times: [480, 720, 1260] },
+    measure: { type: 'count', unit: '片', recordMode: 'count', target: 2 },
+    chapters: [{
+      id: 'ch_1', title: '早药', mode: 'checkin',
+      schedule: { kind: 'daily', times: [480, 720, 1260] },
+      measure: { type: 'count', unit: '片', recordMode: 'count', target: 2 },
+    }],
+  }, at(2026, 12, 20, 9, 0)).plan;
+  const cid = plan.chapters[0].id;
+  const u = game.unitOf(plan, cid);
+  // 补记到昨天 8:10：日志时间与 dayKey 按指定时间，不占今天的进度。
+  const r = game.checkIn(s, plan.id, now, cid, 1, yesterday, '早餐后服用');
+  assert.ok(r.ok, '指定过去时间可以补记');
+  assert.strictEqual(r.log.startedAt, yesterday);
+  assert.strictEqual(r.log.dayKey, '2026-12-26');
+  assert.strictEqual(r.log.note, '早餐后服用', '备注随打卡一起保存');
+  assert.strictEqual(r.dayKey, '2026-12-26');
+  assert.strictEqual(game.measureProgress(u.measure, s.focus.logs, now, plan.id, cid).total, 0,
+    '补记昨天的打卡不计入今天进度');
+  const yProg = game.measureProgress(u.measure, s.focus.logs, yesterday, plan.id, cid);
+  assert.strictEqual(yProg.total, 1, '补记计入昨天进度');
+  assert.strictEqual(game.measureProgressText(yProg, '当日'), '当日 1 / 2 片');
+  const ySlots = game.scheduleSlots(u.schedule, s.focus.logs, yesterday, plan.id, cid);
+  assert.strictEqual(ySlots.doneCount, 1, '按实际时间认领昨天时刻槽位');
+  assert.strictEqual(ySlots.slots[0], 'done');
+  // 未来时间与非法时间不可记。
+  assert.strictEqual(game.checkIn(s, plan.id, now, cid, 1, at(2026, 12, 28, 9, 0)).ok, false,
+    '不能补记到未来');
+  assert.strictEqual(game.checkIn(s, plan.id, now, cid, 1, -1).ok, false, '非法时间拒收');
+  // 取消这条打卡：日志减少，昨天计量与槽位回退。
+  const cancel = game.cancelCheckIn(s, r.log.id);
+  assert.ok(cancel.ok);
+  assert.strictEqual(s.focus.logs.length, 0);
+  assert.strictEqual(game.measureProgress(u.measure, s.focus.logs, yesterday, plan.id, cid).total, 0);
+  assert.strictEqual(game.scheduleSlots(u.schedule, s.focus.logs, yesterday, plan.id, cid).doneCount, 0);
+  assert.strictEqual(game.cancelCheckIn(s, r.log.id).ok, false, '重复取消返回失败');
+  // 取消只针对打卡日志，不动番茄钟记录。
+  const chk = game.checkIn(s, plan.id, now, cid, 1);
+  assert.ok(chk.ok);
+  game.appendFocusLog(s, {
+    id: 'pomo_1', planId: plan.id, kind: 'pomodoro', startedAt: now, endedAt: now + 25 * 60000,
+    result: 'done', plannedSec: 1500, focusedSec: 1500,
+  });
+  assert.strictEqual(game.cancelCheckIn(s, 'pomo_1').ok, false, '番茄钟日志不可被打卡取消删掉');
+  assert.strictEqual(s.focus.logs.length, 2);
+  assert.ok(game.cancelCheckIn(s, chk.log.id).ok);
+  assert.strictEqual(s.focus.logs.length, 1);
+  assert.strictEqual(s.focus.logs[0].id, 'pomo_1');
 });
 
 console.log('自创功法（番茄钟与打卡）断言全部通过：' + passed + ' 项');

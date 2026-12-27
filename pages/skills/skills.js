@@ -330,7 +330,7 @@ Page({
           : '';
         meta = engine.measureProgressText(prog) + nextText;
       } else {
-        meta = plan.focusMin + copy.UI.pick.minUnit;
+        meta = engine.chapterFocusMin(plan, u.chapter) + copy.UI.pick.minUnit;
       }
       const cur = engine.currentChapter(plan, logs);
       const itemName = u.chapter ? u.chapter.title

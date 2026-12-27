@@ -24,8 +24,7 @@
         <text class="pk-hero__reason">{{pick.reasonText}}</text>
         <view class="pk-hero__acts">
           <button class="imm-btn--ghost pk-hero__btn" bindtap="onReroll">{{copy.pick.reroll}}</button>
-          <button wx:if="{{pick.isCheckin}}" class="imm-btn pk-hero__btn" data-plan-id="{{pick.planId}}" data-chapter-id="{{pick.chapterId}}" bindtap="onCheckIn">{{pick.actionText}}</button>
-          <button wx:else class="imm-btn pk-hero__btn" bindtap="onStartTask">{{pick.actionText}}</button>
+          <button class="imm-btn pk-hero__btn" bindtap="onStartTask">{{pick.actionText}}</button>
         </view>
       </view>
     </block>

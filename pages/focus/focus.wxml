@@ -29,10 +29,21 @@
     </view>
   </view>
 
-  <!-- 打卡详情态：没有计时环，进度大字 + 说明行，记数动作只在详情页发生 -->
+  <!-- 打卡详情态：没有计时环，进度、备注、补记与取消都在这同一页完成 -->
   <view wx:if="{{mode === 'checkin'}}" class="fc-checkin">
     <text class="fc-checkin__text">{{progressText}}</text>
     <text class="fc-checkin__hint">{{copy.focus.checkinHint}}</text>
+    <view class="fc-checkin__field">
+      <text class="fc-checkin__label">{{copy.focus.checkinNoteLabel}}</text>
+      <input class="fc-checkin__input" value="{{checkinNote}}" maxlength="500" bindinput="onCheckinNoteInput" placeholder="{{copy.focus.checkinNotePlaceholder}}" placeholder-class="fc-ph" />
+    </view>
+    <view wx:if="{{recentCheckin}}" class="fc-checkin__recent">
+      <view class="fc-checkin__recent-body">
+        <text class="fc-checkin__label">{{copy.focus.recentCheckinTitle}}</text>
+        <text class="fc-checkin__recent-text">{{recentCheckin.text}}</text>
+      </view>
+      <text class="imm-chip fc-checkin__cancel pressable" hover-class="pressable--on" bindtap="onCancelRecentCheckin">{{recentCheckin.cancelText}}</text>
+    </view>
   </view>
 
   <view wx:if="{{mode !== 'checkin'}}" class="fc-stats">
@@ -58,6 +69,7 @@
     <block wx:elif="{{mode === 'checkin'}}">
       <button wx:if="{{checkinOnce}}" class="imm-btn imm-btn--block fc-main" bindtap="onCheckinOnce">{{copy.focus.checkinOnce}}</button>
       <button wx:else class="imm-btn imm-btn--block fc-main" bindtap="onCheckinValue">{{copy.focus.checkinValue}}</button>
+      <text class="fc-makeup pressable" hover-class="pressable--on" bindtap="onOpenMakeupCheckin">{{copy.focus.makeupCheckin}}</text>
     </block>
     <block wx:elif="{{mode === 'focusing'}}">
       <button class="imm-btn--ghost imm-btn--block fc-sub" bindtap="onPause">{{copy.focus.pause}}</button>
@@ -90,6 +102,36 @@
       <textarea class="fc-settle__note" value="{{note}}" maxlength="500" bindinput="onNoteInput" placeholder="{{copy.focus.notePlaceholder}}" placeholder-class="fc-ph"></textarea>
       <button class="imm-btn imm-btn--block" bindtap="onStartBreak">{{breakButtonText}}</button>
       <button wx:if="{{skipText}}" class="imm-btn--ghost imm-btn--block fc-settle__skip" bindtap="onSkipBreak">{{skipText}}</button>
+    </view>
+  </view>
+
+  <view wx:if="{{makeupOpen}}" class="mask">
+    <view class="modal fc-cmake" catchtap="noop">
+      <text class="fc-cmake__title">{{copy.focus.makeupCheckinTitle}}</text>
+      <view wx:if="{{makeupNeedValue}}" class="fc-cmake__row">
+        <text class="fc-cmake__label">{{copy.focus.makeupCheckinValue}}（{{makeupUnit}}）</text>
+        <input class="fc-cmake__input" type="digit" value="{{makeupValue}}" bindinput="onMakeupValue" placeholder="{{makeupPlaceholder}}" placeholder-class="fc-ph" />
+      </view>
+      <view class="fc-cmake__row">
+        <text class="fc-cmake__label">{{copy.focus.makeupCheckinDate}}</text>
+        <picker class="fc-cmake__picker" mode="date" end="{{makeupMaxDate}}" value="{{makeupDate}}" bindchange="onMakeupDate">
+          <text class="fc-cmake__value">{{makeupDate}}</text>
+        </picker>
+      </view>
+      <view class="fc-cmake__row">
+        <text class="fc-cmake__label">{{copy.focus.makeupCheckinTime}}</text>
+        <picker class="fc-cmake__picker" mode="time" value="{{makeupTime}}" bindchange="onMakeupTime">
+          <text class="fc-cmake__value">{{makeupTime}}</text>
+        </picker>
+      </view>
+      <view class="fc-cmake__row">
+        <text class="fc-cmake__label">{{copy.focus.checkinNoteLabel}}</text>
+        <input class="fc-cmake__input" value="{{checkinNote}}" maxlength="500" bindinput="onCheckinNoteInput" placeholder="{{copy.focus.checkinNotePlaceholder}}" placeholder-class="fc-ph" />
+      </view>
+      <view class="modal__actions">
+        <button class="imm-btn--ghost imm-btn--block" bindtap="onCancelMakeupCheckin">{{copy.pick.recordCancel}}</button>
+        <button class="imm-btn imm-btn--block" bindtap="onConfirmMakeupCheckin">{{copy.pick.recordConfirm}}</button>
+      </view>
     </view>
   </view>
 </view>

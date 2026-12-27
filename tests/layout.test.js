@@ -3706,12 +3706,13 @@ check('今日修行页：候选取自自创功法，分三档给一件主推荐�
   assert.ok(/exclude:\s*this\.shownIds/.test(js) && /avoid:\s*cur \? cur\.id : ''/.test(js),
     '换一个没把这一轮看过的排除掉或没避开当前这件');
   assert.ok(/&from=pick/.test(js) && !/PICK_PLAN_ID|autostart=1/.test(js),
-    '开始修行没有直接进对应自创功法的番茄钟');
-  // 配置都在功法自己的编辑页，本页只给新建、编辑、直接去练的入口。
-  for (const fn of ['onNewPlan', 'onEditPlan', 'onGoPlan', 'onOpenLog', 'onReroll', 'onStartTask', 'onCheckIn']) {
+    '开始修行没有直接进对应自创功法的详情页');
+  // 配置都在功法自己的编辑页，本页只给新建、编辑、进详情的入口；打卡不在清单一键直记。
+  for (const fn of ['onNewPlan', 'onEditPlan', 'onGoPlan', 'onOpenLog', 'onReroll', 'onStartTask']) {
     assert.ok(new RegExp(fn + ':').test(js), '今日修行页缺 ' + fn);
   }
   assert.ok(!/savePickTask|removePickTask|onSubmitTask/.test(js), '今日修行页还留着独立任务池');
+  assert.ok(!/engine\.checkIn\(/.test(js), '今日修行页还留着一键直记打卡');
   // 三档与理由都走文案真源，页面不自己写死一套分档名。
   assert.ok(/copy\.UI\.pick\.tierContinue/.test(js) && /copy\.UI\.pick\.tierStart/.test(js)
     && /copy\.UI\.pick\.tierExplore/.test(js), '三档推荐标签没走文案真源');
@@ -3727,8 +3728,8 @@ check('今日修行页：候选取自自创功法，分三档给一件主推荐�
     '主卡或还可以尝试的标题没走真源');
   assert.ok(/\{\{copy\.pick\.emptyHero\}\}/.test(wxml) && /\{\{copy\.pick\.poolEmpty\}\}/.test(wxml)
     && /\{\{copy\.pick\.todayEmpty\}\}/.test(wxml), '页面缺某个空态');
-  assert.ok(/bindtap="onReroll"[\s\S]*?bindtap="onCheckIn"/.test(wxml)
-    && /bindtap="onStartTask"/.test(wxml), '主卡两个动作没摆在一起');
+  assert.ok(/bindtap="onReroll"[\s\S]*?bindtap="onStartTask"/.test(wxml)
+    && !/bindtap="onCheckIn"/.test(wxml), '主卡两个动作没摆在一起，或还留着一键直记');
   assert.ok(/catchtap="onEditPlan"/.test(wxml) && /catchtap="onGoPlan"/.test(wxml),
     '自创功法清单缺编辑或直接去练入口');
   // 自创功法清单统一成组卡：今日修行页把调度单元在功法行下按列表逐行列出，
@@ -3762,6 +3763,11 @@ check('今日修行页：候选取自自创功法，分三档给一件主推荐�
   assert.ok(!/ruleText|decayTip|goalText|intro|guideText/.test(js + wxml), '规则文字又铺回今日修行页');
   assert.ok(!/#[0-9a-fA-F]{6}\b|rgba?\(/.test(wxss), '今日修行页样式写了裸色值');
   assert.ok(/var\(--/.test(wxss), '今日修行页样式没走令牌');
+  assert.ok(/engine\.chapterFocusMin\(u\.plan, u\.chapter\)/.test(js)
+    && /engine\.chapterFocusMin\(plan, u\.chapter\)/.test(bagJs)
+    && !/u\.plan\.focusMin \+ copy\.UI\.pick\.minUnit/.test(js)
+    && !/plan\.focusMin \+ copy\.UI\.pick\.minUnit/.test(bagJs),
+  '清单与章节目录的番茄时长没按章节取');
 });
 
 check('计量规则：编辑页可配计量方式、单位、记录方式与目标值，推荐与自创页按计量进度记录', function () {
@@ -3797,14 +3803,12 @@ check('计量规则：编辑页可配计量方式、单位、记录方式与目�
     '打卡与计量规则文案没走真源');
   assert.ok(!/#[0-9a-fA-F]{6}\b|rgba?\(/.test(planWxss), '编辑页样式写了裸色值');
   assert.ok(/engine\.measureProgress\(/.test(pickJs) && /engine\.measureProgressText\(/.test(pickJs)
-    && /bindtap="onCheckIn"/.test(pickWxml), '今日修行没按计量进度显示或没有记录入口');
-  assert.ok(/engine\.checkIn\(s, planId, now, chapterId, value\)/.test(pickJs)
-    && /wx\.showModal\(/.test(pickJs) && /editable:\s*true/.test(pickJs),
-  '今日修行没支持按实际量输入记录');
-  assert.ok(/copy\.UI\.pick\.startCheckin/.test(pickJs) && /copy\.UI\.pick\.recordValue/.test(pickJs)
+    && /bindtap="onStartTask"/.test(pickWxml) && /catchtap="onGoPlan"/.test(pickWxml)
+    && !/bindtap="onCheckIn"/.test(pickWxml), '今日修行没按计量进度显示或打卡没统一进详情页');
+  assert.ok(/copy\.UI\.pick\.planCheckin/.test(pickJs)
     && /copy\.UI\.pick\.reasonInProgressPrefix/.test(pickJs), '推荐按钮与进度理由没走真源');
   assert.ok(/engine\.measureProgress\(/.test(read('pages/focus/focus.js'))
-    && /engine\.checkIn\(s, planId, now, chapterId, value\)/.test(read('pages/focus/focus.js'))
+    && /engine\.checkIn\(s, planId, now, chapterId, value, at, note\)/.test(read('pages/focus/focus.js'))
     && /editable:\s*true/.test(read('pages/focus/focus.js')), '专注详情页没接计量进度与输入记录');
   assert.ok(/l\.kind === 'checkin'/.test(logJs) && /l\.actualValue/.test(logJs), '专注记录没显示打卡实际值');
   assert.ok(/unit\.mode === 'checkin'/.test(read('pages/focus/focus.js'))
@@ -3907,17 +3911,18 @@ check('功法执行方式：按单元推荐与页面接线', function () {
   assert.ok(/onChapterMode:/.test(planJs) && /mode:\s*own \? \(engine\.PLAN_MODES/.test(planJs)
     && /ch\.modes/.test(planWxml) && /bindtap="onChapterMode"/.test(planWxml),
     '独立执行的章节缺模式切换或没写进草稿');
-  // 打卡记录的入口收进专注详情页：清单页不再一键标记，详情页按单元模式出「记一次 / 记一笔」。
-  assert.ok(/u && u\.mode === 'checkin'/.test(pickJs)
+  // 打卡与番茄钟统一进专注详情页：清单页只按单元模式区分按钮文案，不再一键标记。
+  assert.ok(/const isCheckin = u\.mode === 'checkin'/.test(pickJs)
+    && !/engine\.checkIn\(/.test(pickJs)
     && /unit\.mode === 'checkin'/.test(read('pages/focus/focus.js')),
     '今日修行与专注详情页没按单元模式分流打卡与番茄');
   assert.ok(/chapterModeOf\(c, plan\)/.test(read('utils/game/focus.js')),
     '引擎调度单元没按章节取模式');
   assert.ok(/模式归每个事项/.test(help) && /每章各自选打卡或番茄/.test(help),
     '说明页没讲清模式归章节');
-  assert.ok(/engine\.checkIn\(s, planId, now, chapterId, value\)/.test(pickJs)
-    && /engine\.checkIn\(s, planId, now, chapterId, value\)/.test(read('pages/focus/focus.js')),
-    '打卡没把章节号与实际值带进引擎');
+  assert.ok(!/engine\.checkIn\(/.test(pickJs)
+    && /engine\.checkIn\(s, planId, now, chapterId, value, at, note\)/.test(read('pages/focus/focus.js')),
+  '打卡没统一在详情页把章节号、实际值、时间与备注带进引擎');
   assert.ok(/&chapterId=/.test(pickJs) && /query\.chapterId/.test(focusJs),
     '章节级番茄钟没把章节号传到专注页');
   assert.ok(/data-chapter-id/.test(pickWxml) && /data-chapter-id/.test(read('pages/skills/skills.wxml')),
@@ -4059,6 +4064,49 @@ check('新建功法：基础项默认可见，执行方式与时刻等细项收�
     && /高级设置/.test(planText) && /自动展开/.test(planText),
   '说明页没讲清默认独立执行、章节频率基础项与高级设置');
   assert.ok(!/#[0-9a-fA-F]{6}\b|rgba?\(/.test(wxss), '编辑页样式写了裸色值');
+});
+
+check('打卡补记指定时间与取消：入口、归账与文案真源齐备', function () {
+  const focusJs = read('pages/focus/focus.js');
+  const focusWxml = read('pages/focus/focus.wxml');
+  const focusWxss = read('pages/focus/focus.wxss');
+  const logJs = read('pages/focus-log/focus-log.js');
+  const logWxml = read('pages/focus-log/focus-log.wxml');
+  const copySrc = read('data/copy.js');
+  const engineSrc = read('utils/game/focus.js');
+  const pickText = require('../data/help.js').TOPICS.pick.sections
+    .map(function (s) { return s.lines.join(' '); }).join(' ');
+  assert.ok(/function cancelCheckIn/.test(engineSrc)
+    && /cancelCheckIn: M\.cancelCheckIn/.test(read('utils/game/index.js'))
+    && /checkIn\(state, planId, now, chapterId, actualValue, at, note\)/.test(engineSrc)
+    && /note: sliceText\(note, FOCUS_LIMITS\.noteMax\)/.test(engineSrc),
+  '引擎没支持指定时间补记、备注与打卡取消');
+  assert.ok(/bindtap="onOpenMakeupCheckin"/.test(focusWxml)
+    && /mode="date" end="\{\{makeupMaxDate\}\}"/.test(focusWxml)
+    && /mode="time"/.test(focusWxml)
+    && /onConfirmMakeupCheckin/.test(focusJs)
+    && /engine\.checkIn\(s, planId, now, chapterId, value, at, note\)/.test(focusJs)
+    && /\.fc-cmake\s*\{/.test(focusWxss),
+  '打卡详情页没接指定时间补记');
+  assert.ok(/bindinput="onCheckinNoteInput"/.test(focusWxml)
+    && /onCheckinNoteInput:\s*function/.test(focusJs)
+    && /bindtap="onCancelRecentCheckin"/.test(focusWxml)
+    && /onCancelRecentCheckin:\s*function/.test(focusJs)
+    && /engine\.cancelCheckIn\(s, recent\.id\)/.test(focusJs)
+    && /recentCheckin/.test(focusJs) && /\.fc-checkin__recent/.test(focusWxss),
+  '打卡详情页没接本次备注与最近一笔取消');
+  assert.ok(/bindtap="onCancelCheckin"/.test(logWxml)
+    && /item\.isCheckin && item\.done/.test(logWxml)
+    && /engine\.cancelCheckIn\(s, id\)/.test(logJs)
+    && /wx\.showModal\(/.test(logJs)
+    && /\.fl-item__cancel/.test(read('pages/focus-log/focus-log.wxss')),
+  '专注记录页没接打卡取消入口');
+  assert.ok(/makeupCheckin: '补记其它时间'/.test(copySrc)
+    && /cancelCheckin: '取消这条打卡'/.test(copySrc)
+    && /checkinNoteLabel: '本次备注'/.test(copySrc)
+    && /recentCheckinCancel: '取消这一笔'/.test(copySrc)
+    && /补记其它时间/.test(pickText) && /取消这一笔/.test(pickText),
+  '补记、备注与取消文案没进真源与说明页');
 });
 
 // ---------- 云端标题字体（案 A · 霞鹜文楷，见 docs/reviews/070） ----------

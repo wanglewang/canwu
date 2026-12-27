@@ -28,6 +28,16 @@ function mmss(sec) {
   return pad2(Math.floor(s / 60)) + ':' + pad2(s % 60);
 }
 
+function dateKeyOf(ts) {
+  const d = new Date(ts);
+  return d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate());
+}
+
+function dayTextOf(key) {
+  const p = String(key || '').split('-');
+  return Number(p[1]) + ' 月 ' + Number(p[2]) + ' 日';
+}
+
 // 番茄时长归章节：顺序执行按当前章取，独立执行按传入的章节号取。
 function chapterForPlan(plan, chapterId, state) {
   let ch = engine.chapterOf(plan, chapterId);
@@ -96,6 +106,16 @@ Page({
     skipText: '',
     note: '',
     checkinOnce: false,
+    checkinNote: '',
+    recentCheckin: null,
+    makeupOpen: false,
+    makeupValue: '',
+    makeupDate: '',
+    makeupTime: '',
+    makeupMaxDate: '',
+    makeupNeedValue: false,
+    makeupUnit: '',
+    makeupPlaceholder: '',
   },
 
   onLoad: function (query) {
@@ -327,6 +347,26 @@ Page({
       const logs = st.focus && Array.isArray(st.focus.logs) ? st.focus.logs : [];
       const progress = engine.measureProgress(measure, logs, now, plan.id,
         u.strictChapter ? u.chapterId : undefined);
+      // 最近一笔按当前调度单元查，刚记完就能在同一页取消，不必翻记录页。
+      const cid = u.chapterId || this.chapterId || '';
+      let recent = null;
+      for (let i = logs.length - 1; i >= 0; i -= 1) {
+        const l = logs[i];
+        if (!l || l.kind !== 'checkin' || l.result !== 'done' || l.planId !== plan.id) continue;
+        if ((l.chapterId || '') !== cid) continue;
+        const at = Number(l.startedAt) || now;
+        const d = new Date(at);
+        const day = dateKeyOf(at);
+        const prefix = day === dateKeyOf(now) ? '' : dayTextOf(day) + ' ';
+        recent = {
+          id: l.id,
+          text: prefix + pad2(d.getHours()) + ':' + pad2(d.getMinutes())
+            + ' · ' + (Number(l.actualValue) > 0 ? Number(l.actualValue) : 1) + ' ' + (l.unit || measure.unit)
+            + (l.note ? ' · ' + l.note : ''),
+          cancelText: copy.UI.focus.recentCheckinCancel,
+        };
+        break;
+      }
       this.setData({
         mode: 'checkin',
         planName: plan.name,
@@ -336,6 +376,7 @@ Page({
           ? Math.min(100, Math.round((progress.total / progress.target) * 100))
           : (progress.complete ? 100 : 0),
         checkinOnce: measure.recordMode === 'count',
+        recentCheckin: recent,
         themeText: '',
         stateLabel: '',
         clock: '',
@@ -491,18 +532,101 @@ Page({
     });
   },
 
-  commitCheckin: function (value) {
+  commitCheckin: function (value, at) {
     const now = Date.now();
     const planId = this.planId;
     const chapterId = this.chapterId || '';
-    const res = store.commit(function (s) { return engine.checkIn(s, planId, now, chapterId, value); });
+    const note = String(this.data.checkinNote || '');
+    const res = store.commit(function (s) { return engine.checkIn(s, planId, now, chapterId, value, at, note); });
     if (!res || !res.ok) {
       toast((res && res.msg) || copy.UI.pick.needTask);
-      return;
+      return false;
     }
-    toast(copy.UI.pick.checkinToastPrefix + res.log.actualValue + ' ' + res.unit
-      + copy.UI.pick.checkinToastMid + engine.measureProgressText(res.progress));
+    if (res.dayKey !== dateKeyOf(now)) {
+      toast(copy.UI.focus.makeupCheckinToastPrefix + dayTextOf(res.dayKey)
+        + copy.UI.focus.makeupCheckinToastMid + res.log.actualValue + ' ' + res.unit
+        + '，' + engine.measureProgressText(res.progress, '当日'));
+    } else {
+      toast(copy.UI.pick.checkinToastPrefix + res.log.actualValue + ' ' + res.unit
+        + copy.UI.pick.checkinToastMid + engine.measureProgressText(res.progress));
+    }
+    this.setData({ checkinNote: '' });
     this.applyView();
+    return true;
+  },
+
+  onCheckinNoteInput: function (event) {
+    this.setData({ checkinNote: String(event.detail.value || '') });
+  },
+
+  // 取消最近一笔打卡：二次确认后从日志移除，这一页的进度与最近一笔随即重算。
+  onCancelRecentCheckin: function () {
+    const recent = this.data.recentCheckin;
+    if (!recent || !recent.id) return;
+    const self = this;
+    wx.showModal({
+      title: copy.UI.focusLog.cancelTitle,
+      content: copy.UI.focusLog.cancelBody,
+      confirmText: copy.UI.focusLog.cancelConfirm,
+      cancelText: copy.UI.focusLog.cancelKeep,
+      success: function (r) {
+        if (!r.confirm) return;
+        const res = store.commit(function (s) { return engine.cancelCheckIn(s, recent.id); });
+        toast((res && res.ok) ? copy.UI.focusLog.cancelDone
+          : ((res && res.msg) || copy.UI.focusLog.cancelFail));
+        self.applyView();
+      },
+    });
+  },
+
+  // 当时做了、现在才补：选实际日期与时间，默认今天此刻，可改到过去，不能晚于现在。
+  onOpenMakeupCheckin: function () {
+    if (this.mode !== 'checkin' || !this.checkinUnit) return;
+    const now = new Date();
+    const measure = engine.normalizeMeasure(this.checkinUnit.measure);
+    const today = dateKeyOf(now.getTime());
+    this.setData({
+      makeupOpen: true,
+      makeupValue: '',
+      makeupDate: today,
+      makeupTime: pad2(now.getHours()) + ':' + pad2(now.getMinutes()),
+      makeupMaxDate: today,
+      makeupNeedValue: measure.recordMode !== 'count',
+      makeupUnit: measure.unit,
+      makeupPlaceholder: copy.UI.pick.recordPlaceholderPrefix + measure.unit + copy.UI.pick.recordPlaceholderSuffix,
+    });
+  },
+
+  onMakeupValue: function (event) {
+    this.setData({ makeupValue: String(event.detail.value || '') });
+  },
+
+  onMakeupDate: function (event) {
+    this.setData({ makeupDate: String(event.detail.value || '') });
+  },
+
+  onMakeupTime: function (event) {
+    this.setData({ makeupTime: String(event.detail.value || '') });
+  },
+
+  onCancelMakeupCheckin: function () {
+    this.setData({ makeupOpen: false });
+  },
+
+  onConfirmMakeupCheckin: function () {
+    const d = this.data;
+    let value = 1;
+    if (d.makeupNeedValue) {
+      const v = Number(String(d.makeupValue || '').trim());
+      if (!isFinite(v) || v <= 0) { toast(copy.UI.pick.recordInvalid); return; }
+      value = v;
+    }
+    const dp = String(d.makeupDate || '').split('-');
+    const tp = String(d.makeupTime || '').split(':');
+    const at = new Date(Number(dp[0]), Number(dp[1]) - 1, Number(dp[2]),
+      Number(tp[0]), Number(tp[1]), 0, 0).getTime();
+    if (!isFinite(at) || at <= 0) { toast(copy.UI.focus.makeupCheckinInvalid); return; }
+    if (this.commitCheckin(value, at)) this.setData({ makeupOpen: false });
   },
 
   onThemeInput: function (event) {

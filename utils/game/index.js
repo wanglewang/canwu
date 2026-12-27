@@ -132,6 +132,7 @@ module.exports = {
   pickToday: M.pickToday,
   todayCheckinCount: M.todayCheckinCount,
   checkIn: M.checkIn,
+  cancelCheckIn: M.cancelCheckIn,
   estimateMinutes: M.estimateMinutes,
   formatEstimate: M.formatEstimate,
   currentChapter: M.currentChapter,

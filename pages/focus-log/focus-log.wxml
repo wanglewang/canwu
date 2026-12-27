@@ -20,6 +20,7 @@
             <text class="fl-item__tag {{item.done ? 'fl-item__tag--done' : 'fl-item__tag--miss'}}">{{item.resultText}}</text>
           </view>
           <view wx:if="{{item.open}}" class="fl-item__more">
+            <text wx:if="{{item.isCheckin && item.done}}" class="imm-chip fl-item__cancel pressable" hover-class="pressable--on" data-id="{{item.id}}" bindtap="onCancelCheckin">{{copy.focusLog.cancelCheckin}}</text>
             <text class="fl-item__theme">{{copy.focusLog.themeLabel}}：{{item.theme || copy.focusLog.none}}</text>
             <text class="fl-item__note">{{item.note || copy.focusLog.noNote}}</text>
           </view>

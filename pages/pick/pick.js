@@ -131,7 +131,6 @@ Page({
     const nextText = s && !s.complete && s.nextTime >= 0
       ? ' · ' + copy.UI.pick.reasonLaterTimePrefix + hhmm(s.nextTime)
       : '';
-    const direct = isCheckin && measure.recordMode === 'count';
     return {
       id: u.unitId,
       planId: u.plan.id,
@@ -140,11 +139,9 @@ Page({
       scheduleText: engine.scheduleText(u.schedule),
       metaText: isCheckin
         ? engine.measureProgressText(progress) + nextText
-        : u.plan.focusMin + copy.UI.pick.minUnit,
+        : engine.chapterFocusMin(u.plan, u.chapter) + copy.UI.pick.minUnit,
       isCheckin: isCheckin,
-      actionText: isCheckin
-        ? (direct ? copy.UI.pick.startCheckin : copy.UI.pick.recordValue)
-        : copy.UI.pick.startTask,
+      actionText: isCheckin ? copy.UI.pick.planCheckin : copy.UI.pick.startTask,
       done: isCheckin ? progress.complete : !!prog.doneIds[u.unitId],
       paused: !!u.paused,
     };
@@ -182,7 +179,6 @@ Page({
     const tierText = item.tier === 'continue'
       ? copy.UI.pick.tierContinue
       : (item.tier === 'start' ? copy.UI.pick.tierStart : copy.UI.pick.tierExplore);
-    const direct = item.isCheckin && item.recordMode === 'count';
     return {
       id: item.unitId,
       planId: item.planId,
@@ -196,10 +192,7 @@ Page({
       tierText: tierText,
       reasonText: reasonTextOf(item),
       isCheckin: item.isCheckin,
-      direct: direct,
-      actionText: item.isCheckin
-        ? (direct ? copy.UI.pick.startCheckin : copy.UI.pick.recordValue)
-        : copy.UI.pick.startTask,
+      actionText: item.isCheckin ? copy.UI.pick.planCheckin : copy.UI.pick.startTask,
       done: item.complete,
     };
   },
@@ -267,57 +260,7 @@ Page({
     });
   },
 
-  // 把这一笔写进存档并提示结果；计数打卡直接记 1，按实际量或只记数值的先经 onCheckIn 弹框输入。
-  commitCheckIn: function (planId, chapterId, value) {
-    const now = Date.now();
-    const res = store.commit(function (s) { return engine.checkIn(s, planId, now, chapterId, value); });
-    if (!res || !res.ok) {
-      toast((res && res.msg) || copy.UI.pick.needTask);
-      return false;
-    }
-    toast(copy.UI.pick.checkinToastPrefix + res.log.actualValue + ' ' + res.unit
-      + copy.UI.pick.checkinToastMid + engine.measureProgressText(res.progress));
-    this.refresh(true);
-    return true;
-  },
-
-  // 记录：按计量规则落一笔，不进倒计时；需要实际值或数值的先弹出输入框。
-  onCheckIn: function (event) {
-    const ds = event && event.currentTarget && event.currentTarget.dataset ? event.currentTarget.dataset : {};
-    const pick = this.data.pick;
-    const fromList = !!ds.planId;
-    const planId = ds.planId || (pick && pick.planId);
-    const chapterId = fromList ? (ds.chapterId || '') : ((pick && pick.chapterId) || '');
-    if (!planId) return;
-    const plan = engine.focusPlanOf(store.get(), planId);
-    if (!plan) return;
-    const u = engine.unitOf(plan, chapterId);
-    const measure = u ? u.measure : engine.normalizeMeasure(plan.measure);
-    if (measure.recordMode === 'count') {
-      this.commitCheckIn(planId, chapterId, 1);
-      return;
-    }
-    const self = this;
-    wx.showModal({
-      title: copy.UI.pick.recordDialogTitle,
-      editable: true,
-      content: '',
-      placeholderText: copy.UI.pick.recordPlaceholderPrefix + measure.unit + copy.UI.pick.recordPlaceholderSuffix,
-      confirmText: copy.UI.pick.recordConfirm,
-      cancelText: copy.UI.pick.recordCancel,
-      success: function (r) {
-        if (!r.confirm) return;
-        const v = Number(String(r.content || '').trim());
-        if (!isFinite(v) || v <= 0) {
-          toast(copy.UI.pick.recordInvalid);
-          return;
-        }
-        self.commitCheckIn(planId, chapterId, v);
-      },
-    });
-  },
-
-  // 开始修行：进入这门功法（或这一章）的番茄钟，并记下来源以便一轮后回到这里。
+  // 开始修行或打卡：一律进专注详情页，番茄钟与打卡共用同一条进入路径。
   onStartTask: function () {
     const pick = this.data.pick;
     if (!pick) return;
@@ -341,22 +284,14 @@ Page({
     wx.navigateTo({ url: '/pages/plan/plan?id=' + encodeURIComponent(id) });
   },
 
-  // 点打卡行记一笔，点番茄钟行进对应倒计时；清单、主卡与可尝试事项共用。
+  // 清单、主卡与可尝试事项共用：点任意一件都进专注详情页，打卡与番茄钟走同一条路径。
   onGoPlan: function (event) {
     const ds = event.currentTarget.dataset;
     const planId = ds.planId;
-    const chapterId = ds.chapterId || '';
-    const advanceId = ds.advanceId || chapterId;
+    const chapterId = ds.advanceId || ds.chapterId || '';
     if (!planId) return;
-    const state = store.get();
-    const plan = engine.focusPlanOf(state, planId);
-    const u = plan ? engine.unitOf(plan, chapterId || advanceId || '') : null;
-    if (u && u.mode === 'checkin') {
-      this.onCheckIn(event);
-      return;
-    }
     let url = '/pages/focus/focus?id=' + encodeURIComponent(planId) + '&from=pick';
-    if (advanceId) url += '&chapterId=' + encodeURIComponent(advanceId);
+    if (chapterId) url += '&chapterId=' + encodeURIComponent(chapterId);
     wx.navigateTo({ url: url });
   },
 

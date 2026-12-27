@@ -152,14 +152,16 @@ function measureProgress(measure, logs, now, planId, chapterId) {
   };
 }
 
-// 今日计量进度的一句话写法，供任务推荐与背包自创小节共用。
-function measureProgressText(progress) {
+// 计量进度的一句话写法，供任务推荐、背包自创小节与补记回执共用。
+// dayLabel 默认是「今天」，补记到其它日期时由调用方传入该日期 label。
+function measureProgressText(progress, dayLabel) {
   const p = progress || {};
   const unit = p.unit || '';
+  const prefix = dayLabel || '今天';
   if (p.recordMode === 'log') {
-    return p.hasRecord ? '今天 ' + numText(p.latest) + ' ' + unit : '今天未记';
+    return p.hasRecord ? prefix + ' ' + numText(p.latest) + ' ' + unit : prefix + '未记';
   }
-  return '今天 ' + numText(p.total) + ' / ' + numText(p.target) + ' ' + unit;
+  return prefix + ' ' + numText(p.total) + ' / ' + numText(p.target) + ' ' + unit;
 }
 
 const FOCUS_SCENES = [
@@ -1260,6 +1262,22 @@ function updateFocusLogNote(state, logId, note) {
   return { ok: false };
 }
 
+// 取消一条已记的打卡：只撤这条打卡日志，番茄钟日志与运行态不动。
+// 撤掉后当日计量、时刻槽位、今日已做与专注记录会同步回退。
+function cancelCheckIn(state, logId) {
+  const logs = state && state.focus && Array.isArray(state.focus.logs) ? state.focus.logs : [];
+  for (let i = 0; i < logs.length; i += 1) {
+    const l = logs[i];
+    if (!l || l.id !== logId) continue;
+    if (l.kind !== 'checkin' || l.result !== 'done') {
+      return { ok: false, msg: '只能取消已完成的打卡' };
+    }
+    logs.splice(i, 1);
+    return { ok: true, log: l };
+  }
+  return { ok: false, msg: '这条打卡已不存在' };
+}
+
 // 今天的打卡次数：只算现存功法当天 kind=checkin 且 result=done 的记录。
 // 传 chapterId 时按章节归集，不传则沿用整门功法口径，空串表示只算未归章节的记录。
 function todayCheckinCount(state, planId, now, chapterId) {
@@ -1283,8 +1301,17 @@ function todayCheckinCount(state, planId, now, chapterId) {
 // 记什么、记多少由该单元的计量规则决定：count 每次 +1；value 与 log 必须带实际值。
 // 传 chapterId 时这次记录记在该章节名下，功法层与章节层共用同一份日志。
 // 模式归调度单元：独立执行按章节判是否打卡，顺序执行按功法判。
-function checkIn(state, planId, now, chapterId, actualValue) {
+// at 是可选的实际发生时间（毫秒时间戳）：当时做了现在才补时传它，日志日期、计量与时刻槽位按它归账。
+// note 是可选的本次备注，随日志一起保存。
+function checkIn(state, planId, now, chapterId, actualValue, at, note) {
   const ts = now || Date.now();
+  let logAt = ts;
+  if (at !== undefined && at !== null && at !== '') {
+    const n = Number(at);
+    if (!isFinite(n) || n <= 0) return { ok: false, msg: '记录时间无效' };
+    if (n > ts + 60 * 1000) return { ok: false, msg: '记录时间不能晚于现在' };
+    logAt = Math.floor(n);
+  }
   const plan = focusPlanOf(state, planId);
   if (!plan) return { ok: false, msg: '这门功法不是打卡模式' };
   let chapter = null;
@@ -1311,7 +1338,7 @@ function checkIn(state, planId, now, chapterId, actualValue) {
     }
     value = roundNum(Math.min(FOCUS_LIMITS.measureTargetMax, n));
   }
-  const count = todayCheckinCount(state, planId, ts, cid);
+  const count = todayCheckinCount(state, planId, logAt, cid);
   const log = {
     id: uid('chk', ts) + '_' + (count + 1),
     planId: plan.id,
@@ -1323,23 +1350,25 @@ function checkIn(state, planId, now, chapterId, actualValue) {
     unit: measure.unit,
     scene: 'study',
     theme: '',
-    note: '',
-    startedAt: Math.floor(ts),
-    endedAt: Math.floor(ts),
+    note: sliceText(note, FOCUS_LIMITS.noteMax),
+    startedAt: logAt,
+    endedAt: logAt,
     plannedSec: 60,
     focusedSec: 0,
     result: 'done',
-    dayKey: todayKey(ts),
+    dayKey: todayKey(logAt),
   };
   const res = appendFocusLog(state, log);
   if (!res.ok) return { ok: false, msg: '记录没有写进去' };
   const slotFilter = u && u.strictChapter ? cid : undefined;
   const slots = scheduleSlots(u ? u.schedule : plan.schedule,
-    state.focus.logs, ts, plan.id, slotFilter);
-  const progress = measureProgress(measure, state.focus.logs, ts, plan.id, slotFilter);
+    state.focus.logs, logAt, plan.id, slotFilter);
+  const progress = measureProgress(measure, state.focus.logs, logAt, plan.id, slotFilter);
   return {
     ok: true,
     log: res.log,
+    at: logAt,
+    dayKey: log.dayKey,
     chapterId: cid,
     chapterTitle: log.chapterTitle,
     actualValue: value,
@@ -1620,6 +1649,7 @@ module.exports = {
   pickToday: pickToday,
   todayCheckinCount: todayCheckinCount,
   checkIn: checkIn,
+  cancelCheckIn: cancelCheckIn,
   estimateMinutes: estimateMinutes,
   formatEstimate: formatEstimate,
   currentChapter: currentChapter,

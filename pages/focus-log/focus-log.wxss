@@ -106,6 +106,13 @@
     word-break: break-all;
 }
 
+.fl-item__cancel {
+    min-height: var(--touch-xs);
+    margin-bottom: var(--sp-3);
+    color: var(--c-imm-primary);
+    border-color: var(--c-imm-primary);
+}
+
 .fl-more {
     margin-top: var(--sp-6);
     padding: var(--sp-4) 0;

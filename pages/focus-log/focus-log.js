@@ -114,6 +114,7 @@ Page({
         + ' ' + (l.unit || '次');
       g.items.push({
         id: l.id,
+        isCheckin: isCheckin,
         time: pad2(d.getHours()) + ':' + pad2(d.getMinutes()),
         sceneLabel: isCheckin ? copy.UI.plan.modeCheckin : engine.sceneLabel(l.scene),
         chapterTitle: itemTitle,
@@ -155,6 +156,7 @@ Page({
       const slice = g.items.slice(0, left).map(function (it) {
         return {
           id: it.id,
+          isCheckin: it.isCheckin,
           time: it.time,
           sceneLabel: it.sceneLabel,
           chapterTitle: it.chapterTitle,
@@ -188,6 +190,30 @@ Page({
   onMore: function () {
     this.shown += PAGE_SIZE;
     this.render();
+  },
+
+  // 取消一条记错的打卡：二次确认后从日志里移除，进度与汇总随存档重算。
+  onCancelCheckin: function (event) {
+    const id = event.currentTarget.dataset.id;
+    if (!id) return;
+    const self = this;
+    wx.showModal({
+      title: copy.UI.focusLog.cancelTitle,
+      content: copy.UI.focusLog.cancelBody,
+      confirmText: copy.UI.focusLog.cancelConfirm,
+      cancelText: copy.UI.focusLog.cancelKeep,
+      success: function (r) {
+        if (!r.confirm) return;
+        const res = store.commit(function (s) { return engine.cancelCheckIn(s, id); });
+        wx.showToast({
+          title: (res && res.ok) ? copy.UI.focusLog.cancelDone
+            : ((res && res.msg) || copy.UI.focusLog.cancelFail),
+          icon: 'none',
+          duration: 1600,
+        });
+        self.build();
+      },
+    });
   },
 
   onGoHelp: function () {

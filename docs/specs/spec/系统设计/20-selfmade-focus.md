@@ -671,6 +671,34 @@
 
 **测试。** `tests/layout.test.js` 的「新建功法：基础项默认可见，执行方式与时刻等细项收进高级设置」断言钉住默认独立执行与顺序执行才自动展开；`tests/focus.test.js` 的「执行方式归一」断言继续钉住老档缺省为顺序执行。
 
+## 打卡补记指定时间与取消（2026-12-27 增补）
+
+> 一句话：当时做了、现在才记时可以指定实际发生时间，误记的打卡可以取消，两处都按真实发生日归账。
+
+**目标。** 打卡的「现在记一笔」保留零摩擦，同时容纳「当时做过、事后补记」与「记错了撤回」两种真实情况，不让补记混进今天的进度，也不让误记留下无法清除的账。
+
+**机制。** `checkIn(state, planId, now, chapterId, actualValue, at, note)` 增加可选的实际发生时间 `at` 与备注 `note`：日志的 `startedAt`、`endedAt`、`dayKey` 按 `at` 落盘，备注随日志保存，返回的计量进度与时刻槽位也按 `at` 所属日期计算，所以补记到昨天只影响昨天的累计与槽位；`at` 必须大于 0 且不晚于 `now + 60s`，未来时间与非法时间拒收。页面在打卡详情页提供「补记其它时间」弹层，默认今天此刻、日期上限为今天，可按计量规则填实际数量与备注。取消走 `cancelCheckIn(state, logId)`，只撤 `kind=checkin` 且 `result=done` 的日志，番茄钟日志与运行态不动；主入口放在打卡详情页「最近一笔」里，「专注记录」展开详情里也保留一条，二次确认后重算当日汇总与进度。
+
+**回执口径。** `measureProgressText(progress, dayLabel)` 默认标签仍是「今天」，补记到其它日期时页面回执用「已补记到 N 月 N 日 · 数值，当日 x / y 单位」，避免把昨天的进度说成今天。
+
+**依据。** 打卡记的是真实发生的事，时间属于事实的一部分；如果一律按写入时刻归账，事后补记会虚增今天、漏掉那天，取消也就无从对账。否决方案是「只允许按当前时间记」与「把所有记录统一开放删除」：前者把补记排除在外，后者会让番茄钟的完成记录被当作打卡撤掉，混淆两种执行语义。
+
+**代码指路。** `utils/game/focus.js` 的 `checkIn`、`cancelCheckIn`、`measureProgressText`；`utils/game/index.js` 导出；`pages/focus/focus.js` / `focus.wxml` / `focus.wxss` 的补记弹层；`pages/focus-log/focus-log.js` / `focus-log.wxml` 的取消入口；`data/copy.js` 的 `UI.focus.makeupCheckin*` 与 `UI.focusLog.cancel*`；`data/help.js` 的 `pick` 主题。
+
+**测试。** `tests/focus.test.js` 的「打卡补记指定时间与取消」断言钉住跨日归账、备注保存、槽位认领、未来时间拒收与取消回退；`tests/layout.test.js` 的同名断言钉住详情页与记录页入口、本次备注及文案真源。
+
+## 打卡与番茄钟统一进详情页（2026-12-28 增补）
+
+> 一句话：点打卡和点番茄钟一样先进专注详情页，记一笔、指定时间、写备注、取消最近一笔都在同一页完成。
+
+**改动。** 今日修行的主推荐卡、「还可以尝试」与自创功法清单子项统一走 `onStartTask` / `onGoPlan` 进入 `/pages/focus/focus`，移除原先计数打卡在主卡与清单上的一键 `engine.checkIn` 直记；按钮文案统一用 `copy.UI.pick.planCheckin`（「打卡」），与番茄钟的「开始修行」对仗。背包自创页签原本就是进详情页，保持不变。详情页在打卡态提供「本次备注」输入，随快捷记账与补记一并写入日志；「最近一笔」按当前调度单元显示时间、数值与备注，点「取消这一笔」二次确认后调用 `engine.cancelCheckIn` 并即时重算这一页的进度。
+
+**依据。** 番茄钟与打卡是同一套修行的两种执行方式，进入方式应当一致。原先清单上的一键直记虽然少一次点击，却把「指定时间、写备注、误记取消」都推到了事后翻记录页，用户点了之后无法当场处理；统一进详情页把执行与更正收在同一处，既保留了「点开就看清进度」的上下文，也不牺牲记一次的速度。否决方案是「保留一键直记、在今日已做或专注记录里补取消按钮」：入口分散，且用户仍要先找到记录才能撤回。
+
+**代码指路。** `pages/pick/pick.js` 的 `onStartTask`、`onGoPlan`、`buildUnitView`、`toRecView`；`pages/pick/pick.wxml` 的主卡与清单按钮；`pages/focus/focus.js` 的 `applyView`、`commitCheckin`、`onCheckinNoteInput`、`onCancelRecentCheckin`；`pages/focus/focus.wxml` 的 `fc-checkin` 区与补记弹层；`utils/game/focus.js` 的 `checkIn` 第 7 参数 `note`；`data/copy.js` 的 `UI.focus.checkinNoteLabel`、`recentCheckinCancel` 与 `UI.pick.planCheckin`；`data/help.js` 的 `pick` 主题「开始修行与今日已做」。
+
+**测试。** `tests/layout.test.js` 的「今日修行页」与「打卡补记指定时间与取消」断言钉住今日修行页不再直记、三处入口都进详情、详情页备注与最近一笔取消；`tests/focus.test.js` 的同名断言钉住备注随日志落盘。
+
 ## 待验
 
 - 真机锁屏超过专注时长后返回，完成卡与日志是否符合对账规则，以及空轮是否被正确去重。
