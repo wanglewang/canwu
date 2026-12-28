@@ -3843,6 +3843,16 @@ check('章节推荐优先级：编辑页基础区可设，清单展示与文案�
   }) && help.pick.sections.some(function (s) {
     return s.lines.some(function (l) { return l.indexOf('推荐优先级') >= 0; });
   }), '说明页没讲清章节优先级');
+  // 理由句要说清为什么排到这个位置：优先级标记写进理由，积累中的理由用计量进度句而非主卡大数字。
+  assert.ok(/reasonPriorityHigh/.test(pickJs) && /reasonPriorityLow/.test(pickJs)
+    && /rec\.priority === 'high'/.test(pickJs) && /rec\.priority === 'low'/.test(pickJs),
+  '推荐理由没把优先级标记写进句子');
+  assert.ok(/reasonInProgressPrefix \+ \(rec\.progressText \|\| rec\.bigText\)/.test(pickJs)
+    && /progressText: item\.progressText \|\| ''/.test(pickJs),
+  '积累中的推荐理由没用计量进度句');
+  assert.ok(copy.pick.reasonPriorityHigh && copy.pick.reasonPriorityLow
+    && copy.pick.reasonInProgressPrefix.indexOf('排') >= 0 && copy.pick.reasonFree.indexOf('随机') >= 0,
+  '理由文案没说清排序依据');
 });
 
 check('计量规则：编辑页可配计量方式、单位、记录方式与目标值，推荐与自创页按计量进度记录', function () {

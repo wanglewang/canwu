@@ -26,30 +26,36 @@ function hhmm(min) {
   return pad2(Math.floor(m / 60)) + ':' + pad2(m % 60);
 }
 
-// 推荐理由：引擎给代码，这里拼成一句话。推荐只说明为什么现在合适，不写催促或逾期。
+// 推荐理由：引擎给代码，这里拼成一句话。句子要说清为什么这一件排到了当前位置，
+// 这样才能和「还可以尝试」里的其他事项比较，决定要不要换；推荐只说明现状，不写催促或逾期。
 function reasonTextOf(rec) {
+  let text;
   if (rec.reason === 'inProgress') {
-    return copy.UI.pick.reasonInProgressPrefix + rec.bigText + copy.UI.pick.reasonInProgressSuffix;
+    text = copy.UI.pick.reasonInProgressPrefix + (rec.progressText || rec.bigText) + copy.UI.pick.reasonInProgressSuffix;
   }
-  if (rec.reason === 'done') return copy.UI.pick.reasonDone;
-  if (rec.reason === 'pomoAgain') return copy.UI.pick.reasonPomoAgain;
-  if (rec.reason === 'dueTime') {
-    return copy.UI.pick.reasonDueTimePrefix + rec.slotTime + copy.UI.pick.reasonDueTimeSuffix;
+  else if (rec.reason === 'done') return copy.UI.pick.reasonDone;
+  else if (rec.reason === 'pomoAgain') return copy.UI.pick.reasonPomoAgain;
+  else if (rec.reason === 'dueTime') {
+    text = copy.UI.pick.reasonDueTimePrefix + rec.slotTime + copy.UI.pick.reasonDueTimeSuffix;
   }
-  if (rec.reason === 'laterTime') {
-    return copy.UI.pick.reasonLaterTimePrefix + rec.slotTime + copy.UI.pick.reasonLaterTimeSuffix;
+  else if (rec.reason === 'laterTime') {
+    text = copy.UI.pick.reasonLaterTimePrefix + rec.slotTime + copy.UI.pick.reasonLaterTimeSuffix;
   }
-  if (rec.reason === 'any') return copy.UI.pick.reasonAny;
-  if (rec.reason === 'never') return copy.UI.pick.reasonNever;
-  if (rec.reason === 'waiting') return copy.UI.pick.reasonWaiting;
-  if (rec.reason === 'passedTime') return copy.UI.pick.reasonPassedTime;
-  if (rec.reason === 'early') return copy.UI.pick.reasonEarly;
-  if (rec.reason === 'offDay') return copy.UI.pick.reasonOffDay;
-  if (rec.reason === 'expired') return copy.UI.pick.reasonExpired;
-  if (rec.reason === 'longAgo') {
-    return copy.UI.pick.reasonLongAgoPrefix + rec.days + copy.UI.pick.reasonLongAgoSuffix;
+  else if (rec.reason === 'any') return copy.UI.pick.reasonAny;
+  else if (rec.reason === 'never') return copy.UI.pick.reasonNever;
+  else if (rec.reason === 'waiting') return copy.UI.pick.reasonWaiting;
+  else if (rec.reason === 'passedTime') return copy.UI.pick.reasonPassedTime;
+  else if (rec.reason === 'early') return copy.UI.pick.reasonEarly;
+  else if (rec.reason === 'offDay') return copy.UI.pick.reasonOffDay;
+  else if (rec.reason === 'expired') return copy.UI.pick.reasonExpired;
+  else if (rec.reason === 'longAgo') {
+    text = copy.UI.pick.reasonLongAgoPrefix + rec.days + copy.UI.pick.reasonLongAgoSuffix;
   }
-  return copy.UI.pick.reasonFree;
+  else text = copy.UI.pick.reasonFree;
+  // 标记了优先或放后的章节，把标记写进理由：前者解释为什么越过了其他档，后者说明为什么靠后。
+  if (rec.priority === 'high') text += copy.UI.pick.reasonPriorityHigh;
+  else if (rec.priority === 'low') text += copy.UI.pick.reasonPriorityLow;
+  return text;
 }
 
 Page({
@@ -193,6 +199,8 @@ Page({
       tier: item.tier,
       tierText: tierText,
       reasonText: reasonTextOf(item),
+      progressText: item.progressText || '',
+      priority: item.priority || 'normal',
       isCheckin: item.isCheckin,
       actionText: item.isCheckin ? copy.UI.pick.planCheckin : copy.UI.pick.startTask,
       done: item.complete,
