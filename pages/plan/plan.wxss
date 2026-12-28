@@ -193,9 +193,10 @@
 .pl-chapter__title {
     flex: 1;
     min-width: 0;
-    height: 64rpx;
+    height: 72rpx;
     color: var(--c-imm-text);
-    font-size: var(--fs-body);
+    font-size: var(--fs-h3);
+    font-weight: 500;
 }
 
 .pl-chapter__ops {
