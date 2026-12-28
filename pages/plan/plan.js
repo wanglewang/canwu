@@ -13,6 +13,8 @@ const copy = require('../../data/copy.js');
 
 const DRAFT_KEY = 'canwu_plan_draft_v1';
 const LIMITS = engine.FOCUS_LIMITS;
+// 指定周期的逐日时段编辑上限：天数超过这个值时不再逐日摆行，统一沿用起止时段。
+const CYCLE_WIN_EDIT_MAX = 14;
 const MODES_VIEW = [
   { key: 'pomodoro', label: copy.UI.plan.modePomodoro },
   { key: 'checkin', label: copy.UI.plan.modeCheckin },
@@ -108,7 +110,47 @@ function timeToMin(v) {
   return toMin(v, -1);
 }
 
+// 指定周期的逐日时段在草稿里存成 { rest, start, end }（start/end 是界面字符串），
+// 存盘时转回引擎的 { rest, startMin, endMin }；天数超限时不带逐日数组，由引擎按旧规则补。
+function cycleWinsOfEngine(wins) {
+  return (wins || []).map(function (w) {
+    return {
+      rest: !!w.rest,
+      start: w.rest ? '00:00' : hhmm(w.startMin),
+      end: w.rest ? '00:00' : (w.endMin >= 1440 ? '24:00' : hhmm(w.endMin)),
+    };
+  });
+}
+
+function cycleWinsToEngine(wins) {
+  return (wins || []).map(function (w) {
+    if (!w || w.rest) return { rest: true };
+    return {
+      startMin: toMin(w.start, 0),
+      endMin: w.end === '24:00' ? 1440 : toMin(w.end, 1440),
+    };
+  });
+}
+
+// 天数变化时增删逐日行：新增的天按休息补，删掉的多余行直接丢弃；
+// 一行都没有时（旧草稿或刚切到周期）按引擎默认补一套「第 1 天活跃、其余休息」。
+function resizeCycleWins(wins, days, fallbackStart, fallbackEnd) {
+  const out = [];
+  for (let i = 0; i < days; i += 1) {
+    const w = wins && wins[i];
+    if (w && typeof w === 'object') {
+      out.push({ rest: !!w.rest, start: w.start, end: w.end });
+    } else if (i === 0 && (!wins || !wins.length)) {
+      out.push({ rest: false, start: fallbackStart, end: fallbackEnd });
+    } else {
+      out.push({ rest: true, start: '00:00', end: '00:00' });
+    }
+  }
+  return out;
+}
+
 function scheduleOfDraft(d) {
+  const days = clampInt(d.schedCycleDays, LIMITS.cycleMin, LIMITS.cycleMax, LIMITS.cycleDefault);
   return engine.normalizeSchedule({
     kind: d.schedKind,
     days: d.schedDays,
@@ -117,6 +159,8 @@ function scheduleOfDraft(d) {
     date: d.schedDate,
     cycleDays: d.schedCycleDays,
     anchorDate: d.schedAnchorDate,
+    cycleWins: d.schedKind === 'cycle' && days <= CYCLE_WIN_EDIT_MAX
+      ? cycleWinsToEngine(d.schedCycleWins) : undefined,
     times: (d.schedTimes || []).map(timeToMin).filter(function (t) { return t >= 0; }),
     strict: !!d.schedStrict,
   });
@@ -132,6 +176,7 @@ function scheduleToDraft(schedule) {
     schedDate: s.date ? '2000-' + s.date : '',
     schedCycleDays: String(s.cycleDays || LIMITS.cycleDefault),
     schedAnchorDate: s.anchorDate,
+    schedCycleWins: cycleWinsOfEngine(s.cycleWins),
     schedTimes: s.times.map(hhmm),
     schedStrict: !!s.strict,
   };
@@ -146,6 +191,13 @@ function sanitizeChapterSched(raw) {
     date: raw.schedDate,
     cycleDays: raw.schedCycleDays,
     anchorDate: raw.schedAnchorDate,
+    cycleWins: Array.isArray(raw.schedCycleWins)
+      ? raw.schedCycleWins.map(function (w) {
+        if (!w || typeof w !== 'object') return { rest: true };
+        if (w.rest) return { rest: true };
+        return { startMin: toMin(w.start, 0), endMin: w.end === '24:00' ? 1440 : toMin(w.end, 1440) };
+      })
+      : undefined,
     times: (Array.isArray(raw.schedTimes) ? raw.schedTimes : []).map(timeToMin),
     strict: !!raw.schedStrict,
   }));
@@ -210,6 +262,7 @@ function defaultDraft() {
     schedDate: '',
     schedCycleDays: String(LIMITS.cycleDefault),
     schedAnchorDate: todayStr(),
+    schedCycleWins: [],
     schedTimes: [],
     schedStrict: false,
   };
@@ -261,6 +314,13 @@ function sanitizeDraft(raw, editingId) {
     date: src.schedDate,
     cycleDays: src.schedCycleDays,
     anchorDate: src.schedAnchorDate,
+    cycleWins: Array.isArray(src.schedCycleWins)
+      ? src.schedCycleWins.map(function (w) {
+        if (!w || typeof w !== 'object') return { rest: true };
+        if (w.rest) return { rest: true };
+        return { startMin: toMin(w.start, 0), endMin: w.end === '24:00' ? 1440 : toMin(w.end, 1440) };
+      })
+      : undefined,
     times: (Array.isArray(src.schedTimes) ? src.schedTimes : []).map(timeToMin),
     strict: !!src.schedStrict,
   }));
@@ -279,6 +339,7 @@ function sanitizeDraft(raw, editingId) {
     schedDate: sched.schedDate,
     schedCycleDays: sched.schedCycleDays,
     schedAnchorDate: sched.schedAnchorDate,
+    schedCycleWins: sched.schedCycleWins,
     schedTimes: sched.schedTimes,
     schedStrict: sched.schedStrict,
   };
@@ -346,6 +407,7 @@ function planToDraft(plan) {
     schedDate: sched.schedDate,
     schedCycleDays: sched.schedCycleDays,
     schedAnchorDate: sched.schedAnchorDate,
+    schedCycleWins: sched.schedCycleWins,
     schedTimes: sched.schedTimes,
     schedStrict: sched.schedStrict,
   };
@@ -388,6 +450,7 @@ Page({
     schedDate: '',
     schedCycleDays: String(LIMITS.cycleDefault),
     schedAnchorDate: todayStr(),
+    schedCycleWins: [],
     schedTimes: [],
     schedStrict: false,
     timePick: '09:00',
@@ -438,6 +501,10 @@ Page({
       schedDate: this.draft.schedDate,
       schedCycleDays: this.draft.schedCycleDays,
       schedAnchorDate: this.draft.schedAnchorDate,
+      schedCycleWins: this.draft.schedCycleWins,
+      cycleWinEditable: this.draft.schedKind === 'cycle'
+        && this.draft.schedCycleWins.length > 0
+        && this.draft.schedCycleWins.length <= CYCLE_WIN_EDIT_MAX,
       schedTimes: this.draft.schedTimes,
       schedStrict: this.draft.schedStrict,
     });
@@ -469,6 +536,7 @@ Page({
       schedDate: this.draft.schedDate,
       schedCycleDays: this.draft.schedCycleDays,
       schedAnchorDate: this.draft.schedAnchorDate,
+      schedCycleWins: this.draft.schedCycleWins,
       schedTimes: this.draft.schedTimes,
       schedStrict: this.draft.schedStrict,
     });
@@ -525,6 +593,8 @@ Page({
       }
       const cs = isIndependent && c.sched ? sanitizeChapterSched(c.sched) : null;
       const norm = cs ? scheduleOfDraft(cs) : normSched;
+      const cw = cs ? cs.schedCycleWins : d.schedCycleWins;
+      const cKind = cs ? cs.schedKind : d.schedKind;
       totalChapterTimes += norm.times.length;
       const prev = self.data.chapters && self.data.chapters[i];
       const cMeasure = isIndependent && cCheckin ? (c.measure || d.measure) : null;
@@ -551,6 +621,8 @@ Page({
         schedDate: cs ? cs.schedDate : d.schedDate,
         schedCycleDays: cs ? cs.schedCycleDays : d.schedCycleDays,
         schedAnchorDate: cs ? cs.schedAnchorDate : d.schedAnchorDate,
+        schedCycleWins: cw,
+        cycleWinEditable: cKind === 'cycle' && cw.length > 0 && cw.length <= CYCLE_WIN_EDIT_MAX,
         timeChips: norm.times.map(function (t) { return { min: t, label: hhmm(t) }; }),
         timePick: prev && prev.timePick ? prev.timePick : '09:00',
         measure: cMeasure ? toMeasureView(cMeasure, i) : null,
@@ -593,6 +665,9 @@ Page({
       schedDate: d.schedDate,
       schedCycleDays: d.schedCycleDays,
       schedAnchorDate: d.schedAnchorDate,
+      schedCycleWins: d.schedKind === 'cycle' ? d.schedCycleWins.slice() : [],
+      cycleWinEditable: d.schedKind === 'cycle'
+        && d.schedCycleWins.length > 0 && d.schedCycleWins.length <= CYCLE_WIN_EDIT_MAX,
       schedTimes: d.schedTimes.slice(),
       schedStrict: !!d.schedStrict,
       timeChips: timeChips,
@@ -842,6 +917,12 @@ Page({
     else if (kind === 'weekly') this.draft.schedDays = this.draft.schedDays.filter(function (d) { return d <= 7; });
     else this.draft.schedDays = this.draft.schedDays.filter(function (d) { return d >= 1 && d <= 31; });
     if (kind === 'cycle' && !this.draft.schedAnchorDate) this.draft.schedAnchorDate = todayStr();
+    // 切到指定周期时补一套逐日时段：第 1 天沿用当前起止时段，其余天休息，可再逐日改。
+    if (kind === 'cycle') {
+      this.draft.schedCycleWins = resizeCycleWins(this.draft.schedCycleWins,
+        clampInt(this.draft.schedCycleDays, LIMITS.cycleMin, LIMITS.cycleMax, LIMITS.cycleDefault),
+        this.draft.schedStart, this.draft.schedEnd);
+    }
     this.changed();
   },
 
@@ -876,6 +957,39 @@ Page({
 
   onSchedCycleDays: function (event) {
     this.draft.schedCycleDays = String(event.detail.value || '');
+    // 天数变了逐日行跟着增删：新增的天按休息补，不悄悄变成全天可做。
+    this.draft.schedCycleWins = resizeCycleWins(this.draft.schedCycleWins,
+      clampInt(this.draft.schedCycleDays, LIMITS.cycleMin, LIMITS.cycleMax, LIMITS.cycleDefault),
+      this.draft.schedStart, this.draft.schedEnd);
+    this.changed();
+  },
+
+  onCycleWinRest: function (event) {
+    const wi = Number(event.currentTarget.dataset.wi);
+    const w = this.draft.schedCycleWins && this.draft.schedCycleWins[wi];
+    if (!w) return;
+    w.rest = !w.rest;
+    // 休息行不显示时刻选择，占位是 00:00–00:00；转为活跃时按统一时段播种，免得出现 1 分钟窗口。
+    if (!w.rest && w.start === '00:00' && w.end === '00:00') {
+      w.start = this.draft.schedStart;
+      w.end = this.draft.schedEnd;
+    }
+    this.changed();
+  },
+
+  onCycleWinStart: function (event) {
+    const wi = Number(event.currentTarget.dataset.wi);
+    const w = this.draft.schedCycleWins && this.draft.schedCycleWins[wi];
+    if (!w || w.rest) return;
+    w.start = String(event.detail.value || '00:00');
+    this.changed();
+  },
+
+  onCycleWinEnd: function (event) {
+    const wi = Number(event.currentTarget.dataset.wi);
+    const w = this.draft.schedCycleWins && this.draft.schedCycleWins[wi];
+    if (!w || w.rest) return;
+    w.end = String(event.detail.value || '24:00');
     this.changed();
   },
 
@@ -972,6 +1086,11 @@ Page({
     else if (kind === 'weekly') s.schedDays = s.schedDays.filter(function (d) { return d <= 7; });
     else s.schedDays = s.schedDays.filter(function (d) { return d >= 1 && d <= 31; });
     if (kind === 'cycle' && !s.schedAnchorDate) s.schedAnchorDate = todayStr();
+    if (kind === 'cycle') {
+      s.schedCycleWins = resizeCycleWins(s.schedCycleWins,
+        clampInt(s.schedCycleDays, LIMITS.cycleMin, LIMITS.cycleMax, LIMITS.cycleDefault),
+        s.schedStart, s.schedEnd);
+    }
     this.changed();
   },
 
@@ -1010,7 +1129,42 @@ Page({
 
   onChapterSchedCycleDays: function (event) {
     const s = this.ensureChapterSched(Number(event.currentTarget.dataset.idx));
-    if (s) { s.schedCycleDays = String(event.detail.value || ''); this.changed(); }
+    if (!s) return;
+    s.schedCycleDays = String(event.detail.value || '');
+    s.schedCycleWins = resizeCycleWins(s.schedCycleWins,
+      clampInt(s.schedCycleDays, LIMITS.cycleMin, LIMITS.cycleMax, LIMITS.cycleDefault),
+      s.schedStart, s.schedEnd);
+    this.changed();
+  },
+
+  // 章节自己的逐日时段：休息切换与起止选择，入口带章节序号与天序号两个 data。
+  onChapterCycleWinRest: function (event) {
+    const s = this.ensureChapterSched(Number(event.currentTarget.dataset.idx));
+    const w = s && s.schedCycleWins && s.schedCycleWins[Number(event.currentTarget.dataset.wi)];
+    if (!w) return;
+    w.rest = !w.rest;
+    // 与功法层一致：休息转活跃时按本章统一时段播种，避免 00:00–00:00 变成 1 分钟窗口。
+    if (!w.rest && w.start === '00:00' && w.end === '00:00') {
+      w.start = s.schedStart;
+      w.end = s.schedEnd;
+    }
+    this.changed();
+  },
+
+  onChapterCycleWinStart: function (event) {
+    const s = this.ensureChapterSched(Number(event.currentTarget.dataset.idx));
+    const w = s && s.schedCycleWins && s.schedCycleWins[Number(event.currentTarget.dataset.wi)];
+    if (!w || w.rest) return;
+    w.start = String(event.detail.value || '00:00');
+    this.changed();
+  },
+
+  onChapterCycleWinEnd: function (event) {
+    const s = this.ensureChapterSched(Number(event.currentTarget.dataset.idx));
+    const w = s && s.schedCycleWins && s.schedCycleWins[Number(event.currentTarget.dataset.wi)];
+    if (!w || w.rest) return;
+    w.end = String(event.detail.value || '24:00');
+    this.changed();
   },
 
   onChapterSchedAnchorDate: function (event) {

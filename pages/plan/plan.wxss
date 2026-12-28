@@ -440,3 +440,27 @@
     white-space: nowrap;
     text-overflow: ellipsis;
 }
+
+/* 指定周期的逐日时段：一行一天，天名、起止选择与休息开关横排。 */
+.pl-cwins {
+    margin-top: var(--sp-4);
+}
+
+.pl-cwins__title {
+    display: block;
+    color: var(--c-imm-text-2);
+    font-size: var(--fs-body);
+}
+
+.pl-cwins__row {
+    display: flex;
+    align-items: center;
+    gap: var(--sp-3);
+    margin-top: var(--sp-3);
+}
+
+.pl-cwins__day {
+    min-width: 88rpx;
+    color: var(--c-imm-text-2);
+    font-size: var(--fs-body);
+}

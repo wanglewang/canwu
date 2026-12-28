@@ -3731,6 +3731,26 @@ check('自创功法编辑页能设频率：五类（默认每天、每年、指�
   assert.ok(/schedKind === 'cycle'[\s\S]{0,500}?bindinput="onSchedCycleDays"[\s\S]{0,400}?mode="date"[\s\S]*?bindchange="onSchedAnchorDate"/.test(wxml)
     && /ch\.schedKind === 'cycle'[\s\S]{0,500}?bindinput="onChapterSchedCycleDays"[\s\S]{0,400}?mode="date"[\s\S]*?bindchange="onChapterSchedAnchorDate"/.test(wxml),
     '指定周期没有周期天数与起算日控件');
+  // 指定周期的逐日时段：两层都要有逐日起止选择与休息开关，天数超限时给提示且不摆行；
+  // 通用起止时段在逐日可编辑时隐藏，避免两套时段同时出现。
+  for (const fn of ['onCycleWinRest', 'onCycleWinStart', 'onCycleWinEnd',
+    'onChapterCycleWinRest', 'onChapterCycleWinStart', 'onChapterCycleWinEnd']) {
+    assert.ok(new RegExp(fn + ':').test(js), '编辑页缺逐日时段处理 ' + fn);
+  }
+  assert.ok(/resizeCycleWins[\s\S]*?rest: true/.test(js) && /CYCLE_WIN_EDIT_MAX/.test(js)
+    && /cycleWinsToEngine[\s\S]*?startMin: toMin\(w\.start, 0\)/.test(js),
+    '逐日时段草稿转换或天数增删缺实现');
+  assert.ok(/bindchange="onCycleWinStart"[\s\S]*?bindchange="onCycleWinEnd"[\s\S]*?bindtap="onCycleWinRest"/.test(wxml)
+    && /bindchange="onChapterCycleWinStart"[\s\S]*?bindchange="onChapterCycleWinEnd"[\s\S]*?bindtap="onChapterCycleWinRest"/.test(wxml),
+    '逐日时段控件或休息开关没接线');
+  assert.ok(/cycleWinEditable[\s\S]{0,600}?bindchange="onCycleWinStart"/.test(wxml)
+    && /wx:elif="\{\{schedKind === 'cycle'\}\}" class="pl-hint"/.test(wxml)
+    && /ch\.cycleWinEditable[\s\S]{0,600}?bindchange="onChapterCycleWinStart"/.test(wxml),
+    '逐日时段没按可编辑上限摆行或没给超限提示');
+  assert.ok(/timeChips\.length === 0 && !\(schedKind === 'cycle' && cycleWinEditable\)/.test(wxml)
+    && /ch\.timeChips\.length === 0 && !\(ch\.schedKind === 'cycle' && ch\.cycleWinEditable\)/.test(wxml),
+    '周期逐日可编辑时通用起止时段没有隐藏');
+  assert.ok(/\.pl-cwins__row/.test(wxss), '逐日时段行样式没定义');
   assert.ok(!/schedKind !== 'any'/.test(wxml), '所有频率都该支持时刻与时段，不该再排除不限');
   assert.ok(/bindtap="onSchedDay"/.test(wxml) && /bindtap="onScheduleKind"/.test(wxml),
     '频率类型或重复日没有点选入口');
@@ -3850,6 +3870,10 @@ check('章节推荐优先级：编辑页基础区可设，清单展示与文案�
   assert.ok(/reasonPriorityHigh/.test(pickJs) && /reasonPriorityLow/.test(pickJs)
     && /rec\.priority === 'high'/.test(pickJs) && /rec\.priority === 'low'/.test(pickJs),
   '推荐理由没把优先级标记写进句子');
+  assert.ok(/reason = 'cycleRest'/.test(read('utils/game/focus.js'))
+    && /rec\.reason === 'cycleRest'/.test(pickJs)
+    && require('../data/copy.js').UI.pick.reasonCycleRest,
+  '周期休息日的理由没接进引擎与页面文案');
   assert.ok(/reasonInProgressPrefix \+ \(rec\.progressText \|\| rec\.bigText\)/.test(pickJs)
     && /progressText: item\.progressText \|\| ''/.test(pickJs),
   '积累中的推荐理由没用计量进度句');

@@ -77,6 +77,22 @@
             <text>{{schedAnchorDate || copy.plan.schedAnchorPlaceholder}}</text>
           </picker>
         </view>
+        <view wx:if="{{cycleWinEditable}}" class="pl-cwins">
+          <text class="pl-cwins__title">{{copy.plan.cycleWinsTitle}}</text>
+          <view class="pl-cwins__row" wx:for="{{schedCycleWins}}" wx:for-item="w" wx:for-index="wi" wx:key="wi">
+            <text class="pl-cwins__day">{{copy.plan.cycleDayPrefix}}{{wi + 1}}{{copy.plan.cycleDaySuffix}}</text>
+            <block wx:if="{{!w.rest}}">
+              <picker class="pl-picker" mode="time" value="{{w.start === '24:00' ? '23:59' : w.start}}" data-wi="{{wi}}" bindchange="onCycleWinStart">
+                <text>{{w.start}}</text>
+              </picker>
+              <picker class="pl-picker" mode="time" value="{{w.end === '24:00' ? '23:59' : w.end}}" data-wi="{{wi}}" bindchange="onCycleWinEnd">
+                <text>{{w.end}}</text>
+              </picker>
+            </block>
+            <view class="pl-chip {{w.rest ? 'pl-chip--on' : ''}} pressable" hover-class="pressable--on" data-wi="{{wi}}" bindtap="onCycleWinRest">{{copy.plan.cycleRest}}</view>
+          </view>
+        </view>
+        <text wx:elif="{{schedKind === 'cycle'}}" class="pl-hint">{{copy.plan.cycleWinHint}}</text>
       </block>
   </view>
 
@@ -153,7 +169,7 @@
           <text class="pl-row__label">{{copy.plan.strictLabel}}</text>
           <view class="pl-chip {{schedStrict ? 'pl-chip--on' : ''}} pressable" hover-class="pressable--on" bindtap="onSchedStrict">{{schedStrict ? copy.plan.strictOn : copy.plan.strictOff}}</view>
         </view>
-        <block wx:if="{{timeChips.length === 0}}">
+        <block wx:if="{{timeChips.length === 0 && !(schedKind === 'cycle' && cycleWinEditable)}}">
           <view class="pl-row">
             <text class="pl-row__label">{{copy.plan.schedFrom}}</text>
             <picker class="pl-picker" mode="time" value="{{schedStart === '24:00' ? '23:59' : schedStart}}" bindchange="onSchedStart">
@@ -310,6 +326,22 @@
                 <text>{{ch.schedAnchorDate || copy.plan.schedAnchorPlaceholder}}</text>
               </picker>
             </view>
+            <view wx:if="{{ch.cycleWinEditable}}" class="pl-cwins">
+              <text class="pl-cwins__title">{{copy.plan.cycleWinsTitle}}</text>
+              <view class="pl-cwins__row" wx:for="{{ch.schedCycleWins}}" wx:for-item="w" wx:for-index="wi" wx:key="wi">
+                <text class="pl-cwins__day">{{copy.plan.cycleDayPrefix}}{{wi + 1}}{{copy.plan.cycleDaySuffix}}</text>
+                <block wx:if="{{!w.rest}}">
+                  <picker class="pl-picker" mode="time" value="{{w.start === '24:00' ? '23:59' : w.start}}" data-idx="{{ci}}" data-wi="{{wi}}" bindchange="onChapterCycleWinStart">
+                    <text>{{w.start}}</text>
+                  </picker>
+                  <picker class="pl-picker" mode="time" value="{{w.end === '24:00' ? '23:59' : w.end}}" data-idx="{{ci}}" data-wi="{{wi}}" bindchange="onChapterCycleWinEnd">
+                    <text>{{w.end}}</text>
+                  </picker>
+                </block>
+                <view class="pl-chip {{w.rest ? 'pl-chip--on' : ''}} pressable" hover-class="pressable--on" data-idx="{{ci}}" data-wi="{{wi}}" bindtap="onChapterCycleWinRest">{{copy.plan.cycleRest}}</view>
+              </view>
+            </view>
+            <text wx:elif="{{ch.schedKind === 'cycle'}}" class="pl-hint">{{copy.plan.cycleWinHint}}</text>
           </block>
       </view>
 
@@ -332,7 +364,7 @@
           <text class="pl-row__label">{{copy.plan.strictLabel}}</text>
           <view class="pl-chip {{ch.schedStrict ? 'pl-chip--on' : ''}} pressable" hover-class="pressable--on" data-idx="{{ci}}" bindtap="onChapterSchedStrict">{{ch.schedStrict ? copy.plan.strictOn : copy.plan.strictOff}}</view>
         </view>
-        <block wx:if="{{ch.timeChips.length === 0}}">
+        <block wx:if="{{ch.timeChips.length === 0 && !(ch.schedKind === 'cycle' && ch.cycleWinEditable)}}">
           <view class="pl-row">
             <text class="pl-row__label">{{copy.plan.schedFrom}}</text>
             <picker class="pl-picker" mode="time" value="{{ch.schedStart === '24:00' ? '23:59' : ch.schedStart}}" data-idx="{{ci}}" bindchange="onChapterSchedStart">

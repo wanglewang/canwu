@@ -46,6 +46,8 @@ function reasonTextOf(rec) {
   else if (rec.reason === 'waiting') return copy.UI.pick.reasonWaiting;
   else if (rec.reason === 'passedTime') return copy.UI.pick.reasonPassedTime;
   else if (rec.reason === 'early') return copy.UI.pick.reasonEarly;
+  
+  else if (rec.reason === 'cycleRest') return copy.UI.pick.reasonCycleRest;
   else if (rec.reason === 'offDay') return copy.UI.pick.reasonOffDay;
   else if (rec.reason === 'expired') return copy.UI.pick.reasonExpired;
   else if (rec.reason === 'longAgo') {

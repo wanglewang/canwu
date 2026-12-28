@@ -420,20 +420,21 @@ check('频率归一化与匹配：每天、每周、每月、每年、指定周�
     kind: 'weekly', days: [7, 3, 3, 9, 0], startMin: 540, endMin: 660, junk: 1,
   });
   assert.deepStrictEqual(norm,
-    { kind: 'weekly', days: [3, 7], startMin: 540, endMin: 660, date: '', cycleDays: 0, anchorDate: '', times: [], strict: false });
+    { kind: 'weekly', days: [3, 7], startMin: 540, endMin: 660, date: '', cycleDays: 0, anchorDate: '', cycleWins: [], times: [], strict: false });
   assert.strictEqual('junk' in norm, false);
   assert.strictEqual(game.scheduleText(norm), '每周三、日 09:00–11:00');
   assert.strictEqual(game.scheduleText({ kind: 'daily', startMin: 0, endMin: 1440 }), '每天');
   assert.strictEqual(game.scheduleText({ kind: 'monthly', days: [1, 15] }), '每月1、15号');
   assert.strictEqual(game.scheduleText({ kind: 'yearly', date: '12-25' }), '每年12月25日');
   assert.strictEqual(game.scheduleText({ kind: 'yearly' }), '每年日期未定');
+  // 老档没有逐日数组：每轮第 1 天轮到、其余休息，文字按天写出，行为与旧版一致。
   assert.strictEqual(game.scheduleText({ kind: 'cycle', cycleDays: 3, anchorDate: '2026-12-23' }),
-    '每 3 天（从 2026年12月23日起）');
+    '每 3 天（从 2026年12月23日起） 第 1 天 全天、第 2–3 天休息');
   assert.strictEqual(game.scheduleText({ kind: 'cycle', cycleDays: 5, anchorDate: '2026-12-23', times: [540] }),
     '每 5 天（从 2026年12月23日起） 09:00');
   // 起止倒挂退回全天；未知类型与老档 any 归每天，老档 once 的年月日升为每年同月日。
   assert.deepStrictEqual(game.normalizeSchedule({ kind: 'daily', startMin: 660, endMin: 540 }),
-    { kind: 'daily', days: [], startMin: 0, endMin: 1440, date: '', cycleDays: 0, anchorDate: '', times: [], strict: false });
+    { kind: 'daily', days: [], startMin: 0, endMin: 1440, date: '', cycleDays: 0, anchorDate: '', cycleWins: [], times: [], strict: false });
   assert.strictEqual(game.normalizeSchedule({ kind: 'nope' }).kind, 'daily');
   assert.strictEqual(game.normalizeSchedule({ kind: 'any' }).kind, 'daily', '没有不限频率，老档归为每天');
   assert.strictEqual(game.normalizeSchedule({ kind: 'once', date: '2026-12-25' }).kind, 'yearly');
@@ -480,6 +481,69 @@ check('频率归一化与匹配：每天、每周、每月、每年、指定周�
     at(2026, 12, 26, 8, 59)).status, 'waiting', '周期日也能叠加时刻点');
   assert.strictEqual(game.scheduleMatch({ kind: 'cycle', cycleDays: 3, anchorDate: '2026-12-23', times: [540] },
     at(2026, 12, 26, 10, 0)).status, 'hit');
+
+  // 逐日时段：每轮内每天可以有自己的窗口，标休息的天不算约定日；非法窗口退回统一时段，缺项天按休息补。
+  assert.deepStrictEqual(game.normalizeSchedule({ kind: 'cycle', cycleDays: 3, anchorDate: '2026-12-23',
+    cycleWins: [{ startMin: 480, endMin: 720 }, { startMin: 1140, endMin: 1260 }, { rest: true }],
+  }).cycleWins, [
+    { rest: false, startMin: 480, endMin: 720 },
+    { rest: false, startMin: 1140, endMin: 1260 },
+    { rest: true, startMin: -1, endMin: -1 },
+  ], '逐日窗口按天落盘，休息日记为 rest');
+  const perDay = { kind: 'cycle', cycleDays: 3, anchorDate: '2026-12-23',
+    cycleWins: [{ startMin: 480, endMin: 720 }, { startMin: 1140, endMin: 1260 }, { rest: true }] };
+  assert.strictEqual(game.scheduleMatch(perDay, wed10).status, 'hit', '第 1 天按自己的窗口判');
+  assert.strictEqual(game.scheduleMatch(perDay, wed11).status, 'hit', '窗口内的时间照常命中');
+  assert.strictEqual(game.scheduleMatch(perDay, at(2026, 12, 23, 12, 30)).status, 'passed', '出了第 1 天窗口算已过');
+  assert.strictEqual(game.scheduleMatch(perDay, at(2026, 12, 24, 20, 0)).status, 'hit', '第 2 天自己的窗口生效');
+  assert.strictEqual(game.scheduleMatch(perDay, at(2026, 12, 24, 10, 0)).status, 'waiting', '第 2 天没到自己窗口算稍后');
+  assert.strictEqual(game.scheduleMatch(perDay, at(2026, 12, 25, 10, 0)).status, 'other-day', '休息日不算约定日');
+  assert.strictEqual(game.scheduleMatch(perDay, at(2026, 12, 26, 9, 0)).status, 'hit', '下一轮回到第 1 天窗口');
+  assert.strictEqual(game.scheduleText(perDay),
+    '每 3 天（从 2026年12月23日起） 第 1 天 08:00–12:00、第 2 天 19:00–21:00、第 3 天休息');
+  assert.strictEqual(game.scheduleText({ kind: 'cycle', cycleDays: 8, anchorDate: '2026-12-23',
+    cycleWins: [{ startMin: 480, endMin: 720 }] }),
+    '每 8 天（从 2026年12月23日起），每轮第 1 天 08:00–12:00，其余休息', '天数多的只给摘要');
+  assert.deepStrictEqual(game.normalizeSchedule({ kind: 'cycle', cycleDays: 4, anchorDate: '2026-12-23',
+    cycleWins: [{ startMin: 660, endMin: 540 }, { startMin: 480, endMin: 720 }] }).cycleWins, [
+    { rest: false, startMin: 0, endMin: 1440 },
+    { rest: false, startMin: 480, endMin: 720 },
+    { rest: true, startMin: -1, endMin: -1 },
+    { rest: true, startMin: -1, endMin: -1 },
+  ], '倒挂窗口退回统一时段，缺项天按休息补');
+});
+
+check('周期逐日时段进推荐：休息日给休息理由，轮到日照常推荐，严格按当天窗口撤留', function () {
+  const rest = planState([
+    { name: '大扫除', mode: 'checkin',
+      schedule: { kind: 'cycle', cycleDays: 3, anchorDate: '2026-12-23',
+        cycleWins: [{ startMin: 0, endMin: 1440 }, { rest: true }, { startMin: 0, endMin: 1440 }] } },
+  ], at(2026, 12, 24, 10, 0));
+  const itemsOf = function (state, now) {
+    const r = game.recommendPractice(state, { now: now });
+    // 唯一候选是严格事项且当前被撤下时，推荐可以为空，此时直接按空列表处理。
+    if (!r.ok) return [];
+    return [r.primary].concat(r.others || []);
+  };
+  const onRest = itemsOf(rest.s, at(2026, 12, 24, 10, 0))
+    .filter(function (x) { return x.planId === rest.plans[0].id; })[0];
+  assert.ok(onRest, '休息日的周期功法仍留在候选里');
+  assert.strictEqual(onRest.reason, 'cycleRest', '休息日的理由应说明是周期里的休息日');
+  assert.strictEqual(itemsOf(rest.s, at(2026, 12, 23, 10, 0))
+    .filter(function (x) { return x.planId === rest.plans[0].id; })[0].reason, 'never',
+    '第 1 天照常按没做过推荐');
+
+  const strict = planState([
+    { name: '换床单', mode: 'checkin',
+      schedule: { kind: 'cycle', cycleDays: 3, anchorDate: '2026-12-23', strict: true,
+        cycleWins: [{ startMin: 0, endMin: 1440 }, { startMin: 1140, endMin: 1260 }, { rest: true }] } },
+  ], at(2026, 12, 24, 19, 30));
+  const hasStrict = function (state, now) {
+    return itemsOf(state, now).some(function (x) { return x.planId === strict.plans[0].id; });
+  };
+  assert.ok(hasStrict(strict.s, at(2026, 12, 24, 19, 30)), '严格周期在自己窗口内出现');
+  assert.ok(!hasStrict(strict.s, at(2026, 12, 24, 10, 0)), '严格周期出了当天窗口撤下推荐');
+  assert.ok(!hasStrict(strict.s, at(2026, 12, 25, 10, 0)), '严格周期在休息日撤下推荐');
 });
 
 check('自创功法频率落存档与校验：默认每天、每年月日与周期参数落盘', function () {
@@ -489,9 +553,9 @@ check('自创功法频率落存档与校验：默认每天、每年月日与周�
     { name: '无频率' },
   ], ts);
   assert.deepStrictEqual(o.plans[0].schedule,
-    { kind: 'daily', days: [], startMin: 540, endMin: 660, date: '', cycleDays: 0, anchorDate: '', times: [], strict: false });
+    { kind: 'daily', days: [], startMin: 540, endMin: 660, date: '', cycleDays: 0, anchorDate: '', cycleWins: [], times: [], strict: false });
   assert.deepStrictEqual(o.plans[1].schedule,
-    { kind: 'daily', days: [], startMin: 0, endMin: 1440, date: '', cycleDays: 0, anchorDate: '', times: [], strict: false });
+    { kind: 'daily', days: [], startMin: 0, endMin: 1440, date: '', cycleDays: 0, anchorDate: '', cycleWins: [], times: [], strict: false });
 
   const base = { name: '周报', chapters: [{ id: 'ch_1', title: '第 1 章', tomatoes: 1 }] };
   assert.strictEqual(game.validatePlan(Object.assign({}, base, {
@@ -689,8 +753,8 @@ check('修行推荐：严格约束只管推荐、记录不拦时刻与次数，�
   }, at(2026, 12, 1, 9, 0)).plan;
   const rl = game.recommendPractice(loose, { now: at(2026, 12, 24, 10, 0), rng: fixed });
   const offCycle = find(rl, every4.id);
-  assert.ok(offCycle && offCycle.tier === 'explore' && offCycle.reason === 'offDay',
-    '非周期日留在自由探索而不是被隐藏');
+  assert.ok(offCycle && offCycle.tier === 'explore' && offCycle.reason === 'cycleRest',
+    '周期未轮到的休息日留在自由探索而不是被隐藏，理由说明是休息日');
 });
 
 check('修行推荐：顺序只推当前章、独立一章一件、换一个避开看过的、可尝试事项不重样', function () {

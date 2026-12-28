@@ -283,6 +283,27 @@ function normalizeSchedule(raw) {
     ? clampInt(src.cycleDays, FOCUS_LIMITS.cycleMin, FOCUS_LIMITS.cycleMax, FOCUS_LIMITS.cycleDefault) : 0;
   const anchorDate = kind === 'cycle'
     ? (parseDateKey(src.anchorDate) ? src.anchorDate : todayKey()) : '';
+  // 周期内逐日时段：每项 { rest, startMin, endMin }，rest 为休息日。缺项时第 1 天沿用统一
+  // 时段、其余天休息——与旧版「每 N 天只在起算位轮到」的行为完全一致；补齐后逐日可各自设窗。
+  const cycleWins = [];
+  if (kind === 'cycle') {
+    // 没带逐日数组的老档：第 1 天沿用统一时段、其余休息，与旧版「每 N 天只在起算位轮到」一致；
+    // 带了数组但长度不足的，缺的天按休息补，不会凭空变成全天可做。
+    const rawWins = Array.isArray(src.cycleWins) ? src.cycleWins : null;
+    for (let i = 0; i < cycleDays; i += 1) {
+      let w;
+      if (rawWins) w = rawWins[i] && typeof rawWins[i] === 'object' ? rawWins[i] : { rest: true };
+      else w = i === 0 ? null : { rest: true };
+      if (w && typeof w === 'object' && w.rest) {
+        cycleWins.push({ rest: true, startMin: -1, endMin: -1 });
+      } else {
+        let ws = clampInt(w && w.startMin, 0, 1439, startMin);
+        let we = clampInt(w && w.endMin, 1, 1440, endMin);
+        if (we <= ws) { ws = startMin; we = endMin; }
+        cycleWins.push({ rest: false, startMin: ws, endMin: we });
+      }
+    }
+  }
   const times = [];
   const seenT = {};
   const list = Array.isArray(src.times) ? src.times : [];
@@ -294,7 +315,7 @@ function normalizeSchedule(raw) {
   if (times.length > FOCUS_LIMITS.timesMax) times.length = FOCUS_LIMITS.timesMax;
   return {
     kind: kind, days: days, startMin: startMin, endMin: endMin,
-    date: date, cycleDays: cycleDays, anchorDate: anchorDate,
+    date: date, cycleDays: cycleDays, anchorDate: anchorDate, cycleWins: cycleWins,
     times: times, strict: !!src.strict,
   };
 }
@@ -319,6 +340,10 @@ function scheduleMatch(schedule, now) {
   const ts = now || Date.now();
   const date = dateKeyOf(ts);
   let dayHit = false;
+  let winStart = s.startMin;
+  let winEnd = s.endMin;
+  let cycleDay = -1;
+  let cycleRest = false;
   if (s.kind === 'daily') dayHit = true;
   else if (s.kind === 'weekly') dayHit = s.days.indexOf(dayOfWeek1(ts)) >= 0;
   else if (s.kind === 'monthly') dayHit = s.days.indexOf(new Date(ts).getDate()) >= 0;
@@ -327,23 +352,45 @@ function scheduleMatch(schedule, now) {
     const p = parseDateKey(s.anchorDate);
     if (p && s.cycleDays >= FOCUS_LIMITS.cycleMin) {
       const anchorTs = new Date(p.y, p.m - 1, p.d).getTime();
-      if (anchorTs <= startOfDay(ts)) dayHit = daysBetween(anchorTs, ts) % s.cycleDays === 0;
+      if (anchorTs <= startOfDay(ts)) {
+        const idx = daysBetween(anchorTs, ts) % s.cycleDays;
+        const w = s.cycleWins[idx];
+        if (w && !w.rest) {
+          dayHit = true;
+          cycleDay = idx;
+                     winStart = w.startMin;
+          winEnd = w.endMin;
+        } else {
+          cycleRest = true;
+        }
+      }
     }
   }
-  const hasWindow = !(s.startMin === 0 && s.endMin === 1440);
+  const hasWindow = !(winStart === 0 && winEnd === 1440);
   const min = new Date(ts).getHours() * 60 + new Date(ts).getMinutes();
   let passed = 0;
   for (let i = 0; i < s.times.length; i += 1) if (s.times[i] <= min) passed += 1;
   let status = 'other-day';
   if (!dayHit) status = 'other-day';
   else if (s.times.length) status = passed > 0 ? 'hit' : 'waiting';
-  else if (!hasWindow || (min >= s.startMin && min < s.endMin)) status = 'hit';
-  else if (min < s.startMin) status = 'waiting';
+  else if (!hasWindow || (min >= winStart && min < winEnd)) status = 'hit';
+  else if (min < winStart) status = 'waiting';
   else status = 'passed';
   return {
     hit: status === 'hit', status: status, window: hasWindow,
     times: s.times, minute: min, schedule: s,
+    winStart: winStart, winEnd: winEnd, cycleDay: cycleDay, cycleRest: cycleRest,
   };
+}
+
+// 周期单日时段的两种写法：全天只写「全天」，其余写起止；两条完全一致才算同一天窗。
+function cycleWinText(w) {
+  return (w.startMin === 0 && w.endMin === 1440) ? '全天'
+    : hhmm(w.startMin) + '–' + hhmm(w.endMin);
+}
+
+function sameCycleWin(a, b) {
+  return a.rest === b.rest && a.startMin === b.startMin && a.endMin === b.endMin;
 }
 
 // 频率的一句话写法，用在功法卡、任务推荐主卡与编辑页预览上。
@@ -368,6 +415,32 @@ function scheduleText(schedule) {
     const head = s.times.slice(0, 3).map(hhmm).join('、');
     return prefix + ' ' + head + (s.times.length > 3 ? ' 等 ' + s.times.length + ' 个时刻' : '');
   }
+  // 指定周期配了逐日时段（有休息日或各天窗口不同）时按天列出；天数多的只给摘要，
+  // 细节在编辑页里看。没配逐日差异时沿用统一时段的写法。
+  if (s.kind === 'cycle') {
+    const custom = s.cycleWins.some(function (w) {
+      return w.rest || w.startMin !== s.startMin || w.endMin !== s.endMin;
+    });
+    if (custom) {
+      if (s.cycleDays <= 7) {
+        const parts = [];
+        let i = 0;
+        while (i < s.cycleWins.length) {
+          let j = i;
+          while (j + 1 < s.cycleWins.length && sameCycleWin(s.cycleWins[j], s.cycleWins[j + 1])) j += 1;
+          const days = i === j ? '第 ' + (i + 1) + ' 天' : '第 ' + (i + 1) + '–' + (j + 1) + ' 天';
+          parts.push(days + (s.cycleWins[i].rest ? '休息' : ' ' + cycleWinText(s.cycleWins[i])));
+          i = j + 1;
+        }
+        return prefix + ' ' + parts.join('、');
+      }
+      const active = s.cycleWins.filter(function (w) { return !w.rest; });
+      if (active.length === 1 && !s.cycleWins[0].rest) {
+        return prefix + '，每轮第 1 天 ' + cycleWinText(s.cycleWins[0]) + '，其余休息';
+      }
+      return prefix + '，各天时段单独设置';
+    }
+  }
   const win = (s.startMin === 0 && s.endMin === 1440)
     ? '' : ' ' + hhmm(s.startMin) + '–' + hhmm(s.endMin);
   return prefix + win;
@@ -383,7 +456,8 @@ function strictScheduleOpen(schedule, now, slots) {
     if (m.status === 'other-day' || m.status === 'expired') return false;
   }
   if (s.times.length) return !!(slots && slots.due);
-  if (s.startMin === 0 && s.endMin === 1440) return true;
+  // 时刻点没设时按当天生效的窗口判：指定周期各天的窗口可以不同，用匹配结果而非统一时段。
+  if (m.winStart === 0 && m.winEnd === 1440) return true;
   return m.hit;
 }
 
@@ -890,6 +964,8 @@ function recommendPractice(state, opts) {
         else if (match.status === 'passed') reason = 'passedTime';
         else if (last) reason = 'any';
         else reason = 'never';
+      } else if (schedule.kind === 'cycle' && match.cycleRest) {
+        reason = 'cycleRest';
       } else if (schedule.kind === 'weekly' || schedule.kind === 'monthly'
         || schedule.kind === 'yearly' || schedule.kind === 'cycle') {
         reason = 'offDay';

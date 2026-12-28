@@ -727,13 +727,13 @@
 
 **目标与现行口径。** 原本「不限」让频率约束形同虚设，而「指定日期」一次性用完就过期，都不适合长期修行。本节取代上文「任务推荐与频率」里的五类旧口径：`SCHEDULE_KINDS = ['daily', 'weekly', 'monthly', 'yearly', 'cycle']`，文案依次为「每天 / 每周 / 每月 / 每年 / 指定周期」，默认与未知值一律归 `daily`；老档 `any` 归一为 `daily`，老档 `once` 的 `YYYY-MM-DD` 升为 `yearly` 的 `MM-DD`（每年同月同日重复，不再过期），老任务池迁移也统一落 `daily`。
 
-**字段与判定。** `normalizeSchedule` 仍返回单一扁平对象，新增 `cycleDays`（2–365，默认 3）与 `anchorDate`（`YYYY-MM-DD`，缺省为今天）；`yearly` 的 `date` 改存 `MM-DD` 并校验真实月日（02-30 等不落盘），`cycle` 以起算日零点为锚，`daysBetween(anchorDate, today) % cycleDays === 0` 判命中，起算日之前不命中。五类频率都支持 `times` 多个时刻点与 `startMin` / `endMin` 时段，时刻点优先于时段。`scheduleText` 分别输出「每天」「每周三、日 09:00–11:00」「每月1、15号」「每年12月25日」「每 3 天（从 2026年12月23日起）」。
+**字段与判定。** `normalizeSchedule` 仍返回单一扁平对象，新增 `cycleDays`（2–365，默认 3）与 `anchorDate`（`YYYY-MM-DD`，缺省为今天）；`yearly` 的 `date` 改存 `MM-DD` 并校验真实月日（02-30 等不落盘）。指定周期支持逐日时段：`cycleWins` 是长度等于 `cycleDays` 的数组，每项 `{ rest, startMin, endMin }`，`rest` 为休息日；数组缺省时第 1 天沿用统一时段、其余天休息，与旧版「`daysBetween(anchorDate, today) % cycleDays === 0` 才命中」的行为完全一致，带了数组则每天各按自己的窗口判（`scheduleMatch` 返回 `winStart` / `winEnd` / `cycleDay` / `cycleRest`），起算日之前不命中。休息日在推荐里归自由探索、理由 `cycleRest`，与周月的非约定日 `offDay` 区分开。五类频率都支持 `times` 多个时刻点（优先于时段），`strictScheduleOpen` 无时刻点时按当天生效的窗口判（`m.winStart` / `m.winEnd`）。`scheduleText`：周期没配逐日差异时输出「每 3 天（从 2026年12月23日起）」；配了差异且天数 ≤7 按天列出并合并连续相同天（「第 1 天 08:00–12:00、第 2–3 天休息」），天数多时只给摘要（唯一活跃天写作「每轮第 1 天 XX–XX，其余休息」，否则「各天时段单独设置」）。
 
-**页面与约束。** `pages/plan/plan` 的功法层与章节基础区都展示五类 chips：选「每周」给周几多选、选「每月」给 1–31 号多选、选「每年」给日期选择器（只取月日）、选「指定周期」给天数输入框与起算日期选择器；高级区原来的 `schedKind !== 'any'` 条件全部移除，五类都能配时刻、时段与「严格按时刻」。`validatePlan` 对 `yearly` 缺月日、`weekly` / `monthly` 缺重复日返回错误；`strictScheduleOpen` 把 `yearly` / `cycle` 与周月并列，非约定日只撤推荐，`checkIn` 照常放行；`recommendPractice` 非约定日归自由探索、理由 `offDay`，不产生逾期或欠账。
+**页面与约束。** `pages/plan/plan` 的功法层与章节基础区都展示五类 chips：选「每周」给周几多选、选「每月」给 1–31 号多选、选「每年」给日期选择器（只取月日）、选「指定周期」给天数输入框与起算日期选择器；天数 ≤14（`CYCLE_WIN_EDIT_MAX`）时周期块内逐日摆行「第 N 天」：各天自己的起止选择器加「休息」开关，休息转活跃时按统一时段播种，避免占位 `00:00–00:00` 变成 1 分钟窗口；天数变化时逐日行增删，新增的天按休息补。天数超过 14 时显示提示且不逐日摆行，通用起止时段此时恢复显示（引擎按旧规则补逐日数组）；逐日可编辑时通用起止时段行隐藏，两套时段不并存。高级区原来的 `schedKind !== 'any'` 条件全部移除，五类都能配时刻与「严格按时刻」。`validatePlan` 对 `yearly` 缺月日、`weekly` / `monthly` 缺重复日返回错误；`strictScheduleOpen` 把 `yearly` / `cycle` 与周月并列，非约定日只撤推荐，`checkIn` 照常放行，不产生逾期或欠账。
 
 **代码指路。** `utils/game/focus.js` 的 `FOCUS_LIMITS.cycleMin/cycleMax/cycleDefault`、`SCHEDULE_KINDS`、`SCHEDULE_KIND_BONUS`、`normalizeSchedule`、`scheduleMatch`、`scheduleText`、`strictScheduleOpen`、`validatePlan`、`migrateLegacyPickTasks`、`recommendPractice`，经 `utils/game/index.js` 与 `utils/game.js` 导出；`pages/plan/plan.js` 的 `SCHEDULE_KINDS_VIEW`、`todayStr`、`scheduleOfDraft`、`scheduleToDraft`、`onScheduleKind`、`onSchedCycleDays`、`onSchedAnchorDate` 及章节同名方法；`pages/plan/plan.wxml` 的功法层与章节基础区频率控件；`data/copy.js` 的 `UI.plan.sched*`；`data/help.js` 的 `plan`「频率怎么设」。
 
-**测试。** `tests/focus.test.js` 的频率归一与匹配、落存档与校验、严格约束断言钉住五类、老档平移、周期与每年判定及记录不拦；`tests/layout.test.js` 的「自创功法编辑页能设频率」断言钉住页面五类 chips、默认每天、每年与周期控件以及页面方法接线。
+**测试。** `tests/focus.test.js` 的频率归一与匹配、落存档与校验、严格约束断言钉住五类、老档平移、周期与每年判定、逐日时段（归一、按天窗口、休息日、文字摘要）与推荐理由 `cycleRest` 及记录不拦；`tests/layout.test.js` 的「自创功法编辑页能设频率」断言钉住页面五类 chips、默认每天、每年与周期控件、逐日时段控件接线与超限提示，以及页面方法接线。
 
 ## 待验
 
