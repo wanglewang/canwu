@@ -18,11 +18,11 @@ const MODES_VIEW = [
   { key: 'checkin', label: copy.UI.plan.modeCheckin },
 ];
 const SCHEDULE_KINDS_VIEW = [
-  { key: 'any', label: copy.UI.plan.schedAny },
   { key: 'daily', label: copy.UI.plan.schedDaily },
   { key: 'weekly', label: copy.UI.plan.schedWeekly },
   { key: 'monthly', label: copy.UI.plan.schedMonthly },
-  { key: 'once', label: copy.UI.plan.schedOnce },
+  { key: 'yearly', label: copy.UI.plan.schedYearly },
+  { key: 'cycle', label: copy.UI.plan.schedCycle },
 ];
 const EXEC_VIEW = [
   { key: 'independent', label: copy.UI.plan.execIndependent },
@@ -84,6 +84,11 @@ function snapFocus(v) {
 
 function pad2(n) { return n < 10 ? '0' + n : '' + n; }
 
+function todayStr(ts) {
+  const d = new Date(ts || Date.now());
+  return d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate());
+}
+
 function hhmm(min) {
   const m = clampInt(min, 0, 1440, 0);
   return pad2(Math.floor(m / 60)) + ':' + pad2(m % 60);
@@ -110,6 +115,8 @@ function scheduleOfDraft(d) {
     startMin: toMin(d.schedStart, 0),
     endMin: d.schedEnd === '24:00' ? 1440 : toMin(d.schedEnd, 1440),
     date: d.schedDate,
+    cycleDays: d.schedCycleDays,
+    anchorDate: d.schedAnchorDate,
     times: (d.schedTimes || []).map(timeToMin).filter(function (t) { return t >= 0; }),
     strict: !!d.schedStrict,
   });
@@ -122,7 +129,9 @@ function scheduleToDraft(schedule) {
     schedDays: s.days.slice(),
     schedStart: hhmm(s.startMin),
     schedEnd: s.endMin >= 1440 ? '24:00' : hhmm(s.endMin),
-    schedDate: s.date,
+    schedDate: s.date ? '2000-' + s.date : '',
+    schedCycleDays: String(s.cycleDays || LIMITS.cycleDefault),
+    schedAnchorDate: s.anchorDate,
     schedTimes: s.times.map(hhmm),
     schedStrict: !!s.strict,
   };
@@ -135,6 +144,8 @@ function sanitizeChapterSched(raw) {
     startMin: toMin(raw.schedStart, 0),
     endMin: raw.schedEnd === '24:00' ? 1440 : toMin(raw.schedEnd, 1440),
     date: raw.schedDate,
+    cycleDays: raw.schedCycleDays,
+    anchorDate: raw.schedAnchorDate,
     times: (Array.isArray(raw.schedTimes) ? raw.schedTimes : []).map(timeToMin),
     strict: !!raw.schedStrict,
   }));
@@ -192,11 +203,13 @@ function defaultDraft() {
       focusMin: LIMITS.focusDefault, breakMin: LIMITS.breakDefault,
       mode: 'pomodoro', sched: null, measure: null, paused: false, priority: 'normal',
     }],
-    schedKind: 'any',
+    schedKind: 'daily',
     schedDays: [],
     schedStart: '00:00',
     schedEnd: '24:00',
     schedDate: '',
+    schedCycleDays: String(LIMITS.cycleDefault),
+    schedAnchorDate: todayStr(),
     schedTimes: [],
     schedStrict: false,
   };
@@ -246,6 +259,8 @@ function sanitizeDraft(raw, editingId) {
     startMin: toMin(src.schedStart, 0),
     endMin: src.schedEnd === '24:00' ? 1440 : toMin(src.schedEnd, 1440),
     date: src.schedDate,
+    cycleDays: src.schedCycleDays,
+    anchorDate: src.schedAnchorDate,
     times: (Array.isArray(src.schedTimes) ? src.schedTimes : []).map(timeToMin),
     strict: !!src.schedStrict,
   }));
@@ -262,6 +277,8 @@ function sanitizeDraft(raw, editingId) {
     schedStart: sched.schedStart,
     schedEnd: sched.schedEnd,
     schedDate: sched.schedDate,
+    schedCycleDays: sched.schedCycleDays,
+    schedAnchorDate: sched.schedAnchorDate,
     schedTimes: sched.schedTimes,
     schedStrict: sched.schedStrict,
   };
@@ -283,7 +300,7 @@ function hasAdvancedFields(d) {
     if (c.breakMin !== undefined && c.breakMin !== LIMITS.breakDefault) return true;
     if (c.sched) {
       const s = engine.normalizeSchedule(c.sched);
-      // 频率类型、重复日与指定日期都在章节基础区，不算高级项。
+      // 频率类型、重复日、每年日期与指定周期都在章节基础区，不算高级项。
       if (s.times.length || s.strict || s.startMin !== 0 || s.endMin !== 1440) return true;
     }
     if (c.measure) {
@@ -327,6 +344,8 @@ function planToDraft(plan) {
     schedStart: sched.schedStart,
     schedEnd: sched.schedEnd,
     schedDate: sched.schedDate,
+    schedCycleDays: sched.schedCycleDays,
+    schedAnchorDate: sched.schedAnchorDate,
     schedTimes: sched.schedTimes,
     schedStrict: sched.schedStrict,
   };
@@ -362,11 +381,13 @@ Page({
     scheduleKinds: [],
     weekDays: [],
     monthDays: [],
-    schedKind: 'any',
+    schedKind: 'daily',
     schedDays: [],
     schedStart: '00:00',
     schedEnd: '24:00',
     schedDate: '',
+    schedCycleDays: String(LIMITS.cycleDefault),
+    schedAnchorDate: todayStr(),
     schedTimes: [],
     schedStrict: false,
     timePick: '09:00',
@@ -415,6 +436,8 @@ Page({
       schedStart: this.draft.schedStart,
       schedEnd: this.draft.schedEnd,
       schedDate: this.draft.schedDate,
+      schedCycleDays: this.draft.schedCycleDays,
+      schedAnchorDate: this.draft.schedAnchorDate,
       schedTimes: this.draft.schedTimes,
       schedStrict: this.draft.schedStrict,
     });
@@ -444,6 +467,8 @@ Page({
       schedStart: this.draft.schedStart,
       schedEnd: this.draft.schedEnd,
       schedDate: this.draft.schedDate,
+      schedCycleDays: this.draft.schedCycleDays,
+      schedAnchorDate: this.draft.schedAnchorDate,
       schedTimes: this.draft.schedTimes,
       schedStrict: this.draft.schedStrict,
     });
@@ -524,6 +549,8 @@ Page({
         schedStart: cs ? cs.schedStart : d.schedStart,
         schedEnd: cs ? cs.schedEnd : d.schedEnd,
         schedDate: cs ? cs.schedDate : d.schedDate,
+        schedCycleDays: cs ? cs.schedCycleDays : d.schedCycleDays,
+        schedAnchorDate: cs ? cs.schedAnchorDate : d.schedAnchorDate,
         timeChips: norm.times.map(function (t) { return { min: t, label: hhmm(t) }; }),
         timePick: prev && prev.timePick ? prev.timePick : '09:00',
         measure: cMeasure ? toMeasureView(cMeasure, i) : null,
@@ -564,6 +591,8 @@ Page({
       schedStart: d.schedStart,
       schedEnd: d.schedEnd,
       schedDate: d.schedDate,
+      schedCycleDays: d.schedCycleDays,
+      schedAnchorDate: d.schedAnchorDate,
       schedTimes: d.schedTimes.slice(),
       schedStrict: !!d.schedStrict,
       timeChips: timeChips,
@@ -809,10 +838,10 @@ Page({
     if (engine.SCHEDULE_KINDS.indexOf(kind) < 0) return;
     this.draft.schedKind = kind;
     // 换频率类型时清掉上一类的多选，免得周几与几号混在同一份里。
-    if (kind === 'any') this.draft.schedTimes = [];
     if (kind !== 'weekly' && kind !== 'monthly') this.draft.schedDays = [];
     else if (kind === 'weekly') this.draft.schedDays = this.draft.schedDays.filter(function (d) { return d <= 7; });
     else this.draft.schedDays = this.draft.schedDays.filter(function (d) { return d >= 1 && d <= 31; });
+    if (kind === 'cycle' && !this.draft.schedAnchorDate) this.draft.schedAnchorDate = todayStr();
     this.changed();
   },
 
@@ -842,6 +871,16 @@ Page({
 
   onSchedDate: function (event) {
     this.draft.schedDate = String(event.detail.value || '');
+    this.changed();
+  },
+
+  onSchedCycleDays: function (event) {
+    this.draft.schedCycleDays = String(event.detail.value || '');
+    this.changed();
+  },
+
+  onSchedAnchorDate: function (event) {
+    this.draft.schedAnchorDate = String(event.detail.value || '');
     this.changed();
   },
 
@@ -929,10 +968,10 @@ Page({
     const kind = event.currentTarget.dataset.key;
     if (engine.SCHEDULE_KINDS.indexOf(kind) < 0) return;
     s.schedKind = kind;
-    if (kind === 'any') s.schedTimes = [];
     if (kind !== 'weekly' && kind !== 'monthly') s.schedDays = [];
     else if (kind === 'weekly') s.schedDays = s.schedDays.filter(function (d) { return d <= 7; });
     else s.schedDays = s.schedDays.filter(function (d) { return d >= 1 && d <= 31; });
+    if (kind === 'cycle' && !s.schedAnchorDate) s.schedAnchorDate = todayStr();
     this.changed();
   },
 
@@ -967,6 +1006,16 @@ Page({
   onChapterSchedDate: function (event) {
     const s = this.ensureChapterSched(Number(event.currentTarget.dataset.idx));
     if (s) { s.schedDate = String(event.detail.value || ''); this.changed(); }
+  },
+
+  onChapterSchedCycleDays: function (event) {
+    const s = this.ensureChapterSched(Number(event.currentTarget.dataset.idx));
+    if (s) { s.schedCycleDays = String(event.detail.value || ''); this.changed(); }
+  },
+
+  onChapterSchedAnchorDate: function (event) {
+    const s = this.ensureChapterSched(Number(event.currentTarget.dataset.idx));
+    if (s) { s.schedAnchorDate = String(event.detail.value || ''); this.changed(); }
   },
 
   onChapterAddTime: function (event) {

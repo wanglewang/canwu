@@ -47,7 +47,6 @@
             class="pl-chip {{item.on ? 'pl-chip--on' : ''}} pressable"
             hover-class="pressable--on" data-key="{{item.key}}" bindtap="onScheduleKind">{{item.label}}</view>
     </view>
-    <block wx:if="{{schedKind !== 'any'}}">
       <view wx:if="{{schedKind === 'weekly'}}" class="pl-chips">
         <view wx:for="{{weekDays}}" wx:key="key"
               class="pl-chip {{item.on ? 'pl-chip--on' : ''}} pressable"
@@ -58,13 +57,27 @@
               class="pl-chip pl-chip--sm {{item.on ? 'pl-chip--on' : ''}} pressable"
               hover-class="pressable--on" data-day="{{item.day}}" bindtap="onSchedDay">{{item.day}}</view>
       </view>
-      <view wx:if="{{schedKind === 'once'}}" class="pl-row">
-        <text class="pl-row__label">{{copy.plan.schedDate}}</text>
+      <view wx:if="{{schedKind === 'yearly'}}" class="pl-row">
+        <text class="pl-row__label">{{copy.plan.schedYearDate}}</text>
         <picker class="pl-picker" mode="date" value="{{schedDate}}" bindchange="onSchedDate">
-          <text>{{schedDate || copy.plan.schedDatePlaceholder}}</text>
+          <text>{{schedDate || copy.plan.schedYearDatePlaceholder}}</text>
         </picker>
       </view>
-    </block>
+      <block wx:if="{{schedKind === 'cycle'}}">
+        <view class="pl-row">
+          <text class="pl-row__label">{{copy.plan.schedCycleDays}}</text>
+          <view class="pl-target">
+            <input class="pl-target__input" type="number" value="{{schedCycleDays}}" bindinput="onSchedCycleDays" placeholder="3" placeholder-class="pl-ph" />
+            <text class="pl-target__unit">{{copy.plan.schedCycleDaysUnit}}</text>
+          </view>
+        </view>
+        <view class="pl-row">
+          <text class="pl-row__label">{{copy.plan.schedAnchorDate}}</text>
+          <picker class="pl-picker" mode="date" value="{{schedAnchorDate}}" bindchange="onSchedAnchorDate">
+            <text>{{schedAnchorDate || copy.plan.schedAnchorPlaceholder}}</text>
+          </picker>
+        </view>
+      </block>
   </view>
 
   <view class="pl-adv pressable" hover-class="pressable--on" bindtap="onToggleAdvanced">
@@ -122,7 +135,6 @@
         <text class="pl-label">{{copy.plan.scheduleTitle}}</text>
         <text class="pl-sched__text">{{scheduleText}}</text>
       </view>
-      <block wx:if="{{schedKind !== 'any'}}">
         <view class="pl-times">
           <view class="pl-times__head">
             <text class="pl-row__label">{{copy.plan.timesLabel}}</text>
@@ -155,7 +167,6 @@
             </picker>
           </view>
         </block>
-      </block>
     </view>
   </block>
 
@@ -269,7 +280,6 @@
                 class="pl-chip {{item.on ? 'pl-chip--on' : ''}} pressable"
                 hover-class="pressable--on" data-idx="{{ci}}" data-key="{{item.key}}" bindtap="onChapterSchedKind">{{item.label}}</view>
         </view>
-        <block wx:if="{{ch.schedKind !== 'any'}}">
           <view wx:if="{{ch.schedKind === 'weekly'}}" class="pl-chips">
             <view wx:for="{{ch.weekDays}}" wx:key="key"
                   class="pl-chip {{item.on ? 'pl-chip--on' : ''}} pressable"
@@ -280,16 +290,30 @@
                   class="pl-chip pl-chip--sm {{item.on ? 'pl-chip--on' : ''}} pressable"
                   hover-class="pressable--on" data-idx="{{ci}}" data-day="{{item.day}}" bindtap="onChapterSchedDay">{{item.day}}</view>
           </view>
-          <view wx:if="{{ch.schedKind === 'once'}}" class="pl-row">
-            <text class="pl-row__label">{{copy.plan.schedDate}}</text>
+          <view wx:if="{{ch.schedKind === 'yearly'}}" class="pl-row">
+            <text class="pl-row__label">{{copy.plan.schedYearDate}}</text>
             <picker class="pl-picker" mode="date" value="{{ch.schedDate}}" data-idx="{{ci}}" bindchange="onChapterSchedDate">
-              <text>{{ch.schedDate || copy.plan.schedDatePlaceholder}}</text>
+              <text>{{ch.schedDate || copy.plan.schedYearDatePlaceholder}}</text>
             </picker>
           </view>
-        </block>
+          <block wx:if="{{ch.schedKind === 'cycle'}}">
+            <view class="pl-row">
+              <text class="pl-row__label">{{copy.plan.schedCycleDays}}</text>
+              <view class="pl-target">
+                <input class="pl-target__input" type="number" value="{{ch.schedCycleDays}}" data-idx="{{ci}}" bindinput="onChapterSchedCycleDays" placeholder="3" placeholder-class="pl-ph" />
+                <text class="pl-target__unit">{{copy.plan.schedCycleDaysUnit}}</text>
+              </view>
+            </view>
+            <view class="pl-row">
+              <text class="pl-row__label">{{copy.plan.schedAnchorDate}}</text>
+              <picker class="pl-picker" mode="date" value="{{ch.schedAnchorDate}}" data-idx="{{ci}}" bindchange="onChapterSchedAnchorDate">
+                <text>{{ch.schedAnchorDate || copy.plan.schedAnchorPlaceholder}}</text>
+              </picker>
+            </view>
+          </block>
       </view>
 
-      <view wx:if="{{isIndependent && showAdvanced && ch.schedKind !== 'any'}}" class="pl-csched">
+      <view wx:if="{{isIndependent && showAdvanced}}" class="pl-csched">
         <view class="pl-times">
           <view class="pl-times__head">
             <text class="pl-row__label">{{copy.plan.timesLabel}}</text>

@@ -5,7 +5,7 @@
 // 运行态（进行中的那一轮）只写本机存储，见 utils/focus-runtime.js。
 //
 // 任务推荐（pages/pick）不另设任务池：候选就是玩家自己建的自创功法，
-// 每门功法可设 schedule（每天时段 / 每周周几 / 每月几号 / 指定年月日时间），
+// 每门功法可设 schedule（每天 / 每周周几 / 每月几号 / 每年哪一天 / 每 N 天周期，另可设时段与时刻），
 // 推荐按「当前时间该不该做」与「今天做过没有」排序，开始任务直接进这门功法的番茄钟。
 // 老档里曾单独配过的 state.focus.pick.tasks 会在 normalizeFocus 里一次性转成自创功法。
 
@@ -20,6 +20,7 @@ const FOCUS_LIMITS = {
   targetMin: 1, targetMax: 20, targetStep: 1, targetDefault: 1,
   measureTargetMax: 999999, measureUnitMax: 8,
   timesMax: 20,
+  cycleMin: 2, cycleMax: 365, cycleDefault: 3,
   themeMax: 40, noteMax: 500,
   logMax: 300, planMax: 50,
 };
@@ -175,10 +176,11 @@ const FOCUS_SCENES = [
   { key: 'write', label: '写作' },
 ];
 
-// 自创功法的频率类型：不限、每天时段、每周周几、每月几号、指定年月日时间。
-// 星期用 1–7 表示周一到周日，与中文习惯一致；时刻按当天分钟数 0–1440 存，1440 表示 24:00。
-const SCHEDULE_KINDS = ['any', 'daily', 'weekly', 'monthly', 'once'];
-const SCHEDULE_KIND_BONUS = { any: 60, daily: 100, weekly: 120, monthly: 120, once: 140 };
+// 自创功法的频率类型：每天、每周周几、每月几号、每年哪一天、指定周期（固定每 N 天）。
+// 没有「不限」频率，缺省与老档一律按每天；星期用 1–7 表示周一到周日，与中文习惯一致；
+// 时刻按当天分钟数 0–1440 存，1440 表示 24:00。
+const SCHEDULE_KINDS = ['daily', 'weekly', 'monthly', 'yearly', 'cycle'];
+const SCHEDULE_KIND_BONUS = { daily: 100, weekly: 120, monthly: 120, yearly: 140, cycle: 120 };
 const WEEK_LABELS = ['一', '二', '三', '四', '五', '六', '日'];
 
 function sceneOf(key) {
@@ -229,13 +231,32 @@ function hhmm(min) {
   return pad2(Math.floor(m / 60)) + ':' + pad2(m % 60);
 }
 
-// 频率归一化：未知类型退回 any；窗口起止倒挂时退回全天；
-// weekly 的 days 为 1–7（周一到周日），monthly 的 days 为 1–31，once 的 date 为 YYYY-MM-DD。
+function validDateParts(y, m, d) {
+  if (!(m >= 1 && m <= 12 && d >= 1 && d <= 31)) return false;
+  const dt = new Date(y, m - 1, d);
+  return dt.getFullYear() === y && dt.getMonth() === m - 1 && dt.getDate() === d;
+}
+
+function parseDateKey(str) {
+  const m = typeof str === 'string' ? /^(\d{4})-(\d{2})-(\d{2})$/.exec(str) : null;
+  if (!m) return null;
+  const y = Number(m[1]);
+  const mo = Number(m[2]);
+  const d = Number(m[3]);
+  return validDateParts(y, mo, d) ? { y: y, m: mo, d: d } : null;
+}
+
+// 频率归一化：没有不限，未知类型与老档 any 一律退回每天；老档 once 的 YYYY-MM-DD
+// 升为 yearly 的 MM-DD；窗口起止倒挂时退回全天。
+// weekly 的 days 为 1–7（周一到周日），monthly 的 days 为 1–31；
+// yearly 的 date 为 MM-DD；cycle 的 cycleDays 为 2–365 天，anchorDate 为起算日 YYYY-MM-DD。
 // times 是一天里的多个具体时刻（当天分钟数 0–1439、升序去重，最多 20 个），
-// 只在不限以外的频率里生效；设了 times 就按时刻点逐次安排，不再按起止窗口判一段。
+// 所有频率通用；设了 times 就按时刻点逐次安排，不再按起止窗口判一段。
 function normalizeSchedule(raw) {
   const src = raw && typeof raw === 'object' ? raw : {};
-  const kind = SCHEDULE_KINDS.indexOf(src.kind) >= 0 ? src.kind : 'any';
+  const kind = src.kind === 'any' ? 'daily'
+    : src.kind === 'once' ? 'yearly'
+      : (SCHEDULE_KINDS.indexOf(src.kind) >= 0 ? src.kind : 'daily');
   const days = [];
   if (kind === 'weekly' || kind === 'monthly') {
     const hi = kind === 'weekly' ? 7 : 31;
@@ -250,20 +271,32 @@ function normalizeSchedule(raw) {
   let startMin = clampInt(src.startMin, 0, 1439, 0);
   let endMin = clampInt(src.endMin, 1, 1440, 1440);
   if (endMin <= startMin) { startMin = 0; endMin = 1440; }
-  const date = kind === 'once' && typeof src.date === 'string'
-    && /^\d{4}-\d{2}-\d{2}$/.test(src.date) ? src.date : '';
-  const times = [];
-  if (kind !== 'any') {
-    const seenT = {};
-    const list = Array.isArray(src.times) ? src.times : [];
-    for (let i = 0; i < list.length; i += 1) {
-      const t = Math.floor(Number(list[i]));
-      if (isFinite(t) && t >= 0 && t <= 1439 && !seenT[t]) { seenT[t] = true; times.push(t); }
-    }
-    times.sort(function (a, b) { return a - b; });
-    if (times.length > FOCUS_LIMITS.timesMax) times.length = FOCUS_LIMITS.timesMax;
+  let date = '';
+  if (kind === 'yearly') {
+    const s = typeof src.date === 'string' ? src.date : '';
+    const full = parseDateKey(s);
+    const md = /^(\d{2})-(\d{2})$/.exec(s);
+    if (full) date = pad2(full.m) + '-' + pad2(full.d);
+    else if (md && validDateParts(2000, Number(md[1]), Number(md[2]))) date = md[0];
   }
-  return { kind: kind, days: days, startMin: startMin, endMin: endMin, date: date, times: times, strict: !!src.strict };
+  const cycleDays = kind === 'cycle'
+    ? clampInt(src.cycleDays, FOCUS_LIMITS.cycleMin, FOCUS_LIMITS.cycleMax, FOCUS_LIMITS.cycleDefault) : 0;
+  const anchorDate = kind === 'cycle'
+    ? (parseDateKey(src.anchorDate) ? src.anchorDate : todayKey()) : '';
+  const times = [];
+  const seenT = {};
+  const list = Array.isArray(src.times) ? src.times : [];
+  for (let i = 0; i < list.length; i += 1) {
+    const t = Math.floor(Number(list[i]));
+    if (isFinite(t) && t >= 0 && t <= 1439 && !seenT[t]) { seenT[t] = true; times.push(t); }
+  }
+  times.sort(function (a, b) { return a - b; });
+  if (times.length > FOCUS_LIMITS.timesMax) times.length = FOCUS_LIMITS.timesMax;
+  return {
+    kind: kind, days: days, startMin: startMin, endMin: endMin,
+    date: date, cycleDays: cycleDays, anchorDate: anchorDate,
+    times: times, strict: !!src.strict,
+  };
 }
 
 function scheduleOf(plan) {
@@ -280,29 +313,29 @@ function dayOfWeek1(ts) {
 }
 
 // 判断这一刻是否落在频率里。status 给页面与推荐理由用：
-// hit（正该做）、waiting（今天稍后到点）、passed（今天窗口已过）、
-// other-day（不是约定日）、expired（指定日期已过）、any（不限时间）。
+// hit（正该做）、waiting（今天稍后到点）、passed（今天窗口已过）、other-day（不是约定日）。
 function scheduleMatch(schedule, now) {
   const s = normalizeSchedule(schedule);
-  if (s.kind === 'any') return { hit: true, status: 'any', window: false, schedule: s };
   const ts = now || Date.now();
   const date = dateKeyOf(ts);
   let dayHit = false;
-  let expired = false;
   if (s.kind === 'daily') dayHit = true;
   else if (s.kind === 'weekly') dayHit = s.days.indexOf(dayOfWeek1(ts)) >= 0;
   else if (s.kind === 'monthly') dayHit = s.days.indexOf(new Date(ts).getDate()) >= 0;
-  else if (s.kind === 'once') {
-    if (s.date === date) dayHit = true;
-    else if (s.date && s.date < date) expired = true;
+  else if (s.kind === 'yearly') dayHit = !!s.date && s.date === date.slice(5);
+  else if (s.kind === 'cycle') {
+    const p = parseDateKey(s.anchorDate);
+    if (p && s.cycleDays >= FOCUS_LIMITS.cycleMin) {
+      const anchorTs = new Date(p.y, p.m - 1, p.d).getTime();
+      if (anchorTs <= startOfDay(ts)) dayHit = daysBetween(anchorTs, ts) % s.cycleDays === 0;
+    }
   }
   const hasWindow = !(s.startMin === 0 && s.endMin === 1440);
   const min = new Date(ts).getHours() * 60 + new Date(ts).getMinutes();
   let passed = 0;
   for (let i = 0; i < s.times.length; i += 1) if (s.times[i] <= min) passed += 1;
   let status = 'other-day';
-  if (expired) status = 'expired';
-  else if (!dayHit) status = 'other-day';
+  if (!dayHit) status = 'other-day';
   else if (s.times.length) status = passed > 0 ? 'hit' : 'waiting';
   else if (!hasWindow || (min >= s.startMin && min < s.endMin)) status = 'hit';
   else if (min < s.startMin) status = 'waiting';
@@ -316,17 +349,20 @@ function scheduleMatch(schedule, now) {
 // 频率的一句话写法，用在功法卡、任务推荐主卡与编辑页预览上。
 function scheduleText(schedule) {
   const s = normalizeSchedule(schedule);
-  if (s.kind === 'any') return '不限时间';
   let prefix;
   if (s.kind === 'daily') prefix = '每天';
   else if (s.kind === 'weekly') {
     prefix = '每周' + s.days.map(function (d) { return WEEK_LABELS[d - 1]; }).join('、');
   } else if (s.kind === 'monthly') {
     prefix = '每月' + s.days.join('、') + '号';
-  } else {
-    if (!s.date) return '指定日期未定';
+  } else if (s.kind === 'yearly') {
+    if (!s.date) return '每年日期未定';
     const p = s.date.split('-');
-    prefix = Number(p[0]) + '年' + Number(p[1]) + '月' + Number(p[2]) + '日';
+    prefix = '每年' + Number(p[0]) + '月' + Number(p[1]) + '日';
+  } else {
+    const anchor = parseDateKey(s.anchorDate);
+    prefix = '每 ' + s.cycleDays + ' 天'
+      + (anchor ? '（从 ' + anchor.y + '年' + Number(anchor.m) + '月' + Number(anchor.d) + '日起）' : '');
   }
   if (s.times.length) {
     const head = s.times.slice(0, 3).map(hhmm).join('、');
@@ -334,7 +370,6 @@ function scheduleText(schedule) {
   }
   const win = (s.startMin === 0 && s.endMin === 1440)
     ? '' : ' ' + hhmm(s.startMin) + '–' + hhmm(s.endMin);
-  if (s.kind === 'once') return prefix + (win || ' 全天');
   return prefix + win;
 }
 
@@ -344,8 +379,7 @@ function strictScheduleOpen(schedule, now, slots) {
   const s = normalizeSchedule(schedule);
   if (!s.strict) return true;
   const m = scheduleMatch(s, now);
-  if (s.kind === 'once' && s.date !== todayKey(now || Date.now())) return false;
-  if (s.kind === 'weekly' || s.kind === 'monthly') {
+  if (s.kind === 'weekly' || s.kind === 'monthly' || s.kind === 'yearly' || s.kind === 'cycle') {
     if (m.status === 'other-day' || m.status === 'expired') return false;
   }
   if (s.times.length) return !!(slots && slots.due);
@@ -443,7 +477,7 @@ function executionModeOf(raw) {
 }
 
 // 老档没有 measure 时按原打卡字段补：设了时刻点则该单元按时刻点个数计完成，
-// 否则用原来的每天次数；番茄钟与不限时间的打卡都落回按次数计 1 次。
+// 否则用原来的每天次数；番茄钟与没设时刻点的打卡都落回按次数计 1 次。
 function legacyMeasureTarget(raw, schedule) {
   const s = normalizeSchedule(schedule);
   if (raw && raw.mode === 'checkin' && s.times.length) return s.times.length;
@@ -672,7 +706,7 @@ function validatePlan(input) {
     if ((s.kind === 'weekly' || s.kind === 'monthly') && !s.days.length) {
       return { ok: false, msg: '先选至少一个重复的日子' };
     }
-    if (s.kind === 'once' && !s.date) return { ok: false, msg: '先选一个具体日期' };
+    if (s.kind === 'yearly' && !s.date) return { ok: false, msg: '先选每年重复的月日' };
   } else {
     for (let i = 0; i < chapters.length; i += 1) {
       const c = chapters[i];
@@ -681,8 +715,8 @@ function validatePlan(input) {
       if ((cs.kind === 'weekly' || cs.kind === 'monthly') && !cs.days.length) {
         return { ok: false, msg: '第 ' + (i + 1) + ' 章先选至少一个重复的日子' };
       }
-      if (cs.kind === 'once' && !cs.date) {
-        return { ok: false, msg: '第 ' + (i + 1) + ' 章先选一个具体日期' };
+      if (cs.kind === 'yearly' && !cs.date) {
+        return { ok: false, msg: '第 ' + (i + 1) + ' 章先选每年重复的月日' };
       }
     }
   }
@@ -719,7 +753,7 @@ function chapterOf(plan, chapterId) {
 
 // 2026-12-23 之前任务推荐自带一张 pick.tasks；现在任务统一来自自创功法。
 // 老档在 normalizeFocus 里把每件任务转为一门功法（章节名保留原任务名），
-// 每日必做转成每天不限时段，转完清空 pick.tasks，不升版本号、不重复迁移。
+// 频率一律转成每天，转完清空 pick.tasks，不升版本号、不重复迁移。
 function normalizeLegacyPickTask(raw) {
   if (!raw || typeof raw !== 'object') return null;
   const title = text(raw.title, 20);
@@ -754,7 +788,7 @@ function migrateLegacyPickTasks(plans, rawPick) {
       executionMode: 'sequential',
       paused: false,
       chapters: [{ id: 'ch_' + t.id.slice(0, 24), title: t.title, tomatoes: 1, mode: null, schedule: null, measure: null, paused: false }],
-      schedule: normalizeSchedule({ kind: t.daily ? 'daily' : 'any' }),
+      schedule: normalizeSchedule({ kind: 'daily' }),
       measure: normalizeMeasure(null),
       createdAt: ts,
       updatedAt: t.updatedAt || ts,
@@ -842,8 +876,7 @@ function recommendPractice(state, opts) {
       const days = last ? daysBetween(last, now) : -1;
       const hasToday = isCheckin ? progress.hasRecord : !!todayUnits[u.unitId];
       const doneToday = isCheckin ? progress.complete : !!todayUnits[u.unitId];
-      const onDay = schedule.kind === 'any'
-        || match.status === 'hit' || match.status === 'waiting' || match.status === 'passed';
+      const onDay = match.status === 'hit' || match.status === 'waiting' || match.status === 'passed';
       let tier = 'explore';
       if (hasToday) tier = 'continue';
       else if (onDay) tier = 'start';
@@ -857,9 +890,8 @@ function recommendPractice(state, opts) {
         else if (match.status === 'passed') reason = 'passedTime';
         else if (last) reason = 'any';
         else reason = 'never';
-      } else if (schedule.kind === 'once' && schedule.date) {
-        reason = schedule.date > today ? 'early' : (schedule.date < today ? 'expired' : 'free');
-      } else if (schedule.kind === 'weekly' || schedule.kind === 'monthly') {
+      } else if (schedule.kind === 'weekly' || schedule.kind === 'monthly'
+        || schedule.kind === 'yearly' || schedule.kind === 'cycle') {
         reason = 'offDay';
       } else if (last && days >= 3) {
         reason = 'longAgo';
@@ -888,7 +920,6 @@ function recommendPractice(state, opts) {
       } else {
         if (!last) score += 60;
         else score += Math.min(days, 14) * 8;
-        if (schedule.kind === 'once' && schedule.date && schedule.date > today) score += 20;
       }
       score += Math.min(10, pref[p.id] || 0) * 6;
       if (isCheckin && !hasToday && todayTypes[progress.type]) score -= 15;

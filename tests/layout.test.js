@@ -3692,11 +3692,21 @@ check('今日修行入口挂在背包自创页签的快捷功能里，页面注�
     'onOpenQuick 没跳到今日修行页');
 });
 
-check('自创功法编辑页能设频率：五类、周几、几号、指定日期与起止时刻', function () {
+check('自创功法编辑页能设频率：五类（默认每天、每年、指定周期）、周几、几号与起止时刻', function () {
   const js = read('pages/plan/plan.js');
   const wxml = read('pages/plan/plan.wxml');
   const wxss = read('pages/plan/plan.wxss');
+  const copySrc = read('data/copy.js');
+  const engineSrc = read('utils/game/focus.js');
   assert.ok(/engine\.SCHEDULE_KINDS/.test(js), '频率类型没取引擎真源');
+  assert.ok(/const SCHEDULE_KINDS = \['daily', 'weekly', 'monthly', 'yearly', 'cycle'\]/.test(engineSrc),
+    '引擎频率没有去掉不限并补上每年与指定周期');
+  assert.ok(/const SCHEDULE_KINDS_VIEW = \[[\s\S]*?\{ key: 'daily',[\s\S]*?\{ key: 'weekly',[\s\S]*?\{ key: 'monthly',[\s\S]*?\{ key: 'yearly',[\s\S]*?\{ key: 'cycle',/.test(js)
+    && !/'any'/.test(js) && !/'once'/.test(js) && !/schedAny|schedOnce/.test(copySrc),
+    '编辑页频率类型或文案仍留着不限/指定日期');
+  assert.ok(/schedKind: 'daily'/.test(js)
+    && /schedCycleDays: String\(LIMITS\.cycleDefault\)/.test(js)
+    && /schedAnchorDate: todayStr\(\)/.test(js), '默认频率不是每天或周期参数没给默认值');
   assert.ok(/LIMITS\.breakStep/.test(js) && /onBreakDec:[\s\S]*?clampInt\(/.test(js)
     && /onBreakInc:[\s\S]*?clampInt\(/.test(js), '休息步进没用有定义的步进常量与夹取');
   assert.ok(/copy\.UI\.plan\.noBreak/.test(js), '0 分钟休息没显示不休息');
@@ -3708,14 +3718,20 @@ check('自创功法编辑页能设频率：五类、周几、几号、指定日�
     && /wx:if="\{\{skipText\}\}"/.test(focusWxml), '完成卡没处理 0 分钟休息');
   assert.ok(/engine\.scheduleText\(normSched\)/.test(js), '编辑页没有频率预览');
   assert.ok(/schedule:\s*scheduleOfDraft\(this\.draft\)/.test(js), '保存时没把频率写进功法');
-  assert.ok(/schedKind:\s*this\.draft\.schedKind[\s\S]*schedDays:\s*this\.draft\.schedDays/
-    .test(js), '草稿没存频率');
-  for (const fn of ['onScheduleKind', 'onSchedDay', 'onSchedStart', 'onSchedEnd', 'onSchedDate', 'onGoHelp']) {
+  assert.ok(/schedKind:\s*this\.draft\.schedKind[\s\S]*schedDays:\s*this\.draft\.schedDays[\s\S]*schedCycleDays:\s*this\.draft\.schedCycleDays[\s\S]*schedAnchorDate:\s*this\.draft\.schedAnchorDate/
+    .test(js), '草稿没存频率与周期参数');
+  for (const fn of ['onScheduleKind', 'onSchedDay', 'onSchedStart', 'onSchedEnd', 'onSchedDate',
+    'onSchedCycleDays', 'onSchedAnchorDate', 'onChapterSchedCycleDays', 'onChapterSchedAnchorDate', 'onGoHelp']) {
     assert.ok(new RegExp(fn + ':').test(js), '编辑页缺 ' + fn);
   }
   assert.ok(/mode="time"[\s\S]*?bindchange="onSchedStart"/.test(wxml)
     && /mode="time"[\s\S]*?bindchange="onSchedEnd"/.test(wxml), '起止时刻没有时间选择器');
-  assert.ok(/mode="date"[\s\S]*?bindchange="onSchedDate"/.test(wxml), '指定日期没有日期选择器');
+  assert.ok(/schedKind === 'yearly'[\s\S]{0,300}?mode="date"[\s\S]*?bindchange="onSchedDate"/.test(wxml),
+    '每年频率没有月日选择器');
+  assert.ok(/schedKind === 'cycle'[\s\S]{0,500}?bindinput="onSchedCycleDays"[\s\S]{0,400}?mode="date"[\s\S]*?bindchange="onSchedAnchorDate"/.test(wxml)
+    && /ch\.schedKind === 'cycle'[\s\S]{0,500}?bindinput="onChapterSchedCycleDays"[\s\S]{0,400}?mode="date"[\s\S]*?bindchange="onChapterSchedAnchorDate"/.test(wxml),
+    '指定周期没有周期天数与起算日控件');
+  assert.ok(!/schedKind !== 'any'/.test(wxml), '所有频率都该支持时刻与时段，不该再排除不限');
   assert.ok(/bindtap="onSchedDay"/.test(wxml) && /bindtap="onScheduleKind"/.test(wxml),
     '频率类型或重复日没有点选入口');
   assert.ok(/\.pl-chip--on/.test(wxss) && /\.pl-picker/.test(wxss), '频率控件样式没定义');
@@ -4111,9 +4127,9 @@ check('新建功法：基础项默认可见，执行方式与时刻等细项收�
     && /wx:if="\{\{showAdvanced\}\}" class="pl-chapter__bottom"[\s\S]{0,300}?bindtap="onBreakDec"/.test(wxml)
     && /<block wx:if="\{\{!ch\.isCheckin\}\}">[\s\S]{0,1000}?bindtap="onFocusDec"/.test(wxml),
   '番茄时长该在章节基础区，轮间休息该收进章节高级设置，不该留在功法层');
-  assert.ok((wxml.match(/wx:if="\{\{isIndependent && showAdvanced\}\}"/g) || []).length === 1
+  assert.ok((wxml.match(/wx:if="\{\{isIndependent && showAdvanced\}\}"/g) || []).length === 2
     && /wx:if="\{\{isIndependent && showAdvanced\}\}" class="pl-op[\s\S]{0,160}bindtap="onChapterPaused"/.test(wxml)
-    && /wx:if="\{\{isIndependent && showAdvanced && ch\.schedKind !== 'any'\}\}" class="pl-csched"[\s\S]{0,600}?bindchange="onChapterAddTime"/.test(wxml)
+    && /wx:if="\{\{isIndependent && showAdvanced\}\}" class="pl-csched"[\s\S]{0,600}?bindchange="onChapterAddTime"/.test(wxml)
     && /wx:if="\{\{isIndependent\}\}" class="pl-csched"[\s\S]{0,600}?bindtap="onChapterSchedKind"/.test(wxml),
   '独立执行章节的频率类型该在基础区，时刻与停用等细项才跟高级设置一起收起');
   assert.ok(/advancedTitle: '高级设置'/.test(copySrc)

@@ -721,6 +721,20 @@
 
 **测试。** `tests/focus.test.js` 的「章节推荐优先级」断言钉住老档补值、非法值归一、同档与跨档排序以及优先级不改记录口径；`tests/layout.test.js` 的同名断言钉住章节基础区控件、清单标签与文案真源。
 
+## 频率类型：去掉不限，每年与指定周期（2026-12-28 增补）
+
+> 一句话：频率只有每天、每周、每月、每年、指定周期五类，默认每天；没有「不限」，老档自动平移，不丢玩家已经设好的事。
+
+**目标与现行口径。** 原本「不限」让频率约束形同虚设，而「指定日期」一次性用完就过期，都不适合长期修行。本节取代上文「任务推荐与频率」里的五类旧口径：`SCHEDULE_KINDS = ['daily', 'weekly', 'monthly', 'yearly', 'cycle']`，文案依次为「每天 / 每周 / 每月 / 每年 / 指定周期」，默认与未知值一律归 `daily`；老档 `any` 归一为 `daily`，老档 `once` 的 `YYYY-MM-DD` 升为 `yearly` 的 `MM-DD`（每年同月同日重复，不再过期），老任务池迁移也统一落 `daily`。
+
+**字段与判定。** `normalizeSchedule` 仍返回单一扁平对象，新增 `cycleDays`（2–365，默认 3）与 `anchorDate`（`YYYY-MM-DD`，缺省为今天）；`yearly` 的 `date` 改存 `MM-DD` 并校验真实月日（02-30 等不落盘），`cycle` 以起算日零点为锚，`daysBetween(anchorDate, today) % cycleDays === 0` 判命中，起算日之前不命中。五类频率都支持 `times` 多个时刻点与 `startMin` / `endMin` 时段，时刻点优先于时段。`scheduleText` 分别输出「每天」「每周三、日 09:00–11:00」「每月1、15号」「每年12月25日」「每 3 天（从 2026年12月23日起）」。
+
+**页面与约束。** `pages/plan/plan` 的功法层与章节基础区都展示五类 chips：选「每周」给周几多选、选「每月」给 1–31 号多选、选「每年」给日期选择器（只取月日）、选「指定周期」给天数输入框与起算日期选择器；高级区原来的 `schedKind !== 'any'` 条件全部移除，五类都能配时刻、时段与「严格按时刻」。`validatePlan` 对 `yearly` 缺月日、`weekly` / `monthly` 缺重复日返回错误；`strictScheduleOpen` 把 `yearly` / `cycle` 与周月并列，非约定日只撤推荐，`checkIn` 照常放行；`recommendPractice` 非约定日归自由探索、理由 `offDay`，不产生逾期或欠账。
+
+**代码指路。** `utils/game/focus.js` 的 `FOCUS_LIMITS.cycleMin/cycleMax/cycleDefault`、`SCHEDULE_KINDS`、`SCHEDULE_KIND_BONUS`、`normalizeSchedule`、`scheduleMatch`、`scheduleText`、`strictScheduleOpen`、`validatePlan`、`migrateLegacyPickTasks`、`recommendPractice`，经 `utils/game/index.js` 与 `utils/game.js` 导出；`pages/plan/plan.js` 的 `SCHEDULE_KINDS_VIEW`、`todayStr`、`scheduleOfDraft`、`scheduleToDraft`、`onScheduleKind`、`onSchedCycleDays`、`onSchedAnchorDate` 及章节同名方法；`pages/plan/plan.wxml` 的功法层与章节基础区频率控件；`data/copy.js` 的 `UI.plan.sched*`；`data/help.js` 的 `plan`「频率怎么设」。
+
+**测试。** `tests/focus.test.js` 的频率归一与匹配、落存档与校验、严格约束断言钉住五类、老档平移、周期与每年判定及记录不拦；`tests/layout.test.js` 的「自创功法编辑页能设频率」断言钉住页面五类 chips、默认每天、每年与周期控件以及页面方法接线。
+
 ## 待验
 
 - 真机锁屏超过专注时长后返回，完成卡与日志是否符合对账规则，以及空轮是否被正确去重。

@@ -207,7 +207,7 @@ check('放弃轮：已坐下的时间计入今日专注，但不计完成', func
 check('补记轮次：按计划时长记完成，计入专注与累计番茄，推荐里沉为继续修行', function () {
   const fixed = function () { return 0.5; };
   const o = planState([
-    { name: '洗澡', focusMin: 25, schedule: { kind: 'any' } },
+    { name: '洗澡', focusMin: 25, schedule: { kind: 'daily' } },
     { name: '晨读', schedule: { kind: 'daily', startMin: 540, endMin: 660 } },
   ], at(2026, 12, 1, 9, 0));
   const s = o.s;
@@ -228,7 +228,7 @@ check('补记轮次：按计划时长记完成，计入专注与累计番茄，�
   assert.strictEqual(log.theme, '第 1 章', '未填主题时回落当前章节名');
   assert.strictEqual(log.chapterId, bath.chapters[0].id);
   assert.strictEqual(game.makeupFocusLog(s, 'own_missing', {}, now), null, '功法不存在时不得补记');
-  const ci = game.savePlan(s, { name: '喝水', mode: 'checkin', schedule: { kind: 'any' } }, at(2026, 12, 1, 9, 5)).plan;
+  const ci = game.savePlan(s, { name: '喝水', mode: 'checkin', schedule: { kind: 'daily' } }, at(2026, 12, 1, 9, 5)).plan;
   assert.strictEqual(game.makeupFocusLog(s, ci.id, {}, now), null, '打卡单元不走补记');
 
   const twoState = planState([{
@@ -414,22 +414,35 @@ function mkLog(plan, ts, sec, result, scene) {
   };
 }
 
-check('频率归一化与匹配：每天时段、每周周几、每月几号、指定年月日与不限', function () {
+check('频率归一化与匹配：每天、每周、每月、每年、指定周期与老档升级', function () {
+  assert.deepStrictEqual(game.SCHEDULE_KINDS, ['daily', 'weekly', 'monthly', 'yearly', 'cycle']);
   const norm = game.normalizeSchedule({
     kind: 'weekly', days: [7, 3, 3, 9, 0], startMin: 540, endMin: 660, junk: 1,
   });
   assert.deepStrictEqual(norm,
-    { kind: 'weekly', days: [3, 7], startMin: 540, endMin: 660, date: '', times: [], strict: false });
+    { kind: 'weekly', days: [3, 7], startMin: 540, endMin: 660, date: '', cycleDays: 0, anchorDate: '', times: [], strict: false });
   assert.strictEqual('junk' in norm, false);
   assert.strictEqual(game.scheduleText(norm), '每周三、日 09:00–11:00');
-  assert.strictEqual(game.scheduleText({ kind: 'any' }), '不限时间');
   assert.strictEqual(game.scheduleText({ kind: 'daily', startMin: 0, endMin: 1440 }), '每天');
   assert.strictEqual(game.scheduleText({ kind: 'monthly', days: [1, 15] }), '每月1、15号');
-  assert.strictEqual(game.scheduleText({ kind: 'once', date: '2026-12-25' }), '2026年12月25日 全天');
-  // 起止倒挂退回全天，未知类型退回 any。
+  assert.strictEqual(game.scheduleText({ kind: 'yearly', date: '12-25' }), '每年12月25日');
+  assert.strictEqual(game.scheduleText({ kind: 'yearly' }), '每年日期未定');
+  assert.strictEqual(game.scheduleText({ kind: 'cycle', cycleDays: 3, anchorDate: '2026-12-23' }),
+    '每 3 天（从 2026年12月23日起）');
+  assert.strictEqual(game.scheduleText({ kind: 'cycle', cycleDays: 5, anchorDate: '2026-12-23', times: [540] }),
+    '每 5 天（从 2026年12月23日起） 09:00');
+  // 起止倒挂退回全天；未知类型与老档 any 归每天，老档 once 的年月日升为每年同月日。
   assert.deepStrictEqual(game.normalizeSchedule({ kind: 'daily', startMin: 660, endMin: 540 }),
-    { kind: 'daily', days: [], startMin: 0, endMin: 1440, date: '', times: [], strict: false });
-  assert.strictEqual(game.normalizeSchedule({ kind: 'nope' }).kind, 'any');
+    { kind: 'daily', days: [], startMin: 0, endMin: 1440, date: '', cycleDays: 0, anchorDate: '', times: [], strict: false });
+  assert.strictEqual(game.normalizeSchedule({ kind: 'nope' }).kind, 'daily');
+  assert.strictEqual(game.normalizeSchedule({ kind: 'any' }).kind, 'daily', '没有不限频率，老档归为每天');
+  assert.strictEqual(game.normalizeSchedule({ kind: 'once', date: '2026-12-25' }).kind, 'yearly');
+  assert.strictEqual(game.normalizeSchedule({ kind: 'once', date: '2026-12-25' }).date, '12-25');
+  assert.strictEqual(game.normalizeSchedule({ kind: 'yearly', date: '02-30' }).date, '', '非法月日不落盘');
+  assert.strictEqual(game.normalizeSchedule({ kind: 'cycle', cycleDays: 1 }).cycleDays,
+    game.FOCUS_LIMITS.cycleMin, '周期天数至少 2 天');
+  assert.strictEqual(game.normalizeSchedule({ kind: 'cycle', cycleDays: 999 }).cycleDays,
+    game.FOCUS_LIMITS.cycleMax, '周期天数至多 365 天');
 
   // 2026-12-23 是周三 10:00。
   const wed10 = at(2026, 12, 23, 10, 0);
@@ -442,6 +455,7 @@ check('频率归一化与匹配：每天时段、每周周几、每月几号、�
   assert.strictEqual(game.scheduleMatch({ kind: 'daily', startMin: 630, endMin: 660 }, wed10).status, 'waiting');
   assert.strictEqual(game.scheduleMatch({ kind: 'daily', startMin: 630, endMin: 660 }, wed10).hit, false);
   assert.strictEqual(game.scheduleMatch({ kind: 'daily', startMin: 630, endMin: 660 }, at(2026, 12, 23, 10, 30)).status, 'hit');
+  assert.strictEqual(game.scheduleMatch({ kind: 'any' }, wed10).status, 'hit', '老档不限按每天命中');
 
   const weekly = { kind: 'weekly', days: [3], startMin: 540, endMin: 660 };
   assert.strictEqual(game.scheduleMatch(weekly, wed10).status, 'hit');
@@ -449,24 +463,35 @@ check('频率归一化与匹配：每天时段、每周周几、每月几号、�
   const monthly = { kind: 'monthly', days: [23] };
   assert.strictEqual(game.scheduleMatch(monthly, wed10).status, 'hit');
   assert.strictEqual(game.scheduleMatch(monthly, thu10).status, 'other-day');
-  const once = { kind: 'once', date: '2026-12-23', startMin: 540, endMin: 660 };
-  assert.strictEqual(game.scheduleMatch(once, wed10).status, 'hit');
-  assert.strictEqual(game.scheduleMatch({ kind: 'once', date: '2026-12-24' }, wed10).status, 'other-day');
-  assert.strictEqual(game.scheduleMatch({ kind: 'once', date: '2026-12-22' }, wed10).status, 'expired');
-  assert.strictEqual(game.scheduleMatch({ kind: 'any' }, wed10).status, 'any');
-  assert.strictEqual(game.scheduleMatch({ kind: 'any' }, wed10).hit, true);
+  const yearly = { kind: 'yearly', date: '12-23', startMin: 540, endMin: 660 };
+  assert.strictEqual(game.scheduleMatch(yearly, wed10).status, 'hit');
+  assert.strictEqual(game.scheduleMatch(yearly, wed11).status, 'passed');
+  assert.strictEqual(game.scheduleMatch({ kind: 'yearly', date: '12-24' }, wed10).status, 'other-day');
+  assert.strictEqual(game.scheduleMatch({ kind: 'yearly', date: '12-22' }, at(2027, 12, 22, 10, 0)).status,
+    'hit', '每年重复，不算过期');
+  const cycle = { kind: 'cycle', cycleDays: 3, anchorDate: '2026-12-23' };
+  assert.strictEqual(game.scheduleMatch(cycle, wed10).status, 'hit', '起算日当天轮到');
+  assert.strictEqual(game.scheduleMatch(cycle, thu10).status, 'other-day');
+  assert.strictEqual(game.scheduleMatch(cycle, at(2026, 12, 25, 10, 0)).status, 'other-day');
+  assert.strictEqual(game.scheduleMatch(cycle, at(2026, 12, 26, 10, 0)).status, 'hit', '每 3 天一轮');
+  assert.strictEqual(game.scheduleMatch(cycle, at(2026, 12, 29, 10, 0)).status, 'hit');
+  assert.strictEqual(game.scheduleMatch(cycle, at(2026, 12, 22, 10, 0)).status, 'other-day', '起算日前不算命中');
+  assert.strictEqual(game.scheduleMatch({ kind: 'cycle', cycleDays: 3, anchorDate: '2026-12-23', times: [540] },
+    at(2026, 12, 26, 8, 59)).status, 'waiting', '周期日也能叠加时刻点');
+  assert.strictEqual(game.scheduleMatch({ kind: 'cycle', cycleDays: 3, anchorDate: '2026-12-23', times: [540] },
+    at(2026, 12, 26, 10, 0)).status, 'hit');
 });
 
-check('自创功法频率落存档与校验：老档补 any、指定重复日与日期必填', function () {
+check('自创功法频率落存档与校验：默认每天、每年月日与周期参数落盘', function () {
   const ts = at(2026, 12, 23, 9, 0);
   const o = planState([
     { name: '晨读', schedule: { kind: 'daily', startMin: 540, endMin: 660 } },
     { name: '无频率' },
   ], ts);
   assert.deepStrictEqual(o.plans[0].schedule,
-    { kind: 'daily', days: [], startMin: 540, endMin: 660, date: '', times: [], strict: false });
+    { kind: 'daily', days: [], startMin: 540, endMin: 660, date: '', cycleDays: 0, anchorDate: '', times: [], strict: false });
   assert.deepStrictEqual(o.plans[1].schedule,
-    { kind: 'any', days: [], startMin: 0, endMin: 1440, date: '', times: [], strict: false });
+    { kind: 'daily', days: [], startMin: 0, endMin: 1440, date: '', cycleDays: 0, anchorDate: '', times: [], strict: false });
 
   const base = { name: '周报', chapters: [{ id: 'ch_1', title: '第 1 章', tomatoes: 1 }] };
   assert.strictEqual(game.validatePlan(Object.assign({}, base, {
@@ -476,17 +501,27 @@ check('自创功法频率落存档与校验：老档补 any、指定重复日与
     schedule: { kind: 'monthly', days: [] },
   })).ok, false);
   assert.strictEqual(game.validatePlan(Object.assign({}, base, {
-    schedule: { kind: 'once', date: '' },
+    schedule: { kind: 'yearly', date: '' },
   })).ok, false);
   assert.strictEqual(game.validatePlan(Object.assign({}, base, {
-    schedule: { kind: 'once', date: '2026-12-25', startMin: 540, endMin: 600 },
+    schedule: { kind: 'yearly', date: '12-25', startMin: 540, endMin: 600 },
+  })).ok, true);
+  assert.strictEqual(game.validatePlan(Object.assign({}, base, {
+    schedule: { kind: 'cycle', cycleDays: 7, anchorDate: '2026-12-23' },
   })).ok, true);
 
   const saved = game.savePlan(o.s, Object.assign({}, base, {
-    schedule: { kind: 'once', date: '2026-12-25', startMin: 540, endMin: 600 },
+    schedule: { kind: 'yearly', date: '12-25', startMin: 540, endMin: 600 },
   }), ts + 1000);
   assert.ok(saved.ok);
-  assert.strictEqual(game.focusPlanOf(o.s, saved.plan.id).schedule.date, '2026-12-25');
+  assert.strictEqual(game.focusPlanOf(o.s, saved.plan.id).schedule.date, '12-25');
+  const cyc = game.savePlan(o.s, Object.assign({}, base, {
+    schedule: { kind: 'cycle', cycleDays: 7, anchorDate: '2026-12-23' },
+  }), ts + 2000);
+  assert.ok(cyc.ok);
+  const cs = game.focusPlanOf(o.s, cyc.plan.id).schedule;
+  assert.strictEqual(cs.cycleDays, 7);
+  assert.strictEqual(cs.anchorDate, '2026-12-23');
 
   // 老档单独配过的任务池一次性迁成自创功法，pick.tasks 清空后不会重复迁移。
   const legacy = game.normalizeState({
@@ -507,7 +542,7 @@ check('自创功法频率落存档与校验：老档补 any、指定重复日与
   assert.strictEqual(legacy.focus.plans[0].focusMin, 30);
   assert.strictEqual(legacy.focus.plans[0].schedule.kind, 'daily');
   assert.strictEqual(legacy.focus.plans[0].chapters[0].title, '读二十页书');
-  assert.strictEqual(legacy.focus.plans[1].schedule.kind, 'any');
+  assert.strictEqual(legacy.focus.plans[1].schedule.kind, 'daily');
   assert.deepStrictEqual(legacy.focus.pick, { tasks: [] });
   const again = game.normalizeState(legacy);
   assert.strictEqual(again.focus.plans.length, 2, '迁移被重复执行了');
@@ -519,7 +554,7 @@ check('修行推荐：先分三档，继续修行优先，未到日期进自由�
     { name: '晨读', schedule: { kind: 'daily', startMin: 540, endMin: 660 } },
     { name: '周报', schedule: { kind: 'weekly', days: [3], startMin: 540, endMin: 660 } },
     { name: '随手整理' },
-    { name: '阅读', schedule: { kind: 'once', date: '2026-12-26' } },
+    { name: '阅读', schedule: { kind: 'yearly', date: '12-26' } },
   ], at(2026, 12, 20, 9, 0));
   const s = o.s;
   const B = o.plans[1];
@@ -530,9 +565,9 @@ check('修行推荐：先分三档，继续修行优先，未到日期进自由�
   assert.strictEqual(r.primary.planId, B.id, '每周三命中的功法应排在前面');
   assert.strictEqual(r.primary.tier, 'start');
   const early = r.others.filter(function (x) { return x.planId === D.id; })[0];
-  assert.ok(early, '没到日期的功法应留在还可以尝试里');
+  assert.ok(early, '非约定日的功法应留在还可以尝试里');
   assert.strictEqual(early.tier, 'explore');
-  assert.strictEqual(early.reason, 'early');
+  assert.strictEqual(early.reason, 'offDay');
   assert.ok(r.others.length <= 3);
   // 已达标仍可记录，但不占主推荐：饮水记满 2000 后让位给还没开始的今日候选。
   const s2 = game.createNewState();
@@ -546,7 +581,7 @@ check('修行推荐：先分三档，继续修行优先，未到日期进自由�
     measure: { type: 'count', unit: '片', recordMode: 'count', target: 2 },
   }, at(2026, 12, 20, 9, 1)).plan;
   const read = game.savePlan(s2, {
-    name: '阅读诀', mode: 'pomodoro', schedule: { kind: 'once', date: '2026-12-26' },
+    name: '阅读诀', mode: 'pomodoro', schedule: { kind: 'yearly', date: '12-26' },
     chapters: [{ id: 'c1', title: '第一章', tomatoes: 1 }],
   }, at(2026, 12, 20, 9, 2)).plan;
   const now = at(2026, 12, 24, 10, 0);
@@ -615,7 +650,7 @@ check('修行推荐：严格约束只管推荐、记录不拦时刻与次数，�
   assert.strictEqual(find(r, off.id), null, '停用的功法不应进推荐');
   assert.ok(find(r, on.id));
   const life = game.savePlan(p2.s, {
-    name: '日常生活', mode: 'checkin', executionMode: 'independent', schedule: { kind: 'any' },
+    name: '日常生活', mode: 'checkin', executionMode: 'independent', schedule: { kind: 'daily' },
     measure: { type: 'count', unit: '次', recordMode: 'count', target: 1 },
     chapters: [
       { id: 'cw', title: '喝水', paused: true, schedule: { kind: 'daily' },
@@ -629,6 +664,33 @@ check('修行推荐：严格约束只管推荐、记录不拦时刻与次数，�
   assert.ok(find(r, on.id));
   assert.strictEqual(find(r, life.id + ':cw'), null, '停用的章节不应进推荐');
   assert.ok(find(r, life.id + ':cm'), '同功法里未停用的章节照常参与推荐');
+  // 每年与指定周期：严格约束只在推荐侧撤下，手动记录一律放行；非约定日仍留自由探索。
+  const per = game.createNewState();
+  const ann = game.savePlan(per, {
+    name: '生日复盘', mode: 'checkin', schedule: { kind: 'yearly', date: '12-24', strict: true },
+    measure: { type: 'count', unit: '次', recordMode: 'count', target: 1 },
+  }, at(2026, 12, 1, 9, 0)).plan;
+  const cyc = game.savePlan(per, {
+    name: '理发', mode: 'checkin', schedule: { kind: 'cycle', cycleDays: 3, anchorDate: '2026-12-23', strict: true },
+    measure: { type: 'count', unit: '次', recordMode: 'count', target: 1 },
+  }, at(2026, 12, 1, 9, 1)).plan;
+  let rp = game.recommendPractice(per, { now: at(2026, 12, 24, 10, 0), rng: fixed });
+  assert.ok(find(rp, ann.id), '每年这一天进入推荐');
+  assert.strictEqual(find(rp, cyc.id), null, '周期未轮到时严格约束撤下推荐');
+  assert.ok(game.checkIn(per, cyc.id, at(2026, 12, 24, 10, 5)).ok, '周期未轮到仍可手动记录');
+  rp = game.recommendPractice(per, { now: at(2026, 12, 26, 10, 0), rng: fixed });
+  assert.strictEqual(find(rp, ann.id), null, '每年非约定日严格约束撤下推荐');
+  assert.ok(find(rp, cyc.id), '周期日轮到时进入推荐');
+  assert.ok(game.checkIn(per, ann.id, at(2026, 12, 26, 10, 5)).ok, '每年非约定日仍可手动记录');
+  const loose = game.createNewState();
+  const every4 = game.savePlan(loose, {
+    name: '换床单', mode: 'checkin', schedule: { kind: 'cycle', cycleDays: 4, anchorDate: '2026-12-23' },
+    measure: { type: 'count', unit: '次', recordMode: 'count', target: 1 },
+  }, at(2026, 12, 1, 9, 0)).plan;
+  const rl = game.recommendPractice(loose, { now: at(2026, 12, 24, 10, 0), rng: fixed });
+  const offCycle = find(rl, every4.id);
+  assert.ok(offCycle && offCycle.tier === 'explore' && offCycle.reason === 'offDay',
+    '非周期日留在自由探索而不是被隐藏');
 });
 
 check('修行推荐：顺序只推当前章、独立一章一件、换一个避开看过的、可尝试事项不重样', function () {
@@ -653,7 +715,7 @@ check('修行推荐：顺序只推当前章、独立一章一件、换一个避�
   // 独立执行：章节各算一件，功法本身不再占推荐位。
   const s = game.createNewState();
   const life = game.savePlan(s, {
-    name: '日常生活', mode: 'checkin', executionMode: 'independent', schedule: { kind: 'any' },
+    name: '日常生活', mode: 'checkin', executionMode: 'independent', schedule: { kind: 'daily' },
     measure: { type: 'count', unit: '次', recordMode: 'count', target: 1 },
     chapters: [
       { id: 'cw', title: '喝水', schedule: { kind: 'daily' }, measure: { type: 'volume', unit: '毫升', recordMode: 'value', target: 1000 } },
@@ -665,7 +727,7 @@ check('修行推荐：顺序只推当前章、独立一章一件、换一个避�
     measure: { type: 'time', unit: '分钟', recordMode: 'value', target: 30 },
   }, at(2026, 12, 1, 9, 1));
   game.savePlan(s, {
-    name: '阅读', mode: 'pomodoro', schedule: { kind: 'any' },
+    name: '阅读', mode: 'pomodoro', schedule: { kind: 'daily' },
     chapters: [{ id: 'c1', title: '第一章', tomatoes: 1 }],
   }, at(2026, 12, 1, 9, 2));
   game.checkIn(s, life.id, at(2026, 12, 10, 9, 0), 'cw', 400);
@@ -869,8 +931,8 @@ check('每日时刻：归一、均分生成与频率文案', function () {
   assert.strictEqual(game.scheduleText(s), '每天 08:00、10:00、12:00 等 4 个时刻');
   assert.strictEqual(game.scheduleText({ kind: 'daily', times: [480, 600] }), '每天 08:00、10:00');
   assert.strictEqual(game.scheduleText({ kind: 'weekly', days: [6], times: [600] }), '每周六 10:00');
-  assert.deepStrictEqual(game.normalizeSchedule({ kind: 'any', times: [480] }).times, [],
-    '不限频率不该保留时刻点');
+  assert.deepStrictEqual(game.normalizeSchedule({ kind: 'cycle', cycleDays: 3, times: [480] }).times, [480],
+    '指定周期频率同样支持具体时刻点');
   const many = [];
   for (let i = 0; i < 30; i += 1) many.push(i * 30);
   assert.strictEqual(game.normalizeSchedule({ kind: 'daily', times: many }).times.length,
@@ -973,7 +1035,7 @@ check('功法执行方式：独立频率归一、校验与调度单元生成', f
     name: '日常生活',
     mode: 'checkin',
     executionMode: 'independent',
-    schedule: { kind: 'any' },
+    schedule: { kind: 'daily' },
     chapters: [
       { id: 'ch_water', title: '喝水', tomatoes: 1, schedule: { kind: 'daily', times: [480] } },
       { id: 'ch_meal', title: '吃饭', tomatoes: 1, schedule: { kind: 'daily', times: [540, 1080] } },
@@ -998,7 +1060,7 @@ check('功法执行方式：独立频率归一、校验与调度单元生成', f
   assert.strictEqual(units[2].unitId, r.plan.id + ':ch_sleep');
   assert.strictEqual(units.every(function (u) { return u.execMode === 'independent' && u.strictChapter; }), true);
 
-  // 章节频率的重复日与指定日期同样要校验。
+  // 章节频率的重复日与每年月日同样要校验。
   const bad = game.validatePlan({
     name: '日常生活', executionMode: 'independent',
     chapters: [{ id: 'c1', title: '做饭', tomatoes: 1, schedule: { kind: 'weekly', days: [] } }],
@@ -1028,7 +1090,7 @@ check('双层调度：日常生活下喝水、吃饭、睡觉各自按时刻点�
     name: '日常生活',
     mode: 'checkin',
     executionMode: 'independent',
-    schedule: { kind: 'any' },
+    schedule: { kind: 'daily' },
     chapters: [
       { id: 'ch_water', title: '喝水', tomatoes: 1, schedule: { kind: 'daily', times: [480, 600, 720] } },
       { id: 'ch_meal', title: '吃饭', tomatoes: 1, schedule: { kind: 'daily', times: [540, 1080] } },
@@ -1102,7 +1164,7 @@ check('数据校验：同一门功法内章节执行模式必须一致', functio
   const conflict = game.savePlan(s, {
     name: '学习',
     executionMode: 'sequential',
-    schedule: { kind: 'any' },
+    schedule: { kind: 'daily' },
     chapters: [
       { id: 'ch_a', title: '基础', execMode: 'sequential', tomatoes: 2 },
       { id: 'ch_b', title: '复盘', execMode: 'independent', tomatoes: 1,
@@ -1169,7 +1231,7 @@ check('功法执行方式：老档归一、显式模式与切换后的频率处�
   assert.strictEqual(game.scheduleUnits(legacyAllOwn).length, 2, '全独立老档仍按章节展开');
   assert.strictEqual(game.scheduleUnits(legacyAllOwn)[0].execMode, 'independent');
 
-  // 显式执行方式：顺序执行即使残留章节频率也清掉；独立执行缺频率时补「不限」。
+  // 显式执行方式：顺序执行即使残留章节频率也清掉；独立执行缺频率时补「每天」。
   const norm = game.normalizeState({
     focus: {
       plans: [{
@@ -1180,7 +1242,7 @@ check('功法执行方式：老档归一、显式模式与切换后的频率处�
     },
   }).focus.plans[0];
   assert.strictEqual(norm.executionMode, 'independent');
-  assert.strictEqual(norm.chapters[0].schedule.kind, 'any', '独立执行缺频率时补不限');
+  assert.strictEqual(norm.chapters[0].schedule.kind, 'daily', '独立执行缺频率时补每天');
   assert.strictEqual(game.scheduleUnits(norm).length, 1);
 
   const s = game.createNewState();
@@ -1229,7 +1291,7 @@ check('顺序执行：按章推进与删章顺延；独立执行：没有顺序�
   const s = game.createNewState();
   const t0 = at(2026, 12, 23, 8, 0);
   const p = game.savePlan(s, {
-    name: '学习计划', focusMin: 25, executionMode: 'sequential', schedule: { kind: 'any' },
+    name: '学习计划', focusMin: 25, executionMode: 'sequential', schedule: { kind: 'daily' },
     chapters: [
       { id: 'ch_a', title: '基础知识', tomatoes: 2 },
       { id: 'ch_b', title: '集合框架', tomatoes: 1 },
@@ -1256,7 +1318,7 @@ check('顺序执行：按章推进与删章顺延；独立执行：没有顺序�
 
   // 删除已完成的顺序章 ch_a 后，后续章节按原顺序接上，不跳章也不回退。
   const edited = game.savePlan(s, {
-    id: p.id, name: '学习计划', focusMin: 25, executionMode: 'sequential', schedule: { kind: 'any' },
+    id: p.id, name: '学习计划', focusMin: 25, executionMode: 'sequential', schedule: { kind: 'daily' },
     chapters: [{ id: 'ch_b', title: '集合框架', tomatoes: 1 }],
   }, t0 + 3000).plan;
   cur = game.currentChapter(edited, s.focus.logs);
@@ -1266,7 +1328,7 @@ check('顺序执行：按章推进与删章顺延；独立执行：没有顺序�
 
   // 独立执行功法各章互不依赖，没有顺序推进链。
   const onlyInd = game.savePlan(s, {
-    name: '日常生活', mode: 'checkin', executionMode: 'independent', schedule: { kind: 'any' },
+    name: '日常生活', mode: 'checkin', executionMode: 'independent', schedule: { kind: 'daily' },
     chapters: [
       { id: 'c1', title: '喝水', schedule: { kind: 'daily', times: [480] } },
       { id: 'c2', title: '吃饭', schedule: { kind: 'daily', times: [720] } },
@@ -1407,7 +1469,7 @@ check('计量规则：不累计记一次即完成，独立执行各章各配一�
   // 日常生活：喝水按毫升累计、吃药按片计数、体重只记数值，各章各配一套计量规则。
   const life = game.savePlan(s, {
     name: '日常生活', mode: 'checkin', executionMode: 'independent',
-    schedule: { kind: 'any' },
+    schedule: { kind: 'daily' },
     measure: { type: 'count', unit: '次', recordMode: 'count', target: 1 },
     chapters: [
       { id: 'ch_water', title: '喝水', schedule: { kind: 'daily', times: [480, 600] },
@@ -1479,20 +1541,20 @@ check('计量规则：不累计记一次即完成，独立执行各章各配一�
   const s2 = game.createNewState();
   const vol = { type: 'volume', unit: '毫升', recordMode: 'value', target: 2000 };
   const seq = game.savePlan(s2, {
-    name: '喝水', mode: 'checkin', measure: vol, schedule: { kind: 'any' },
+    name: '喝水', mode: 'checkin', measure: vol, schedule: { kind: 'daily' },
     chapters: [{ id: 'c1', title: '喝水' }],
   }, t0).plan;
   assert.strictEqual(seq.chapters[0].measure, null, '顺序执行章节不持有计量规则');
   const ind = game.savePlan(s2, {
     id: seq.id, name: '喝水', mode: 'checkin', executionMode: 'independent',
-    measure: vol, schedule: { kind: 'any' },
+    measure: vol, schedule: { kind: 'daily' },
     chapters: [{ id: 'c1', title: '喝水', schedule: { kind: 'daily', times: [480] } }],
   }, t0 + 1).plan;
   assert.strictEqual(ind.chapters[0].measure.unit, '毫升');
   assert.strictEqual(ind.chapters[0].measure.target, 2000);
   const back = game.savePlan(s2, {
     id: seq.id, name: '喝水', mode: 'checkin', executionMode: 'sequential',
-    measure: vol, schedule: { kind: 'any' },
+    measure: vol, schedule: { kind: 'daily' },
     chapters: [{ id: 'c1', title: '喝水', measure: vol }],
   }, t0 + 2).plan;
   assert.strictEqual(back.chapters[0].measure, null, '改回顺序执行清掉章节计量规则');
@@ -1511,7 +1573,7 @@ check('计量规则：老档打卡按原次数与时刻点补计数规则，二�
           schedule: { kind: 'daily', times: [480, 600, 720, 840] },
           chapters: [{ id: 'ch_1', title: '第 1 章' }] },
         { id: 'own_c', name: '日常生活', mode: 'checkin', executionMode: 'independent',
-          schedule: { kind: 'any' },
+          schedule: { kind: 'daily' },
           chapters: [
             { id: 'c1', title: '喝水', schedule: { kind: 'daily', times: [480, 600] } },
             { id: 'c2', title: '吃药', schedule: { kind: 'daily', times: [540] } },
@@ -1545,7 +1607,7 @@ check('模式归章节：独立执行每章各自选打卡或番茄，顺序执�
   const t0 = at(2026, 12, 20, 9, 0);
   const life = game.savePlan(s, {
     name: '日常生活', mode: 'pomodoro', executionMode: 'independent',
-    schedule: { kind: 'any' },
+    schedule: { kind: 'daily' },
     measure: { type: 'count', unit: '次', recordMode: 'count', target: 1 },
     chapters: [
       { id: 'cw', title: '喝水', mode: 'checkin', schedule: { kind: 'daily' },
@@ -1634,7 +1696,7 @@ check('番茄时长归章节：每章各设专注与休息，开轮、休息与�
   // 老档章节缺时长时继承功法默认值，旧行为不退化。
   const legacy = game.savePlan(s, {
     name: '老功法', mode: 'pomodoro', focusMin: 30, breakMin: 8,
-    chapters: [{ id: 'ch_l', title: '第 1 章', tomatoes: 1 }], schedule: { kind: 'any' },
+    chapters: [{ id: 'ch_l', title: '第 1 章', tomatoes: 1 }], schedule: { kind: 'daily' },
     measure: { type: 'count', unit: '次', recordMode: 'count', target: 1 },
   }, t0).plan;
   assert.strictEqual(legacy.chapters[0].focusMin, 30);
@@ -1709,7 +1771,7 @@ check('章节推荐优先级：按章归一与保存、同档与跨档排序，�
   const t0 = at(2026, 12, 20, 9, 0);
   const now = at(2026, 12, 27, 10, 0);
   const measure = { type: 'count', unit: '次', recordMode: 'count', target: 2 };
-  const sched = { kind: 'any' };
+  const sched = { kind: 'daily' };
   function addPlan(s, name, chapters) {
     return game.savePlan(s, {
       name: name, mode: 'checkin', executionMode: 'independent',
