@@ -1705,4 +1705,88 @@ check('打卡补记指定时间与取消：按实际发生日归账，取消后�
   assert.strictEqual(s.focus.logs[0].id, 'pomo_1');
 });
 
+check('章节推荐优先级：按章归一与保存、同档与跨档排序，记录口径不变', function () {
+  const t0 = at(2026, 12, 20, 9, 0);
+  const now = at(2026, 12, 27, 10, 0);
+  const measure = { type: 'count', unit: '次', recordMode: 'count', target: 2 };
+  const sched = { kind: 'any' };
+  function addPlan(s, name, chapters) {
+    return game.savePlan(s, {
+      name: name, mode: 'checkin', executionMode: 'independent',
+      schedule: sched, measure: measure,
+      chapters: chapters.map(function (c) {
+        return Object.assign({ mode: 'checkin', schedule: sched, measure: measure }, c);
+      }),
+    }, t0).plan;
+  }
+  const s = game.createNewState();
+  const legacy = addPlan(s, '老喝水', [{ id: 'l1', title: '老章' }]);
+  assert.strictEqual(legacy.chapters[0].priority, 'normal', '老档章节补常规');
+  assert.strictEqual(game.normalizeState(s).version, game.SAVE_VERSION, '补优先级不升版本');
+  const bad = game.savePlan(s, {
+    name: '坏优先级', mode: 'checkin', executionMode: 'independent',
+    schedule: sched, measure: measure,
+    chapters: [{ id: 'bad', title: '章', priority: 'urgent', mode: 'checkin', schedule: sched, measure: measure }],
+  }, t0);
+  assert.strictEqual(bad.ok, false, '非法优先级被校验拒绝');
+  const dirty = game.normalizeState({
+    version: game.SAVE_VERSION,
+    focus: { plans: [Object.assign({}, legacy, {
+      chapters: [{ id: 'x', priority: 'urgent' }],
+    })], logs: [] },
+  });
+  assert.strictEqual(dirty.focus.plans[0].chapters[0].priority, 'normal', '读档归一兜底夹回常规');
+  // 顺序执行统一归为常规，不残留章节优先级。
+  const seq = game.savePlan(s, {
+    name: '顺序功法', mode: 'pomodoro', executionMode: 'sequential',
+    schedule: sched, measure: measure,
+    chapters: [{ id: 's1', title: '一章', priority: 'high', tomatoes: 1 }],
+  }, t0).plan;
+  assert.strictEqual(seq.chapters[0].priority, 'normal', '顺序执行章节不单设优先级');
+  assert.strictEqual(game.scheduleUnits(seq)[0].priority, 'normal');
+
+  // 同档内：高优先在前，放后沉底；改档后主推荐跟着换。
+  const same = game.createNewState();
+  const low = addPlan(same, '低', [{ id: 'c1', title: '放后章', priority: 'low' }]);
+  const high = addPlan(same, '高', [{ id: 'c2', title: '优先章', priority: 'high' }]);
+  const mid = addPlan(same, '中', [{ id: 'c3', title: '常规章', priority: 'normal' }]);
+  const opts = { now: now, rng: function () { return 0.5; } };
+  const r1 = game.recommendPractice(same, opts);
+  assert.strictEqual(r1.primary.unitId, high.id + ':c2', '同档内高优先排在前');
+  assert.strictEqual(r1.primary.priority, 'high');
+  assert.strictEqual(r1.primary.tier, 'start', '优先级不改分档');
+  const lowedPlan = game.savePlan(same, Object.assign({}, high, {
+    chapters: [Object.assign({}, high.chapters[0], { priority: 'low' })],
+  }), t0).plan;
+  assert.strictEqual(lowedPlan.chapters[0].priority, 'low');
+  const r2 = game.recommendPractice(same, opts);
+  assert.strictEqual(r2.primary.unitId, mid.id + ':c3', '放后与常规同档时常规在前');
+  assert.ok(r2.others.some(function (o) { return o.unitId === low.id + ':c1'; }), '放后仍保留候选');
+
+  // 跨档：高优先的开启修行能越过常规继续修行，常规继续修行仍压过常规开启修行。
+  const cross = game.createNewState();
+  const ongoing = addPlan(cross, '已开始', [{ id: 'o1', title: '常规章' }]);
+  const later = addPlan(cross, '想优先', [{ id: 'p1', title: '优先章', priority: 'high' }]);
+  assert.ok(game.checkIn(cross, ongoing.id, now, 'o1', 1).ok, '常规事项照常可记');
+  assert.strictEqual(game.recommendPractice(cross, opts).primary.unitId, later.id + ':p1',
+    '高优先开启修行越过常规继续修行');
+  const back = game.savePlan(cross, Object.assign({}, later, {
+    chapters: [Object.assign({}, later.chapters[0], { priority: 'normal' })],
+  }), t0);
+  assert.ok(back.ok);
+  assert.strictEqual(game.recommendPractice(cross, opts).primary.unitId, ongoing.id + ':o1',
+    '同为常规时继续修行优先');
+  // 优先级不改变严格约束与手动记录：高优先但非约定日仍不进推荐，随手记一笔照常落盘。
+  const strict = game.savePlan(cross, {
+    name: '按周', mode: 'checkin', executionMode: 'independent',
+    schedule: { kind: 'weekly', days: [1], strict: true }, measure: measure,
+    chapters: [{ id: 'w1', title: '周一', priority: 'high', mode: 'checkin',
+      schedule: { kind: 'weekly', days: [1], strict: true }, measure: measure }],
+  }, t0).plan;
+  const rStrict = game.recommendPractice(cross, opts);
+  assert.ok(!rStrict.others.concat([rStrict.primary])
+    .some(function (o) { return o.unitId === strict.id + ':w1'; }), '严格约束仍只管推荐');
+  assert.ok(game.checkIn(cross, strict.id, now, 'w1', 1).ok, '高优先级不变成记录门槛');
+});
+
 console.log('自创功法（番茄钟与打卡）断言全部通过：' + passed + ' 项');

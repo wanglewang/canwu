@@ -184,6 +184,14 @@
                 hover-class="pressable--on" data-idx="{{ci}}" data-key="{{item.key}}" bindtap="onChapterMode">{{item.label}}</view>
         </view>
       </view>
+      <view wx:if="{{isIndependent}}" class="pl-mode pl-mode--sub">
+        <text class="pl-mode__title">{{copy.plan.priorityLabel}}</text>
+        <view class="pl-chips">
+          <view wx:for="{{ch.priorityChips}}" wx:key="key"
+                class="pl-chip {{item.on ? 'pl-chip--on' : ''}} pressable"
+                hover-class="pressable--on" data-idx="{{ci}}" data-key="{{item.key}}" bindtap="onChapterPriority">{{item.label}}</view>
+        </view>
+      </view>
       <block wx:if="{{!ch.isCheckin}}">
         <view class="pl-chapter__bottom">
           <view class="pl-stepper">

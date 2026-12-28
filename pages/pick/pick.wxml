@@ -97,6 +97,7 @@
               <view class="pk-task__body">
                 <view class="pk-task__line">
                   <text class="pk-task__title pk-task__title--sub">{{ch.title}}</text>
+                  <text wx:if="{{ch.priorityText}}" class="pk-task__tag">{{ch.priorityText}}</text>
                   <text wx:if="{{ch.paused}}" class="pk-task__tag">{{copy.pick.pausedTag}}</text>
                   <text wx:elif="{{ch.done && ch.isCheckin}}" class="pk-task__tag">{{copy.pick.checkinDoneTag}}</text>
                   <text wx:elif="{{ch.done}}" class="pk-task__tag">{{copy.pick.planDoneTag}}</text>

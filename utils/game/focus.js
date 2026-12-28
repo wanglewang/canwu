@@ -30,6 +30,10 @@ const PLAN_MODES = ['pomodoro', 'checkin'];
 // 一门功法只能取其一，章节不再各自声明执行方式，保证「同一门功法内章节执行模式一致」。
 const EXECUTION_MODES = ['independent', 'sequential'];
 
+// 章节推荐优先级：只影响推荐排序，不构成任务、逾期或记录门槛；独立执行时各章各设一份。
+const PRIORITY_LEVELS = ['high', 'normal', 'low'];
+const PRIORITY_BONUS = { high: 1400, normal: 0, low: -500 };
+
 // 计量规则：功法与章节负责定义事项和执行关系，调度规则管「什么时候做」，计量规则管「做多少算完成」。
 // 计量规则与调度规则同处一个调度单元：顺序执行归功法，独立执行时每章各带一套。
 const MEASURE_TYPES = ['count', 'time', 'volume', 'distance', 'quantity', 'mass', 'none'];
@@ -488,6 +492,7 @@ function normalizeChapters(raw, executionMode, fallbackMeasure, fallbackMode, fa
       schedule: cs,
       measure: cm,
       paused: own ? !!c.paused : false,
+      priority: own && PRIORITY_LEVELS.indexOf(c.priority) >= 0 ? c.priority : 'normal',
     });
   }
   if (!out.length) {
@@ -499,6 +504,7 @@ function normalizeChapters(raw, executionMode, fallbackMeasure, fallbackMode, fa
       schedule: own ? normalizeSchedule(null) : null,
       measure: own ? normalizeMeasure(fallback) : null,
       paused: false,
+      priority: 'normal',
     });
   }
   return out;
@@ -559,6 +565,7 @@ function scheduleUnits(plan) {
         execMode: 'independent',
         strictChapter: true,
         paused: !!plan.paused || !!c.paused,
+        priority: PRIORITY_LEVELS.indexOf(c.priority) >= 0 ? c.priority : 'normal',
       };
     });
   }
@@ -575,6 +582,7 @@ function scheduleUnits(plan) {
     execMode: 'sequential',
     strictChapter: false,
     paused: !!plan.paused,
+    priority: 'normal',
   }];
 }
 
@@ -654,6 +662,9 @@ function validatePlan(input) {
     const c = chapters[i];
     if (c && c.execMode && c.execMode !== execMode) {
       return { ok: false, msg: '同一门功法的章节执行方式必须一致' };
+    }
+    if (c && c.priority !== undefined && PRIORITY_LEVELS.indexOf(c.priority) < 0) {
+      return { ok: false, msg: '第 ' + (i + 1) + ' 章先选定优先级' };
     }
   }
   const s = normalizeSchedule(raw.schedule);
@@ -881,6 +892,8 @@ function recommendPractice(state, opts) {
       }
       score += Math.min(10, pref[p.id] || 0) * 6;
       if (isCheckin && !hasToday && todayTypes[progress.type]) score -= 15;
+      // 章节优先级只改变推荐先后：优先往前推、放后往后让，不改分档、理由与记录口径。
+      score += PRIORITY_BONUS[u.priority] || 0;
       score += (rng() - 0.5) * 10;
 
       let chapter = u.chapter;
@@ -920,6 +933,7 @@ function recommendPractice(state, opts) {
         complete: doneToday,
         tier: tier,
         reason: reason,
+        priority: u.priority,
         days: days,
         lastAt: last,
         slotTime: slots && slots.nextTime >= 0 ? hhmm(slots.nextTime) : '',
@@ -1619,6 +1633,7 @@ module.exports = {
   FOCUS_SCENES: FOCUS_SCENES,
   PLAN_MODES: PLAN_MODES,
   EXECUTION_MODES: EXECUTION_MODES,
+  PRIORITY_LEVELS: PRIORITY_LEVELS,
   executionModeOf: executionModeOf,
   MEASURE_TYPES: MEASURE_TYPES,
   MEASURE_UNITS: MEASURE_UNITS,

@@ -144,6 +144,8 @@ Page({
       actionText: isCheckin ? copy.UI.pick.planCheckin : copy.UI.pick.startTask,
       done: isCheckin ? progress.complete : !!prog.doneIds[u.unitId],
       paused: !!u.paused,
+      priorityText: u.priority === 'high' ? copy.UI.pick.priorityHighTag
+        : (u.priority === 'low' ? copy.UI.pick.priorityLowTag : ''),
     };
   },
 

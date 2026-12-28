@@ -28,6 +28,11 @@ const EXEC_VIEW = [
   { key: 'independent', label: copy.UI.plan.execIndependent },
   { key: 'sequential', label: copy.UI.plan.execSequential },
 ];
+const PRIORITY_VIEW = [
+  { key: 'high', label: copy.UI.plan.priorityHigh },
+  { key: 'normal', label: copy.UI.plan.priorityNormal },
+  { key: 'low', label: copy.UI.plan.priorityLow },
+];
 const MEASURE_TYPE_VIEW = [
   { key: 'count', label: copy.UI.plan.measureCount },
   { key: 'time', label: copy.UI.plan.measureTime },
@@ -185,7 +190,7 @@ function defaultDraft() {
     chapters: [{
       id: 'ch_new_1', title: '第 1 章', tomatoes: 1,
       focusMin: LIMITS.focusDefault, breakMin: LIMITS.breakDefault,
-      mode: 'pomodoro', sched: null, measure: null, paused: false,
+      mode: 'pomodoro', sched: null, measure: null, paused: false, priority: 'normal',
     }],
     schedKind: 'any',
     schedDays: [],
@@ -222,6 +227,7 @@ function sanitizeDraft(raw, editingId) {
       sched: own && c.sched && typeof c.sched === 'object' ? sanitizeChapterSched(c.sched) : null,
       measure: own ? measureToDraft(c.measure && typeof c.measure === 'object' ? c.measure : measure) : null,
       paused: own ? !!c.paused : false,
+      priority: own && engine.PRIORITY_LEVELS.indexOf(c.priority) >= 0 ? c.priority : 'normal',
     });
   }
   if (!chapters.length) {
@@ -231,6 +237,7 @@ function sanitizeDraft(raw, editingId) {
       mode: own ? baseMode : null, sched: null,
       measure: own ? measureToDraft(measure) : null,
       paused: false,
+      priority: 'normal',
     });
   }
   const sched = scheduleToDraft(engine.normalizeSchedule({
@@ -303,6 +310,7 @@ function planToDraft(plan) {
       sched: own && c.schedule ? scheduleToDraft(c.schedule) : null,
       measure: own ? measureToDraft(c.measure || planMeasure) : null,
       paused: !!c.paused,
+      priority: own && engine.PRIORITY_LEVELS.indexOf(c.priority) >= 0 ? c.priority : 'normal',
     };
   });
   const sched = scheduleToDraft(plan.schedule);
@@ -495,6 +503,8 @@ Page({
       totalChapterTimes += norm.times.length;
       const prev = self.data.chapters && self.data.chapters[i];
       const cMeasure = isIndependent && cCheckin ? (c.measure || d.measure) : null;
+      const cPriority = isIndependent && engine.PRIORITY_LEVELS.indexOf(c.priority) >= 0
+        ? c.priority : 'normal';
       return {
         id: c.id,
         title: c.title,
@@ -519,6 +529,10 @@ Page({
         measure: cMeasure ? toMeasureView(cMeasure, i) : null,
         measureSummary: cMeasure ? engine.measureText(measureOfDraft(cMeasure)) : '',
         paused: !!c.paused,
+        priority: cPriority,
+        priorityChips: PRIORITY_VIEW.map(function (p) {
+          return { key: p.key, label: p.label, on: p.key === cPriority };
+        }),
         schedStrict: cs ? !!cs.schedStrict : !!d.schedStrict,
       };
     });
@@ -607,6 +621,17 @@ Page({
     const c = this.draft.chapters[idx];
     if (!c) return;
     c.paused = !c.paused;
+    this.changed();
+  },
+
+  // 优先级归独立执行的章节：只改变推荐先后，不是任务约束，新增章节默认常规。
+  onChapterPriority: function (event) {
+    if (this.draft.executionMode !== 'independent') return;
+    const idx = Number(event.currentTarget.dataset.idx);
+    const c = this.draft.chapters[idx];
+    const key = event.currentTarget.dataset.key;
+    if (!c || engine.PRIORITY_LEVELS.indexOf(key) < 0 || c.priority === key) return;
+    c.priority = key;
     this.changed();
   },
 
@@ -755,6 +780,7 @@ Page({
       measure: this.draft.executionMode === 'independent'
         ? measureToDraft(this.draft.measure) : null,
       paused: false,
+      priority: 'normal',
     });
     this.changed();
   },
@@ -890,6 +916,7 @@ Page({
         this.draft.chapters[i].sched = null;
         this.draft.chapters[i].measure = null;
         this.draft.chapters[i].paused = false;
+        this.draft.chapters[i].priority = 'normal';
       }
     }
     this.changed();
@@ -1025,6 +1052,8 @@ Page({
           measure: independent && c.measure
             ? measureOfDraft(c.measure) : null,
           paused: independent ? !!c.paused : false,
+          priority: independent && engine.PRIORITY_LEVELS.indexOf(c.priority) >= 0
+            ? c.priority : 'normal',
         };
       }),
       schedule: scheduleOfDraft(this.draft),

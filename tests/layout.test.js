@@ -3797,6 +3797,38 @@ check('今日修行页：候选取自自创功法，分三档给一件主推荐�
   '清单与章节目录的番茄时长没按章节取');
 });
 
+check('章节推荐优先级：编辑页基础区可设，清单展示与文案真源齐备', function () {
+  const planJs = read('pages/plan/plan.js');
+  const planWxml = read('pages/plan/plan.wxml');
+  const pickJs = read('pages/pick/pick.js');
+  const pickWxml = read('pages/pick/pick.wxml');
+  const focusJs = read('utils/game/focus.js');
+  const copy = require('../data/copy.js').UI;
+  const help = require('../data/help.js').TOPICS;
+  assert.ok(/PRIORITY_LEVELS/.test(focusJs) && /PRIORITY_BONUS/.test(focusJs)
+    && /score \+= PRIORITY_BONUS\[u\.priority\]/.test(focusJs),
+  '引擎排序没读章节优先级');
+  assert.ok(/PRIORITY_VIEW/.test(planJs) && /onChapterPriority:\s*function/.test(planJs)
+    && /priority:\s*independent/.test(planJs) && /priority:\s*'normal'/.test(planJs),
+  '编辑页草稿、视图或保存没落章节优先级');
+  const chapterBlock = /<view class="pl-chapters">([\s\S]*?)<view class="pl-add/.exec(planWxml);
+  const advancedFn = planJs.slice(planJs.indexOf('function hasAdvancedFields'), planJs.indexOf('function planToDraft'));
+  assert.ok(chapterBlock && /bindtap="onChapterPriority"/.test(chapterBlock[1])
+    && /\{\{copy\.plan\.priorityLabel\}\}/.test(chapterBlock[1])
+    && !/priority/.test(advancedFn),
+  '章节优先级没放在每章基础区，或误算进高级设置');
+  assert.ok(/priorityText/.test(pickJs) && /\{\{ch\.priorityText\}\}/.test(pickWxml),
+  '今日修行清单没显示章节优先级标签');
+  assert.ok(copy.plan.priorityLabel && copy.plan.priorityHigh && copy.plan.priorityNormal
+    && copy.plan.priorityLow && copy.pick.priorityHighTag && copy.pick.priorityLowTag,
+  '优先级文案没进文案真源');
+  assert.ok(help.plan.sections.some(function (s) {
+    return s.lines.some(function (l) { return l.indexOf('推荐优先级') >= 0; });
+  }) && help.pick.sections.some(function (s) {
+    return s.lines.some(function (l) { return l.indexOf('推荐优先级') >= 0; });
+  }), '说明页没讲清章节优先级');
+});
+
 check('计量规则：编辑页可配计量方式、单位、记录方式与目标值，推荐与自创页按计量进度记录', function () {
   const planJs = read('pages/plan/plan.js');
   const planWxml = read('pages/plan/plan.wxml');
