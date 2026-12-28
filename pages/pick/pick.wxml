@@ -69,7 +69,7 @@
     </block>
   </view>
 
-  <!-- 自创功法：配置都在这门功法自己的编辑页，这里列出频率与今日状态，并可直接编辑或去练。 -->
+  <!-- 自创功法：配置都在这门功法自己的编辑页，这里列出频率与今日状态，并可直接编辑或去修行。 -->
   <view class="pk-sec">
     <view class="pk-sec__head">
       <text class="pk-sec__title">{{copy.pick.poolTitle}}</text>

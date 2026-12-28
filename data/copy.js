@@ -441,7 +441,7 @@ const UI = {
         poolEmpty: '还没有自创功法。新建一门，它就会进到这里。',
         planAdd: '新建功法',
         planEdit: '编辑',
-        planGo: '去练',
+        planGo: '修行',
         planCheckin: '打卡',
         planDoneTag: '今日已做',
         needTask: '还没有自创功法，先建一门',

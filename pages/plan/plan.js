@@ -639,7 +639,7 @@ Page({
     this.changed();
   },
 
-  // 停用只是从推荐里撤下，记录、历史与去练入口都不动。
+  // 停用只是从推荐里撤下，记录、历史与去修行入口都不动。
   onTogglePaused: function () {
     this.draft.paused = !this.draft.paused;
     this.changed();

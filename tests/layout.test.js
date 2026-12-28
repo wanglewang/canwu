@@ -3774,7 +3774,10 @@ check('今日修行页：候选取自自创功法，分三档给一件主推荐�
   assert.ok(/bindtap="onReroll"[\s\S]*?bindtap="onStartTask"/.test(wxml)
     && !/bindtap="onCheckIn"/.test(wxml), '主卡两个动作没摆在一起，或还留着一键直记');
   assert.ok(/catchtap="onEditPlan"/.test(wxml) && /catchtap="onGoPlan"/.test(wxml),
-    '自创功法清单缺编辑或直接去练入口');
+    '自创功法清单缺编辑或直接去修行入口');
+  // 2026-12-28 用户拍板：清单里番茄钟行的按钮文案用「修行」，不再写「去练」。
+  assert.strictEqual(require('../data/copy.js').UI.pick.planGo, '修行',
+    '清单按钮文案没按用户拍板改成「修行」');
   // 自创功法清单统一成组卡：今日修行页把调度单元在功法行下按列表逐行列出，
   // 只有一个单元的功法也走组卡（不再有单项形态）；自创页只显示功法卡本身，不铺章节，点卡弹出章节目录。
   assert.ok(/buildPlanView:\s*function/.test(js) && /group:\s*true/.test(js)

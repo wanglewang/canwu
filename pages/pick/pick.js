@@ -126,7 +126,7 @@ Page({
     this.refresh(true);
   },
 
-  // 自创功法清单里的一行：频率、今日计量进度与去练入口。
+  // 自创功法清单里的一行：频率、今日计量进度与去修行入口。
   buildUnitView: function (u, prog) {
     const s = prog.slots[u.unitId];
     const m = prog.measures[u.unitId];
