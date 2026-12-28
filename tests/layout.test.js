@@ -3927,6 +3927,12 @@ check('计量规则：编辑页可配计量方式、单位、记录方式与目�
     && /copy\.focus\.checkinOnce/.test(read('pages/focus/focus.wxml'))
     && /bindtap="onCheckinOnce"|bindtap="onCheckinValue"/.test(read('pages/focus/focus.wxml')),
   '专注详情页没接住打卡章节：打卡功法要与番茄钟一样进详情');
+  // 2026-12-28 用户拍板：场景签（学习/工作/阅读/写作）没有用，专注页整块撤掉；
+  // 场景只作引擎内部字段沿用上一轮，专注记录对番茄钟行不再显示场景名。
+  assert.ok(!/fc-scene|onPickScene|\{\{scenes\}\}/.test(read('pages/focus/focus.wxml'))
+    && !/onPickScene/.test(read('pages/focus/focus.js'))
+    && !/fc-scenes/.test(read('pages/focus/focus.wxss')),
+  '场景签没撤干净');
   const planText = help.plan.sections.map(function (s) { return s.lines.join(' '); }).join(' ');
   assert.ok(/计量方式决定量什么/.test(planText) && /记录方式有三种/.test(planText),
     '说明页没讲清计量规则');

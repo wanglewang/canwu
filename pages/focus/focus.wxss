@@ -6,31 +6,6 @@
     padding-bottom: calc(var(--page-bottom) + var(--safe-bottom));
 }
 
-.fc-scenes {
-    display: flex;
-    gap: var(--sp-3);
-}
-
-.fc-scene {
-    flex: 1;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    height: 72rpx;
-    border: 1rpx solid var(--c-imm-line);
-    border-radius: var(--r-pill);
-    background: var(--c-imm-panel);
-    color: var(--c-imm-text-3);
-    font-size: var(--fs-body-sm);
-}
-
-.fc-scene--on {
-    border-color: var(--c-imm-primary);
-    background: var(--c-imm-primary);
-    color: var(--c-imm-panel);
-    font-weight: 600;
-}
-
 .fc-plan {
     margin-top: var(--sp-6);
 }

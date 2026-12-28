@@ -15,7 +15,7 @@
             <text class="fl-item__time">{{item.time}}</text>
             <view class="fl-item__body">
               <text class="fl-item__title">{{item.chapterTitle}}</text>
-              <text class="fl-item__sub">{{item.sceneLabel}} · {{item.minutesText}}</text>
+              <text class="fl-item__sub">{{item.sceneLabel ? item.sceneLabel + ' · ' : ''}}{{item.minutesText}}</text>
             </view>
             <text class="fl-item__tag {{item.done ? 'fl-item__tag--done' : 'fl-item__tag--miss'}}">{{item.resultText}}</text>
           </view>

@@ -86,7 +86,6 @@ Page({
   data: {
     themeTone: 'light',
     copy: copy.UI,
-    scenes: engine.FOCUS_SCENES,
     scene: 'study',
     planName: '',
     chapterLabel: '',
@@ -493,13 +492,6 @@ Page({
     this.runtime = null;
     this.enterReady(false);
     this.applyView();
-  },
-
-  onPickScene: function (event) {
-    if (this.mode !== 'ready') return;
-    const key = event.currentTarget.dataset.key;
-    if (!key) return;
-    this.setData({ scene: key });
   },
 
   // 打卡详情态的两种记法：计数打卡按次记 1；按实际量或只记数值的先弹框填数。

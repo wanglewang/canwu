@@ -116,7 +116,7 @@ Page({
         id: l.id,
         isCheckin: isCheckin,
         time: pad2(d.getHours()) + ':' + pad2(d.getMinutes()),
-        sceneLabel: isCheckin ? copy.UI.plan.modeCheckin : engine.sceneLabel(l.scene),
+        sceneLabel: isCheckin ? copy.UI.plan.modeCheckin : '',
         chapterTitle: itemTitle,
         minutesText: isCheckin
           ? copy.UI.focusLog.checkinPrefix + checkinValue

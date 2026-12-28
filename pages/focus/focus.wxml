@@ -1,10 +1,4 @@
 <view class="pg pg--imm pg--t-{{themeTone}} focus-page">
-  <view wx:if="{{mode !== 'checkin'}}" class="fc-scenes">
-    <view wx:for="{{scenes}}" wx:key="key" class="fc-scene {{scene === item.key ? 'fc-scene--on' : ''}} pressable" hover-class="pressable--on" data-key="{{item.key}}" bindtap="onPickScene">
-      <text>{{item.label}}</text>
-    </view>
-  </view>
-
   <view class="fc-plan">
     <view class="fc-plan__row">
       <text class="fc-plan__name">{{planName}}</text>
