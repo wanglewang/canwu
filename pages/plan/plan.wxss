@@ -49,7 +49,7 @@
 
 .pl-mode__title {
     color: var(--c-imm-text);
-    font-size: var(--fs-h3);
+    font-size: var(--fs-body-sm);
     font-weight: 600;
 }
 
@@ -68,7 +68,7 @@
 
 .pl-row__label {
     color: var(--c-imm-text-2);
-    font-size: var(--fs-body);
+    font-size: var(--fs-note);
 }
 
 .pl-stepper {
@@ -448,8 +448,8 @@
 
 .pl-cwins__title {
     display: block;
-    color: var(--c-imm-text-2);
-    font-size: var(--fs-body);
+    color: var(--c-imm-text-3);
+    font-size: var(--fs-note);
 }
 
 .pl-cwins__row {
@@ -462,5 +462,5 @@
 .pl-cwins__day {
     min-width: 88rpx;
     color: var(--c-imm-text-2);
-    font-size: var(--fs-body);
+    font-size: var(--fs-note);
 }
