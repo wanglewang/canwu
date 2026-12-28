@@ -3913,6 +3913,15 @@ check('计量规则：编辑页可配计量方式、单位、记录方式与目�
     && /schedule:\s*scheduleOfDraft\(this\.draft\)/.test(planJs), '保存或草稿没带计量规则');
   assert.ok(/copy\.UI\.plan\.modeCheckin/.test(planJs) && /copy\.plan\.measureTitle/.test(planWxml),
     '打卡与计量规则文案没走真源');
+  // 2026-12-28 用户拍板：编辑已有功法退出即自动保存，改动要当场生效；
+  // 草稿只留给新建，免得重进时草稿冒充已保存、清单看起来「改了没变化」。
+  assert.ok(/onUnload: function[\s\S]{0,400}if \(!this\.editing\) \{ this\.persistDraft\(\); return; \}[\s\S]{0,300}this\.doSave\(false, true\)/.test(planJs)
+    && /this\.pristine = JSON\.stringify\(this\.draft\)/.test(planJs)
+    && /doSave: function \(andStart, fromUnload\)/.test(planJs)
+    && /if \(!fromUnload\) goBack\(\)/.test(planJs),
+  '编辑态退出没有自动保存或卸载路径还在导航');
+  assert.strictEqual(require('../data/copy.js').UI.plan.draftHint,
+    '新建未保存的内容自动存为草稿；编辑已有功法退出时自动保存', '页尾草稿提示没按新语义更新');
   assert.ok(!/#[0-9a-fA-F]{6}\b|rgba?\(/.test(planWxss), '编辑页样式写了裸色值');
   assert.ok(/engine\.measureProgress\(/.test(pickJs) && /engine\.measureProgressText\(/.test(pickJs)
     && /bindtap="onStartTask"/.test(pickWxml) && /catchtap="onGoPlan"/.test(pickWxml)

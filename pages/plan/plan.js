@@ -484,6 +484,8 @@ Page({
         : defaultDraft();
       wx.setNavigationBarTitle({ title: copy.UI.plan.titleNew });
     }
+    // 记下进入时的草稿快照：离开页面时用它判断有没有实质改动，没改就不重复保存。
+    this.pristine = JSON.stringify(this.draft);
     this.setData({
       editing: this.editing,
       planId: this.planId,
@@ -516,7 +518,12 @@ Page({
   },
 
   onUnload: function () {
-    if (this.draft && !this.saved) this.persistDraft();
+    if (!this.draft || this.saved) return;
+    // 新建未保存的内容继续自动存草稿；编辑已有功法时退出即保存——
+    // 改动要当场生效，否则草稿会在重进时冒充已保存的样子，清单看起来就是「改了没变化」。
+    if (!this.editing) { this.persistDraft(); return; }
+    if (JSON.stringify(this.draft) === this.pristine) return;
+    this.doSave(false, true);
   },
 
   persistDraft: function () {
@@ -1225,7 +1232,7 @@ Page({
     this.doSave(true);
   },
 
-  doSave: function (andStart) {
+  doSave: function (andStart, fromUnload) {
     const measure = measureOfDraft(this.draft.measure);
     const independent = this.draft.executionMode === 'independent';
     // 独立执行时模式归各章，功法层的 mode 只留首章模式作缺省与校验入口。
@@ -1281,7 +1288,8 @@ Page({
       return;
     }
     if (this.editing) wx.showToast({ title: copy.UI.plan.saved, icon: 'none', duration: 800 });
-    goBack();
+    // 离开页面触发的自动保存不再导航：此时页面正在卸载，再返回会多弹一层栈。
+    if (!fromUnload) goBack();
   },
 
   onGoHelp: function () {

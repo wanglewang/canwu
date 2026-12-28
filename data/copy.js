@@ -258,7 +258,7 @@ const UI = {
         tooManyChapters: '最多 30 章',
         tooManyTomatoes: '每章最多 20 个番茄',
         tooFewTomatoes: '每章至少 1 个番茄',
-        draftHint: '修改会自动保存为草稿',
+        draftHint: '新建未保存的内容自动存为草稿；编辑已有功法退出时自动保存',
         noPlan: '这门功法已删除',
         scheduleTitle: '频率',
         schedDaily: '每天',
