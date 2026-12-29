@@ -71,7 +71,7 @@ function buildResult(res, ctx) {
         { k: '灵力上限', v: r.qiCapBefore + ' → ' + r.qiCapAfter + '（+' + (r.qiCapAfter - r.qiCapBefore) + '）' },
         { k: '灵力', v: '已补满 ' + r.qiAfter + ' / ' + r.qiCapAfter },
       ],
-      notes: ['此后闭关与对战都按新境界计算：闭关每分钟的灵力与每日份例不变，但可修上限更高、气海更深。'],
+      notes: ['此后闭关与对战都按新境界计算：闭关每分钟的灵力与每日奖励不变，但可修上限更高、气海更深。'],
       titles: (r.newTitles || []).map(function (t) { return t.name; }),
       primary: copy.UI.actions.backHome,
       secondary: copy.UI.actions.goSkills,

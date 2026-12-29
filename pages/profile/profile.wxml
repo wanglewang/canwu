@@ -181,7 +181,7 @@
           <text class="h3">{{ov.qiFree}} 点</text>
         </view>
         <view wx:if="{{idleReady}}" class="res-line">
-          <text class="muted">闭关打坐</text>
+          <text class="muted">打坐</text>
           <text class="h3 jade">{{idleShort}}</text>
         </view>
       </view>
