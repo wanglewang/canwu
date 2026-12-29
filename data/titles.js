@@ -17,7 +17,7 @@ const TITLES = [
   { id: 't08', name: '金丹修士', desc: '突破至金丹', metric: 'realmIndex', target: 2 },
   { id: 't09', name: '博闻强识', desc: '习得 5 门功法', metric: 'unlockedCount', target: 5 },
   { id: 't10', name: '万法归一', desc: '习得全部 ' + skillData.SKILLS.length + ' 门功法', metric: 'unlockedCount', target: skillData.SKILLS.length },
-  { id: 't11', name: '触类旁通', desc: '触发 10 次触类旁通', metric: 'comboCount', target: 10 },
+  { id: 't11', name: '触类旁通', desc: '触发 10 次换门优惠', metric: 'comboCount', target: 10 },
   { id: 't12', name: '日日精进', desc: '完成 1 次每日参悟', metric: 'dailyClaimed', target: 1 },
   { id: 't14', name: '返璞归真', desc: '任意一门功法练至大圆满', metric: 'maxTier', target: 5 },
 ];

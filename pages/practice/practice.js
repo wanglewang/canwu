@@ -198,7 +198,7 @@ Page({
     this.cellRects = [];
     this.theme = themes.themeOf('recite', 'memory');
     this.twist = '';
-    // 三种模式：practice 正常参悟 / breakthrough 冲关 / duel 破记录竞技。
+    // 三种模式：practice 正常参悟 / breakthrough 冲关 / duel 破纪录竞技。
     // duel 是独立的一条线：打对方那一关的盘面，只比成绩、不推进度。
     this.mode = query && query.mode === 'breakthrough' ? 'breakthrough'
       : (query && query.mode === 'duel' ? 'duel' : 'practice');
@@ -392,7 +392,7 @@ Page({
         canStart: state.resources.stone >= btCost,
         costText: '布阵灵石 ' + btCost + ' · 余 ' + state.resources.stone
           + '（不成退半）',
-        gameName: '蓄力停区',
+        gameName: '蓄力判定',
         tip: '松手停在红线正中，评级最高',
         tierName: info.currentName,
         tierColor: '#b8893b',
@@ -558,7 +558,7 @@ Page({
           if (!d.length) {
             const q = practiceData.buildParamsAt(method, level);
             const pairs = practiceData.linkPairsOf(q);
-            return '每对 ' + (q.duration / pairs).toFixed(2) + ' 息 · 与上一关规格相同（盘面换段才换）';
+            return '每对 ' + (q.duration / pairs).toFixed(2) + ' 秒 · 与上一关规格相同（盘面换段才换）';
           }
           if (d[0].start || d[0].final) return text(d);
           return head(d) + text(d);
@@ -609,7 +609,7 @@ Page({
     if (isDuel) {
       const d = this.duel;
       this.setData({
-        title: '破记录 · ' + d.rivalName,
+        title: '破纪录 · ' + d.rivalName,
         levelSub: '对方第 ' + d.level + ' 关 · 你已走通 ' + cleared + ' 关',
       });
     }
@@ -842,7 +842,7 @@ Page({
       wx.showModal({
         title: '灵石不足',
         content: '布阵要 ' + this.data.stoneCost + ' 枚灵石，你还差 ' + lack
-          + ' 枚。灵石只能靠切磋与秘境挣——先回洞府，从「仙门切磋」或「秘境探索」走一趟。',
+          + ' 枚。灵石只能靠切磋与秘境挣——先回主页，从「仙门切磋」或「秘境探索」走一趟。',
         confirmText: '去切磋',
         cancelText: '稍后',
         success: function (res) {
@@ -855,12 +855,12 @@ Page({
     wx.showModal({
       title: '灵力不足',
       content: '本局需 ' + this.data.qiCost + ' 点，还差 ' + lack
-        + ' 点（气海上限 ' + this.data.qiMax + '）。回洞府闭关打坐，每分钟 '
+        + ' 点（气海上限 ' + this.data.qiMax + '）。回主页打坐，每分钟 '
         + worldData.getWorld().idle.qiPerMinute + ' 点，约坐 '
         + Math.ceil(lack / worldData.getWorld().idle.qiPerMinute)
-        + ' 分钟就够了' + (this.data.stone > 0 ? '；等不及的话，回洞府拿灵石换（1 枚 100 点）' : '')
+        + ' 分钟就够了' + (this.data.stone > 0 ? '；等不及的话，回主页拿灵石换（1 枚 100 点）' : '')
         + '。上限不够用时，破境或练真元都能把气海拓深。',
-      confirmText: '回洞府',
+      confirmText: '回主页',
       cancelText: copy.UI.actions.cancelStart,
       success: function (res) {
         if (res.confirm) wx.switchTab({ url: '/pages/index/index' });

@@ -8,7 +8,7 @@
 // 这里是十几个数字里挑最大，靠的是大小关系。
 //
 // 一局固定若干轮：每轮盘上重排一批数，点最大的那个进下一轮，走完即完成。
-// 点错不换轮，只罚 2 秒；时辰到还没走完是失败 F。
+// 点错不换轮，只罚 2 秒；时间到还没走完是失败 F。
 // 判定只看「有没有在时辰内走完全部轮次」；用时只进得分，不分档。
 
 const C = require('./common.js');
@@ -146,16 +146,16 @@ function create(ctx) {
     vm.goal = '第 ' + round + ' / ' + rounds + ' 轮'
       + (yinYangOn ? (phase === 'min' ? ' · 再点最小的' : ' · 先点最大的') : '')
       + (wrong ? ' · 点错 ' + wrong + ' 次' : '');
-    vm.hint = costText + ' · 本段 ' + rounds + ' 轮 · 时辰 ' + timeLimit + ' 秒';
+    vm.hint = costText + ' · 本段 ' + rounds + ' 轮 · 限时 ' + timeLimit + ' 秒';
   }
 
-  // 只有两种结局：时辰内走完全部轮次（走通），或时辰到还没走完（失败）。
+  // 只有两种结局：时辰内走完全部轮次（走通），或时间到还没走完（失败）。
   function finishOnce(failed, summary) {
     if (done) return;
     done = true;
     bag.clear();
     vm.phase = 'done';
-    vm.status = failed ? '时辰到' : '走完了';
+    vm.status = failed ? '时间到' : '走完了';
     render();
     ctx.finish({
       passed: !failed,
@@ -190,8 +190,8 @@ function create(ctx) {
       elapsed += 1;
       if (used() >= timeLimit) {
         syncHud();
-        C.flash(vm, '时辰到 · 第 ' + round + ' 轮没走完', 'bad');
-        finishOnce(true, '时辰到，走到第 ' + round + ' / ' + rounds + ' 轮');
+        C.flash(vm, '时间到 · 第 ' + round + ' 轮没走完', 'bad');
+        finishOnce(true, '时间到，走到第 ' + round + ' / ' + rounds + ' 轮');
         return;
       }
       syncHud();

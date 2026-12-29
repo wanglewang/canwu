@@ -95,7 +95,7 @@ Page({
     privacy.guard(function () {
       wx.setClipboardData({
         data: self.data.myCode,
-        success: function () { toast('战力码已复制，发给朋友一试'); },
+        success: function () { toast('约战码已复制，发给朋友一试'); },
         fail: function () { toast('复制失败，请长按手动复制'); },
       });
     }, function () { toast('同意隐私保护指引后即可复制'); });
@@ -119,7 +119,7 @@ Page({
 
   onMirrorFight: function () {
     const code = (this.data.inputCode || '').trim();
-    if (!code) { toast('先粘贴一个战力码'); return; }
+    if (!code) { toast('先粘贴一个约战码'); return; }
     const r = store.commitCritical(function (s) { return engine.battleMirror(s, code); });
     if (!r.ok) { toast(r.msg); return; }
     this.setData({ showResult: true, result: r });

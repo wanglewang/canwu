@@ -44,7 +44,7 @@ function createNewState() {
     },
     // 每门功法的局内最佳：{ score, grade, at }，用于「破纪录」反馈与功法页展示。
     records: {},
-    // 破记录切磋：{ 对手 id: { 功法 id: { score, grade, at } } }。
+    // 破纪录切磋：{ 对手 id: { 功法 id: { score, grade, at } } }。
     // 与参悟的 records 分开存：那是自己的历史最佳，这是「我破过谁的哪一门」，
     // 一条只推进度一条只发灵石，混在一起会让「一局只推一关」的护栏失效。
     duelRecords: {},
@@ -240,7 +240,7 @@ function normalizeState(input) {
       };
     }
   }
-  // 破记录切磋：老档没有这个字段，读成空表即可——等于「还没破过谁」。
+  // 破纪录切磋：老档没有这个字段，读成空表即可——等于「还没破过谁」。
   // 同样不升 SAVE_VERSION：它是可选字段，缺省就是空的成绩册。
   if (raw.duelRecords && typeof raw.duelRecords === 'object') {
     const rivals = Object.keys(raw.duelRecords);
@@ -360,7 +360,7 @@ function checkDaily(state) {
   state.daily.battleWins = 0;
   // 今日三课的奖励也是跨天重置：没做完的第二天照常能重新做，不累积、不惩罚。
   state.daily.questClaimed = false;
-  // 破记录的当日灵脉次数独立计数：它压自己的奖励，不混进切磋胜场白送三课进度。
+  // 破纪录的当日灵脉次数独立计数：它压自己的奖励，不混进切磋胜场白送三课进度。
   state.daily.duelWins = 0;
 }
 module.exports = {

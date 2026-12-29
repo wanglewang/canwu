@@ -396,7 +396,7 @@ check('玩法中文名与模块导出一致，功法表与注册表不漂移', f
     assert.strictEqual(m.gameName, index.MODULES[m.game].name, m.id + ' 玩法名不一致');
     assert.strictEqual(index.gameName(m.game), m.gameName);
   }
-  assert.strictEqual(index.gameName('charge'), '蓄力停区');
+  assert.strictEqual(index.gameName('charge'), '蓄力判定');
 });
 
 // 命名分四层：功法名（典籍）/ 参悟方式（这门功课在做什么）/ 玩法名（盘面动作）/ 主题名（2 字意象）。
@@ -629,7 +629,7 @@ check('记忆序列第一轮内不出现重复格子', function () {
   } finally { restoreClock(); }
 });
 
-check('记序复现：复述有息数，息尽折一盏心神', function () {
+check('记序复现：复述有秒数，时间到折一盏心神', function () {
   installClock();
   try {
     const ctx = makeCtx(data.getMethod('recite'));
@@ -637,7 +637,7 @@ check('记序复现：复述有息数，息尽折一盏心神', function () {
     let t = 0;
     while (t < 14000 && ctx.st.vm.phase !== 'input') { advance(60); t += 60; }
     assert.strictEqual(ctx.st.vm.phase, 'input', '未进入复述阶段');
-    assert.ok(ctx.st.vm.goal.indexOf('余') >= 0, '复述阶段没有显示剩余息数');
+    assert.ok(ctx.st.vm.goal.indexOf('余') >= 0, '复述阶段没有显示剩余秒数');
     const before = ctx.st.vm.hearts.value;
     for (let i = 0; i < 400 && ctx.st.vm.hearts.value === before && !ctx.st.finished; i += 1) advance(100);
     assert.ok(ctx.st.vm.hearts.value < before, '干等着不点，居然不折心神');
@@ -1441,13 +1441,13 @@ for (const method of data.PRACTICE_METHODS) {
   });
 }
 
-check('突破瓶颈的蓄力停区也能跑完', function () {
+check('突破瓶颈的蓄力判定也能跑完', function () {
   installClock();
   try {
     const ctx = makeCtx({ game: 'charge', params: {}, twist: '', tip: '', id: 'breakthrough' });
     ctx.c.start();
     drive(ctx, 'charge', LIMITS.charge[0], LIMITS.charge[1]);
-    assert.ok(ctx.st.finished, '蓄力停区未能结算');
+    assert.ok(ctx.st.finished, '蓄力判定未能结算');
     assert.strictEqual(typeof ctx.st.finished.passed, 'boolean');
     assert.strictEqual(ctx.st.vm.stage, 'charge');
     ctx.c.destroy();
@@ -1622,12 +1622,12 @@ check('结算只交走通与失败两种结果：判负分支交 passed: false',
     memory: /finishOnce\('口诀散在[^)]*, true\)/,
     seal: /finishOnce\(true, '只通了/,
     link: /pairsDone < pairs[\s\S]{0,200}finishOnce\(true/,
-    sudoku: /finishOnce\(true, '时辰到/,
+    sudoku: /finishOnce\(true, '时间到/,
     merge: /finishOnce\(true, '盘满/,
-    schulte: /finishOnce\(true, '时辰到/,
+    schulte: /finishOnce\(true, '时间到/,
     klotski: /finishOnce\(true, '步数用尽/,
     pushbox: /finishOnce\(true, '推数用尽/,
-    biggest: /finishOnce\(true, '时辰到/,
+    biggest: /finishOnce\(true, '时间到/,
   };
   Object.keys(mustFail).forEach(function (f) {
     assert.ok(mustFail[f].test(readMod(f)), f + '.js 的判负分支没交失败');
@@ -2068,7 +2068,7 @@ check('牵灵引线：收干净即走通，剩息只影响得分；没收拾干�
         render: function (v) { vm = v; }, finish: function (r) { fin = r; },
       });
       c.start();
-      const leftOf = function () { return Number(vm.progressText.replace(' 息', '')); };
+      const leftOf = function () { return Number(vm.progressText.replace(' 秒', '')); };
       // 只走时钟来压剩余息，不照纹：照纹本身按段收费（少 2 息），用它压息会把
       // 「剩息多少」和「照过几次纹」搅在一起，两局的分差就说不清是谁造成的。
       let guard = 0;
@@ -2076,7 +2076,7 @@ check('牵灵引线：收干净即走通，剩息只影响得分；没收拾干�
         guard += 1;
         advance(1000);
       }
-      assert.strictEqual(leftOf(), leftWanted, '没能把剩余息压到 ' + leftWanted);
+      assert.strictEqual(leftOf(), leftWanted, '没能把剩余秒数压到 ' + leftWanted);
       let steps = 0;
       while (!fin && steps < 40) {
         steps += 1;
@@ -2097,17 +2097,17 @@ check('牵灵引线：收干净即走通，剩息只影响得分；没收拾干�
     const rich = withFixedRandom(SEED, function () {
       return playTo(Math.ceil(params.duration * 0.32));
     });
-    assert.ok(rich, '剩息多的那局没结算');
+    assert.ok(rich, '剩余秒数多的那局没结算');
     assert.strictEqual(rich.passed, true, '收干净却没判走通');
     const poor = withFixedRandom(SEED, function () { return playTo(1); });
-    assert.ok(poor, '剩息少的那局没结算');
-    assert.strictEqual(poor.passed, true, '收干净但剩息少就判了失败——剩息只该影响得分');
-    assert.ok(poor.score < rich.score, '剩息少反而分更高：得分没跟剩余息挂钩（'
+    assert.ok(poor, '剩余秒数少的那局没结算');
+    assert.strictEqual(poor.passed, true, '收干净但剩余秒数少就判了失败——剩余秒数只该影响得分');
+    assert.ok(poor.score < rich.score, '剩余秒数少反而分更高：得分没跟剩余时间挂钩（'
       + JSON.stringify({ rich: rich.score, poor: poor.score }) + '）');
   } finally { restoreClock(); }
 });
 
-check('牵灵引线：照纹按段位收费、双照一次照见两对、点空地不罚息', function () {
+check('牵灵引线：照纹按段位收费、双照一次照见两对、点空地不扣时间', function () {
   const mod = require('../minigames/link.js');
   const m = data.getMethod('linkpair');
   const params = data.buildParams(m, 'novice');
@@ -2128,17 +2128,17 @@ check('牵灵引线：照纹按段位收费、双照一次照见两对、点空�
   installClock();
   try {
     const a = open(0);
-    assert.strictEqual(a.vm().progressText, params.duration + ' 息');
+    assert.strictEqual(a.vm().progressText, params.duration + ' 秒');
     a.c.hint();
-    assert.strictEqual(a.vm().progressText, (params.duration - 2) + ' 息', '照纹没扣 2 息');
-    assert.strictEqual(a.vm().fx.text, '照纹 · 少 2 息', '代价写进了看不见的 vm.status');
+    assert.strictEqual(a.vm().progressText, (params.duration - 2) + ' 秒', '照纹没扣 2 秒');
+    assert.strictEqual(a.vm().fx.text, '照纹 · 少 2 秒', '代价写进了看不见的 vm.status');
     assert.strictEqual(lit(a.vm()), 2, '照纹没照见一对');
     a.c.destroy();
 
     const b = open(3);
     b.c.hint();
-    assert.strictEqual(b.vm().progressText, (params.duration - 1) + ' 息', '大成起照纹不该免费');
-    assert.strictEqual(b.vm().fx.text, '照纹 · 少 1 息');
+    assert.strictEqual(b.vm().progressText, (params.duration - 1) + ' 秒', '大成起照纹不该免费');
+    assert.strictEqual(b.vm().fx.text, '照纹 · 少 1 秒');
     b.c.destroy();
 
     // 大圆满「双照」要照见两对不同的灵石；盘面随机，抽到只有一对可连的开局就重开。
@@ -2154,9 +2154,9 @@ check('牵灵引线：照纹按段位收费、双照一次照见两对、点空�
       const p2 = p1 && mod.findPair(board, cols, rows, skip);
       if (p1 && p2) {
         c.c.hint();
-        assert.strictEqual(c.vm().fx.text, '双照 · 少 1 息', '大圆满没一次照见两对');
+        assert.strictEqual(c.vm().fx.text, '双照 · 少 1 秒', '大圆满没一次照见两对');
         assert.strictEqual(lit(c.vm()), 4, '两对不同的灵石没同时亮起来');
-        assert.strictEqual(c.vm().progressText, (params.duration - 1) + ' 息', '双照仍要付 1 息');
+        assert.strictEqual(c.vm().progressText, (params.duration - 1) + ' 秒', '双照仍要付 1 秒');
         twin = true;
       }
       c.c.destroy();
@@ -2173,7 +2173,7 @@ check('牵灵引线：照纹按段位收费、双照一次照见两对、点空�
     const chip = d.vm().link.board.findIndex(function (v) { return v > 0; });
     d.c.tap(chip);
     d.c.tap(pair[0]);
-    assert.strictEqual(d.vm().progressText, before, '点空地被当成错配扣息了');
+    assert.strictEqual(d.vm().progressText, before, '点空地被当成错配扣时间了');
     assert.ok(!/少 2 息/.test(d.vm().fx.text), '点空地不该报错配');
     d.c.destroy();
   } finally { restoreClock(); }

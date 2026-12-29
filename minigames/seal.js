@@ -61,8 +61,8 @@ function create(ctx) {
     vm.progress = C.pct(pairsDone, pairs);
     vm.progressText = pairsDone + ' / ' + pairs + ' 对';
     vm.scoreText = '气窍 ' + pairsDone + ' / ' + pairs;
-    // 走通条件是把所有对子通开；时辰到还没通完才是失败。目标句只报时辰与进度。
-    vm.goal = '时辰 ' + timeLimit + ' 秒 · 已通 ' + pairsDone + ' / ' + pairs + ' 对';
+    // 走通条件是把所有对子通开；时间到还没通完才是失败。目标句只报时辰与进度。
+    vm.goal = '限时 ' + timeLimit + ' 秒 · 已通 ' + pairsDone + ' / ' + pairs + ' 对';
     vm.meter = { label: '已通气窍', value: pairsDone, max: pairs };
     vm.hint = vm.costText + ' · 翻牌 ' + flips + ' 次 · 入定照见剩 ' + hints + ' 次';
     vm.pair = { locked: locked, first: first, matched: pairsDone, flips: flips };
@@ -95,7 +95,7 @@ function create(ctx) {
     done = true;
     bag.clear();
     vm.phase = 'done';
-    vm.status = failed ? '时辰到' : '参悟已毕';
+    vm.status = failed ? '时间到' : '参悟已毕';
     render();
     ctx.finish({ passed: !failed, score: pairsDone, summary: summary });
   }
@@ -113,8 +113,8 @@ function create(ctx) {
       elapsed += 1;
       syncHud();
       if (elapsed >= timeLimit) {
-        // 时辰到还没通完＝没走完：失败。通完了只是慢，照样算走通。
-        finishOnce(true, '只通了 ' + pairsDone + ' 对，时辰到了');
+        // 时间到还没通完＝没走完：失败。通完了只是慢，照样算走通。
+        finishOnce(true, '只通了 ' + pairsDone + ' 对，时间到了');
         return;
       }
       render();

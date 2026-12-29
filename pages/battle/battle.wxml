@@ -51,20 +51,20 @@
     <view class="imm-row pressable" hover-class="pressable--on" bindtap="onToggleCode">
       <view class="imm-row__body">
         <text class="imm-row__name">{{copy.sections.battleCode}}</text>
-        <info title="战力码说明"><text class="imm-row__sub">不用同时在线：给对方一个码，打的是他的镜像</text></info>
+        <info title="约战码说明"><text class="imm-row__sub">不用同时在线：给对方一个码，打的是他的镜像</text></info>
       </view>
       <text class="imm-row__value">{{codeOpen ? copy.actions.collapse : copy.actions.expand}}</text>
     </view>
   </view>
 
   <view wx:if="{{codeOpen}}" class="imm-panel">
-    <text class="imm-panel__label">我的战力码</text>
+    <text class="imm-panel__label">我的约战码</text>
     <view class="code-box mt12">{{myCode}}</view>
-    <button class="imm-btn imm-btn--block mt12" bindtap="onCopyCode">复制我的战力码</button>
+    <button class="imm-btn imm-btn--block mt12" bindtap="onCopyCode">复制我的约战码</button>
     <view class="imm-strip mt16">
       <info title="镜像过招"><text>与朋友的镜像过招。粘贴对方发来的码，打的是他的镜像。</text></info>
     </view>
-    <input class="code-input mt12" value="{{inputCode}}" bindinput="onInputCode" placeholder="CW1- 开头的战力码" placeholder-class="code-ph" />
+    <input class="code-input mt12" value="{{inputCode}}" bindinput="onInputCode" placeholder="CW1- 开头的约战码" placeholder-class="code-ph" />
     <view class="imm-btn-row">
       <button class="imm-btn imm-btn--ghost imm-btn--sm" bindtap="onPasteCode">粘贴来码</button>
       <button class="imm-btn imm-btn--sm" bindtap="onMirrorFight">和对方切磋</button>

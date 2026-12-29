@@ -101,7 +101,7 @@ function timeLabel(ts) {
 
 function syncView(status) {
   if (status.conflict) {
-    return { label: '进度有冲突，请回洞府选择保留哪一份', tone: 'error' };
+    return { label: '进度有冲突，请回主页选择保留哪一份', tone: 'error' };
   }
   if (status.error) {
     return { label: '未同步：' + status.error, tone: 'error' };

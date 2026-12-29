@@ -153,7 +153,7 @@ function claimDaily(state) {
   if (room <= 0) {
     return {
       ok: false,
-      msg: '灵力已满（' + state.resources.qi + ' / ' + cap + '）：先练一局腾出空位，份例在这等你。',
+      msg: '灵力已满（' + state.resources.qi + ' / ' + cap + '）：先练一局腾出空位，每日奖励在这等你。',
       qiCap: cap,
       qiRoom: 0,
       full: true,
@@ -167,7 +167,7 @@ function claimDaily(state) {
   // 那个只能靠切磋与秘境挣——两种货币的分工从第一笔收入就要成立。
   state.resources.qi += gain;
   const added = checkTitles(state);
-  addLog(state, '领了今日参悟的份例：灵力 +' + gain + (lost > 0 ? '（气海只余 ' + room + ' 点，散 ' + lost + '）' : ''), 'daily');
+  addLog(state, '领了每日奖励：灵力 +' + gain + (lost > 0 ? '（气海只余 ' + room + ' 点，散 ' + lost + '）' : ''), 'daily');
   return { ok: true, qi: gain, quota: w.daily.qi, lost: lost, room: room, stone: 0, newTitles: added, qiCap: cap };
 }
 
@@ -238,7 +238,7 @@ function questStatus(state) {
   const steps = [
     { key: 'practice', label: '参悟一局', done: Math.floor(num(d.count, 0)) >= 1 },
     { key: 'battle', label: '切磋或探秘境一场', done: Math.floor(num(d.battleWins, 0)) >= 1 },
-    { key: 'fene', label: '领今日份例', done: !!d.claimed },
+    { key: 'fene', label: '领每日奖励', done: !!d.claimed },
   ];
   const doneCount = steps.filter(function (s) { return s.done; }).length;
   const claimed = !!d.questClaimed;
@@ -257,11 +257,11 @@ function questStatus(state) {
 function claimQuest(state) {
   checkDaily(state);
   const st = questStatus(state);
-  if (st.claimed) return { ok: false, msg: '今日三课的奖励已经领过了' };
+  if (st.claimed) return { ok: false, msg: '今日任务的奖励已经领过了' };
   if (!st.ready) return { ok: false, msg: '还有 ' + (st.total - st.doneCount) + ' 件事没做，做完才能领' };
   state.daily.questClaimed = true;
   state.resources.stone += st.stone;
-  addLog(state, '今日三课全成，灵石 +' + st.stone, 'daily');
+  addLog(state, '每日任务全成，灵石 +' + st.stone, 'daily');
   return {
     ok: true,
     stone: st.stone,

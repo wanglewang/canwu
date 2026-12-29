@@ -32,7 +32,7 @@ const PRACTICE_METHODS = [
   {
     id: 'recite', name: '背功法口诀', game: 'memory', theme: 'recite', twist: 'recite',
     desc: '口诀次第闪过，按原序点回。看漏了可以抢记，赌自己记住了多少。',
-    tip: '点错罚 1.5 息、连断；整轮记岔折 1 盏心神',
+    tip: '点错罚 1.5 秒、连断；整轮记岔折 1 盏心神',
     base: 38,
     params: { grid: 9, cols: 3, startLen: 2, maxRound: 7, flashMs: 560, gapMs: 260, msPerNote: 480 },
   },
@@ -71,7 +71,7 @@ const PRACTICE_METHODS = [
   {
     id: 'linkpair', name: '牵灵引线', game: 'link', theme: 'linkpair', twist: 'linkpair',
     desc: '同纹灵石两两相契，牵一条灵线把这一对收回来；越往后折数收得越紧。',
-    tip: '错配或连不上都少 2 息，时辰到还没收干净就是失败',
+    tip: '错配或连不上都少 2 秒，时间到还没收干净就是失败',
     base: 34,
     // cols / rows / kinds 由 LINK_LEVELS 按档整表覆盖，这里只是简单档的种子。
     // duration 不写种子：它由 linkDurationAt(关号) 现算，写一个没人读的 55 只会
@@ -94,7 +94,7 @@ const PRACTICE_METHODS = [
   {
     id: 'shudu', name: '推填九宫', game: 'sudoku', theme: 'shudu', twist: 'shudu',
     desc: '九宫盘上留着空格，每行、每列、每宫都要把 1 到 9 各填一遍；填错一格会被记下。',
-    tip: '填错一格罚 10 秒，时辰到还没填完就是失败',
+    tip: '填错一格罚 10 秒，时间到还没填完就是失败',
     base: 38,
     // 盘面规格 / 挖洞数 / 时限由 SUDOKU_LEVELS 按难度档注入，这里不写死 4×4。
     params: {},
@@ -180,15 +180,15 @@ const FAIL_TEXT = {
   tempo: null,
   lights: '阵溃：余量走完仍没全亮',
   mines: '心神耗尽，这一局没探完',
-  seal: '时辰到，对子没解完',
-  link: '时辰到，还剩对子没接上',
+  seal: '时间到，对子没解完',
+  link: '时间到，还剩对子没接上',
   match: null,
-  sudoku: '时辰到，还剩格没填',
+  sudoku: '时间到，还剩格没填',
   merge: '盘满且无同数，推不动',
-  schulte: '时辰到，还没点完',
+  schulte: '时间到，还没点完',
   klotski: '步数用尽，主块未脱身',
   pushbox: '推数用尽，石箱未全入位',
-  biggest: '时辰到，轮数没走完',
+  biggest: '时间到，轮数没走完',
 };
 
 function failTextOf(gameId) {
@@ -654,7 +654,7 @@ function linkPerPairAt(level) {
 // 盘面台阶（换章）与关内台阶（预算）分开承担：换章时辰会变长，但每对只会更紧。
 // 向下取整而不是四舍五入：取整只会让实际每对预算比名义值更紧，方向永远朝难；
 // 四舍五入在换章时会把 46.27 抬成 46、53.78 抬成 54，实际每对从 3.83 息涨到
-// 3.86 息——界面上就会出现「每对时辰 3.83 → 3.86」这种往松走的假台阶。
+// 3.86 息——界面上就会出现「每对耗时 3.83 → 3.86」这种往松走的假台阶。
 function linkDurationAt(level) {
   const lv = Math.max(1, Math.min(levelData.LEVEL_MAX, Math.round(level) || 1));
   const board = linkBoardAt(lv);
@@ -978,10 +978,10 @@ const SPEED_KEY = 'speed';
 const FIELD_LABELS = {
   interval: '灵光间隔', flashMs: '亮起时长', gapMs: '闪烁间隔', windowMs: '相生之窗', msPerNote: '每字限时',
   shuffleMs: '水流变阵', flipMs: '翻牌停留', window: '判定窗', speed: '气机收敛',
-  chainGoal: '连生目标', maxRound: '口诀轮数', segments: '步法段数', beats: '息数',
+  chainGoal: '连生目标', maxRound: '口诀轮数', segments: '步法段数', beats: '秒数',
   scramble: '打乱步数', mines: '禁制数', pairs: '气窍对数', decoys: '影子数',
   startLen: '起始字数', baseLen: '每步长度', steps: '最少步数',
-  duration: '时辰', timeLimit: '时辰', hearts: '心神', startTiles: '起手块',
+  duration: '限时', timeLimit: '限时', hearts: '心神', startTiles: '起手块',
   penaltySec: '点错罚', capFactor: '推数预算', budgetSlack: '步数余量',
   // 结构键：换章时真正换了盘面的那些数。以前 levelDelta 的候选列里没有它们，
   // 于是「气窍 5 → 6 对」「要合出 128 → 256」这种玩家一眼就看见的变化，
@@ -989,7 +989,7 @@ const FIELD_LABELS = {
   cols: '盘面列', rows: '盘面行', size: '盘面', kinds: '纹种', holes: '待填格',
   count: '每批数目', rounds: '批数', target: '合出', minOpt: '最优下限', maxOpt: '最优上限',
   boxes: '石箱', walls: '壁垒', minSteps: '最优下限', hiSteps: '最优上限',
-  missCost: '认错罚息', grid: '盘面', nearGap: '数距',
+  missCost: '认错罚秒', grid: '盘面', nearGap: '数距',
 };
 
 function capFor(key, src) {
@@ -1378,7 +1378,7 @@ function levelSpecItems(method, q, limit) {
   if (num(q.hands)) out.push(q.hands >= 2 ? '双手' : '单手');
   if (q.meter) out.push('拍号 ' + q.meter);
   if (num(q.bars)) out.push(Math.round(q.bars) + ' 小节');
-  if (num(q.beats)) out.push(q.beats + ' 息');
+  if (num(q.beats)) out.push(q.beats + ' 秒');
   if (num(q.mines)) out.push('禁制 ' + q.mines);
   if (num(q.holes)) out.push('待填 ' + q.holes + ' 格');
   if (num(q.pairs)) out.push('气窍 ' + q.pairs + ' 对');
@@ -1400,11 +1400,11 @@ function levelSpecItems(method, q, limit) {
   if (num(q.capFactor)) out.push(labelOf(method, 'capFactor') + ' ×' + q.capFactor.toFixed(2));
   // 灵纹连线的总时辰换章时会被盘变大顶上去，能比的是「一对平均给几息」。
   if (method && method.game === 'link' && num(q.duration) && num(q.cols) && num(q.rows)) {
-    out.push('每对 ' + (q.duration / linkPairsOf(q)).toFixed(2) + ' 息');
+    out.push('每对 ' + (q.duration / linkPairsOf(q)).toFixed(2) + ' 秒');
   } else if (method && method.game === 'match' && num(q.duration)) {
     out.push('预算 ' + Math.round(q.duration) + ' 手');
-  } else if (num(q.duration)) out.push('时辰 ' + Math.round(q.duration) + ' 秒');
-  else if (num(q.timeLimit)) out.push('时辰 ' + Math.round(q.timeLimit) + ' 秒');
+  } else if (num(q.duration)) out.push('限时 ' + Math.round(q.duration) + ' 秒');
+  else if (num(q.timeLimit)) out.push('限时 ' + Math.round(q.timeLimit) + ' 秒');
   return out.slice(0, limit || 3);
 }
 
@@ -1427,8 +1427,8 @@ function levelSpanItems(method, from, to, limit) {
   // 灵纹连线连总时辰也不报，报「一对平均给几息」——盘变大本来就该多给时间。
   if (method && method.game === 'link' && num(from.duration) && num(to.duration)
     && num(from.cols) && num(from.rows) && num(to.cols) && num(to.rows)) {
-    add('每对时辰 ' + (from.duration / linkPairsOf(from)).toFixed(2)
-      + ' → ' + (to.duration / linkPairsOf(to)).toFixed(2) + ' 息');
+    add('每对耗时 ' + (from.duration / linkPairsOf(from)).toFixed(2)
+      + ' → ' + (to.duration / linkPairsOf(to)).toFixed(2) + ' 秒');
     skip.duration = true;
   } else if (num(from.duration) && num(to.duration) && to.duration < from.duration) {
     pair('duration');
@@ -1563,13 +1563,13 @@ function levelDelta(method, level) {
     const b = perPair(now);
     // 只报「变紧」。换段时对数从 12 跳到 14，总时辰是整数秒、每对的粒度跟着变细，
     // 四舍五入后可能高 0.01 息——那是取整的回弹，不是这一关变松了。
-    // 把回弹写成「每对时辰 5.42 → 5.43」等于告诉玩家这一关更好过，比不报更糟。
+    // 把回弹写成「每对耗时 5.42 → 5.43」等于告诉玩家这一关更好过，比不报更糟。
     // 换段那一关一律不报：每对预算本来就是「段末接下一段段首」，跨段是连续的，
     // 于是这段交界处的差只剩取整抖动（实测第 501 关 2.81 → 2.80，一条 0.4% 的假台阶，
     // 排在「盘面 7×10 换盘」旁边的三名之内，玩家只会读成写错了）。
     // 段内逐关的 0.04–0.05 息是真台阶（21 对的取整粒度就是 1/21），照报。
     if (!chStart && Number(b) < Number(a)) {
-      out.push({ key: 'perPair', label: '每对时辰', text: '每对时辰 ' + a + ' → ' + b + ' 息' });
+      out.push({ key: 'perPair', label: '每对耗时', text: '每对耗时 ' + a + ' → ' + b + ' 秒' });
     }
     return out.slice(0, chStart ? 3 : 2);
   }
@@ -1668,7 +1668,7 @@ function levelDelta(method, level) {
     }
     if (out.length === 1) {
       out.push({ key: 'sameBoard', label: '本章',
-        text: '这一章沿用同一副盘，改的是时辰与节奏' });
+        text: '这一章沿用同一副盘，改的是限时与节奏' });
     }
     // 换章不报时间类：那些数一律回弹给读盘，报出来只会像「变简单了」。
     return out;
@@ -1695,12 +1695,12 @@ function stageSpec(method, level) {
     .map(function (x) { return x.text; }).join(' · ');
   let out = c.label + '（' + c.name + '）· '
     + (spec ? '本段换了一副：' + spec
-      : (method && method.game === 'match' ? '沿用上一副盘，改的是手数与节奏' : '沿用上一副盘，改的是时辰与节奏'));
+      : (method && method.game === 'match' ? '沿用上一副盘，改的是手数与节奏' : '沿用上一副盘，改的是限时与节奏'));
   // 并蒂引的容错按段收（见 LINK_FAIR），它不是「本关变化」，所以不进 levelDelta 的额度，
   // 挂在这一句常驻规格里：玩家一进段就知道这一段的死局与照纹各有几次。
   if (method && method.game === 'link') {
     const f = linkFairOf(level);
-    out += ' · 自移 ' + f.reshuffles + ' 次' + (f.shuffleCost ? '（每次 ' + f.shuffleCost + ' 息）' : '')
+    out += ' · 自移 ' + f.reshuffles + ' 次' + (f.shuffleCost ? '（每次 ' + f.shuffleCost + ' 秒）' : '')
       + ' · 照纹 ' + (f.hints >= 99 ? '不限' : f.hints + ' 次');
   }
   // 三秀的石皮封印与原价重排是同一性质：按段给、段内恒定，不是「这一关比上一关变了什么」。
@@ -1799,7 +1799,7 @@ function labelOf(method, key) {
   // 同一个键在不同门里不是同一件事：三连互换的 kinds 是花色，灵纹连线的是纹样。
   if (key === 'kinds') return method && method.game === 'match' ? '花色' : '灵纹';
   // 三秀的 duration 是手数预算（步数制），其余门仍是秒表时辰。
-  if (key === 'duration') return method && method.game === 'match' ? '手数' : '时辰';
+  if (key === 'duration') return method && method.game === 'match' ? '手数' : '限时';
   if (key === 'cols') return '盘面宽';
   if (key === 'rows') return '盘面高';
   return LEVEL_LABELS[key] || FIELD_LABELS[key] || key;
@@ -1876,7 +1876,7 @@ function stageDetail(method, stageIndex) {
     // 对数也要读 linkPairsOf：满盘时它恰好就是 cols*rows/2，但分母只许从这一处出。
     const pairs = linkPairsOf(now);
     brief = now.cols + '×' + now.rows + ' 盘 · ' + pairs + ' 对 · ' + now.kinds + ' 种灵纹 · '
-      + now.duration + ' 息 · 每对 ' + (now.duration / pairs).toFixed(2) + ' 息 · 连线只准 '
+      + now.duration + ' 秒 · 每对 ' + (now.duration / pairs).toFixed(2) + ' 秒 · 连线只准 '
       + now.turns + ' 折 · 满盘无缺口';
   } else if (method && method.game === 'tempo') {
     // 这一门的段差是「换了一副谱」，不是「快了几毫秒」：谱型 / 手数 / 提示三样写在一句里，
@@ -1935,8 +1935,8 @@ const STAGE_RULES = {
     // 十局才发生一次的事上（实测 0.10 次/局），解锁了也看不见。
     // 现在：照纹从 2 息降到 1 息（仍要付），大圆满把「照见一对」变成「一次照见两对」——
     // 多给的是「一次看两处」，不是「不花钱」。
-    { at: 3, name: '照纹', short: '提示少扣 1 息', desc: '大成起「照纹」少扣 1 息（仍要付）：卡局时不必再为这两息犹豫' },
-    { at: 5, name: '双照', short: '一次照见两对', desc: '大圆满起「照纹」一次照见两对（四枚），仍是 1 息：省一次来回找，路径还得自己连' },
+    { at: 3, name: '照纹', short: '提示少扣 1 秒', desc: '大成起「照纹」少扣 1 秒（仍要付）：卡局时不必再为这两秒犹豫' },
+    { at: 5, name: '双照', short: '一次照见两对', desc: '大圆满起「照纹」一次照见两对（四枚），仍是 1 秒：省一次来回找，路径还得自己连' },
   ],
   // 十二原则第十一节：阶段新法要「加规则」而不是「减难度」，便利必须留明码代价。
   // 步数制下代价从「扣息」变成「降评级」：照畦 / 重排仍要付，只是练到后面降得更轻；

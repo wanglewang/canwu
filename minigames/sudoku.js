@@ -7,7 +7,7 @@
 // 与「记序复现」的区别也很清楚：那里是记位置、这里是推数字，靠的是排除法不是记性。
 //
 // 一局一盘：盘面按难度给规格（4×4 / 6×6 / 9×9），宫格与待填数由本段注入。
-// 填满且全对即完成；填错一格罚 10 秒（数落错了地方，得回头改），时辰到还没填完是失败 F。
+// 填满且全对即完成；填错一格罚 10 秒（数落错了地方，得回头改），时间到还没填完是失败 F。
 // 得分看用时（含罚时）：剩 1 秒 10 分、另加 200 保底。评级已退役，只留结论与分数，
 // 准备页与说明页照同一份数写，局内只报下一条线。
 
@@ -289,13 +289,13 @@ function create(ctx) {
     vm.hint = costText + ' · 本段 ' + size + '×' + size;
   }
 
-  // 只有两种结局：填满且全对（走通），或时辰到还没填完（失败）。用时只进得分。
+  // 只有两种结局：填满且全对（走通），或时间到还没填完（失败）。用时只进得分。
   function finishOnce(failed, summary) {
     if (done) return;
     done = true;
     bag.clear();
     vm.phase = 'done';
-    vm.status = failed ? '时辰到' : '填满';
+    vm.status = failed ? '时间到' : '填满';
     render();
     ctx.finish({
       passed: !failed,
@@ -326,8 +326,8 @@ function create(ctx) {
   }
 
   function finishTimeUp() {
-    C.flash(vm, '时辰到 · 没填完', 'bad');
-    finishOnce(true, '时辰到，还剩 ' + (n - filledCount()) + ' 格没填');
+    C.flash(vm, '时间到 · 没填完', 'bad');
+    finishOnce(true, '时间到，还剩 ' + (n - filledCount()) + ' 格没填');
   }
 
   function place(v) {

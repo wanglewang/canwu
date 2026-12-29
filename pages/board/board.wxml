@@ -69,12 +69,12 @@
         <text class="imm-row__sub">{{item.realmName}}</text>
       </view>
       <text class="imm-row__value">{{item.metric}}</text>
-      <!-- 打不了自己，也不打没上传战绩的占位行；只对别人开「破记录」。 -->
-      <text wx:if="{{!item.isMe}}" class="duel-link pressable" hover-class="pressable--on" data-uid="{{item.uid}}" bindtap="onChallenge">破记录</text>
+      <!-- 打不了自己，也不打没上传战绩的占位行；只对别人开「破纪录」。 -->
+      <text wx:if="{{!item.isMe}}" class="duel-link pressable" hover-class="pressable--on" data-uid="{{item.uid}}" bindtap="onChallenge">破纪录</text>
     </view>
   </view>
 
-  <!-- 破记录：先挑对方练过的一门，再进那一关的盘面比一场。
+  <!-- 破纪录：先挑对方练过的一门，再进那一关的盘面比一场。
        不推进自己的关卡，只比评级与分数——弹层里把这句话写在明处。 -->
   <view class="mask" wx:if="{{challenge}}" bindtap="onCloseChallenge">
     <view class="modal" catchtap="noop">

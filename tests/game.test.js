@@ -124,7 +124,7 @@ check('非法存档码被拒绝', function () {
     '畸形加速倍率没夹住：' + back.buff.multiplier);
 });
 
-check('每日份例不会因时钟回拨而重开', function () {
+check('每日奖励不会因时钟回拨而重开', function () {
   const s = game.createNewState();
   s.daily.date = '2099-12-31';
   s.daily.count = 3;
@@ -249,7 +249,7 @@ check('道号与道相可改，头像补丁不再生效', function () {
   assert.strictEqual(s.portrait, 3);
 });
 
-check('战力码可解析且能打镜像', function () {
+check('约战码可解析且能打镜像', function () {
   const s = game.createNewState();
   s.resources.qi = 100000;   // 参悟要先付灵力，这些断言测公式、不测钱包
   const code = game.battleCode(s);
@@ -693,7 +693,7 @@ check('四个属性各有一件正事：真元换气海、悟性省灵力、身�
 
 
 // ---------------------------------------------------------------- 份例：装多少领多少
-check('份例按空位领：气海装不下的部分散去，并照实报出散了多少', function () {
+check('每日奖励按空位领：气海装不下的部分散去，并照实报出散了多少', function () {
   const economy = require('../data/economy.js');
   const s = game.createNewState();
   s.daily.count = 3;
@@ -703,16 +703,16 @@ check('份例按空位领：气海装不下的部分散去，并照实报出散�
   const r = game.claimDaily(s);
   assert.strictEqual(r.ok, true, '有空位却领不了：' + r.msg);
   assert.strictEqual(r.qi, 21, '领到的不是空位那 21 点');
-  assert.strictEqual(r.quota, economy.DAILY_QI, '份例总额没如实报出');
+  assert.strictEqual(r.quota, economy.DAILY_QI, '每日奖励总额没如实报出');
   assert.strictEqual(r.lost, economy.DAILY_QI - 21, '散去的点数对不上');
   assert.strictEqual(s.resources.qi, cap, '领完没有刚好装满气海');
   assert.strictEqual(s.daily.claimed, true, '领过之后没有标记');
   // 同一天再点一次：拒绝，且不能再加。
   const again = game.claimDaily(s);
-  assert.strictEqual(again.ok, false, '份例一天能领两次');
+  assert.strictEqual(again.ok, false, '每日奖励一天能领两次');
 });
 
-check('份例在气海一点空位都没有时拒领，且说明是满池不是次数不够', function () {
+check('每日奖励在气海一点空位都没有时拒领，且说明是满池不是次数不够', function () {
   const s = game.createNewState();
   s.daily.count = 3;
   s.resources.qi = game.qiCap(s);

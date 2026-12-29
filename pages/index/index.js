@@ -106,7 +106,7 @@ Page({
         const quest = questView(ov.quest);
         const questRaw = ov.quest || { doneCount: 0, total: 3, claimed: false, ready: false };
 
-        let questText = '三课 ' + questRaw.doneCount + ' / ' + questRaw.total;
+        let questText = '任务 ' + questRaw.doneCount + ' / ' + questRaw.total;
         if (questRaw.claimed) questText += ' · 今日已领';
         else if (questRaw.ready) questText += ' · 可领奖';
         else questText += ' · 尚差 ' + Math.max(0, questRaw.total - questRaw.doneCount) + ' 件';
@@ -205,7 +205,7 @@ Page({
         if (!this.data.dailyReady) return;
         const r = store.commitCritical(function (s) { return engine.claimDaily(s); });
         if (!r.ok) { toast(r.msg); this.refresh(); return; }
-        let msg = '份例已领：灵力 +' + r.qi;
+        let msg = '每日奖励已领：灵力 +' + r.qi;
         if (r.lost > 0) msg += '（气海只余 ' + r.room + ' 点，余下 ' + r.lost + ' 散去）';
         toast(msg);
         this.refresh();
@@ -214,7 +214,7 @@ Page({
     onClaimQuest: function () {
         const r = store.commitCritical(function (s) { return engine.claimQuest(s); });
         if (!r.ok) { toast(r.msg); this.refresh(); return; }
-        toast('今日三课全成：灵石 +' + r.stone);
+        toast('每日任务全成：灵石 +' + r.stone);
         this.refresh();
     },
 

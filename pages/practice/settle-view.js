@@ -77,7 +77,7 @@ function buildResult(res, ctx) {
       secondary: copy.UI.actions.goSkills,
     };
   } else if (mode === 'duel') {
-    // 破记录切磋：打对方那一关的盘面，走独立的 applyDuel——只比分、只发灵石，
+    // 破纪录切磋：打对方那一关的盘面，走独立的 applyDuel——只比分、只发灵石，
     // 一行都不碰 applyPractice，所以关卡进度、参悟次数、段位全部原样不动。
     const d = ctx.duel || {};
     const r = store.commitCritical(function (s) {
@@ -250,7 +250,7 @@ function buildResult(res, ctx) {
         : '立下本门首个纪录：' + (res.score || 0) + ' 分。');
     } else if (!r.newRecord && r.bestScore > 0) notes.push('本门最佳 ' + r.bestScore + ' 分，这回 ' + (res.score || 0) + ' 分。');
     if (r.fortune && !shown.fortune) notes.push(r.fortune.text);
-    if (r.dailyReady) notes.push('今日参悟已满，回洞府可领份例。');
+    if (r.dailyReady) notes.push('今日参悟已满，回主页可领每日奖励。');
     rv = {
       kind: 'practice',
       passed: passed,

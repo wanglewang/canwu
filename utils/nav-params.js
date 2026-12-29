@@ -27,7 +27,7 @@ function skillIdOf(query) {
   return (query && query.skillId) || lastSkill() || '';
 }
 
-// 一次性传参：发起破记录切磋前先写好对手那一关的信息，参悟页 onLoad 读完即清。
+// 一次性传参：发起破纪录切磋前先写好对手那一关的信息，参悟页 onLoad 读完即清。
 // 走 globalData 而不是 query：竞技参数里有对方关号与分数，拼在 URL 上既长又难看，
 // 而且从分享深链进来时这些参数就不该生效（那是回放，不是同一次挑战）。
 function setDuel(duel) {

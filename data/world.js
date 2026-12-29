@@ -14,9 +14,9 @@ const TIERS = [
   { key: 'none', name: '未入门', threshold: 0, bonus: 0, color: '#9aa39a', desc: '一关未通，暂无属性加成' },
   { key: 'entry', name: '入门', threshold: 10, bonus: 1, color: '#3d8c74', desc: '属性加成 ×1' },
   { key: 'minor', name: '小成', threshold: 50, bonus: 1.8, color: '#2f6b5b', desc: '属性加成 ×1.8' },
-  { key: 'major', name: '大成', threshold: 200, bonus: 2.8, color: '#b8893b', desc: '属性加成 ×2.8，本门新法从这一档起逐条解锁' },
+  { key: 'major', name: '大成', threshold: 200, bonus: 2.8, color: '#b8893b', desc: '属性加成 ×2.8，进阶机制从这一档起逐条解锁' },
   { key: 'full', name: '圆满', threshold: 500, bonus: 4, color: '#b4453c', desc: '属性加成 ×4' },
-  { key: 'perfect', name: '大圆满', threshold: 1000, bonus: 5, color: '#8a5cb0', desc: '属性加成 ×5，本门新法开到最后一条' },
+  { key: 'perfect', name: '大圆满', threshold: 1000, bonus: 5, color: '#8a5cb0', desc: '属性加成 ×5，进阶机制开到最后一条' },
 ];
 
 // 评级已整体退役：走通就是走通，失败就是失败，没有第二档收益或颜色。
@@ -98,7 +98,7 @@ const WORLDS = [
 const DAILY_CHANCES = [
   { key: 'cross', text: '今日气机活络，换一门没连着练的功法，这一局能省 8% 灵力。', action: 'skills' },
   { key: 'duel', text: '同门今日多在论道，去切磋一场，赢得的灵石能添些布阵本钱。', action: 'battle' },
-  { key: 'idle', text: '灵脉渐满，先去闭关收一池灵力，参悟才接得上。', action: 'home' },
+  { key: 'idle', text: '灵脉渐满，先回主页打坐收一池灵力，参悟才接得上。', action: 'home' },
   { key: 'secret', text: '秘境今日风平，探一处，首过也有一笔灵石。', action: 'secret' },
   { key: 'log', text: '翻翻修行日志，看看这些天的进境走到了哪一步。', action: 'log' },
   { key: 'guide', text: '说明页记着各门的新法，去看看有没有该用上的。', action: 'guide' },

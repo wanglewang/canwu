@@ -259,14 +259,14 @@ check('耗气修正口径收进说明页，准备页不算不渲染', function (
   assert.ok(/境界超限（超可修上限时 ×1\.5）/.test(help), '说明页没写境界超限的修正口径');
 });
 
-// 突破结算的金按钮写「回洞府」=主页，但 onPrimary 走 onBack()：
+// 突破结算的金按钮写「回主页」，但 onPrimary 走 onBack()：
 // 从人物页 navigateTo 进来时栈深>1，navigateBack 回的是人物页，按钮说了谎。
-check('结算「回洞府」按钮真的回主页，不是回来源页', function () {
+check('结算「回主页」按钮真的回主页，不是回来源页', function () {
   const js = readPracticePage();
   const start = js.indexOf('onPrimary: function');
   const body = js.slice(start, js.indexOf('onStay: function', start));
   assert.ok(body.indexOf('switchTab({ url: ') >= 0 && body.indexOf('/pages/index/index') >= 0,
-    '突破结算点「回洞府」没走 switchTab 回主页');
+    '突破结算点「回主页」没走 switchTab 回主页');
 });
 
 check('所有弹窗统一「次操作在左、主操作在右」，原生弹窗按钮不超 4 字', function () {
@@ -760,9 +760,9 @@ check('局内速记只列已解锁的进阶机制，收起态不吓新手', func
   // 阶段新法的名字按档归进点开的收益面板（tier-row__law），未到的档压暗但仍可查；
   // 准备屏不再单列一行速记，也没给新法单独立折叠块。
   assert.ok(/tier-row__law/.test(wxml) && /laws\.map/.test(readPracticePage()),
-    '各档收益面板没接本门新法');
+    '各档收益面板没接进阶机制');
   assert.ok(!/stageBrief|onToggleStage|onToggleArchive/.test(wxml + readPracticePage()),
-    '本门新法 / 简介又在准备屏立了折叠块');
+    '进阶机制 / 简介又在准备屏立了折叠块');
   assert.ok(!/guide__inline-more/.test(wxml), '速记里又塞了一遍未解锁的规则');
   for (const id of Object.keys(practice.STAGE_RULES)) {
     for (const r of practice.STAGE_RULES[id]) {
@@ -808,7 +808,7 @@ check('阶段新法可关：只有「改规矩」的才给开关，关了真的�
   assert.deepStrictEqual(engine.twistsOff(s, 'tuna'), [], '开回来之后还挂着关闭记录');
 });
 
-check('局内代价句用阿拉伯数字，与 HUD 的「余 12.3 息」同一套写法', function () {
+check('局内代价句用阿拉伯数字，与 HUD 的「余 12.3 秒」同一套写法', function () {
   const practice = require('../data/practice.js');
   const bad = [];
   for (const m of practice.PRACTICE_METHODS) {
@@ -834,12 +834,12 @@ check('「圆满」是段位名：任何玩法都不许拿它讲评级', functio
   assert.ok(/再做一点就完成/.test(common), '目标句没有统一的走通口径');
 });
 
-check('「息」有解释：HUD、香炷与罚时都按它走，名词速查里查得到', function () {
+check('计时单位只有「秒」：术语表不再收「息」，局内一律不出现它', function () {
   const copy = read('data/copy.js');
-  assert.ok(/key: 'xi', name: '息'/.test(copy), '术语表没有「息」，玩家不知道一息是多久');
-  assert.ok(/一息即一秒/.test(copy), '「息」没说清等于几秒');
-  assert.ok(/息/.test(read('data/guides.js')) && /一息即一秒/.test(read('data/guides.js')),
-    '玩法说明的盘上所见里也该有「息」');
+  assert.ok(!/key: 'xi', name: '息'/.test(copy), '术语表还收着「息」：计时已统一用秒，换算词条该删');
+  assert.ok(!/一息即一秒/.test(copy), '「一息即一秒」的换算口径不该再出现');
+  assert.ok(!/[0-9] ?息|一息|息数|罚息|扣息|剩息|息尽/.test(read('data/guides.js')),
+    '玩法说明还在用「息」当计时单位');
 });
 
 check('八套经典玩法落地：注册、黄阶定位、盘面与方向键都接进页面', function () {
@@ -1170,7 +1170,7 @@ check('术语解释：组件、词典与指南速查读同一份数据', functio
     keys.add(t.key);
   }
   assert.ok(copy.TERMS.length >= 15, '术语词典覆盖不足');
-  assert.strictEqual(copy.termOf('fene').name, '份例', 'termOf 查不到术语');
+  assert.strictEqual(copy.termOf('fene').name, '每日奖励', 'termOf 查不到术语');
   assert.strictEqual(copy.termOf('not-exist'), null, 'termOf 对未知 key 应返回 null');
   let used = 0;
   for (const rel of WXML) {
@@ -1277,7 +1277,7 @@ check('指南目录按新手阅读流排：先挂机保底与资源，主动玩�
   for (const m of src.matchAll(/title: '[一二三四五六七八九十]+ · ([^']+)'/g)) names.push(m[1]);
   assert.deepStrictEqual(names, [
     '怎么变强', '离线吐纳之规', '灵力与灵石', '战力从哪来', '段位与境界',
-    '参悟与盘面', '切磋与战力码', '称号与道牒',
+    '参悟与盘面', '切磋与约战码', '称号与道牒',
     '存档与换设备', '成就与榜单',
   ], '指南目录顺序又变了：新手要先搞懂挂机保底与资源，再学主动玩法');
   assert.ok(/SECTIONS\.push\(glossarySection\('十一'\)\)/.test(src), '名词速查不在最后一节');
@@ -1334,7 +1334,7 @@ check('功法图鉴：未习得也能查全玩法、收益与习得路径', func
   assert.ok(/getSkillDetail\(/.test(js), '藏经阁没有从引擎取图鉴详情');
   assert.ok(/onPrimary: function/.test(js) && /onToggleGuide: function/.test(js), '图鉴缺主按钮或玩法展开');
   assert.ok(/detail\.guide\.steps/.test(wxml) && /detail\.guide\.terms/.test(wxml), '弹窗没展示玩法步骤与盘面符号');
-  assert.ok(/detail\.gainLines/.test(wxml) && /detail\.stageRules/.test(wxml), '弹窗没写练成收益与本门新法');
+  assert.ok(/detail\.gainLines/.test(wxml) && /detail\.stageRules/.test(wxml), '弹窗没写练成收益与进阶机制');
   assert.ok(/detail\.unlock\.(label|text|hint|percent)/.test(wxml), '弹窗没写习得路径与进度');
   assert.ok(/bindtap="openDetail"/.test(wxml) && /onCardAction/.test(wxml) && /item\.actionText/.test(wxml),
     '卡片没有明确的可点详情 / 动作入口');
@@ -1943,7 +1943,7 @@ check('洞天宝库：读数卡现算、筛选按已持品阶生成、典藏可�
   const nav = require('../data/navigation.js');
   const wxml = read('pages/skills/skills.wxml');
   const js = read('pages/skills/skills.js');
-  assert.strictEqual(copy.UI.mast.bagTitle, '洞天宝库');
+  assert.strictEqual(copy.UI.mast.bagTitle, '背包');
   assert.ok(/copy\.mast\.bagTitle/.test(wxml) && /copy\.mast\.bagKicker/.test(wxml),
     '页头标题与眉标没走文案真源');
   assert.ok(/copy\.bagPage\.statOwned/.test(wxml) && /copy\.bagPage\.statOwn/.test(wxml)
@@ -2465,7 +2465,7 @@ check('国风色板与盘面读数：矿物色不回退、奶油棋盘、读数�
   // 四、读数条不得挑门：并蒂引按剩余息读，其余门报剩余档位，都要摆一条，
   // 只是进度格按本门口径换成已收对数或计量值。
   assert.ok(/showReadout: true/.test(common), 'vm.extras 没有读数条的默认位');
-  assert.ok(!/vm\.extras\.showReadout = false/.test(link), '并蒂引把读数条关掉了，剩余息就看不见');
+  assert.ok(!/vm\.extras\.showReadout = false/.test(link), '并蒂引把读数条关掉了，剩余时间就看不见');
   assert.ok(/vm\.extras\.showReadout/.test(wxml), '读数条没挂上盘面');
   assert.ok(/readout__field\b/.test(wxml) && /readout__field\b/.test(wxss),
     '读数格没有样式落点');
@@ -3021,7 +3021,7 @@ check('局内与结算的盘面规格取自同一份 stageDetail', function () {
   assert.ok(/k: copy\.UI\.labels\.boardChange/.test(js), '结算没列本关变化');
 });
 
-check('主页把今日份例摆在明处，称号与境界签同样用金框胶囊，仙榜留在宗门', function () {
+check('主页把今日奖励摆在明处，称号与境界签同样用金框胶囊，仙榜留在宗门', function () {
   const copy = require('../data/copy.js');
   const profileJs = read('pages/profile/profile.js');
   const profileWxml = read('pages/profile/profile.wxml');
@@ -3067,7 +3067,7 @@ check('主页把今日份例摆在明处，称号与境界签同样用金框胶�
   assert.ok(/onMeditate: function/.test(indexJs) && /onClaimDaily: function/.test(indexJs)
     && /onClaimQuest: function/.test(indexJs), '日常领取操作没随日常四行迁到宗门');
   assert.ok(/dailyCount/.test(indexWxml) && /dailyLeft/.test(indexWxml),
-    '执事堂弹层里今日份例未达三次前仍是隐形行');
+    '执事堂弹层里今日奖励未达三次前仍是隐形行');
   assert.ok(/sect-spot__dot/.test(indexWxml) && /bizDot/.test(indexJs),
     '执事堂热区缺可领红点');
   // 资源是顶部 HUD：两枚小图标胶囊贴在页头下方，点开各自详情弹层，不再铺在身份卡下的面板里。
@@ -3458,7 +3458,7 @@ check('准备页规则句全收进说明不丢失，其余页解释句藏在问�
     .replace(/<!--[\s\S]*?-->/g, '')
     .replace(/<info\b[^>]*>[\s\S]*?<\/info>/g, '');
   const ruleLines = [
-    '走通第 1000 关即大圆满', '冲关不成，退一半', '回洞府闭关可补上',
+    '走通第 1000 关即大圆满', '冲关不成，退一半', '回主页打坐可补上',
   ];
   const help = read('data/help.js');
   assert.ok(/每局生效|逐条解锁/.test(help), '新法生效口径没进说明页');

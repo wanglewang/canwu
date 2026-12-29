@@ -263,14 +263,14 @@ function battleCode(state) {
 }
 
 function parseBattleCode(code) {
-  if (typeof code !== 'string') return { ok: false, msg: '战力码格式不对' };
+  if (typeof code !== 'string') return { ok: false, msg: '约战码格式不对' };
   const parts = code.trim().toUpperCase().split('-');
-  if (parts.length !== 5 || parts[0] !== 'CW1') return { ok: false, msg: '战力码格式不对' };
+  if (parts.length !== 5 || parts[0] !== 'CW1') return { ok: false, msg: '约战码格式不对' };
   const raw = parts.slice(1, 4).join('.');
-  if (checkCode(raw) !== parts[4]) return { ok: false, msg: '战力码校验失败' };
+  if (checkCode(raw) !== parts[4]) return { ok: false, msg: '约战码校验失败' };
   const power = parseInt(parts[1], 36);
   const realm = parseInt(parts[2], 36);
-  if (!isFinite(power) || power < 0 || power > 100000 || !isFinite(realm)) return { ok: false, msg: '战力码数据异常' };
+  if (!isFinite(power) || power < 0 || power > 100000 || !isFinite(realm)) return { ok: false, msg: '约战码数据异常' };
   return { ok: true, power: power, realm: realm, tiers: parts[3] };
 }
 
@@ -302,7 +302,7 @@ function battleMirror(state, code, moveIds) {
   }
   addLog(state, '与镜像道友论道，' + (win ? '胜' : '负') + '，' + rolls.playerRoll + ' : ' + rolls.enemyRoll, 'battle');
   return {
-    ok: true, win: win, challengeName: '镜像道友', challengeTitle: '战力码切磋',
+    ok: true, win: win, challengeName: '镜像道友', challengeTitle: '约战码切磋',
     power: power, powerAfter: fight.powerAfter, enemyPower: mirror.power,
     playerRoll: rolls.playerRoll, enemyRoll: rolls.enemyRoll,
     moves: fight.moves, qiCost: fight.qiCost, qiAfter: state.resources.qi, qiMax: qiCap(state),

@@ -282,7 +282,7 @@ function practiceCostOf(state, skillId, level) {
   });
 }
 
-// ---------------------------------------------------------------- 破记录切磋
+// ---------------------------------------------------------------- 破纪录切磋
 //
 // 这是独立于参悟的一条线：打的是对方那一关的盘面，但只比分，不推进任何人的关卡。
 // 三条硬护栏照旧对 applyPractice 生效，这里一行都不碰 cleared：
@@ -296,7 +296,7 @@ function duelWin(passed, score, rivalScore) {
   return Math.max(0, Math.floor(num(score, 0))) > Math.max(0, Math.floor(num(rivalScore, 0)));
 }
 
-// 破记录奖励：按对方那一关的段位给一次性灵石，越深的关越值钱。
+// 破纪录奖励：按对方那一关的段位给一次性灵石，越深的关越值钱。
 // 取段号 0–4 做档，不设 0 元档——破谁的纪录都是一件事，都得有回执。
 const DUEL_STONE = [6, 10, 16, 24, 36];
 
@@ -310,7 +310,7 @@ function duelStoneOf(level) {
 //   · 只写 duelRecords（我破过谁的哪门），不动 skills[id].cleared；
 //   · 同一对手同一门只破一次——第二次去打不给重复灵石，但照样告诉他打赢了；
 //   · 灵石进 resources.stone（切磋线），并记一条日志；
-//   · 标题照常检查（破记录不直接给成就，但打得多可能带出别的成就）。
+//   · 标题照常检查（破纪录不直接给成就，但打得多可能带出别的成就）。
 function applyDuel(state, options) {
   const opts = options || {};
   const skillId = opts.skillId;
@@ -338,7 +338,7 @@ function applyDuel(state, options) {
   }
   state.resources.qi -= qiCost;
 
-  // 破记录按当日场次衰减，但用独立的 duelWins 计数，不写 battleWins。
+  // 破纪录按当日场次衰减，但用独立的 duelWins 计数，不写 battleWins。
   // 少了衰减，挑不同的道友就能反复拿满额首破奖，把「一次性收入 < 总需求」刷穿；
   // 若借 battleWins 计数，竞技局又会白送三课的「切磋一场」，那不是玩家要的账。
   checkDaily(state);

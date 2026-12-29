@@ -43,7 +43,7 @@ Page({
     options: [],
     option: '',
     optionPicker: false,
-    // 破记录挑战：点榜上一个人的「破记录」，列出他各门的纪录供挑选。
+    // 破纪录挑战：点榜上一个人的「破纪录」，列出他各门的纪录供挑选。
     challenge: null,
     challengeSkills: [],
   },
@@ -142,7 +142,7 @@ Page({
     this.refreshMe();
   },
 
-  // 破记录：列这个人练过的门，每门给出他走通的关数与留下的最好成绩。
+  // 破纪录：列这个人练过的门，每门给出他走通的关数与留下的最好成绩。
   // 只列关数 > 0 的门——没练过的门没有纪录可破，摆出来只会占一行空。
   onChallenge: function (event) {
     const uid = event.currentTarget.dataset.uid;

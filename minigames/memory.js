@@ -205,7 +205,7 @@ function create(ctx) {
     timeLeft = roundMs(len);
     vm.status = '请' + (reversed ? '倒着' : '依次') + '点出「' + len + '」字';
     vm.meter = { label: '已复述', value: 0, max: len };
-    vm.goal = '余 ' + (timeLeft / 1000).toFixed(1) + ' 息';
+    vm.goal = '余 ' + (timeLeft / 1000).toFixed(1) + ' 秒';
     C.clearCells(vm.cells);
     render();
     stopTick();
@@ -218,12 +218,12 @@ function create(ctx) {
     timeLeft -= TICK;
     if (timeLeft <= 0) {
       timeLeft = 0;
-      vm.goal = '息尽';
+      vm.goal = '时间到';
       render();
       foldRound();
       return;
     }
-    vm.goal = '余 ' + (timeLeft / 1000).toFixed(1) + ' 息';
+    vm.goal = '余 ' + (timeLeft / 1000).toFixed(1) + ' 秒';
     render();
     tickTimer = bag.after(tick, TICK);
   }
@@ -261,9 +261,9 @@ function create(ctx) {
     vm.comboText = '';
     vm.cells[index].cls = 'cell cell--bad';
     vm.status = theme.miss || '记岔了一个';
-    C.flash(vm, '记岔 · 罚一息半', 'bad');
-    if (timeLeft <= 0) { timeLeft = 0; vm.goal = '息尽'; render(); foldRound(); return; }
-    vm.goal = '余 ' + (timeLeft / 1000).toFixed(1) + ' 息';
+    C.flash(vm, '记岔 · 罚一秒半', 'bad');
+    if (timeLeft <= 0) { timeLeft = 0; vm.goal = '时间到'; render(); foldRound(); return; }
+    vm.goal = '余 ' + (timeLeft / 1000).toFixed(1) + ' 秒';
     render();
   }
 

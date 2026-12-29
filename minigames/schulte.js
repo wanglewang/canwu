@@ -7,7 +7,7 @@
 // 与「辨伪择真」的区别：剑法是「认准一个真招」，这里是「按序把一整个盘走完」。
 //
 // 一局一盘：cols×rows 的**竖盘**上打乱写着 1 到 n（n = cols×rows），按序点过去，点完即完成。
-// 点错不换格，罚时并重记一次错；时辰到还没点完是失败 F。
+// 点错不换格，罚时并重记一次错；时间到还没点完是失败 F。
 // 得分看用时（含罚时）：每剩 1 秒 10 分，另按格数给 n × 10。评级已退役，只留结论与分数。
 //
 // 盘面上**不标「下一个在哪」**：HUD 报的是「下一个几」，位置得自己扫出来。
@@ -162,7 +162,7 @@ function linesOf(p) {
   return {
     row: row,
     scale: scale,
-    // 时辰跟着尺子一起收；点完就算走通，时辰到还没点完才是失败。
+    // 时辰跟着尺子一起收；点完就算走通，时间到还没点完才是失败。
     limit: Math.max(4 + MIN_LIMIT_SEC, Math.round(row.limit * scale)),
     penalty: pen,
   };
@@ -244,17 +244,17 @@ function create(ctx) {
     vm.progressText = '已点 ' + stepIdx + ' / ' + n;
     vm.scoreText = '用时 ' + used() + ' 秒';
     vm.goal = stepIdx >= n ? '已点完' : '下一个 ' + seq[stepIdx] + (wrong ? ' · 点错 ' + wrong + ' 次' : '');
-    vm.hint = costText + ' · ' + cols + '×' + rows + ' · 时辰 ' + timeLimit + ' 秒';
+    vm.hint = costText + ' · ' + cols + '×' + rows + ' · 限时 ' + timeLimit + ' 秒';
   }
 
-  // 只有两种结局：时辰到之前把整盘点完（走通），或时辰到还没点完（失败）。
+  // 只有两种结局：时间到之前把整盘点完（走通），或时间到还没点完（失败）。
   // 用时只进得分，不再折成档位。
   function finishOnce(failed, summary) {
     if (done) return;
     done = true;
     bag.clear();
     vm.phase = 'done';
-    vm.status = failed ? '时辰到' : '点完了';
+    vm.status = failed ? '时间到' : '点完了';
     render();
     ctx.finish({
       passed: !failed,
@@ -292,8 +292,8 @@ function create(ctx) {
       // 与「点错只是纪录变差」的说法正好相反，也和「本门只奖不罚」的调性相反。
       if (elapsed >= timeLimit) {
         syncHud();
-        C.flash(vm, '时辰到 · 还差 ' + (n - stepIdx) + ' 个', 'bad');
-        finishOnce(true, '时辰到，还差 ' + (n - stepIdx) + ' 个没点');
+        C.flash(vm, '时间到 · 还差 ' + (n - stepIdx) + ' 个', 'bad');
+        finishOnce(true, '时间到，还差 ' + (n - stepIdx) + ' 个没点');
         return;
       }
       syncHud();

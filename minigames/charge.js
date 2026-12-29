@@ -121,4 +121,4 @@ function create(ctx) {
   });
 }
 
-module.exports = { id: 'charge', name: '蓄力停区', create: create };
+module.exports = { id: 'charge', name: '蓄力判定', create: create };

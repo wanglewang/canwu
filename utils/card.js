@@ -67,7 +67,7 @@ function drawCard(ctx, data) {
   ctx.fillText(data.statsLine, 76, 724);
   ctx.fillStyle = '#9fb3a7';
   ctx.font = '20px sans-serif';
-  ctx.fillText('战力码 ' + data.myCode, 76, 770);
+  ctx.fillText('约战码 ' + data.myCode, 76, 770);
   ctx.fillText(copy.BRAND.slogan, 76, 816);
 }
 

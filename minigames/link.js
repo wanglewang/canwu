@@ -303,7 +303,7 @@ function create(ctx) {
     // 代价改成「连收断掉」这一条一直保留：盘面都换了，链子本来就该断。
     combo = 0;
     if (cost > 0) left = Math.max(0, left - cost);
-    const tail = (cost > 0 ? ' · 少 ' + cost + ' 息' : '')
+    const tail = (cost > 0 ? ' · 少 ' + cost + ' 秒' : '')
       + ' · 剩 ' + reshufflesLeft + ' 次';
     C.flash(vm, '灵纹自移' + tail, 'bad');
     if (left <= 0) { finish(); return false; }
@@ -358,7 +358,7 @@ function create(ctx) {
   function syncHud() {
     vm.timeText = C.mmss(Math.max(0, left));
     vm.progress = C.pct(duration - left, duration);
-    vm.progressText = Math.max(0, left) + ' 息';
+    vm.progressText = Math.max(0, left) + ' 秒';
     vm.scoreText = '得分 ' + score;
     vm.combo = combo;
     // 连收层数交给特效层（金招力度按它递增、三层起盘面轻震、连锁音按层响）。
@@ -369,13 +369,13 @@ function create(ctx) {
     // 局内只报「还差几对」：收干净才是走通，剩几息只决定得分多少。
     const need = pairs - pairsDone;
     vm.goal = need > 0
-      ? '还差 ' + need + ' 对，剩息越多得分越高'
+      ? '还差 ' + need + ' 对，剩余秒数越多得分越高'
       : '已收干净';
     vm.meter = { label: '已收灵契', value: pairsDone, max: pairs };
     // 容错剩几次要一直看得见：段末只有一次自移，玩家不该等到点下去才知道没了。
     const hintCapText = hintCap >= 99 ? '' : '（剩 ' + hintsLeft + '）';
     const shuffleText = reshuffleCap >= 99 ? '' : ' · 自移 ' + reshufflesLeft;
-    vm.hint = vm.costText + ' · 照纹 ' + hintCost + ' 息' + hintCapText
+    vm.hint = vm.costText + ' · 照纹 ' + hintCost + ' 秒' + hintCapText
       + shuffleText + ' · 剩 ' + need + ' 对';
   }
 
@@ -384,7 +384,7 @@ function create(ctx) {
     done = true;
     bag.clear();
     vm.phase = 'done';
-    vm.status = failed ? '时辰到' : '参悟已毕';
+    vm.status = failed ? '时间到' : '参悟已毕';
     vm.link = { first: -1, board: board.slice(), cols: cols, rows: rows, pairs: pairs };
     render();
     ctx.finish({ passed: !failed, score: Math.max(0, score), summary: summary });
@@ -394,14 +394,14 @@ function create(ctx) {
     // 收干净才叫走完。时钟先到、还剩对子没接上，就是没走完（失败）——
     // 收了几对只决定得分，不改变这一局算不算过。
     if (pairsDone < pairs) {
-      finishOnce(true, '时辰到，还剩 ' + (pairs - pairsDone) + ' 对没接上');
+      finishOnce(true, '时间到，还剩 ' + (pairs - pairsDone) + ' 对没接上');
       return;
     }
     // 收干净之后剩下的息也要计进得分：评级退役后得分是唯一的手感刻度，
     // 而「剩得多」正是这一门打得顺的证据。不给它计分，快的和磨到最后一秒的同分。
     score += Math.max(0, left) * 4;
     finishOnce(false, '收 ' + pairsDone + ' / ' + pairs + ' 对 · 错配 ' + mistakes
-      + ' · 剩 ' + Math.max(0, left) + ' 息');
+      + ' · 剩 ' + Math.max(0, left) + ' 秒');
   }
 
   function addScore(base) {
@@ -434,13 +434,13 @@ function create(ctx) {
       mistakes += 1;
       combo = 0;
       left = Math.max(0, left - 2);
-      C.flash(vm, '纹不合 · 少 2 息', 'bad');
+      C.flash(vm, '纹不合 · 少 2 秒', 'bad');
     } else if (!findPath(board, cols, rows, a, b, turnsLimit)) {
       selected = -1;
       mistakes += 1;
       combo = 0;
       left = Math.max(0, left - 2);
-      C.flash(vm, turnsLimit === 1 ? '一次转折接不上 · 少 2 息' : '隔着纹，连不上 · 少 2 息', 'bad');
+      C.flash(vm, turnsLimit === 1 ? '一次转折接不上 · 少 2 秒' : '隔着纹，连不上 · 少 2 秒', 'bad');
     } else {
       // 路径要在清牌之前算：清完那两格就变成 0，起点与终点都不再是「同纹」，
       // 再怎么找也找不到这条线了。
@@ -500,9 +500,9 @@ function create(ctx) {
     // 明码代价要当场看得见：HUD 那行取的是 goal || status，goal 一直有值，
     // 光改 vm.status 等于把「少 2 息」写进一个不显示的字段。倒计时确实少了，
     // 但玩家得自己把两件事连起来；浮字直接说出来，且与错配的代价反馈同一套。
-    const costText = (hintPairs.length > 1 ? '双照' : '照纹') + ' · 少 ' + hintCost + ' 息'
+    const costText = (hintPairs.length > 1 ? '双照' : '照纹') + ' · 少 ' + hintCost + ' 秒'
       + (hintCap >= 99 ? '' : ' · 剩 ' + hintsLeft + ' 次');
-    vm.status = (hintPairs.length > 1 ? '双照：两对都连得上' : '照纹：这两枚连得上') + ' · 少 ' + hintCost + ' 息'
+    vm.status = (hintPairs.length > 1 ? '双照：两对都连得上' : '照纹：这两枚连得上') + ' · 少 ' + hintCost + ' 秒'
       + (hintCap >= 99 ? '' : ' · 剩 ' + hintsLeft + ' 次');
     C.flash(vm, costText, 'bad');
     paint();

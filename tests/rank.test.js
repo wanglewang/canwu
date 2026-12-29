@@ -1278,7 +1278,7 @@ check('灵纹连线：五档换盘换纹种，每对预算只减不增，准备�
     assert.strictEqual(ps[i].duration, practice.linkDurationAt(L.stageRange(i).from),
       keys[i] + ' 的时辰不是按关号现算的');
     const brief = practice.stageDetail(m, keys[i]).brief;
-    assert.ok(brief.indexOf(ps[i].duration + ' 息') >= 0, keys[i] + ' 准备页写的时辰与局内分叉了');
+    assert.ok(brief.indexOf(ps[i].duration + ' 秒') >= 0, keys[i] + ' 准备页写的时辰与局内分叉了');
     assert.ok(/每对 /.test(brief), keys[i] + ' 准备页没写「一对平均给几息」');
     // 评级撤了以后，这一门只剩一条失败线：时辰到还没收干净。
     // 剩几息只管得分，不再切成四档——所以这里查的是「说明页写没写出这条失败线」。
